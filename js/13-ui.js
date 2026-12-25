@@ -11,7 +11,7 @@
   if (cfg.us === 'ah64') cfg.us = 'ah1'; if (!G.FLEET.us.includes(cfg.us)) cfg.us = 'f4'; if (!G.FLEET.vp.includes(cfg.vp)) cfg.vp = 'mig21'; if (!G.YEARS[cfg.year]) cfg.year = 1967; if (!G.LEVELS[cfg.level]) cfg.level = 'recluta'; if (!ST[cfg.start]) cfg.start = 'pista';
   if (G.opt.kinv === undefined) G.opt.kinv = false; if (G.opt.ginv === undefined) G.opt.ginv = false;
   const typeOf = () => { const t = cfg[cfg.side]; return t === 'tu' ? G.YEARS[cfg.year].tu : t; };
-  const loadout = T => (T.gun ? [[T.gun.n, T.gun.name]] : []).concat(G.wpnOf(T, cfg.fit).map(([k, n]) => [n, k === 'nuke' ? 'Atomiche' : G.WPN[k].name.replace(/ (Sidewinder|Sparrow)$/, '')]));
+  const loadout = T => (T.gun ? [[T.gun.n, T.gun.name]] : []).concat(G.wpnOf(T, cfg.fit).map(([k, n]) => [n, k === 'nuke' ? (n > 1 ? 'Atomiche' : 'Atomica') : G.WPN[k].name.replace(/ (Sidewinder|Sparrow)$/, '')]));
   /* what hangs under the wings, for the aircraft that give a choice */
   const fits = T => T.loads ? Object.entries(T.loads).map(([k, l]) => `<button type="button" data-fit="${k}" aria-pressed="${cfg.fit === k}">${l.name}</button>`).join('') : '';
   const paint = ui.paint = () => {

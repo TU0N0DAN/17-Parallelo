@@ -1,0 +1,50 @@
+# 17° Parallelo
+
+Gioco di volo 3D (Vietnam) in Three.js 0.160, script semplici senza build. Si gioca su iPhone. Rispondi in italiano, breve, senza emoji.
+
+## Come lavorare
+- Leggi solo i file che servono: usa la mappa qui sotto e `grep`. Le righe sono lunghissime: tagliale (`| cut -c1-400`), non stampare file interi.
+- Non toccare quello che non viene chiesto. Prova veloce, solo su ciò che è cambiato. Niente sotto-agenti.
+- Deve restare uguale con l'iPhone dritto e con l'app girata, senza tagli.
+- Non dire "provato su iPhone": qui si prova solo in simulazione.
+
+## Regole fisse del gioco
+- Niente scritte "aggancio/agganciato".
+- Dei nemici si mostra solo la distanza, mai il modello. Eccezione: la riga di abbattimento ("F-4 -> MiG-21").
+- La visuale resta dove la lascia il giocatore.
+- Rifornimento solo atterrando.
+- Gli elicotteri non hanno radar.
+- Si perde con 5 B-52 abbattuti.
+- La barra della guerra appare solo quando un B-52 o Gia Lâm vengono danneggiati.
+
+## Dove sta cosa (js/, tutto appeso a `G`; `G.U` matematica, `G.W` mondo, `G.fx` effetti)
+| File | Contenuto |
+|---|---|
+| 00-stage | schermo, rotazione a telefono dritto, unità `--u` |
+| 02-gfx | luci, materiali, costruttore dei modelli |
+| 03-world | mappa dal seme, `W.BASE` (us Nakhon Phanom, vp Vinh, gl Gia Lâm), basi, piste, anni |
+| 04-models | **`G.WPN` armi, `G.TYPES` aerei (prestazioni, carico `wpn`), `TOP` velocità massime**, modelli 3D |
+| 05-sites | città, ponti, basi, portaerei, contraerea, strade |
+| 06-fx, 07-audio | effetti; suoni |
+| 08-plane | volo: `fly` aerei, `hover`/`loose` elicotteri (assistito/libero), `roll` a terra, cavi e catapulta; `MOUNT` posizione delle armi; danni |
+| 09-weapons | proiettili, missili, flare, bombe, antiaerea |
+| 09b-pilots, 10-ai | espulsione e soccorsi; piloti del computer |
+| 11-game | partenze (`G.spawnPlayer`), radar LOCK/SCAN/BORE, punteggio e vittoria, comandi (`heliHands`), autopilota, telecamere, `G.sim` |
+| 12-hud, 12a-cockpit, 12b-gyro | HUD e radar; cabina; giroscopio |
+| 13-ui | menu, stick e pulsanti, tastiera, messaggi, testi di aiuto |
+| 14-main | ciclo principale, aereo nel menu |
+
+Avanti è -z, nord è -z. Se cambia un comando, aggiorna anche i testi di aiuto in 13-ui.
+
+## Prova
+`node --check js/FILE.js`, poi `node strumenti/prova.js wide caso.js foto.png` (e `tall` se cambia lo schermo). Esempio di `caso.js`:
+`const p = start('tu', 'volo', 'vp'); run(5); return [p.type, p.alive, p.wpn.map(w => w.k + ' ' + w.n)]`
+
+## Aggiornare le due copie (sempre tutte e due)
+I file in `js/`, `css/` e `audio/` sono identici nelle due copie. `index.html` è diverso: non copiarlo dall'una all'altra, ripeti la modifica a mano.
+1. **Sito** (https://tu0n0dan.github.io/17-Parallelo/, P maiuscola): `python3 strumenti/versione.py`, commit e push su `main`. Senza lo script i telefoni non scaricano la versione nuova. Online dopo circa un minuto.
+2. **Artifact** (slug `37d786ac-004f-4dd4-bda8-2ed2ecfbf330`, mai crearne uno nuovo): `get_artifact` per la versione attuale, poi `publish_files` con `base_version` e i soli file cambiati di `js/`, `css/`, `audio/`. Non caricarci `lib/`, `fonts/`, `icone/`, `sw.js`, `offline.js`, `manifest.webmanifest`.
+
+Sul telefono: aprire con la rete, aspettare qualche secondo, chiudere del tutto e riaprire. L'icona non va rifatta.
+
+Il repository è pubblico: niente dati personali. Se cambia la struttura o una regola, aggiorna questa guida.

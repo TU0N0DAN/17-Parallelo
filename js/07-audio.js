@@ -1,0 +1,148 @@
+/* Sound. Everything is synthesised but one: the growl of the heat-seeking missiles is a recorded voice, looped.
+   At the pitch it was recorded it means the missile is searching; the same recording pitched up means it has its target. */
+{
+  const U = G.U, A = G.audio = { ctx: null, vol: U.load('vol', .8), muted: false };
+  let C, master, comp, white, brown, stat, voices = 0;
+  const LOW = 1, HIGH = 1.62;                            // playback rates of the growl: searching, locked
+  const buf = (s, f) => { const b = C.createBuffer(1, C.sampleRate * s | 0, C.sampleRate), d = b.getChannelData(0); f(d, C.sampleRate); return b; };
+  const loop = (b, rate = 1) => { const s = C.createBufferSource(); s.buffer = b; s.loop = true; s.playbackRate.value = rate; s.start(); return s; };
+  const gain = (v, to) => { const g = C.createGain(); g.gain.value = v; if (to) g.connect(to); return g; };
+  const filt = (t, f, q, to) => { const b = C.createBiquadFilter(); b.type = t; b.frequency.value = f; b.Q.value = q; if (to) b.connect(to); return b; };
+  const osc = (t, f, to) => { const o = C.createOscillator(); o.type = t; o.frequency.value = f; o.connect(to); o.start(); return o; };
+  const to = (p, v, k = .06) => p.setTargetAtTime(v, C.currentTime, k);
+  const E = {}, S = {}, N = {};
+
+  A.unlock = () => {
+    if (C) { if (C.state !== 'running') C.resume(); return; }
+    const X = window.AudioContext || window.webkitAudioContext; if (!X) return;
+    try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; C = A.ctx = new X(); } catch (e) { C = null; return; }
+    comp = C.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 5; comp.connect(C.destination);
+    master = gain(A.vol, comp);
+    white = buf(2, d => { for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; });
+    brown = buf(4, d => { let v = 0; for (let i = 0; i < d.length; i++) { v = (v + (Math.random() * 2 - 1) * .035) * .997; d[i] = v * 3.2; } for (let i = 0; i < 3000; i++) { const t = i / 3000; d[i] = d[i] * t + d[d.length - 3000 + i] * (1 - t); } });
+    /* seeker static: hiss chopped by a rasp and random crackle */
+    stat = buf(2, (d, sr) => {
+      let g = 1, left = 0, pop = 0;
+      for (let i = 0; i < d.length; i++) {
+        if (--left < 0) { left = sr * (.012 + Math.random() * .05); g = Math.random() < .2 ? .12 : .55 + Math.random() * .45; }
+        if (Math.random() < 26 / sr) pop = 1;
+        const rasp = .35 + .65 * Math.abs(Math.sin(i / sr * Math.PI * 31)) ** 2.5; pop *= .9965;
+        d[i] = (Math.random() * 2 - 1) * (g * rasp * .75 + pop * .9);
+      }
+    });
+    /* engine bed */
+    E.out = gain(0, master); E.lp = filt('lowpass', 5000, .3, E.out);
+    E.roar = gain(0, E.lp); E.roarF = filt('bandpass', 420, .7, E.roar); loop(white).connect(E.roarF);
+    E.rum = gain(0, E.lp); loop(brown).connect(E.rum);
+    E.whine = gain(0, E.lp); E.o1 = osc('triangle', 1200, E.whine); E.o2 = osc('sine', 1815, E.whine);
+    E.prop = gain(0, E.lp); const pf = filt('lowpass', 520, 1, E.prop); E.p1 = osc('sawtooth', 82, pf); E.p2 = osc('sawtooth', 84.6, pf);
+    E.wind = gain(0, E.lp); const wf = filt('highpass', 1700, .4, E.wind); loop(white, .8).connect(wf);
+    /* rotor: ten blade slaps a second, speeded up or slowed down to suit the machine */
+    const slap = buf(1, (d, sr) => { const T = sr / 10; let lp = 0; for (let i = 0; i < d.length; i++) { const p = i % T, t = p / sr; lp += ((Math.random() * 2 - 1) - lp) * .22; d[i] = Math.sin(t * U.TAU * (88 - t * 340)) * Math.exp(-t * 34) * .95 + lp * Math.exp(-t * 46) * 1.5 + lp * .16; } });
+    E.rot = gain(0, master); E.rotF = filt('lowpass', 1500, .5, E.rot); E.rotS = loop(slap); E.rotS.connect(E.rotF);
+    /* seeker */
+    S.out = gain(0, master); S.f = filt('bandpass', 1100, 1.3, S.out); S.src = loop(stat); S.src.connect(S.f); S.hp = gain(0, S.out); const h2 = filt('highpass', 2600, .5, S.hp); S.src.connect(h2);
+    /* the growl for heat seekers; until it has arrived, or if it never does, the static above stands in */
+    S.hot = gain(0, master); fetch('audio/calore.wav').then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); }).then(b => new Promise((ok, no) => { const q = C.decodeAudioData(b, ok, no); if (q && q.then) q.then(ok, no); })).then(b => { S.growl = loop(b, LOW); S.growl.connect(S.hot); }).catch(() => { /* no file: static instead */ });
+    /* the radar missile has its target: one steady, clean note and nothing else, for as long as it holds */
+    S.tone = gain(0, master); { const l = filt('lowpass', 3600, .5, S.tone); S.to = osc('triangle', 1175, l); }
+    /* guns: one loop per calibre, opened and closed with a gain */
+    const mkGun = (rate, low, dec) => buf(1, (d, sr) => { const T = sr / rate; for (let i = 0; i < d.length; i++) { const p = i % T, e = Math.exp(-p / sr * dec); d[i] = ((Math.random() * 2 - 1) * e * .8 + Math.sin(p / sr * U.TAU * low) * e * .7); } });
+    for (const [k, b, f] of [['vulcan', mkGun(100, 130, 240), 2600], ['gsh', mkGun(57, 85, 120), 1900], ['quad', mkGun(38, 110, 140), 2100], ['mini', mkGun(66, 150, 330), 3200]]) { const g = gain(0, master), l = filt('lowpass', f, .6, g); loop(b).connect(l); N[k] = { g, l, v: 0 }; }
+    /* missile warning */
+    S.warn = gain(0, master); S.wo = osc('square', 1450, filt('lowpass', 3200, .6, S.warn));
+    S.stall = gain(0, master); osc('sawtooth', 210, filt('lowpass', 900, .8, S.stall)); osc('sawtooth', 214, S.stall);
+    if (C.state !== 'running') C.resume();
+  };
+  A.setVol = v => { A.vol = v; U.save('vol', v); if (C) to(master.gain, A.muted ? 0 : v, .03); };
+  A.mute = m => { A.muted = m; if (C) to(master.gain, m ? 0 : A.vol, .05); };
+
+  /* one-shot noise burst */
+  const burst = (b, dur, f0, f1, vol, type = 'lowpass', q = .5, when = 0, rate = 1) => {
+    if (!C || voices > 26) return; voices++;
+    const t = C.currentTime + when, s = C.createBufferSource(), g = gain(0, master), f = filt(type, f0, q, g);
+    s.buffer = b; s.playbackRate.value = rate; s.connect(f); s.loop = true;
+    f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + .012); g.gain.exponentialRampToValueAtTime(.0008, t + dur);
+    s.start(t, Math.random() * 1.5); s.stop(t + dur + .05); s.onended = () => { voices--; g.disconnect(); };
+  };
+  const blip = (f, dur, vol, type = 'square', when = 0, f2) => {
+    if (!C) return; const t = C.currentTime + when, o = C.createOscillator(), g = gain(0, master); o.type = type; o.frequency.setValueAtTime(f, t); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + dur);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + .005); g.gain.setValueAtTime(vol, t + dur * .7); g.gain.linearRampToValueAtTime(0, t + dur); o.connect(g); o.start(t); o.stop(t + dur + .02); o.onended = () => g.disconnect();
+  };
+  const ear = (x, y, z) => { const d = Math.hypot(x - G.camPos.x, y - G.camPos.y, z - G.camPos.z); return [d, 1 / (1 + (d / 420) ** 1.35)]; };
+  let last = 0;
+  A.boom = (x, y, z, s) => {
+    if (!C) return; const [d, g] = ear(x, y, z), v = g * Math.min(1.5, .55 + s * .4); if (v < .012) return;
+    const now = C.currentTime; if (now - last < .035 && v < .5) return; last = now;
+    const w = Math.min(3.2, d / 340); burst(brown, 1.1 + s * .6, U.lerp(1500, 260, Math.min(1, d / 4000)), 60, v * 1.5, 'lowpass', .4, w); if (d < 1400) burst(white, .28, 3800, 300, v * .5, 'lowpass', .3, w);
+  };
+  /* something heavy going into the sea: a dull thump, then the water falling back */
+  A.splash = (x, y, z, s) => { if (!C) return; const [d, g] = ear(x, y, z), v = g * Math.min(1.4, .6 + s * .25); if (v < .012) return; const w = Math.min(3.2, d / 340); burst(brown, .7, 240, 45, v * 1.6, 'lowpass', .6, w); burst(white, 1.1, 1900, 350, v * .55, 'lowpass', .3, w + .05); burst(white, 2.4, 900, 260, v * .22, 'bandpass', .5, w + .5); };
+  A.nuke = (x, y, z) => { if (!C) return; const d = ear(x, y, z)[0], w = Math.min(16, d / 340), k = U.clamp(1.4 - d / 14000, .4, 1.3); burst(white, 1.6, 5000, 70, .9 * k, 'lowpass', .3, w); burst(brown, 9, 420, 34, 2.2 * k, 'lowpass', .5, w); burst(brown, 14, 160, 28, 1.4 * k, 'lowpass', .6, w + .8, .6); };
+  A.launch = far => { burst(white, 1.7, 2600, 240, far ? .12 : .5, 'bandpass', .6); burst(brown, .5, 900, 100, far ? .1 : .6); };
+  A.release = () => { burst(brown, .16, 500, 120, .35); blip(170, .05, .08, 'triangle'); };
+  A.hit = () => { burst(white, .13, 900, 240, .5, 'bandpass', 3); blip(U.rand(180, 320), .06, .12, 'sawtooth'); };
+  A.tick = () => burst(white, .05, 3000, 1200, .12, 'bandpass', 2);
+  A.flare = () => { burst(white, .5, 1400, 500, .22, 'bandpass', .8); };
+  A.click = () => blip(660, .035, .06, 'square');
+  A.deny = () => { blip(196, .09, .09); blip(165, .13, .09, 'square', .1); };
+  A.sel = () => { blip(520, .03, .06); blip(780, .04, .06, 'square', .045); };
+  /* the radar holds an enemy: three rising notes, heard over everything. And one short chirp when a new radar finds us */
+  A.locked = () => [880, 1175, 1568].forEach((f, i) => { blip(f, .09, .13, 'square', i * .1); blip(f * 2, .09, .04, 'sine', i * .1); });
+  A.ping = () => { blip(1900, .035, .045, 'triangle'); blip(1500, .05, .045, 'triangle', .05); };
+  A.notch = () => { blip(240, .025, .09, 'triangle'); burst(white, .03, 2600, 900, .1, 'bandpass', 2); };
+  A.servo = (secs = 1.5) => { blip(96, secs, .05, 'sawtooth', 0, 124); burst(white, secs, 700, 1100, .06, 'bandpass', 2); burst(brown, .16, 600, 120, .5, 'lowpass', .5, secs); };
+  A.rocket = far => { burst(white, .75, 3400, 420, far ? .1 : .42, 'bandpass', .7); burst(brown, .22, 900, 130, far ? .08 : .5); };
+  A.eject = () => { burst(white, .3, 6000, 500, .6); burst(brown, .8, 1600, 70, 1.1); burst(white, 1.5, 2600, 500, .5, 'bandpass', .6, .16); };
+  A.cat = () => { burst(white, 2.2, 1500, 5200, .5, 'bandpass', .5); burst(brown, 2, 260, 900, 1.1); burst(brown, .4, 1300, 100, 1.2, 'lowpass', .5, 2.3); };
+  /* a wire running out under load, and the double crack of an aircraft going through the speed of sound */
+  A.wire = () => { burst(white, 1.5, 2600, 500, .5, 'bandpass', 4); burst(brown, .5, 900, 90, 1.3); burst(brown, 1.9, 420, 120, .8); };
+  A.sonic = (v, w = 0) => { for (const d of [0, .13]) { burst(brown, .55, 1100, 50, 1.7 * v, 'lowpass', .7, w + d); burst(white, .1, 3200, 500, .5 * v, 'lowpass', .5, w + d); } burst(brown, 2.4, 260, 50, .9 * v, 'lowpass', .5, w + .2); };
+  A.chute = () => { burst(brown, .4, 1300, 160, .9); for (let i = 0; i < 4; i++) burst(white, .16, 900, 300, .16, 'bandpass', 1, .22 + i * .13); };
+  let laa = 0; A.aaa = (x, y, z, light) => { if (!C) return; const [d, g] = ear(x, y, z), now = C.currentTime; if (g < .02 || now - laa < .07) return; laa = now; const w = Math.min(3, d / 340); if (light) burst(white, .26, 1700, 500, g * .5, 'bandpass', .8, w); else { burst(brown, .4, 1500, 90, g * 1.5, 'lowpass', .5, w); burst(white, .1, 3000, 700, g * .4, 'bandpass', .7, w); } };
+  A.tock = n => blip(n > 1 ? 440 : 660, .09, .1);
+  A.radio = () => { burst(white, .07, 2200, 1700, .16, 'bandpass', 1.4); burst(white, .1, 1900, 1500, .1, 'bandpass', 1.4, .32); };
+  A.win = () => [392, 494, 587, 784].forEach((f, i) => blip(f, .22, .1, 'square', i * .16));
+  A.lose = () => [330, 294, 247, 196].forEach((f, i) => blip(f, .28, .1, 'square', i * .2));
+
+  /* continuous sounds, called once per frame with the player's aircraft (or null) */
+  let beep = 0, wb = 0, rb = 0, al = 0, aln = 0;
+  A.update = (p, dt, paused) => {
+    if (!C) return;
+    const live = p && p.alive && !paused, T = p && p.T, rpm = live ? p.rpm : 0, thr = live ? p.thr * rpm : 0, ab = live && p.ab ? 1 : 0, v = live ? U.clamp(p.speed / 400, 0, 1.2) : 0, inside = live && G.view === 'cabina', me = p && !p.alive && !paused ? G.me : null, fall = p && !p.alive && !paused && !me && p.wreck && !p.wreck.done && !p.wreck.idle ? p.wreck : null, heli = live && T.heli, gr = live && p.ground && !heli ? U.clamp(p.speed / 70, 0, 1) : 0;
+    to(E.out.gain, live ? (inside ? .5 : .62) : fall ? .6 : me ? .5 : 0, .12); to(E.lp.frequency, inside ? 1500 : 6500);
+    if (live) {
+      const sp = .25 + .75 * rpm, bk = p.brk * U.clamp(v * 1.6, 0, 1);   // spool speed, air-brake buffet
+      const spool = live && rpm < .98 && p.eng ? .02 * U.smooth(0, .2, rpm) : 0;
+      to(E.roar.gain, (heli ? .05 : T.props ? .05 : .07 + thr * .16 + ab * .2) * rpm + bk * .06); to(E.roarF.frequency, (260 + thr * 420 * T.tone + ab * 160) * sp);
+      to(E.rum.gain, (T.big ? .42 : heli ? .1 : .2) * (.4 + thr * .6) * rpm + ab * .55 + bk * (.13 + .1 * Math.random()) + gr * (.26 + .22 * Math.random())); to(E.whine.gain, (T.props ? .004 : heli ? .013 : .012 + .012 * T.tone) * U.smooth(.02, .3, rpm) + spool); to(E.o1.frequency, (620 + thr * 1500) * (.6 + T.tone * .5) * sp); to(E.o2.frequency, (930 + thr * 2260) * (.6 + T.tone * .5) * sp);
+      to(E.prop.gain, T.props ? (.2 + thr * .16) * U.smooth(.02, .4, rpm) : 0); to(E.p1.frequency, (66 + thr * 24) * sp); to(E.p2.frequency, (68.4 + thr * 24.8) * sp); to(E.wind.gain, v * v * .05 + (p.gload > 4 ? .05 : 0) + v * (1 - rpm) * .07);
+    } else if (me) { const f = me.ph === 'fall' || me.ph === 'seat' ? .09 : me.ph === 'chute' ? .022 : .006; to(E.whine.gain, 0); to(E.roar.gain, f * .5); to(E.roarF.frequency, 420); to(E.rum.gain, f * 1.5); to(E.prop.gain, 0); to(E.wind.gain, f * (.8 + .4 * Math.random())); }
+    else if (fall) {                                    // the burning wreck roars and its pitch sinks all the way down
+      const t = U.clamp(fall.t / 8, 0, 1); to(E.whine.gain, .016); to(E.o1.frequency, 980 - 520 * t); to(E.o2.frequency, 1470 - 780 * t); to(E.roar.gain, .1 + .07 * Math.random()); to(E.roarF.frequency, 560); to(E.rum.gain, .3 + .25 * Math.random()); to(E.prop.gain, 0); to(E.wind.gain, .05 + t * .06);
+    }
+    { let w = 0, hz = 10.7; if (!paused) for (const a of G.planes) if (a.alive && a.T.heli) { const g = (a === p ? (inside ? .6 : .72) : ear(a.pos.x, a.pos.y, a.pos.z)[1] * .9) * U.smooth(.08, .7, a.rpm); if (g > w) { w = g; hz = a.T.heli.main[4] * a.T.heli.main[3] / U.TAU * Math.max(.25, a.rpm); } } to(E.rot.gain, w, .1); to(E.rotS.playbackRate, hz / 10, .05); to(E.rotF.frequency, heli ? (inside ? 800 : 1500) : 1100); }
+    /* seeker */
+    const k = live ? p.seek : null, st = k ? k.state : 0, ir = k && k.kind === 'ir', rad = k && (k.kind === 'radar' || k.kind === 'agm');
+    let g = 0, f = 1000, hp = 0, rt = 1;
+    /* two sounds and no more: low while it searches, a little closer when it smells something, high once it holds the target */
+    if (S.growl) { to(S.hot.gain, ir ? (st === 3 ? .95 : st ? .62 : .42) : 0, st === 3 ? .02 : .06); S.growl.playbackRate.setTargetAtTime(ir && st === 3 ? HIGH : LOW, C.currentTime, .018); }
+    else if (ir) { if (st === 3) { g = 2.5; f = 1850; hp = .1; rt = 1.3; } else { g = st ? .8 : .3; f = 900; rt = .8; } }
+    if (st === 3) to(E.out.gain, .42, .08);              // the engine steps back so the lock is unmistakable
+    to(S.out.gain, g, st === 3 ? .015 : .05); to(S.f.frequency, f, .04); to(S.hp.gain, hp, .03); to(S.src.playbackRate, rt, .04);
+    /* radar: short beeps that hurry up while it is taking the target, then the steady note */
+    { const L = live && p.lock; beep -= dt; if (L && p.lockT < G.ACQ && !(rad && st === 2) && beep <= 0) { beep = U.lerp(.3, .12, p.lockT / G.ACQ); blip(980, .05, .05); } }
+    rb -= dt; if (live && rb <= 0 && G.rwr.some(q => q.lock)) { rb = .32; blip(1650, .12, .04, 'triangle'); }      // somebody's radar is aiming at us
+    if (rad && st === 2 && beep <= 0) { beep = U.lerp(.3, .12, U.clamp(k.t / Math.max(.2, (p.weapon ? p.weapon.W.lock : 1) * (p.lockK || 1)), 0, 1)); blip(980, .05, .05); }
+    to(S.tone.gain, rad && st === 3 ? .17 : 0, .015);
+    /* missile inbound: faster as it closes */
+    const m = live ? p.threat : 0; wb -= dt; if (m > 0 && wb <= 0) { wb = U.clamp(m / 4200, .09, .5); blip(1480, wb * .5, .085); }
+    /* engine hit: a two-tone alarm fills the cabin, loud at first, then it keeps going underneath */
+    al -= dt; if (live && p.mayday && !p.ground) { if (al <= 0) { al = .42; aln ^= 1; const lv = (p.mdT < 9 ? .11 : .045) * (inside ? 1.25 : .8); blip(aln ? 930 : 620, .38, lv, 'square'); blip(aln ? 935 : 624, .38, lv * .6, 'sawtooth'); } } else al = 0;
+    to(S.stall.gain, live && p.stalling && !p.ground ? .05 : 0, .03);
+    /* guns */
+    for (const q in N) { let w = 0; for (const a of G.planes) if (a.alive && !paused) { if (a.firing && a.T.gun && a.T.gun.snd === q) w = Math.max(w, a === p ? (q === 'gsh' ? .75 : .62) : ear(a.pos.x, a.pos.y, a.pos.z)[1] * .42); if (a.turretOn && q === 'quad') w = Math.max(w, a === p ? .4 : ear(a.pos.x, a.pos.y, a.pos.z)[1] * .3); } if (w !== N[q].v) { N[q].v = w; to(N[q].g.gain, w, w ? .006 : .035); } }
+  };
+  A.silence = () => { if (!C) return; for (const g of [E.out, E.rot, S.out, S.tone, S.stall, S.hp, S.hot]) to(g.gain, 0, .05); for (const q in N) { N[q].v = 0; to(N[q].g.gain, 0, .02); } };
+}

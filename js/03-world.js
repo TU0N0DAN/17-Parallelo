@@ -1,0 +1,371 @@
+/* The theatre. Every map is rolled from a seed: hills, rivers, lakes, coast, islands, villages,
+   depots. Only Gia Lam, Vinh and Nakhon Phanom are always the same, in the same place. North is -z. */
+{
+  const U = G.U, V3 = THREE.Vector3, GB = G.GB, W = G.W = {};
+  const M4 = THREE.Matrix4, Q = THREE.Quaternion, E = THREE.Euler;
+
+  /* ---------- the three years of the war you can fly in ---------- */
+  G.YEARS = {
+    1967: { op: 'Rolling Thunder', light: 'giorno', tu: 'tu16', az: 135, el: 47, sun: [.74, .7, .58], sky: [.46, .53, .62], gnd: [.3, .29, .24], cloud: 0xeef4f4, hor: 0xc3dfe2, fogSun: 0xf7efcf, zen: 0x2a74bd, fog: 5.6e-5, night: 0, sea: 0x2f7f95, riv: 0x9d6946 },
+    1968: { op: 'Niagara', light: 'tramonto', tu: 'tu95', az: -112, el: 13, sun: [1.02, .62, .34], sky: [.44, .37, .5], gnd: [.3, .22, .24], cloud: 0xe6a592, hor: 0xeaa27c, fogSun: 0xffd08a, zen: 0x3c4a86, fog: 6.2e-5, night: .25, sea: 0x7a6f8c, riv: 0xa85a3e },
+    1972: { op: 'Linebacker II', light: 'notte', tu: 'tu22', az: 40, el: 42, sun: [.24, .3, .44], sky: [.17, .22, .36], gnd: [.09, .1, .17], cloud: 0x33476b, hor: 0x2b4568, fogSun: 0x5a7899, zen: 0x070d24, fog: 6.4e-5, night: 1, sea: 0x3d6f93, riv: 0x7a6a6c }
+  };
+
+  /* ---------- layout: a long strip of country, 27 km across and 68 from end to end, with coarser land all round it ---------- */
+  const CELL = 160, OUT = 20, GR = 1.13; W.MID = -2750;     // MID: the z of the middle of the strip
+  const line = (inn, mid) => {
+    const c = inn + OUT, n = 2 * c, IW = inn * CELL, A = new Float32Array(n + 1);
+    for (let i = 0; i <= n; i++) { const k = i - c, a = Math.abs(k); A[i] = mid + Math.sign(k) * (a <= inn ? a * CELL : IW + CELL * GR * (GR ** (a - inn) - 1) / (GR - 1)); }
+    const at = v => { v -= mid; const a = Math.abs(v); let i = a < IW ? Math.floor(v / CELL) : Math.log(1 + (a - IW) * (GR - 1) / (CELL * GR)) / Math.log(GR); if (a >= IW) i = v > 0 ? inn + Math.floor(i) : -inn + Math.ceil(-i) - 1; return U.clamp(i + c, 0, n - 1); };
+    return { A, n, at };
+  };
+  const GX = line(84, 0), GZ = line(214, W.MID), AX = GX.A, AZ = GZ.A, NX = GX.n, NZ = GZ.n, idx = GX.at, idz = GZ.at;
+  /* soft limits of the combat area, half width and half length */
+  const BX = W.BX = 16500, BZ = W.BZ = 38500;
+  W.out = (x, z, m = 0) => Math.abs(x) > BX - m || Math.abs(z - W.MID) > BZ - m;
+  /* the way back in from beyond the edge, and whether somebody is still flying away from it */
+  W.inward = (x, z) => [U.clamp(x, -BX + 6000, BX - 6000), U.clamp(z, W.MID - BZ + 6000, W.MID + BZ - 6000)];
+  W.leaving = p => { const [x, z] = W.inward(p.pos.x, p.pos.z); return (x - p.pos.x) * p.vel.x + (z - p.pos.z) * p.vel.z < 0; };
+
+  /* ---------- what never changes: Nakhon Phanom in the south-west, Vinh half way up on the coast, Gia Lam far to the north with its rail yard ---------- */
+  const CITY = W.CITY = { x: 700, z: -30000, rx: 2350, rz: 1850, y: 11, name: 'Gia Lâm' };
+  const BASE = W.BASE = {
+    us: { x: -8000, z: 25000, y: 26, name: 'Nakhon Phanom', out: 0, side: 'us' },
+    vp: { x: 6200, z: 1500, y: 14, name: 'Vinh', out: Math.PI, side: 'vp' },
+    gl: { x: 3200, z: CITY.z + 5200, y: 12, name: 'Gia Lâm', out: Math.PI, side: 'vp' }       // south of the city: only the player starts here
+  };                                                   // out: heading aircraft take off on
+  const BK = ['us', 'vp', 'gl']; for (const k of BK) { const b = BASE[k], e = k === 'us' ? 1 : -1; b.pads = [-330, -210, 210, 330].map(z => [b.x + e * 115, b.z + z]); b.pad = b.pads[1]; }     // helicopter pads between runway and taxiway
+  W.YARD = { x: CITY.x + 2600, z: CITY.z - 2500 };
+  const FIXED = [[BASE.us.x, BASE.us.z, 1150, 2000, BASE.us.y, 900], [BASE.vp.x, BASE.vp.z, 1150, 1950, BASE.vp.y, 800], [BASE.gl.x, BASE.gl.z, 1150, 1950, BASE.gl.y, 800], [W.YARD.x, W.YARD.z, 700, 380, 13, 400]];
+
+  /* ---------- everything else is rolled from a seed ---------- */
+  let gen = null, PADS = [], KARST = [], RIV = [];
+  const cityD = (x, z) => Math.hypot((x - CITY.x) / CITY.rx, (z - CITY.z) / CITY.rz);
+  const inPad = W.pads = (x, z, m = 0) => PADS.some(p => Math.abs(x - p[0]) < p[2] + m && Math.abs(z - p[1]) < p[3] + m);
+  const coast = W.coast = z => gen.cx + gen.ca * (U.noise(z / 5200 + gen.o[0], 3.7) - .5) + gen.cb * (U.noise(z / 1700 + gen.o[1], 9.1) - .5);
+  /* how far the nearest bank is, up to four kilometres. The rivers run from west to east, so only the stretch around x is looked at */
+  const seg = (a, b, x, z) => { const ex = b[0] - a[0], ez = b[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * ex + (z - a[1]) * ez) / (ex * ex + ez * ez || 1))), dx = x - a[0] - ex * t, dz = z - a[1] - ez * t; return dx * dx + dz * dz; };
+  W.riverDist = (x, z) => {
+    let out = 4000; for (const r of RIV) {
+      if (!r.box) { r.box = [1e9, -1e9]; for (const q of r.p) { r.box[0] = Math.min(r.box[0], q[1]); r.box[1] = Math.max(r.box[1], q[1]); } r.east = r.p.every((q, i) => !i || q[0] >= r.p[i - 1][0]); }
+      const cap = out + r.w / 2; if (z < r.box[0] - cap || z > r.box[1] + cap) continue; const p = r.p, n = p.length; let d = cap * cap;
+      if (r.east) { let lo = 0, hi = n - 1; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (p[m][0] < x) lo = m; else hi = m; } for (let i = lo; i >= 0; i--) { const q = x - p[i + 1][0]; if (q > 0 && q * q > d) break; d = Math.min(d, seg(p[i], p[i + 1], x, z)); } for (let i = lo + 1; i < n - 1; i++) { const q = p[i][0] - x; if (q > 0 && q * q > d) break; d = Math.min(d, seg(p[i], p[i + 1], x, z)); } }
+      else for (let i = 0; i < n - 1; i++) d = Math.min(d, seg(p[i], p[i + 1], x, z));
+      out = Math.min(out, Math.sqrt(d) - r.w / 2);
+    } return out;
+  };
+  /* keeps the land gentle around the city and along both runways */
+  const calm = (x, z) => { let k = U.smooth(1.1, 2.1, cityD(x, z)); for (const s of BK) { const b = BASE[s]; k = Math.min(k, U.smooth(.5, 1.2, Math.hypot((x - b.x) / 3400, (z - b.z) / 6000))); } return k; };
+  /* open country, before pads and river beds */
+  const land = (x, z, rd) => {
+    const o = gen.o, c = calm(x, z), u = x * gen.co - z * gen.si, v = x * gen.si + z * gen.co;
+    let h = 13 + 34 * U.fbm(x / 3800 + o[2], z / 3800 + o[3], 3);
+    const m = U.smooth(gen.mT, gen.mT + .3, U.fbm(x / 9500 + o[4], z / 9500 + o[5], 2)) + gen.mB * U.smooth(-3000, -13000, x) + gen.mN * U.smooth(CITY.z - 5000, CITY.z - 12000, z) * U.smooth(9000, 2000, x);
+    const ridge = 1 - Math.abs(U.fbm(u / gen.mF + o[6], v / (gen.mF * gen.mS) + o[7], 4) * 2 - 1);
+    h += c * Math.min(1.25, m) * (ridge ** 3 * 1750 * gen.mA + 60);
+    h += c * Math.max(0, U.fbm(x / 2900 + o[8], z / 2900 + o[9], 4) - .52) * 1500 * gen.hB;
+    if (rd < 3800) h = U.lerp(12 + 9 * U.noise(x / 500, z / 500), h, U.smooth(120, 3800, rd) ** .8);
+    h = U.lerp(h, CITY.y, 1 - U.smooth(1, 1.5, cityD(x, z)));
+    return U.lerp(h, -46, U.smooth(coast(z) - 350, coast(z) + 900, x));
+  };
+  const rawHeight = (x, z, rd) => {
+    let h = land(x, z, rd);
+    for (const l of gen.lakes) { const dx = x - l[0], dz = z - l[1], R = l[2] * 2.4; if (dx > R || dx < -R || dz > R || dz < -R) continue; const d = Math.sqrt(dx * dx + dz * dz); if (d < R) h = U.lerp(-13, U.lerp(13, h, U.smooth(l[2] * 1.2, l[2] * 2.4, d)), U.smooth(l[2] * .7, l[2] * 1.15, d)); }
+    for (const k of KARST) { const dx = x - k[0], dz = z - k[1], R = k[2] * 1.7; if (dx > R || dx < -R || dz > R || dz < -R) continue; const d = Math.sqrt(dx * dx + dz * dz); if (d < R) { const f = U.lerp(k[3], k[4], U.smooth(k[2] * .35, k[2] * 1.7, d)); if (f > h) h = f; } }
+    for (const p of PADS) {
+      const dx = Math.max(0, Math.abs(x - p[0]) - p[2]), dz = Math.max(0, Math.abs(z - p[1]) - p[3]); if (dx > p[5] || dz > p[5]) continue; const d = Math.sqrt(dx * dx + dz * dz);
+      if (d < p[5]) h = U.lerp(h, p[4], 1 - U.smooth(0, p[5], d));
+    }
+    /* a clear way in and out of both runways: along the centre line the land rises no steeper than five degrees */
+    for (const e of BK) { const b = BASE[e], q = Math.abs(z - b.z) - 1800, w = Math.abs(x - b.x); if (q > 0 && q < 9000 && w < 1800) { const cap = b.y + 14 + q * .08; if (h > cap) h = U.lerp(h, cap, (1 - U.smooth(480, 1800, w)) * (1 - U.smooth(6200, 9000, q))); } }
+    if (rd < 210) h = U.lerp(h, -15, 1 - U.smooth(-60, 190, rd));
+    return h;
+  };
+  const roll = seed => {
+    const r = U.rng(seed * 7919 + 13), R = (a, b) => a + r() * (b - a), an = R(0, Math.PI);
+    gen = W.gen = { seed, r, o: Array.from({ length: 12 }, () => r() * 400), cx: R(8900, 10800), ca: R(1200, 3600), cb: R(400, 1300), mA: R(.5, 1.15), mF: R(5000, 7800), mS: R(.55, 1.5), mT: R(.36, .52), mB: R(.1, .7), mN: R(0, .6), hB: R(.55, 1.35), co: Math.cos(an), si: Math.sin(an), lakes: [], hue: r() * 900 | 0 };
+    PADS = FIXED.slice(); KARST = []; RIV = W.rivers = [];
+    /* the big river always crosses the city, then wanders off as it likes */
+    const C = CITY, A = BASE.us, V = BASE.vp, Z0 = W.MID - BZ, Z1 = W.MID + BZ;
+    const mid = [[-3400, -1650], [-1900, -1000], [-500, -520], [800, -200], [2600, -250], [3700, -450]].map(q => [C.x + q[0], C.z + q[1]]), west = [], east = []; let [x, z] = mid[0];
+    while (x > -30000) { x -= R(2900, 4800); z = U.clamp(z + R(-2300, 1900), C.z - 9000, C.z + 1900); west.unshift([x, z]); }
+    [x, z] = mid[5]; while (x < coast(z) + 5500) { x += R(1900, 2700); z = U.clamp(z + R(-1300, 1100), C.z - 4300, C.z + 1500); if (Math.abs(x - W.YARD.x) < 2400) z = Math.max(z, C.z - 1000); east.push([x, z]); }
+    RIV.push({ p: U.spline([...west, ...mid, ...east], 7), w: 430, red: 1 });
+    /* a second one runs between the two camps, a third half way between Vinh and the city */
+    const p2 = []; z = R(10500, 15000); for (x = -30000; x < 16500; x += R(2800, 4300)) { const lo = Math.abs(x - V.x) < 3600 ? V.z + 6500 : x < -12500 ? 5000 : 8200, hi = Math.abs(x - A.x) < 4200 ? A.z - 7000 : A.z - 5500; z = U.clamp(z + R(-1700, 1700), lo, hi); p2.push([x, z]); }
+    RIV.push({ p: U.spline(p2, 7), w: R(250, 360), red: 0 });
+    const p3 = []; z = R(-16500, -12000); for (x = -30000; x < 16500; x += R(2800, 4300)) { z = U.clamp(z + R(-1700, 1700), -19500, V.z - 10000); p3.push([x, z]); }
+    RIV.push({ p: U.spline(p3, 7), w: R(250, 330), red: 0 });
+    /* sometimes a tributary comes down to the second */
+    if (r() < .7) for (let t = 0; t < 30; t++) {
+      const sx = R(-13000, 2500), sz = R(-2500, 5000), k = RIV[1].p.reduce((a, q) => Math.abs(q[0] - sx - 2600) < Math.abs(a[0] - sx - 2600) ? q : a), q = [[sx, sz]]; for (let i = 1; i < 5; i++) q.push([U.lerp(sx, k[0], i / 5) + R(-700, 700), U.lerp(sz, k[1], i / 5) + R(-400, 400)]); q.push(k);
+      if (q.every(e => cityD(e[0], e[1]) > 1.7 && FIXED.every(f => Math.hypot(e[0] - f[0], e[1] - f[1]) > 3200))) { RIV.push({ p: U.spline(q, 6), w: R(150, 210), red: 0 }); break; }
+    }
+    /* flat ground for the plants and depots, wherever the land allows */
+    const place = (x0, x1, z0, z1, hw, hd, soft, ok) => {
+      let best = null, bs = 1e9; for (let t = 0; t < 160; t++) {
+        const px = R(x0, x1), pz = R(z0, z1), m = Math.max(hw, hd); if (cityD(px, pz) < 1.55 || px > coast(pz) - hw - 800 || PADS.some(p => Math.abs(px - p[0]) < hw + p[2] + 900 && Math.abs(pz - p[1]) < hd + p[3] + 900)) continue;
+        if (BK.some(s => Math.abs(px - BASE[s].x) < 1500 && Math.abs(pz - BASE[s].z) < 5200)) continue; const rd = W.riverDist(px, pz); if (rd < m + 380 || (ok && !ok(px, pz))) continue;
+        const hs = [[0, 0], [-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => land(px + i * hw, pz + j * hd, W.riverDist(px + i * hw, pz + j * hd))), lo = Math.min(...hs), hi = Math.max(...hs), s = hi - lo + Math.max(0, hi - 120) * .6; if (s < bs) { bs = s; best = [px, pz, hw, hd, U.clamp((lo + hi) / 2, 10, 260), soft]; } if (bs < 25) break;
+      }
+      best = best || [R(x0, x1), R(z0, z1), hw, hd, 14, soft]; PADS.push(best); return { x: best[0], z: best[1] };
+    };
+    const nearCity = (x, z) => Math.hypot(x - CITY.x, z - CITY.z) < 8200;
+    gen.plant = place(C.x - 8200, C.x + 4500, C.z - 7000, C.z + 4600, 420, 360, 420, nearCity); gen.refinery = place(C.x - 8200, C.x + 6800, C.z - 7000, C.z + 4600, 480, 420, 420, nearCity);
+    gen.trail = place(-12800, A.x + 7400, A.z - 7200, A.z + 4100, 330, 190, 420, (x, z) => { const d = Math.hypot(x - A.x, z - A.z); return d > 3700 && d < 6300; });      // lorries caught halting on the trail, within reach of the helicopters
+    gen.column = place(V.x - 7100, V.x + 3200, V.z - 6100, V.z + 6700, 330, 190, 420, (x, z) => { const d = Math.hypot(x - V.x, z - V.z); return d > 3600 && d < 6400 && x < coast(z) - 900; });      // and an American one on the move, for the Hinds of Vinh
+    gen.ammo = place(-12500, 3500, A.z - 10500, A.z + 3400, 420, 360, 480); gen.fuel = place(-12500, 3500, A.z - 10500, A.z + 3400, 420, 360, 480); gen.fort = place(-11500, 1500, 4500, 13500, 520, 420, 650);
+    gen.fleet = { x: 0, z: R(C.z - 1500, C.z + 4500) }; gen.fleet.x = Math.min(14800, coast(gen.fleet.z) + R(2600, 4200));      // in the gulf, off Gia Lam
+    const free = (x, z, m) => cityD(x, z) > 1.5 && W.riverDist(x, z) > m && !inPad(x, z, m + 900) && x < coast(z) - m - 400 && calm(x, z) > .25;
+    for (let i = 0, n = 1 + r() * 6 | 0; i < n; i++) for (let t = 0; t < 40; t++) { const lx = R(-13000, 7000), lz = R(Z0 + 4000, Z1 - 5000), lr = R(260, 760); if (free(lx, lz, lr * 1.3)) { gen.lakes.push([lx, lz, lr]); break; } }
+    /* limestone towers: always some at sea, now and then a group among the paddies */
+    for (const [a, b] of [[C.z - 5000, V.z - 5000], [V.z - 2000, A.z]]) { const cz = R(a, b), sp = R(1600, 3400), n = 8 + r() * 15 | 0; for (let i = 0; i < n; i++) { const kz = cz + (r() + r() - 1) * sp, kx = coast(kz) + 900 + r() * 4200; if (Math.hypot(kx - gen.fleet.x, kz - gen.fleet.z) > 1500 && Math.hypot(kx - V.x, kz - V.z) > 3000) KARST.push([kx, kz, R(170, 400), R(190, 570), -46]); } }
+    for (let g = 0, n = r() * 5 | 0; g < n; g++) for (let t = 0; t < 40; t++) { const kx = R(-12500, 6500), kz = R(Z0 + 4000, Z1 - 5000); if (!free(kx, kz, 1500)) continue; for (let i = 0, q = 4 + r() * 8 | 0; i < q; i++) KARST.push([kx + (r() - .5) * 2600, kz + (r() - .5) * 2600, R(150, 300), R(120, 330), 8]); break; }
+    /* villages */
+    gen.villages = []; for (let i = 0; i < 170 && gen.villages.length < 21; i++) { const vx = R(-13000, 8500), vz = R(Z0 + 4500, Z1 - 4500); if (free(vx, vz, 380) && gen.villages.every(v => Math.hypot(v.x - vx, v.z - vz) > 2200) && land(vx, vz, W.riverDist(vx, vz)) < 110) gen.villages.push({ x: vx, z: vz, n: 7 + r() * 13 | 0 }); }
+  };
+
+  const NW = NX + 1, HT = new Float32Array(NW * (NZ + 1)), RD = new Float32Array(HT.length);
+  const sculpt = () => { for (let j = 0; j <= NZ; j++) for (let i = 0; i <= NX; i++) { const k = j * NW + i, rd = RD[k] = W.riverDist(AX[i], AZ[j]); HT[k] = rawHeight(AX[i], AZ[j], rd); } };
+
+  /* exact height of the drawn surface */
+  W.height = (x, z) => {
+    const i = idx(x), j = idz(z), u = U.clamp((x - AX[i]) / (AX[i + 1] - AX[i]), 0, 1), v = U.clamp((z - AZ[j]) / (AZ[j + 1] - AZ[j]), 0, 1), o = j * NW + i;
+    const a = HT[o], b = HT[o + 1], c = HT[o + NW], d = HT[o + NW + 1];
+    if ((i + j) & 1) return u + v < 1 ? a + u * (b - a) + v * (c - a) : d + (1 - u) * (c - d) + (1 - v) * (b - d);
+    return v > u ? a + v * (c - a) + u * (d - c) : a + u * (b - a) + v * (d - b);
+  };
+  /* the carrier's flight deck counts as ground while she floats. cat: where the catapult takes hold of an aircraft */
+  W.WIRES = [96, 76, 56, 36]; const DECK = 12.6; W.deck = (x, z) => { const s = W.carrier; if (!s || !s.alive) return 0; const dx = x - s.x, dz = z - s.z; return dz > -163 && dz < 159 && ((dx > -23 && dx < 23) || (dx > -35 && dx < 31 && dz > -50 && dz < 70)) ? DECK : 0; };
+  W.cat = () => W.carrier && W.carrier.alive ? { x: W.carrier.x - 5, y: DECK, z: W.carrier.z - 48 } : null;
+  W.ground = (x, z) => Math.max(0, W.height(x, z), W.deck(x, z));    // land, water surface or deck
+  W.isWater = (x, z) => W.height(x, z) < 0 && !W.deck(x, z);
+  /* where an aircraft belongs: the ship for those who fly from her, as long as she is afloat, otherwise the airfield */
+  W.homeOf = p => { const s = W.carrier; return p.naval && s && s.alive ? { x: s.x, z: s.z, y: DECK, name: 'Portaerei', out: 0, ship: true } : W.nearBase(p.side, p.pos); };
+  /* the airfield of that side closest to a point: the North has two */
+  W.nearBase = (side, q) => side === 'vp' && Math.abs(q.z - BASE.gl.z) < Math.abs(q.z - BASE.vp.z) ? BASE.gl : BASE[side];
+
+  W.baseAt = (x, z) => { if (W.deck(x, z)) return 'us'; for (const s of BK) { const b = BASE[s]; if (Math.abs(x - b.x) < 1100 && Math.abs(z - b.z) < 1950) return b.side; } return null; };
+  /* taxiways and flight line */
+  W.apron = (x, z) => { for (const s of BK) { const b = BASE[s], e = s === 'us' ? 1 : -1, q = (x - b.x) * e; if (Math.abs(z - b.z) < 1560 && ((q > 212 && q < 248) || (q > 60 && q < 175 && W.padAt(x, z)))) return b.side; if (Math.abs(z - b.z) < 950 && q > 270 && q < 610) return b.side; } return null; };
+  W.padAt = (x, z) => { for (const s of BK) if (BASE[s].pads.some(p => Math.abs(x - p[0]) < 19 && Math.abs(z - p[1]) < 19)) return BASE[s].side; return null; };
+  W.onRunway = (x, z) => { for (const s of BK) { const b = BASE[s]; if (Math.abs(x - b.x) < 48 && Math.abs(z - b.z) < 1560) return b.side; } return null; };
+
+  /* ---------- build ---------- */
+  W.build = scene => {
+    const env = G.env; let shore = null;
+    W.scene = scene;
+    const flat = W.matFlat = G.mat({}), inst = G.mat({}), decal = G.mat({ offset: -3 }), dbl = G.mat({ double: true }), gl = G.mat({ gloss: 1 });
+    const wr = G.mat({ gloss: 1, burnt: 1 }); decal.depthWrite = false; W.matGloss = () => gl; W.matWreck = () => wr; const dm = G.mat({ gloss: 1, double: true }); W.matDoor = () => dm;
+
+    /* terrain in 8 by 18 chunks */
+    const CH = 26, chunks = [], pal = {
+      pad: [0x7fae4b, 0x93ba58, 0xaebf5f, 0x6b9c46, 0xc6bb68, 0x5f9150, 0x8fae7a], jun: [0x3d7238, 0x33652f, 0x4a8040, 0x2f5c31, 0x44763a],
+      mou: [0x5a7a48, 0x6a8350, 0x7b8a62, 0x8b8d78, 0x9a968a], sand: [0xdccb93, 0xd2be86], city: [0xb4a88e, 0xa79c84, 0xbdb097, 0x9d957f], bed: [0x8c7350, 0x7d6748], base: [0x9aa56a, 0xa3ad72, 0x8f9a62]
+    };
+    const triCol = (x, h, z, ny, i, j, t, rd) => {
+      const r = U.hash(i * 2 + t + gen.hue, j), P = (a, k) => a[Math.min(a.length - 1, k * a.length | 0)];
+      if (h < 1.5) return P(pal.bed, r);
+      if (h < 7 && rd > 260) return P(pal.sand, r);
+      if (rd < 95 && h < 14) return P(pal.sand, r * .99);
+      if (cityD(x, z) < 1.04) return P(pal.city, r);
+      if (inPad(x, z, 60)) return P(pal.base, r);
+      if (h > 520 || ny < .74) return P(pal.mou, U.clamp((h - 250) / 1500 + r * .3, 0, .99));
+      if (h > 62 || ny < .955) return P(pal.jun, r);
+      /* paddies: square fields a few cells wide */
+      const f = U.hash((i >> 1) + 900 + gen.hue, (j >> 1) + (U.hash((i >> 2) + gen.hue, j >> 2) > .5 ? 7 : 0));
+      return U.noise(x / 1500 + gen.o[10], z / 1500 + gen.o[11]) > .68 ? P(pal.jun, r) : P(pal.pad, f);
+    };
+    /* every chunk twice: as it is, and at half the detail for when it is far away. The coarse one wears a skirt all round, so that
+       no gap shows where it meets a fine neighbour */
+    const sheet = (ci, cj, st) => {
+      const M = CH / st, n = M * M * 6 + (st > 1 ? M * 24 : 0), pos = new Float32Array(n * 3), nor = new Int8Array(n * 4), col = new Uint8Array(n * 4), g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 4, true)); g.setAttribute('color', new THREE.BufferAttribute(col, 4, true));
+      const fill = paint => {
+        let o = 0; const tri = (p, q, r, x, y, z, k3) => { for (const v of [p, q, r]) { pos[o * 3] = v[0]; pos[o * 3 + 1] = v[1]; pos[o * 3 + 2] = v[2]; nor[o * 4] = x * 127; nor[o * 4 + 1] = y * 127; nor[o * 4 + 2] = z * 127; if (k3) for (let m = 0; m < 3; m++) col[o * 4 + m] = k3[m] * 255; o++; } };
+        for (let b = 0; b < M; b++) for (let a = 0; a < M; a++) {
+          const i = ci * CH + a * st, j = cj * CH + b * st, k = j * NW + i, dn = NW * st;
+          const A = [AX[i], HT[k], AZ[j]], B = [AX[i + st], HT[k + st], AZ[j]], C = [AX[i], HT[k + dn], AZ[j + st]], D = [AX[i + st], HT[k + dn + st], AZ[j + st]], rd = (RD[k] + RD[k + st] + RD[k + dn] + RD[k + dn + st]) / 4;
+          const T = (i + j) / st & 1 ? [[A, C, B], [B, C, D]] : [[A, C, D], [A, D, B]]; let c0 = null;
+          for (let t = 0; t < 2; t++) {
+            const [p, q, r] = T[t], ux = q[0] - p[0], uy = q[1] - p[1], uz = q[2] - p[2], vx = r[0] - p[0], vy = r[1] - p[1], vz = r[2] - p[2];
+            let x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx; const l = Math.sqrt(x * x + y * y + z * z); x /= l; y /= l; z /= l;
+            const k3 = paint ? G.hex(triCol((p[0] + q[0] + r[0]) / 3, (p[1] + q[1] + r[1]) / 3, (p[2] + q[2] + r[2]) / 3, y, i, j, t, rd)) : null; c0 = c0 || k3; tri(p, q, r, x, y, z, k3);
+          }
+          if (st > 1) { const skirt = (P, Q) => { const h = 60 + Math.hypot(P[0] - Q[0], P[2] - Q[2]) * .3, p = [P[0], P[1] - h, P[2]], q = [Q[0], Q[1] - h, Q[2]]; tri(P, Q, q, 0, 1, 0, c0); tri(P, q, p, 0, 1, 0, c0); }; if (!b) skirt(A, B); if (b === M - 1) skirt(D, C); if (!a) skirt(C, A); if (a === M - 1) skirt(B, D); }
+        }
+        g.attributes.position.needsUpdate = g.attributes.normal.needsUpdate = g.attributes.color.needsUpdate = true;
+        if (paint) g.computeBoundingSphere();
+      };
+      const m = new THREE.Mesh(g, flat); m.matrixAutoUpdate = false; scene.add(m); return { g, m, fill };
+    };
+    const mk = (ci, cj) => { const L = [sheet(ci, cj, 1), sheet(ci, cj, 2)]; chunks.push({ ci, cj, L, fill: paint => { for (const q of L) q.fill(paint); } }); };
+    for (let j = 0; j < NZ / CH; j++) for (let i = 0; i < NX / CH; i++) mk(i, j);
+
+    /* land and clouds that the haze hides anyway are left out; how far that is depends on how high the eye is */
+    W.haze = cam => {
+      const a = Math.max(cam.y, 1) / 5200, far = 2.1 / (G.env.uFog.value * (1 - Math.exp(-a)) / a), off = s => Math.hypot(s.center.x - cam.x, s.center.z - cam.z) - s.radius;
+      for (const c of chunks) { const d = off(c.L[0].g.boundingSphere), near = d < 9000; c.L[0].m.visible = near; c.L[1].m.visible = !near && d < far; }
+      for (const { mesh: m } of W.clouds) m.visible = !m.boundingSphere || off(m.boundingSphere) < far;
+    };
+
+    /* burn (and dig) a circle of ground: nuclear craters */
+    W.scorch = (x, z, r, depth) => {
+      const i0 = idx(x - r * 1.1), i1 = idx(x + r * 1.1) + 1, j0 = idz(z - r * 1.1), j1 = idz(z + r * 1.1) + 1;
+      if (depth) for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+        const d = Math.hypot(AX[i] - x, AZ[j] - z) / (r * .24); if (d < 1.35) { const k = j * NW + i; if (HT[k] > 0) HT[k] = Math.max(2, HT[k] - depth * (1 - Math.min(1, d) ** 2) + (d > .85 && d < 1.35 ? depth * .22 : 0)); }
+      }
+      for (const c of chunks) {
+        if (c.ci * CH > i1 || c.ci * CH + CH < i0 || c.cj * CH > j1 || c.cj * CH + CH < j0) continue;
+        c.dirty = true; if (depth) c.fill(false);
+        for (const { g } of c.L) {
+          const p = g.attributes.position.array, q = g.attributes.color;
+          for (let v = 0; v < p.length / 3; v += 3) {
+            const mx = (p[v * 3] + p[v * 3 + 3] + p[v * 3 + 6]) / 3, mz = (p[v * 3 + 2] + p[v * 3 + 5] + p[v * 3 + 8]) / 3, d = Math.hypot(mx - x, mz - z) / r;
+            if (d > 1.05) continue;
+            const k = U.lerp(.2, 1, U.smooth(.35, 1.05, d + (U.hash(v, c.ci * 9 + c.cj) - .5) * .25));
+            for (let e = 0; e < 3; e++) { const o = (v + e) * 4; q.array[o] = Math.min(q.array[o] * k + 8 * (1 - k), 255); q.array[o + 1] *= k * .96; q.array[o + 2] *= k * .92; }
+          }
+          q.needsUpdate = true;
+        }
+      }
+    };
+
+    /* sea and rivers: one sheet at y=0 with moving facets */
+    {
+      const S = 72, ax = [...Array(S + 1)].map((_, i) => { const k = i / S * 2 - 1; return Math.sign(k) * (Math.abs(k) * 14000 + Math.max(0, Math.abs(k) - .6) ** 2 * 250000); });
+      const az = [-1.1e5, -7e4]; for (let z = W.MID - 48000; z <= W.MID + 48000; z += 800) az.push(z); az.push(7e4, 1.1e5); const SZ = az.length - 1;
+      const g = new THREE.BufferGeometry(), p = [], riv = [], ix = [];
+      for (let j = 0; j <= SZ; j++) for (let i = 0; i <= S; i++) { p.push(ax[i], 0, az[j]); riv.push(0); }
+      for (let j = 0; j < SZ; j++) for (let i = 0; i < S; i++) { const a = j * (S + 1) + i; ix.push(a, a + S + 1, a + 1, a + 1, a + S + 1, a + S + 2); }
+      g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(p), 3)); g.setAttribute('aRiv', new THREE.BufferAttribute(new Float32Array(riv), 1)); g.setIndex(ix);
+      shore = () => { const a = g.attributes.aRiv; for (let j = 0, k = 0; j <= SZ; j++) for (let i = 0; i <= S; i++, k++) { const x = ax[i], z = az[j], c = coast(z); a.array[k] = x > c + 1800 ? 0 : (1 - U.smooth(c - 1500, c + 1800, x)) * (1 - U.smooth(900, 2300, U.polyDist(RIV[0].p, x, z))); } a.needsUpdate = true; };
+      W.uSea = { value: new THREE.Color() }; W.uRiv = { value: new THREE.Color() };
+      const m = new THREE.Mesh(g, new THREE.ShaderMaterial({
+        uniforms: Object.assign({}, env, { uSea: W.uSea, uRiv: W.uRiv }),
+        vertexShader: `attribute float aRiv;varying float vR;varying vec3 vW;void main(){vR=aRiv;vW=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.);}`,
+        fragmentShader: `${G.GLSL_LIT} uniform vec3 uSea,uRiv,uZen;uniform float uTime;varying float vR;varying vec3 vW;
+        float h(vec2 p){return fract(sin(dot(p,vec2(41.3,289.1)))*43758.5);}
+        void main(){
+          vec3 v=vW-cameraPosition;float d=length(v);v/=d;
+          vec2 q=vW.xz/46.;vec2 i=floor(q),f=fract(q);if(f.x+f.y>1.)i+=57.;
+          float a=h(i),b=h(i+9.);float t=uTime*(.7+a*.8);
+          float fade=1.-smoothstep(1500.,9000.,d);
+          vec3 n=normalize(vec3(sin(t+b*6.3)*.16*fade,1.,cos(t*1.1+a*6.3)*.16*fade));
+          vec3 r=reflect(v,n);
+          vec3 c=mix(uSea,uRiv,vR)*lit(n,vW);
+          float fr=pow(1.-max(-v.y,0.),4.);
+          c=mix(c,mix(uFogCol,uZen,clamp(r.y*1.4,0.,1.)),(.18+.5*fr)*(1.-.4*vR));
+          c+=uSunCol*pow(max(dot(r,uSun),0.),90.)*1.3+(a-.5)*.022*fade;
+          gl_FragColor=vec4(mix(c,fogC(vW),fogF(vW)),1.);}`
+      }));
+      m.frustumCulled = false; scene.add(m);
+    }
+
+    /* sky dome */
+    {
+      const m = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 16), new THREE.ShaderMaterial({
+        uniforms: env, side: THREE.BackSide, depthWrite: false, depthTest: false,
+        vertexShader: `varying vec3 vD;void main(){vD=position;vec4 p=projectionMatrix*mat4(mat3(viewMatrix))*vec4(position*100.,1.);gl_Position=p.xyww;}`,
+        fragmentShader: `uniform vec3 uSun,uSunCol,uFogCol,uFogSun,uZen;uniform float uNight;varying vec3 vD;
+        float h(vec3 p){return fract(sin(dot(p,vec3(12.9,78.2,37.7)))*43758.5);}
+        void main(){vec3 d=normalize(vD);float s=max(dot(d,uSun),0.);
+          vec3 hz=mix(uFogCol,uFogSun,s*s*s*.75);
+          float y=max(d.y,0.);vec3 c=mix(hz,uZen,1.-pow(1.-min(1.,y*1.25),2.6));
+          float day=1.-step(.6,uNight);
+          c+=mix(vec3(.55,.62,.75),vec3(1.,.86,.6),day)*(smoothstep(.99935,.9996,s)*1.2+pow(s,420.)*.35+pow(s,28.)*.12*day);
+          if(uNight>.6){vec3 q=floor(d*330.);float st=step(.9982,h(q))*smoothstep(.04,.3,d.y);c+=st*vec3(.8,.87,1.)*(.35+.65*h(q+3.));}
+          c+=(h(vec3(gl_FragCoord.xy,1.))-.5)/160.;
+          gl_FragColor=vec4(c,1.);}`
+      }));
+      m.frustumCulled = false; m.renderOrder = -10; scene.add(m);
+    }
+
+    /* clouds */
+    {
+      const ico = new THREE.IcosahedronGeometry(1, 1), g = new GB(), p = ico.attributes.position;
+      for (let i = 0; i < p.count; i += 3) { const v = k => { const f = .86 + .28 * U.hash(Math.round(p.getX(i + k) * 90), Math.round(p.getY(i + k) * 90 + p.getZ(i + k) * 50)); return [p.getX(i + k) * f, p.getY(i + k) * f, p.getZ(i + k) * f]; }; g.tri(v(0), v(1), v(2), 0xffffff, [0, 0, 0]); }
+      W.cloudU = { value: new THREE.Color(1, 1, 1) };
+      const BAND = 8, cg = g.geo(), cm = G.mat({ cloud: W.cloudU }), L = W.clouds = Array.from({ length: BAND }, () => { const I = new G.Inst(cg, cm, 190, scene); I.mesh.frustumCulled = true; return I; }), m = new M4();      // eight strips from north to south: those behind, or lost in the haze, are not drawn
+      W.scatterClouds = () => {
+        const rnd = gen.r, n0 = 40 + rnd() * 66 | 0, y0 = 1900 + rnd() * 1100; for (const I of L) I.mesh.count = 0; PUFF.length = 0;
+        for (let c = 0; c < n0; c++) {
+          const x = (rnd() - .5) * 42000, z = W.MID + (rnd() - .5) * 88000, y = y0 + rnd() * 1400, s = 240 + rnd() * 400, n = 4 + (rnd() * 4 | 0), a = rnd() * 3.1;
+          for (let k = 0; k < n; k++) {
+            const t = (k / (n - 1) - .5) * 2, r = s * (1 - .55 * Math.abs(t)) * (.75 + rnd() * .4), px = x + Math.cos(a) * t * s * 1.9 + (rnd() - .5) * s * .5, py = y + r * .22, pz = z + Math.sin(a) * t * s * 1.9 + (rnd() - .5) * s * .5;
+            L[U.clamp(Math.floor(((z - W.MID) / 88000 + .5) * BAND), 0, BAND - 1)].add(m.compose(new V3(px, py, pz), new Q(), new V3(r, r * .46, r))); PUFF.push([px, py, pz, r]);
+          }
+        }
+        for (const I of L) if (I.mesh.count) I.mesh.computeBoundingSphere(); else I.mesh.boundingSphere = new THREE.Sphere();
+      };
+    }
+
+    W.buildTrees(scene);
+    /* a new map from a seed: land, water, clouds, then everything that stands on it */
+    let H0 = null;
+    W.generate = (seed, year) => {
+      roll(seed); sculpt(); H0 = HT.slice(); W.setYear(year); shore(); W.scatterClouds(); W.clearBurns();
+      for (const c of chunks) { c.dirty = false; c.fill(true); } W.resetSites(); W.buildSites({ flat, inst, decal, dbl });
+    };
+    /* the same map again: mend craters, stand everything up */
+    W.reset = year => {
+      W.setYear(year); W.clearBurns(); HT.set(H0);
+      for (const c of chunks) if (c.dirty) { c.dirty = false; c.fill(true); }
+      W.resetSites(); W.buildSites({ flat, inst, decal, dbl });
+    };
+  };
+
+  /* ---------- trees follow the camera, always the same ones for a given place ---------- */
+  W.buildTrees = scene => {
+    const a = new GB();                                 // broadleaf
+    a.loft([[0, 0, .14, .14, 2], [.4, 0, .1, .1, 2]], 3, 0x6a5236, { openFront: 1, openBack: 1 });
+    a.loft([[.22, 0, .5, .5, 2], [.52, 0, 1, 1, 2], [.84, 0, .62, .62, 2], [1, 0, .02, .02, 2]], 5, 0xffffff, { openBack: 1 });
+    const up = g => { const q = g.attributes.position, n = g.attributes.normal; for (const t of [q, n]) for (let i = 0; i < t.count; i++) { const y = t.getY(i), z = t.getZ(i); t.setY(i, z); t.setZ(i, -y); } return g; };
+    const b = new GB();                                 // palm
+    b.beam([0, 0, 0], [.08, .82, 0], .05, 0x8a7350);
+    for (let i = 0; i < 6; i++) { const w = i / 6 * U.TAU, c = Math.cos(w), s = Math.sin(w); b.tri([.08, .84, 0], [.08 + c * .28 - s * .1, .9, s * .28 + c * .1], [.08 + c * .52, .66, s * .52], 0x9fd05c); b.tri([.08, .84, 0], [.08 + c * .52, .66, s * .52], [.08 + c * .28 + s * .1, .9, s * .28 - c * .1], 0x86b84c); }
+    const mat = G.mat({ double: true });
+    const A = new G.Inst(up(a.geo()), mat, 2600, scene), B = new G.Inst(b.geo(), mat, 700, scene);
+    const T = 300, R = 2300, m = new M4(), q = new Q(), s = new V3(), p = new V3(), Y = new V3(0, 1, 0), cols = [0x3f7a38, 0x4c8a40, 0x35692f, 0x5c9447];
+    let li = 1e9, lj = 1e9;
+    W.updateTrees = cam => {
+      const ci = Math.round(cam.x / T), cj = Math.round(cam.z / T), far = cam.y > 2600;
+      if (far) { if (A.mesh.visible) { A.mesh.visible = B.mesh.visible = false; li = 1e9; } return; }
+      if (ci === li && cj === lj) return;
+      li = ci; lj = cj; A.mesh.visible = B.mesh.visible = true; A.mesh.count = B.mesh.count = 0;
+      const n = Math.ceil(R / T);
+      for (let j = -n; j <= n; j++) for (let i = -n; i <= n; i++) {
+        if (i * i + j * j > n * n) continue;
+        for (let k = 0; k < 14; k++) {
+          const gx = ci + i, gz = cj + j, h1 = U.hash(gx * 13 + k + gen.hue, gz * 7 - k * 5), h2 = U.hash(gx * 5 - k * 3, gz * 11 + k), x = (gx + h1 - .5) * T, z = (gz + h2 - .5) * T;
+          const y = W.height(x, z); if (y < 3 || y > 900) continue;
+          const jungle = y > 60; if (!jungle && k > 2) break;
+          if (cityD(x, z) < 1.05 || inPad(x, z, 90) || W.burnt(x, z)) continue;
+          const pal = !jungle && h1 < .6, sc = (pal ? 19 : jungle ? 27 : 19) * (.75 + h2 * .6);
+          m.compose(p.set(x, y - .5, z), q.setFromAxisAngle(Y, h1 * 9), s.set(pal ? sc : sc * 1.15, sc, pal ? sc : sc * 1.15));
+          (pal ? B : A).add(m, pal ? 0xffffff : cols[(h2 * 97 | 0) % 4]);
+        }
+      }
+    };
+    const burns = []; W.burnt = (x, z) => burns.some(b => (x - b[0]) ** 2 + (z - b[1]) ** 2 < b[2] * b[2]);
+    W.burn = (x, z, r) => { burns.push([x, z, r]); li = 1e9; };
+    W.clearBurns = () => { burns.length = 0; li = 1e9; };
+  };
+
+  /* how deep inside a cloud a point is, 0 to 1 */
+  const PUFF = []; W.inCloud = p => { let k = 0; if (p.y > 1500 && p.y < 4600) for (const c of PUFF) { const y = (p.y - c[1]) / (c[3] * .46), x = (p.x - c[0]) / c[3]; if (y > 1 || y < -1 || x > 1 || x < -1) continue; const z = (p.z - c[2]) / c[3], d = 1 - x * x - y * y - z * z; if (d > k) k = d; } return Math.min(1, k * 2.4); };
+
+  /* flat shadow thrown on the ground plane under an aircraft */
+  W.matShadow = () => shadowMat || (shadowMat = new THREE.ShaderMaterial({ transparent: true, depthFunc: THREE.LessDepth, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -12, uniforms: { uSun: G.env.uSun, uP: { value: new V3() }, uN: { value: new V3(0, 1, 0) }, uA: { value: .3 } },
+    vertexShader: 'uniform vec3 uSun,uP,uN;void main(){vec3 w=(modelMatrix*vec4(position,1.)).xyz;w-=uSun*dot(w-uP,uN)/max(dot(uSun,uN),.12);gl_Position=projectionMatrix*viewMatrix*vec4(w+uN*.5,1.);}', fragmentShader: 'uniform float uA;void main(){gl_FragColor=vec4(.02,.04,.05,uA);}' }));
+  let shadowMat = null;
+
+  /* ---------- light and colours for a year ---------- */
+  W.setYear = y => {
+    const c = G.YEARS[y], e = G.env, az = c.az * U.D2R, el = c.el * U.D2R; W.year = y;
+    e.uSun.value.set(Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el));
+    e.uSunCol.value.setRGB(...c.sun); e.uSky.value.setRGB(...c.sky); e.uGnd.value.setRGB(...c.gnd);
+    W.cloudU.value.setHex(c.cloud); e.uFogCol.value.setHex(c.hor); e.uFogSun.value.setHex(c.fogSun); e.uZen.value.setHex(c.zen); e.uFog.value = c.fog; e.uNight.value = c.night;
+    W.uSea.value.setHex(c.sea); W.uRiv.value.setHex(c.riv);
+  };
+}

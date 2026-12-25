@@ -1,0 +1,262 @@
+/* Smoke, fire, tracers, trails, shock rings, craters and the mushroom cloud.
+   Smoke is solid low-poly blobs that dither away: no sorting, no blending, cheap on phones. */
+{
+  const U = G.U, W = G.W, V3 = THREE.Vector3, env = G.env, hex = G.hex, fx = G.fx = {};
+  const R = U.rand, IBA = (n, k) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(n * k), k); a.setUsage(THREE.DynamicDrawUsage); return a; };
+  const dirty = (a, n) => { a.clearUpdateRanges(); a.addUpdateRange(0, Math.max(1, n) * a.itemSize); a.needsUpdate = true; };
+  const quadGeo = () => { const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3)); g.setIndex([0, 1, 2, 0, 2, 3]); return g; };
+  const BAYER = `float b2(vec2 a){a=floor(a);return fract(a.x/2.+a.y*a.y*.75);} float b4(vec2 a){return b2(.5*a)*.25+b2(a);}`;
+
+  /* ---------- blobs ---------- */
+  const puffMat = () => new THREE.ShaderMaterial({
+    uniforms: env,
+    vertexShader: `${G.GLSL_LIT} attribute vec4 aP,aC; attribute vec2 aE; varying vec3 vC; varying float vA;
+    void main(){float a=aE.x*6.28,b=aE.x*37.;float c=cos(a),s=sin(a),k=cos(b),q=sin(b);
+      mat3 r=mat3(c,0.,-s,0.,1.,0.,s,0.,c)*mat3(1.,0.,0.,0.,k,q,0.,-q,k);
+      vec3 n=r*normal,w=aP.xyz+r*position*(1.+.22*sin(aE.x*90.+position.x*7.+position.y*5.))*aP.w;
+      vec3 o=aC.rgb*mix(lit(n,w),vec3(1.05),aE.y);
+      vC=mix(o,fogC(w),fogF(w)*(1.-aE.y*.55));vA=aC.a;gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);}`,
+    fragmentShader: `${BAYER} varying vec3 vC;varying float vA;void main(){if(vA<.995&&b4(gl_FragCoord.xy)>=vA)discard;gl_FragColor=vec4(vC,1.);}`
+  });
+  const blobGeo = (cap, detail) => {
+    const b = new THREE.IcosahedronGeometry(1, detail), g = new THREE.InstancedBufferGeometry(); let q = b.index ? b.toNonIndexed() : b;
+    q = q.clone(); q.computeVertexNormals(); g.setAttribute('position', q.attributes.position); g.setAttribute('normal', q.attributes.normal);
+    for (const [n, k] of [['aP', 4], ['aC', 4], ['aE', 2]]) g.setAttribute(n, IBA(cap, k)); g.instanceCount = 0; return g;
+  };
+  const PC = 1500, P = { n: 0 };
+  for (const k of ['x', 'y', 'z', 'vx', 'vy', 'vz', 's0', 's1', 't', 'life', 'r0', 'g0', 'b0', 'r1', 'g1', 'b1', 'drag', 'rise', 'glow', 'seed', 'grav']) P[k] = new Float32Array(PC);
+  let pGeo;
+  const NO = {};
+  fx.puff = (x, y, z, vx, vy, vz, s0, s1, life, c0, c1, o = NO) => {
+    let i = P.n; if (i >= PC) { i = Math.random() * PC | 0; } else P.n++;
+    const a = hex(c0), b = hex(c1);
+    P.x[i] = x; P.y[i] = y; P.z[i] = z; P.vx[i] = vx; P.vy[i] = vy; P.vz[i] = vz; P.s0[i] = s0; P.s1[i] = s1; P.t[i] = -(o.delay || 0); P.life[i] = life;
+    P.r0[i] = a[0]; P.g0[i] = a[1]; P.b0[i] = a[2]; P.r1[i] = b[0]; P.g1[i] = b[1]; P.b1[i] = b[2]; P.drag[i] = o.drag === undefined ? 1.6 : o.drag; P.rise[i] = o.rise || 0; P.glow[i] = o.glow || 0; P.seed[i] = Math.random(); P.grav[i] = o.grav || 0;
+  };
+
+  /* ---------- additive glows ---------- */
+  const GC = 700, L = { n: 0 }; for (const k of ['x', 'y', 'z', 'vx', 'vy', 'vz', 's0', 's1', 't', 'life', 'r', 'g', 'b', 'a']) L[k] = new Float32Array(GC);
+  let gGeo, keep = 0;
+  fx.glow = (x, y, z, vx, vy, vz, s0, s1, life, c, a = 1) => {
+    let i = L.n; if (i >= GC) i = Math.random() * GC | 0; else L.n++;
+    const h = hex(c); L.x[i] = x; L.y[i] = y; L.z[i] = z; L.vx[i] = vx; L.vy[i] = vy; L.vz[i] = vz; L.s0[i] = s0; L.s1[i] = s1; L.t[i] = 0; L.life[i] = life; L.r[i] = h[0]; L.g[i] = h[1]; L.b[i] = h[2]; L.a[i] = a;
+  };
+  /* one-frame glows: engines, flares, missile motors. Queue again every frame. */
+  const F = []; fx.spot = (x, y, z, s, c, a) => { F.push(x, y, z, s, c, a); };
+
+  /* ---------- tracers ---------- */
+  const TC = 820; let tGeo, tn = 0;
+  fx.tracer = (x, y, z, dx, dy, dz, c, w) => { if (tn >= TC) return; const A = tGeo.attributes, h = hex(c); A.aA.setXYZ(tn, x, y, z); A.aB.setXYZ(tn, x - dx, y - dy, z - dz); A.aC.setXYZW(tn, h[0], h[1], h[2], w); tn++; };
+
+  /* ---------- ribbons ---------- */
+  const RV = 6400, trails = []; let rGeo, rn = 0, ri = 0;
+  class Trail {
+    constructor(o) { Object.assign(this, { w0: 1, w1: 4, life: 3, col: 0xffffff, a: .6, gap: .09 }, o); this.p = []; this.cd = 0; this.off = false; this.rgb = hex(this.col); trails.push(this); }
+    push(x, y, z, dt, on = true) {
+      this.cd -= dt; const p = this.p;
+      if (this.cd <= 0) { this.cd = this.gap; p.push([x, y, z, 0, on ? 1 : 0]); if (p.length > 46) p.shift(); }
+      else if (p.length) { const q = p[p.length - 1]; q[0] = x; q[1] = y; q[2] = z; }
+    }
+    end() { this.off = true; }
+  }
+  fx.trail = o => new Trail(o);
+
+  /* ---------- ground rings and scorch marks ---------- */
+  const NC = 90, SC = 420; let nGeo, sMesh, nn = 0, sN = 0; const N = [];
+  fx.ring = (x, y, z, r0, r1, life, c, a, w = .16) => { if (N.length < NC) N.push({ x, y, z, r0, r1, life, t: 0, c: hex(c), a, w }); };
+  const m4 = new THREE.Matrix4(), q4 = new THREE.Quaternion(), v1 = new V3(), v2 = new V3(), UP = new V3(0, 1, 0);
+  fx.scorch = (x, z, r) => {
+    const y = W.height(x, z); if (y < .5) return; const e = 14;
+    v1.set(W.height(x - e, z) - W.height(x + e, z), 2 * e, W.height(x, z - e) - W.height(x, z + e)).normalize();
+    q4.setFromUnitVectors(UP, v1); m4.compose(v2.set(x, y + .9, z), q4, v1.set(r, 1, r * R(.8, 1.2))); sMesh.setMatrixAt(sN % SC, m4); sN++; sMesh.count = Math.min(sN, SC); sMesh.instanceMatrix.needsUpdate = true;
+  };
+
+  fx.init = scene => {
+    const add = (g, m, o) => { const e = new THREE.Mesh(g, m); e.frustumCulled = false; e.matrixAutoUpdate = false; e.renderOrder = o; scene.add(e); return e; };
+    pGeo = blobGeo(PC, 0); add(pGeo, puffMat(), 2);
+    gGeo = quadGeo(); gGeo.setAttribute('aP', IBA(GC + 400, 4)); gGeo.setAttribute('aC', IBA(GC + 400, 4));
+    const addMat = (vs, fs, o = {}) => new THREE.ShaderMaterial(Object.assign({ uniforms: env, vertexShader: vs, fragmentShader: fs, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }, o));
+    add(gGeo, addMat(`${G.GLSL_LIT} attribute vec4 aP,aC;varying vec4 vC;varying vec2 vU;void main(){vU=position.xy;vec4 v=viewMatrix*vec4(aP.xyz,1.);float d=length(v.xyz);v.xy+=position.xy*max(aP.w,d*.0011);v.z+=min(aP.w*.6,d*.3);vC=vec4(aC.rgb,aC.a*(1.-fogF(aP.xyz)*.75));gl_Position=projectionMatrix*v;}`,
+      `varying vec4 vC;varying vec2 vU;void main(){float d=length(vU);if(d>1.)discard;float a=1.-d;a=a*a*(1.+a*1.6);gl_FragColor=vec4((vC.rgb+a*a*.35)*a*vC.a,1.);}`), 6);
+    tGeo = quadGeo(); tGeo.setAttribute('aA', IBA(TC, 3)); tGeo.setAttribute('aB', IBA(TC, 3)); tGeo.setAttribute('aC', IBA(TC, 4));
+    fx.uPx = { value: 1 / 400 };
+    add(tGeo, addMat(`uniform float uPx;uniform vec2 uAsp;attribute vec3 aA,aB;attribute vec4 aC;varying vec3 vC;varying float vY;
+      void main(){vec4 a=projectionMatrix*viewMatrix*vec4(aA,1.),b=projectionMatrix*viewMatrix*vec4(aB,1.);a.w=max(a.w,.01);b.w=max(b.w,.01);
+      vec2 d=(a.xy/a.w-b.xy/b.w)*uAsp;d=length(d)>1e-5?normalize(d):vec2(1.,0.);vec4 p=position.y>0.?a:b;
+      p.xy+=vec2(-d.y,d.x)/uAsp*position.x*max(uPx*1.5,aC.a/p.w)*p.w;vC=aC.rgb;vY=position.y*.5+.5;gl_Position=p;}`,
+      `varying vec3 vC;varying float vY;void main(){gl_FragColor=vec4(mix(vC,vec3(1.),vY*vY*.5)*(.25+vY),1.);}`, { uniforms: Object.assign({ uPx: fx.uPx, uAsp: fx.uAsp = { value: new THREE.Vector2(1, 1) } }, env) }), 7);
+    rGeo = new THREE.BufferGeometry(); for (const [k, n] of [['position', 3], ['aT', 3], ['aS', 1], ['aC', 4]]) { const a = new THREE.BufferAttribute(new Float32Array(RV * n), n); a.setUsage(THREE.DynamicDrawUsage); rGeo.setAttribute(k, a); }
+    const rx = new THREE.BufferAttribute(new Uint16Array(RV * 3), 1); rx.setUsage(THREE.DynamicDrawUsage); rGeo.setIndex(rx);
+    add(rGeo, new THREE.ShaderMaterial({
+      uniforms: env, transparent: true, depthWrite: false, side: THREE.DoubleSide,
+      vertexShader: `${G.GLSL_LIT} attribute vec3 aT;attribute float aS;attribute vec4 aC;varying vec4 vC;varying float vE;void main(){vec3 c=cameraPosition-position,s=cross(aT,c);float l=length(s);s=l>1e-4?s/l:vec3(0.);vec3 w=position+s*aS;vC=vec4(mix(aC.rgb*(uSky+uSunCol*.6+.1),fogC(w),fogF(w)),aC.a*smoothstep(16.,95.,length(c)));vE=sign(aS);gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);}`,
+      fragmentShader: `varying vec4 vC;varying float vE;void main(){gl_FragColor=vec4(vC.rgb,vC.a*(1.-vE*vE*.85));}`
+    }), 5);
+    nGeo = quadGeo(); nGeo.setAttribute('aP', IBA(NC, 4)); nGeo.setAttribute('aC', IBA(NC, 4)); nGeo.setAttribute('aW', IBA(NC, 1));
+    add(nGeo, new THREE.ShaderMaterial({
+      uniforms: env, transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -20,
+      vertexShader: `attribute vec4 aP,aC;attribute float aW;varying vec2 vU;varying vec4 vC;varying float vW;void main(){vU=position.xy;vC=aC;vW=aW;gl_Position=projectionMatrix*viewMatrix*vec4(aP.xyz+vec3(position.x,0.,position.y)*aP.w,1.);}`,
+      fragmentShader: `varying vec2 vU;varying vec4 vC;varying float vW;void main(){float d=length(vU);float a=smoothstep(1.-vW,1.-vW*.12,d)*(1.-smoothstep(.985,1.,d));if(a<.01)discard;gl_FragColor=vec4(vC.rgb,a*vC.a);}`
+    }), 4);
+    const dg = new G.GB(); for (let i = 0; i < 9; i++) { const a = i / 9 * U.TAU, b = (i + 1) / 9 * U.TAU, r = k => .8 + .2 * U.hash(k, 5); dg.tri([0, 0, 0], [Math.cos(a) * r(i), 0, Math.sin(a) * r(i)], [Math.cos(b) * r((i + 1) % 9), 0, Math.sin(b) * r((i + 1) % 9)], 0x3a3026, [0, -9, 0]); }
+    const sm = G.mat({ offset: -3 }); sm.depthWrite = false; sMesh = new THREE.InstancedMesh(dg.geo(), sm, SC); sMesh.count = 0; sMesh.frustumCulled = false; sMesh.renderOrder = 1; scene.add(sMesh);
+    initNuke(scene, add);
+  };
+
+  /* ---------- explosions ---------- */
+  const cam = () => G.camPos;
+  fx.boom = (x, y, z, s, kind) => {
+    const d = Math.sqrt((x - cam().x) ** 2 + (y - cam().y) ** 2 + (z - cam().z) ** 2), k = d > 9000 ? .3 : d > 4500 ? .55 : 1, n = c => Math.max(1, Math.round(c * k));
+    const ground = kind === 'bomb' || kind === 'fuel';
+    if (ground && W.isWater(x, z)) { fx.splash(x, z, s * 1.2); if (kind === 'bomb') { G.audio && G.audio.boom(x, y, z, s * .8); return; } }
+    if (kind === 'flak') {
+      fx.glow(x, y, z, 0, 0, 0, 9, 16, .1, 0xffb060, 1); for (let i = 0; i < 2; i++) fx.puff(x + R(-3, 3), y + R(-3, 3), z + R(-3, 3), R(-3, 3), R(-1, 3), R(-3, 3), 3, R(8, 12), R(2.4, 3.6), 0x2b2a2a, 0x55534f, { drag: 1 }); return;
+    }
+    fx.glow(x, y + 3 * s, z, 0, 0, 0, 34 * s, 74 * s, .16, 0xfff0c8, 1); fx.glow(x, y + 5 * s, z, 0, 6, 0, 26 * s, 40 * s, .55, 0xff8a30, .8);
+    for (let i = 0; i < n(kind === 'fuel' ? 9 : 5); i++) fx.puff(x + R(-5, 5) * s, y + R(1, 7) * s, z + R(-5, 5) * s, R(-15, 15) * s, R(8, 26) * s, R(-15, 15) * s, 4 * s, R(11, 18) * s, R(.4, .75) * (kind === 'fuel' ? 1.7 : 1), 0xffe08a, 0xd0481a, { glow: 1, drag: 2.6 });
+    if (kind === 'air' || kind === 'mis') {
+      for (let i = 0; i < n(kind === 'air' ? 7 : 3); i++) fx.puff(x + R(-4, 4) * s, y + R(-4, 4) * s, z + R(-4, 4) * s, R(-13, 13), R(-6, 14), R(-13, 13), 4 * s, R(11, 17) * s, R(1.6, 3), 0x36322f, 0x5c5854, { drag: 1.8, delay: .1 });
+    } else {
+      for (let i = 0; i < n(kind === 'fuel' ? 8 : 4); i++) fx.puff(x + R(-8, 8) * s, y + R(3, 9) * s, z + R(-8, 8) * s, R(-5, 5), R(10, 21) * Math.sqrt(s), R(-5, 5), 6 * s, R(18, 28) * s, R(2.2, 3.8) * (kind === 'fuel' ? 1.7 : 1), kind === 'fuel' ? 0x26221f : 0x6b5a45, kind === 'fuel' ? 0x4a4643 : 0x958976, { drag: .8, delay: R(.06, .3) });
+      for (let i = 0; i < n(5); i++) fx.puff(x, y + 2, z, R(-26, 26), R(26, 58) * Math.sqrt(s), R(-26, 26), 2.2 * s, .8, R(1, 1.7), 0x54452f, 0x3b3125, { grav: 32, drag: .3 });
+      fx.ring(x, y + 1.6, z, 8, 105 * s, .42, 0xfff6e2, .5, .14); fx.scorch(x, z, R(13, 18) * s);
+    }
+    if (G.audio) G.audio.boom(x, y, z, kind === 'fuel' ? s * 1.3 : s);
+    if (G.shakeAt) G.shakeAt(x, y, z, s);
+  };
+  fx.splash = (x, z, s) => { for (let i = 0; i < 6; i++) fx.puff(x + R(-4, 4) * s, 1, z + R(-4, 4) * s, R(-5, 5), R(18, 44) * Math.sqrt(s), R(-5, 5), 4 * s, R(6, 10) * s, R(1, 1.8), 0xe6eef0, 0xb9ccd2, { grav: 30, drag: .4 }); fx.ring(x, .8, z, 5, 60 * s, .8, 0xffffff, .5, .3); };
+  /* an aircraft going into the sea: a tall white column, a crown of spray, foam and rings that stay a while */
+  fx.plunge = (x, z, s) => {
+    fx.splash(x, z, s * 1.4); for (let i = 0; i < 9; i++) fx.puff(x + R(-2, 2) * s, 1, z + R(-2, 2) * s, R(-3, 3), R(34, 62) * Math.sqrt(s), R(-3, 3), 3 * s, R(6, 11) * s, R(1.8, 3), 0xf2f7f8, 0xc3d4da, { grav: 26, drag: .35 });
+    for (let i = 0; i < 14; i++) { const a = i / 14 * 6.283, v = R(14, 24) * Math.sqrt(s); fx.puff(x + Math.cos(a) * 3 * s, 1, z + Math.sin(a) * 3 * s, Math.cos(a) * v, R(14, 26) * Math.sqrt(s), Math.sin(a) * v, 1.6 * s, R(3, 5) * s, R(1.1, 1.8), 0xffffff, 0xcfdde2, { grav: 28, drag: .5 }); }
+    for (let i = 0; i < 7; i++) fx.puff(x + R(-9, 9) * s, .8, z + R(-9, 9) * s, R(-3, 3), R(0, 1.5), R(-3, 3), 4 * s, R(9, 14) * s, R(3, 5), 0xf4f8f9, 0xdbe6ea, { drag: 1.4, delay: R(.2, .8) });
+    fx.ring(x, .9, z, 4, 90 * s, 1.8, 0xffffff, .55, .22); fx.ring(x, .9, z, 2, 50 * s, 2.6, 0xe8f2f5, .4, .3);
+  };
+  fx.dust = (x, y, z, r) => { const n = U.clamp(r / 6 | 0, 3, 9); for (let i = 0; i < n; i++) fx.puff(x + R(-r, r) * .7, y + R(-6, 8), z + R(-r, r) * .7, R(-9, 9), R(3, 12), R(-9, 9), r * .22, r * R(.5, .85), R(2, 3.6), 0xa39580, 0xbfb5a4, { drag: 1.1 }); };
+  fx.sparks = (x, y, z, vx, vy, vz, c = 0xffd080) => { fx.glow(x, y, z, vx, vy, vz, 2.2, 5, .12, c, 1); if (Math.random() < .3) fx.puff(x, y, z, vx + R(-9, 9), vy + R(-4, 9), vz + R(-9, 9), .6, 2.4, .6, 0x55514c, 0x77736d); };
+  fx.dirt = (x, y, z) => { fx.puff(x, y + 1, z, R(-3, 3), R(9, 17), R(-3, 3), 1, 3, .6, 0x8a7a5c, 0xa39576, { grav: 26 }); };
+
+  /* burning wrecks */
+  const fires = [];
+  fx.fire = (x, y, z, s, dur) => { if (fires.length > 90) fires.shift(); fires.push({ x, y, z, s, t: dur * R(.8, 1.2), a: 0, b: 0 }); };
+  const tickFires = dt => {
+    const c = cam(); let live = 0;
+    for (let i = fires.length - 1; i >= 0; i--) {
+      const f = fires[i]; f.t -= dt; if (f.t <= 0) { fires.splice(i, 1); continue; }
+      const d2 = (f.x - c.x) ** 2 + (f.y - c.y) ** 2 + (f.z - c.z) ** 2; if (d2 > 1.2e8 || live > 30) continue; live++;
+      const far = d2 > 1.6e7; f.a -= dt; f.b -= dt;
+      if (f.a <= 0) { f.a = far ? .3 : .14; fx.puff(f.x + R(-5, 5) * f.s, f.y, f.z + R(-5, 5) * f.s, R(-2, 2), R(8, 15), R(-2, 2), 4 * f.s, 1.5 * f.s, .7, 0xffc050, 0xd8441a, { glow: 1, drag: .5 }); if (env.uNight.value > .5 || Math.random() < .3) fx.glow(f.x, f.y + 5, f.z, 0, 3, 0, 24 * f.s, 30 * f.s, .35, 0xff7a28, .32); }
+      if (f.b <= 0) { f.b = far ? 1.1 : .55; fx.puff(f.x, f.y + 8, f.z, R(3, 9), R(10, 16), R(-2, 3), 5 * f.s, R(20, 30) * f.s, R(5, 8), 0x2c2826, 0x5e5a57, { drag: .12 }); }
+    }
+  };
+
+  /* ---------- the bomb ---------- */
+  const nukes = []; let kGeo, ball, shell, front;
+  const KC = 330, kb = [], KR = 950;                     // KR: nothing is left standing inside this distance
+  function initNuke(scene, add) {
+    kGeo = blobGeo(KC * 2, 1); add(kGeo, puffMat(), 2);
+    const r = U.rng(45);
+    for (let i = 0; i < KC; i++) { const ty = i < 150 ? 0 : i < 190 ? 1 : i < 260 ? 2 : 3; kb.push({ ty, a: r() * U.TAU, b: r() * U.TAU, c: r(), d: r(), e: r() }); }
+    const basic = (o) => new THREE.ShaderMaterial(Object.assign({ transparent: true, depthWrite: false, uniforms: { uC: { value: new THREE.Color(1, 1, 1) }, uA: { value: 0 } } }, o));
+    ball = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 3), basic({ vertexShader: `varying float vF;void main(){vec4 w=modelMatrix*vec4(position,1.);vF=abs(dot(normalize(w.xyz-cameraPosition),normalize(mat3(modelMatrix)*normal)));gl_Position=projectionMatrix*viewMatrix*w;}`, fragmentShader: `uniform vec3 uC;uniform float uA;varying float vF;void main(){gl_FragColor=vec4(mix(uC,vec3(1.),vF*.6),uA*(.55+.45*vF));}` })); ball.visible = false; ball.renderOrder = 5; scene.add(ball);
+    shell = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 4), basic({ side: THREE.DoubleSide, vertexShader: `varying float vF;void main(){vec4 w=modelMatrix*vec4(position,1.);vF=abs(dot(normalize(w.xyz-cameraPosition),normalize(mat3(modelMatrix)*normal)));gl_Position=projectionMatrix*viewMatrix*w;}`, fragmentShader: `uniform vec3 uC;uniform float uA;varying float vF;void main(){gl_FragColor=vec4(uC,uA*pow(1.-vF,2.5));}` })); shell.visible = false; shell.renderOrder = 6; scene.add(shell);
+  }
+  const col = new THREE.Color(), cA = new THREE.Color(), cB = new THREE.Color();
+  fx.nuke = (x, y, z, src) => {
+    const g = W.ground(x, z), n = { x, y: Math.max(y, g + 180), z, g, t: 0, r: 0, src, hit: new Set(), list: [] };
+    W.near(x, z, 2400, s => { if (s.alive) n.list.push([Math.hypot(s.x - x, s.z - z), s]); }); n.list.sort((a, b) => b[0] - a[0]);
+    nukes.push(n); if (nukes.length > 2) nukes.shift(); if (G.onNuke) G.onNuke(n);
+    if (G.audio) G.audio.nuke(x, y, z);
+    return n;
+  };
+  const stepNukes = dt => {
+    let o = 0; const A = kGeo.attributes; env.uBlast.value.w = 0; ball.visible = shell.visible = false;
+    for (let q = nukes.length - 1; q >= 0; q--) {
+      const n = nukes[q], t0 = n.t; n.t += dt; const t = n.t; if (t > 110) { nukes.splice(q, 1); continue; }
+      if (t0 < .5 && t >= .5) { W.scorch(n.x, n.z, 1250, W.isWater(n.x, n.z) ? 0 : 55); W.burn(n.x, n.z, 1200); }
+      /* light */
+      const li = 3.4 * Math.exp(-t * 1.1) + 1.5 * Math.exp(-t / 5) * (t > .12 ? 1 : 0) + .4 * Math.exp(-t / 16);
+      if (li > env.uBlast.value.w) { env.uBlast.value.set(n.x, n.y + 300, n.z, li); env.uBlastCol.value.setRGB(1, U.lerp(.45, .95, Math.exp(-t / 2.2)), U.lerp(.16, .85, Math.exp(-t / 1.3))); }
+      /* fireball */
+      if (t < 5) {
+        const r = 470 * (1 - Math.exp(-t * 3.4)) + 40 * t; ball.visible = true; ball.position.set(n.x, n.y + 90 * t, n.z); ball.scale.setScalar(r);
+        ball.material.uniforms.uA.value = 1 - U.smooth(1.4, 5, t); ball.material.uniforms.uC.value.setRGB(1, U.lerp(.42, .97, Math.exp(-t * .9)), U.lerp(.1, .85, Math.exp(-t * 1.6)));
+      }
+      fx.spot(n.x, n.y + 90 * Math.min(t, 6), n.z, 2600 * Math.exp(-t / 4), 0xffc070, .9 * Math.exp(-t / 2.6));
+      /* shock front */
+      const r1 = 345 * t + 420 * (1 - Math.exp(-t * 2.5)); n.r = r1;
+      if (t < 4.2) { shell.visible = true; shell.position.set(n.x, n.g, n.z); shell.scale.setScalar(Math.max(1, r1)); shell.material.uniforms.uA.value = .8 * U.smooth(.1, .5, t) * (1 - U.smooth(1.6, 4.2, t)); shell.material.uniforms.uC.value.setRGB(1, .97, .92); }
+      if (t < 13) {
+        fx.ring(n.x, n.g + 14, n.z, r1, r1, .001, 0xfff2dc, .55 * (1 - t / 13), .1);
+        if (Math.random() < dt * 34) for (let k = 0; k < 2; k++) { const a = R(U.TAU), px = n.x + Math.cos(a) * r1 * .97, pz = n.z + Math.sin(a) * r1 * .97; if (!W.isWater(px, pz)) fx.puff(px, W.ground(px, pz) + 8, pz, Math.cos(a) * 60, 12, Math.sin(a) * 60, 16, 52, R(2.5, 4.5), 0xa8967a, 0xc4b8a4, { drag: 1.2 }); }
+      }
+      while (n.list.length && n.list[n.list.length - 1][0] < r1) {
+        const [d, s] = n.list.pop(); if (!s.alive) continue;
+        if (d < KR) W.kill(s, n.src, s.obj || s.kind === 'span' ? false : Math.random() > .16 ? 'soft' : false); else W.hurt(s, 95 * (1 - (d - KR) / 700), n.src);
+      }
+      if (G.nukeFront) G.nukeFront(n, r1);
+      /* cloud */
+      const H = 260 + 2950 * (1 - Math.exp(-t / 13)), RM = 130 + 880 * (1 - Math.exp(-t / 9)), rm = 170 + 430 * (1 - Math.exp(-t / 8)), sw = t * 1.15 * Math.exp(-t / 34), fade = 1 - U.smooth(74, 108, t);
+      for (const b of kb) {
+        let px, py, pz, s, heat, vis = 1; const ca = Math.cos(b.a + t * .012), sa = Math.sin(b.a + t * .012);
+        if (b.ty === 0) { const f = b.b - sw, rr = RM + rm * Math.cos(f) * (.75 + b.c * .4); px = ca * rr; pz = sa * rr; py = H + rm * Math.sin(f) * .85; s = (110 + 260 * (1 - Math.exp(-t / 9))) * (.7 + b.d * .6); heat = Math.exp(-t / (5 + 7 * (Math.cos(f) < 0 ? 1 : 0) + 4 * (Math.sin(f) < -.3 ? 1 : 0))); vis = U.smooth(.5, 1.6, t); }
+        else if (b.ty === 1) { const rr = RM * Math.sqrt(b.c); px = ca * rr; pz = sa * rr; py = H + rm * (.55 - .3 * b.c); s = (130 + 250 * (1 - Math.exp(-t / 9))) * (.8 + b.d * .4); heat = Math.exp(-t / 5); vis = U.smooth(.5, 1.6, t); }
+        else if (b.ty === 2) { const f = (b.c + t * .02) % 1, w = 95 + 95 * (1 - Math.exp(-t / 8)) + 170 * (1 - f) ** 4 + 90 * f ** 4; px = Math.cos(b.a + t * .1) * w * (.5 + b.d * .6); pz = Math.sin(b.a + t * .1) * w * (.5 + b.d * .6); py = (H - rm * .3) * f; s = (80 + 75 * b.e) * U.smooth(1, 6, t) + 20; heat = Math.exp(-t / 7) * (.4 + f * .8); vis = U.smooth(1, 2.4, t); }
+        else { const rr = (260 + 1500 * (1 - Math.exp(-t / 7))) * (.55 + b.c * .5); px = ca * rr; pz = sa * rr; py = 25 + 65 * b.d; s = (55 + 95 * b.e) * U.smooth(.6, 5, t) + 10; heat = Math.exp(-t / 2.4) * .7; vis = U.smooth(.6, 1.6, t) * (1 - U.smooth(30, 60, t)); }
+        if (vis * fade <= .01) continue;
+        const wx = n.x + px, wz = n.z + pz, gy = b.ty === 3 ? W.ground(wx, wz) : n.g;
+        cA.setHex(b.ty === 3 ? 0xa6927a : b.d < .5 ? 0x8a7d72 : 0xa29488); cB.setHex(b.e < .5 ? 0xff9a3c : 0xffc86a); const h = U.clamp(heat * 1.25, 0, 1); col.copy(cA).lerp(cB, h);
+        A.aP.setXYZW(o, wx, gy + py, wz, s); A.aC.setXYZW(o, col.r, col.g, col.b, vis * fade); A.aE.setXY(o, b.e, h * .92); o++;
+      }
+    }
+    kGeo.instanceCount = o; if (o) for (const k of ['aP', 'aC', 'aE']) dirty(A[k], o);
+  };
+  fx.nukes = nukes;
+
+  /* ---------- per frame ---------- */
+  fx.step = dt => {
+    tickFires(dt);
+    for (let i = 0; i < P.n; i++) {
+      P.t[i] += dt; if (P.t[i] >= P.life[i]) { const e = --P.n; if (e !== i) for (const k in P) if (k !== 'n') P[k][i] = P[k][e]; i--; continue; }
+      if (P.t[i] < 0) continue; const k = Math.exp(-P.drag[i] * dt);
+      P.vx[i] *= k; P.vz[i] *= k; P.vy[i] = P.vy[i] * k - P.grav[i] * dt; P.x[i] += P.vx[i] * dt; P.y[i] += P.vy[i] * dt; P.z[i] += P.vz[i] * dt;
+    }
+    for (let i = 0; i < L.n; i++) {
+      L.t[i] += dt; if (L.t[i] >= L.life[i]) { const e = --L.n; if (e !== i) for (const k in L) if (k !== 'n') L[k][i] = L[k][e]; i--; continue; }
+      L.x[i] += L.vx[i] * dt; L.y[i] += L.vy[i] * dt; L.z[i] += L.vz[i] * dt;
+    }
+    for (let i = N.length - 1; i >= 0; i--) { N[i].t += dt; if (N[i].t > N[i].life) N.splice(i, 1); }
+    for (let i = trails.length - 1; i >= 0; i--) { const t = trails[i]; for (const p of t.p) p[3] += dt; while (t.p.length && t.p[0][3] > t.life) t.p.shift(); if (t.off && !t.p.length) trails.splice(i, 1); }
+    stepNukes(dt);
+  };
+  fx.begin = () => { F.length = 0; tn = 0; };           // start of a simulation frame: forget one-frame sprites
+  fx.flush = () => {                                     // copy live particles into the instance buffers
+    const a = pGeo.attributes; let o = 0;
+    for (let i = 0; i < P.n; i++) {
+      const t = P.t[i] / P.life[i]; if (t < 0) continue; const e = 1 - (1 - t) ** 2.4;
+      a.aP.setXYZW(o, P.x[i], P.y[i], P.z[i], P.s0[i] + (P.s1[i] - P.s0[i]) * e);
+      a.aC.setXYZW(o, P.r0[i] + (P.r1[i] - P.r0[i]) * t, P.g0[i] + (P.g1[i] - P.g0[i]) * t, P.b0[i] + (P.b1[i] - P.b0[i]) * t, t < .62 ? 1 : 1 - (t - .62) / .38);
+      a.aE.setXY(o, P.seed[i], P.glow[i] * (1 - t * .3)); o++;
+    }
+    pGeo.instanceCount = o; for (const k of ['aP', 'aC', 'aE']) dirty(a[k], o);
+    const g = gGeo.attributes; o = 0;
+    for (let i = 0; i < L.n; i++) { const t = L.t[i] / L.life[i]; g.aP.setXYZW(o, L.x[i], L.y[i], L.z[i], L.s0[i] + (L.s1[i] - L.s0[i]) * t); g.aC.setXYZW(o, L.r[i], L.g[i], L.b[i], L.a[i] * (1 - t)); o++; }
+    for (let i = 0; i < F.length && o < GC + 400; i += 6) { const h = hex(F[i + 4]); g.aP.setXYZW(o, F[i], F[i + 1], F[i + 2], F[i + 3]); g.aC.setXYZW(o, h[0], h[1], h[2], F[i + 5]); o++; }
+    gGeo.instanceCount = o; for (const k of ['aP', 'aC']) dirty(g[k], o);
+    tGeo.instanceCount = tn; for (const k of ['aA', 'aB', 'aC']) dirty(tGeo.attributes[k], tn);
+    const r = nGeo.attributes; N.forEach((n, i) => { const t = Math.min(1, n.t / n.life), e = 1 - (1 - t) ** 2; r.aP.setXYZW(i, n.x, n.y, n.z, n.r0 + (n.r1 - n.r0) * e); r.aC.setXYZW(i, n.c[0], n.c[1], n.c[2], n.life < .01 ? n.a : n.a * (1 - t)); r.aW.setX(i, n.w); }); nGeo.instanceCount = N.length; r.aP.needsUpdate = r.aC.needsUpdate = r.aW.needsUpdate = true;
+    /* ribbons */
+    const b = rGeo.attributes, ix = rGeo.index.array; let v = 0, q = 0;
+    for (const t of trails) {
+      const p = t.p, m = p.length; if (m < 2 || v + m * 2 > RV) continue;
+      for (let i = 0; i < m; i++) {
+        const c = p[i], n = p[Math.min(m - 1, i + 1)], l = p[Math.max(0, i - 1)], f = c[3] / t.life, w = (t.w0 + (t.w1 - t.w0) * f) / 2, al = c[4] * t.a * (1 - f) * (i === m - 1 ? .35 : 1);
+        const tx = n[0] - l[0], ty = n[1] - l[1], tz = n[2] - l[2];
+        for (const s of [1, -1]) { b.position.setXYZ(v, c[0], c[1], c[2]); b.aT.setXYZ(v, tx, ty, tz); b.aS.setX(v, s * w); b.aC.setXYZW(v, t.rgb[0], t.rgb[1], t.rgb[2], al); v++; }
+        if (i) { const e = v - 4; ix[q++] = e; ix[q++] = e + 1; ix[q++] = e + 2; ix[q++] = e + 2; ix[q++] = e + 1; ix[q++] = e + 3; }
+      }
+    }
+    rGeo.setDrawRange(0, q); dirty(rGeo.index, q); for (const k of ['position', 'aT', 'aS', 'aC']) dirty(b[k], v);
+  };
+  fx.reset = () => { P.n = L.n = 0; F.length = N.length = trails.length = fires.length = nukes.length = 0; tn = 0; sN = 0; if (sMesh) sMesh.count = 0; env.uBlast.value.w = 0; if (ball) ball.visible = shell.visible = false; };
+}

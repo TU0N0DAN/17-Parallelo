@@ -1,0 +1,230 @@
+/* Renderer building blocks: shared light/fog uniforms, the three materials used
+   by everything solid, and GB, the little builder all low-poly models come from. */
+{
+  const { Vector3: V3, Vector4: V4, Color } = THREE;
+  THREE.ColorManagement.enabled = false;               // work straight in screen colours, like a 90s engine
+
+  const u = v => ({ value: v });
+  const env = G.env = {
+    uSun: u(new V3(.4, .7, .3).normalize()), uSunCol: u(new Color()), uSky: u(new Color()), uGnd: u(new Color()),
+    uFogCol: u(new Color()), uFogSun: u(new Color()), uZen: u(new Color()), uFog: u(6e-5),
+    uBlast: u(new V4(0, 0, 0, 0)), uBlastCol: u(new Color(1, .8, .5)), uTime: u(0), uNight: u(0)
+  };
+
+  /* Lighting and fog are worked out per vertex: faces are flat anyway and it keeps phones cool. */
+  const LIT = G.GLSL_LIT = `
+  uniform vec3 uSun,uSunCol,uSky,uGnd,uBlastCol,uFogCol,uFogSun; uniform vec4 uBlast; uniform float uFog;
+  vec3 lit(vec3 n,vec3 w){
+    vec3 l=uSunCol*max(dot(n,uSun),0.)+mix(uGnd,uSky,n.y*.5+.5);
+    if(uBlast.w>0.){vec3 b=uBlast.xyz-w;float d2=dot(b,b)+1.;l+=uBlastCol*uBlast.w*max(dot(n,b)*inversesqrt(d2)*.65+.35,0.)/(1.+d2*5e-8);}
+    return l;}
+  float fogF(vec3 w){
+    vec3 v=w-cameraPosition;float d=length(v),a=max(cameraPosition.y,0.)/5200.,b=max(w.y,0.)/5200.;
+    float k=abs(a-b)<.002?exp(-a):(exp(-a)-exp(-b))/(b-a);
+    d*=uFog*k;return 1.-exp(-d*d);}
+  vec3 fogC(vec3 w){vec3 v=normalize(w-cameraPosition);float s=max(dot(v,uSun),0.);return mix(uFogCol,uFogSun,s*s*s*.75);}
+  `;
+  const base = extra => Object.assign({}, env, extra);
+  G.LIT = LIT; G.baseU = base;
+
+  /* flat: vertex colours (and instance colours). gloss: colour alpha is a fake metal reflection. */
+  const vert = `
+  ${LIT}
+  attribute vec4 color;
+  varying vec3 vC;
+  #ifdef CLOUD
+  uniform vec3 uCloud;
+  #endif
+  #ifdef GLOSS
+  uniform vec3 uZen; uniform float uTint;
+  #endif
+  void main(){
+    vec4 p=vec4(position,1.);vec3 n=normal;
+    #ifdef USE_INSTANCING
+    p=instanceMatrix*p;n=mat3(instanceMatrix)*n;
+    #endif
+    vec4 w=modelMatrix*p;n=normalize(mat3(modelMatrix)*n);
+    vec3 c=color.rgb;
+    #ifdef USE_INSTANCING_COLOR
+    c*=instanceColor;
+    #endif
+    vec3 o=c*lit(n,w.xyz);
+    #ifdef CLOUD
+    o=uCloud*(.72+.28*n.y)+c*lit(n,w.xyz)*.24;
+    #endif
+    #ifdef GLOSS
+    vec3 r=reflect(normalize(w.xyz-cameraPosition),n);
+    vec3 e=r.y>0.?mix(uFogCol,uZen,sqrt(r.y)):mix(uFogCol,uGnd,min(1.,-r.y*3.));
+    o=mix(o,e*(c+.18),color.a*.62)+uSunCol*pow(max(dot(r,uSun),0.),22.)*color.a*1.1;
+    o=mix(o,vec3(1.,.25,.15),uTint);
+    #endif
+    #ifdef BURNT
+    o=o*.3+vec3(.05,.03,.02);
+    #endif
+    vC=mix(o,fogC(w.xyz),fogF(w.xyz));
+    gl_Position=projectionMatrix*viewMatrix*w;
+  }`;
+  const frag = `varying vec3 vC;void main(){gl_FragColor=vec4(vC,1.);}`;
+  G.mat = (o = {}) => new THREE.ShaderMaterial({
+    uniforms: base(o.gloss ? { uTint: u(0) } : o.cloud ? { uCloud: o.cloud } : {}), vertexShader: vert, fragmentShader: frag,
+    defines: Object.assign({}, o.gloss && { GLOSS: 1 }, o.cloud && { CLOUD: 1 }, o.burnt && { BURNT: 1 }),
+    side: o.double ? THREE.DoubleSide : THREE.FrontSide,
+    polygonOffset: !!o.offset, polygonOffsetFactor: o.offset || 0, polygonOffsetUnits: (o.offset || 0) * 4
+  });
+
+  /* buildings: same light, plus a window grid worked out from the instance size */
+  G.matWindows = () => new THREE.ShaderMaterial({
+    uniforms: base({}),
+    vertexShader: `${LIT}
+    attribute vec4 color; attribute float aLive; uniform float uNight;
+    varying vec3 vC; varying vec3 vL; varying vec3 vF; varying float vK; varying float vS; varying vec3 vN;
+    void main(){
+      vec4 p=instanceMatrix*vec4(position,1.);vec3 n=normalize(mat3(instanceMatrix)*normal);
+      vec4 w=modelMatrix*p;
+      vec3 s=vec3(length(instanceMatrix[0].xyz),length(instanceMatrix[1].xyz),length(instanceMatrix[2].xyz));
+      vL=(position+vec3(.5,0.,.5))*s;vN=abs(normal);
+      vC=color.rgb*instanceColor*lit(n,w.xyz);
+      vK=fogF(w.xyz);vF=fogC(w.xyz);
+      vS=aLive*(1.-smoothstep(900.+1800.*uNight,2600.+3600.*uNight,length(w.xyz-cameraPosition)))*step(n.y,.5);
+      gl_Position=projectionMatrix*viewMatrix*w;
+    }`,
+    fragmentShader: `uniform float uNight; varying vec3 vC,vL,vF,vN; varying float vK,vS;
+    void main(){
+      vec3 c=vC;
+      if(vS>.02){
+        vec2 q=vec2(vN.x>.5?vL.z:vL.x,vL.y)/vec2(6.5,5.5);vec2 f=fract(q);vec2 i=floor(q);
+        float w=step(.28,f.x)*step(f.x,.74)*step(.3,f.y)*step(f.y,.78);
+        float h=fract(sin(dot(i+floor(vC.xy*91.),vec2(12.9,78.2)))*43758.5);
+        vec3 g=mix(c*.52,vec3(1.,.82,.45),uNight*step(.52,h));
+        c=mix(c,g,w*vS);
+      }
+      gl_FragColor=vec4(mix(c,vF,vK),1.);
+    }`
+  });
+
+  /* ---- GB: collects coloured triangles, turns them into one flat-shaded geometry ---- */
+  const hex = h => [(h >> 16 & 255) / 255, (h >> 8 & 255) / 255, (h & 255) / 255];
+  G.hex = hex;
+  class GB {
+    constructor(paint) { this.p = []; this.c = []; this.k = []; this.paint = paint || null; this.ox = 0; this.oy = 0; this.oz = 0; }
+    /* col: 0xrrggbb, or a part name handed to paint(part,x,y,z,nx,ny,nz) which returns [hex, gloss] or hex */
+    tri(a, b, c, col, ref) {
+      let ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
+      let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+      const l = Math.hypot(nx, ny, nz); if (l < 1e-9) return;
+      nx /= l; ny /= l; nz /= l;
+      const mx = (a[0] + b[0] + c[0]) / 3, my = (a[1] + b[1] + c[1]) / 3, mz = (a[2] + b[2] + c[2]) / 3;
+      if (ref && nx * (mx - ref[0]) + ny * (my - ref[1]) + nz * (mz - ref[2]) < 0) { const t = b; b = c; c = t; nx = -nx; ny = -ny; nz = -nz; }
+      let k = col, g = 0; this.k.push(typeof col === 'string' ? col : '');
+      if (typeof col === 'string') { k = this.paint(col, mx, my, mz, nx, ny, nz); }
+      if (Array.isArray(k)) { g = k[1]; k = k[0]; }
+      const r = hex(k);
+      for (const q of [a, b, c]) { this.p.push(q[0] + this.ox, q[1] + this.oy, q[2] + this.oz); this.c.push(r[0], r[1], r[2], g); }
+    }
+    quad(a, b, c, d, col, ref) { this.tri(a, b, c, col, ref); this.tri(a, c, d, col, ref); }
+    /* axis-aligned box given centre and size; taper shrinks the top */
+    box(x, y, z, w, h, d, col, tx = 1, tz = 1) {
+      const X = w / 2, Y = h / 2, Z = d / 2, r = [x, y, z];
+      const v = (sx, sy, sz) => [x + sx * X * (sy > 0 ? tx : 1), y + sy * Y, z + sz * Z * (sy > 0 ? tz : 1)];
+      const a = v(-1, -1, -1), b = v(1, -1, -1), c = v(1, -1, 1), e = v(-1, -1, 1), A = v(-1, 1, -1), B = v(1, 1, -1), C = v(1, 1, 1), E = v(-1, 1, 1);
+      this.quad(a, b, c, e, col, r); this.quad(A, B, C, E, col, r); this.quad(a, b, B, A, col, r);
+      this.quad(b, c, C, B, col, r); this.quad(c, e, E, C, col, r); this.quad(e, a, A, E, col, r);
+    }
+    /* box between two points, square section t (tw wide) */
+    beam(a, b, t, col, tw = t) {
+      const d = new V3(b[0] - a[0], b[1] - a[1], b[2] - a[2]).normalize();
+      const s = Math.abs(d.y) > .95 ? new V3(1, 0, 0) : new V3(0, 1, 0).cross(d).normalize(), q = d.clone().cross(s);
+      const P = (o, i, j) => [o[0] + s.x * i * tw / 2 + q.x * j * t / 2, o[1] + s.y * i * tw / 2 + q.y * j * t / 2, o[2] + s.z * i * tw / 2 + q.z * j * t / 2];
+      const r = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2], k = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
+      for (let i = 0; i < 4; i++) { const m = k[i], n = k[(i + 1) % 4]; this.quad(P(a, ...m), P(a, ...n), P(b, ...n), P(b, ...m), col, r); }
+      this.quad(...k.map(m => P(a, ...m)), col, r); this.quad(...k.map(m => P(b, ...m)), col, r);
+    }
+    /* body lofted along +z (aft). sections: [z, y, width, height, exponent, x] */
+    loft(sec, n, col, o = {}) {
+      const ring = s => {
+        const e = 2 / (s[4] || 2), out = [];
+        for (let i = 0; i < n; i++) {
+          const a = (i + (o.phase === undefined ? .5 : o.phase)) / n * Math.PI * 2, c = Math.cos(a), q = Math.sin(a);
+          out.push([(s[5] || 0) + s[2] / 2 * Math.sign(c) * Math.abs(c) ** e, s[1] + s[3] / 2 * Math.sign(q) * Math.abs(q) ** e, s[0]]);
+        }
+        return out;
+      };
+      const cen = s => [s[5] || 0, s[1], s[0]];
+      let prev = ring(sec[0]);
+      if (!o.openFront) for (let i = 0; i < n; i++) this.tri(cen(sec[0]), prev[i], prev[(i + 1) % n], o.front || col, [cen(sec[0])[0], cen(sec[0])[1], sec[0][0] + .5]);
+      for (let k = 1; k < sec.length; k++) {
+        const cur = ring(sec[k]), a = cen(sec[k - 1]), b = cen(sec[k]), ref = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2];
+        const hole = o.bay && sec[k - 1][0] >= o.bay[0] - .01 && sec[k][0] <= o.bay[1] + .01;       // these belly panels become the bomb-bay opening
+        for (let i = 0; i < n; i++) { const j = (i + 1) % n; this.quad(prev[i], prev[j], cur[j], cur[i], hole && i >= n * .75 - 2 && i <= n * .75 ? 'bay' : col, ref); }
+        prev = cur;
+      }
+      const L = sec[sec.length - 1];
+      if (!o.openBack) for (let i = 0; i < n; i++) this.tri(cen(L), prev[i], prev[(i + 1) % n], o.back || col, [cen(L)[0], cen(L)[1], L[0] - .5]);
+    }
+    /* wing or fin through stations [x, y, zLE, chord, thickness]; t is the thickness direction */
+    surf(st, col, o = {}) {
+      const t = o.t || [0, 1, 0], cuts = o.cuts || [0, .32, .7, 1], th = [0, 1, .62, 0];
+      const pt = (s, k, sd) => {
+        const f = th[k] * s[4] / 2 * sd;
+        return [s[0] + t[0] * f, s[1] + t[1] * f, s[2] + s[3] * cuts[k] + t[2] * f];
+      };
+      for (let i = 0; i < st.length - 1; i++) {
+        const a = st[i], b = st[i + 1], sub = o.sub || 1;
+        for (let q = 0; q < sub; q++) {
+          const A = a.map((v, j) => v + (b[j] - v) * q / sub), B = a.map((v, j) => v + (b[j] - v) * (q + 1) / sub);
+          const ref = [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2, (A[2] + B[2]) / 2 + (A[3] + B[3]) / 4];
+          for (let k = 0; k < 3; k++) for (const sd of [1, -1]) {
+            const c = [pt(A, k, sd), pt(B, k, sd), pt(B, k + 1, sd), pt(A, k + 1, sd)];
+            const m = [ref[0] - t[0] * sd * 5, ref[1] - t[1] * sd * 5, ref[2] - t[2] * sd * 5];
+            this.quad(...c, col, m);
+          }
+        }
+      }
+      if (!o.openTip) {
+        const s = st[st.length - 1], p = st[st.length - 2], ref = [p[0], p[1], s[2] + s[3] / 2];
+        this.quad(pt(s, 0, 1), pt(s, 1, 1), pt(s, 2, 1), pt(s, 3, 1), col, ref);
+        this.quad(pt(s, 0, 1), pt(s, 1, -1), pt(s, 2, -1), pt(s, 3, 1), col, ref);
+      }
+    }
+    /* run f once as given and once mirrored in x */
+    mirror(f) {
+      const p0 = this.p.length, c0 = this.c.length, k0 = this.k.length; f(this); const k1 = this.k.length; for (let i = k0; i < k1; i++) this.k.push(this.k[i]);
+      const p1 = this.p.length;
+      for (let i = p0; i < p1; i += 9) for (const k of [0, 2, 1]) this.p.push(2 * this.ox - this.p[i + k * 3], this.p[i + k * 3 + 1], this.p[i + k * 3 + 2]);
+      const c1 = this.c.length;
+      for (let i = c0; i < c1; i += 12) for (const k of [0, 2, 1]) for (let j = 0; j < 4; j++) this.c.push(this.c[i + k * 4 + j]);
+    }
+    /* skip: part names to leave out */
+    geo(skip) {
+      let P = this.p, C = this.c; if (skip) { P = []; C = []; this.k.forEach((k, i) => { if (skip.includes(k)) return; for (let e = 0; e < 9; e++) P.push(this.p[i * 9 + e]); for (let e = 0; e < 12; e++) C.push(this.c[i * 12 + e]); }); }
+      const g = new THREE.BufferGeometry(), n = P.length, nr = new Float32Array(n);
+      for (let i = 0; i < n; i += 9) {
+        const ux = P[i + 3] - P[i], uy = P[i + 4] - P[i + 1], uz = P[i + 5] - P[i + 2], vx = P[i + 6] - P[i], vy = P[i + 7] - P[i + 1], vz = P[i + 8] - P[i + 2];
+        let x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx; const l = Math.hypot(x, y, z) || 1;
+        for (let k = 0; k < 9; k += 3) { nr[i + k] = x / l; nr[i + k + 1] = y / l; nr[i + k + 2] = z / l; }
+      }
+      g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(P), 3));
+      g.setAttribute('normal', new THREE.BufferAttribute(nr, 3));
+      g.setAttribute('color', new THREE.BufferAttribute(new Uint8Array(C.map(v => Math.round(v * 255))), 4, true));
+      g.computeBoundingSphere();
+      return g;
+    }
+  }
+  G.GB = GB;
+
+  /* InstancedMesh with add/set/colour, so destroyed things can change in place */
+  G.Inst = class {
+    constructor(geo, mat, cap, scene) {
+      const m = this.mesh = new THREE.InstancedMesh(geo, mat, cap);
+      m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3).fill(1), 3);
+      m.count = 0; m.frustumCulled = false; m.matrixAutoUpdate = false;
+      this.cap = cap; scene.add(m);
+    }
+    add(mtx, col = 0xffffff) {
+      const i = this.mesh.count; if (i >= this.cap) return -1;
+      this.mesh.count++; this.mesh.setMatrixAt(i, mtx); this.color(i, col); this.mesh.instanceMatrix.needsUpdate = true; return i;
+    }
+    set(i, mtx) { this.mesh.setMatrixAt(i, mtx); this.mesh.instanceMatrix.needsUpdate = true; }
+    color(i, col) { const c = hex(col); this.mesh.instanceColor.setXYZ(i, c[0], c[1], c[2]); this.mesh.instanceColor.needsUpdate = true; }
+  };
+}

@@ -1,0 +1,376 @@
+/* The battle: who flies, who respawns, score, victory. Also the player's stick, autopilot and cameras. */
+{
+  const U = G.U, W = G.W, fx = G.fx, V3 = THREE.Vector3, Q = THREE.Quaternion, R = U.rand, g0 = 9.81;
+  const a = new V3(), b = new V3(), q1 = new Q(), q2 = new Q(), q3 = new Q(), Y = new V3(0, 1, 0), X = new V3(1, 0, 0);
+
+  /* b52: how much of what the computer's side throws at a B-52 counts. Five losses decide a war, so whoever is playing must be the one who tips it */
+  G.LEVELS = {
+    recluta: { name: 'Recluta', b52: { us: .56, vp: .45 }, pace: 1.8, loss: .65, dmgIn: .3, dmgOut: 1.4, skill: [.1, .4], gang: 1, maxIn: 1, fire: .55, miss: 2.4, radar: false, flak: 2.2, sam: .42, aiErr: 130 },
+    veterano: { name: 'Veterano', b52: { us: .48, vp: .45 }, pace: 1.5, loss: .85, dmgIn: .6, dmgOut: 1.15, skill: [.4, .7], gang: 2, maxIn: 1, fire: 1, miss: 1.2, radar: true, flak: 1.5, sam: .75, aiErr: 95 },
+    asso: { name: 'Asso', b52: { us: .58, vp: .45 }, pace: 1.35, loss: 1, dmgIn: 1, dmgOut: 1, skill: [.7, 1], gang: 3, maxIn: 2, fire: 1.5, miss: .5, radar: true, flak: 1, sam: 1.1, aiErr: 60 }
+  };
+  G.level = G.LEVELS.recluta;
+  G.SIDES = { us: 'USAF', vp: 'VPAF' };
+  G.state = 'menu'; G.view = 'insegui'; G.inp = { x: 0, y: 0, fwd: 0, rim: 0, yaw: 0, fire: false, drop: false, thr: .8, look: false, back: false }; G.look = { x: 0, y: 0, held: false };
+  G.zoom = 1; G.zoomShow = 0;                          // two fingers on the free part of the picture; it stays where they leave it
+  G.setZoom = z => { z = U.clamp(z, .45, G.viewNow === 'mirino' ? 4 : 6); if (Math.abs(z - 1) < .04) z = 1; if (Math.abs(z - G.zoom) > .004) { G.zoom = z; G.zoomShow = 1.2; } };
+  /* volo: 'libero' = straight roll and pitch, any attitude, nothing levels itself; 'assistito' = banks and levels for you */
+  G.opt = Object.assign({ volo: 'libero', vista: 'insegui', gyro: false, flip: false, invert: false, aim: true, sens: 1, pip: true, gfx: 'media' }, U.load('opt', {}));
+  G.shake = 0; G.flash = 0; G.hurtFx = 0; G.hitMark = 0;
+  const calm = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  /* ---------- what can be seen. The search radar (T.scope) looks ahead in a cone, loses whatever flies close to the ground and is blind when
+     it is itself down there. Within G.TAG an enemy can be made out by eye; further off it exists on the radar only.
+     Helicopters have none of this: only what the crew can see ---------- */
+  G.RADAR = { us: { rng: 46300, half: 55 * U.D2R, unit: 1852, u: 'nm', far: 25, div: 5 }, vp: { rng: 20000, half: 55 * U.D2R, unit: 1000, u: 'km', far: 20, div: 4 } };
+  G.TAG = 18520; G.ACQ = 1.4; G.LOW = 100; G.contacts = new Set(); G.rwr = []; G.gaze = null;
+  G.inClutter = p => p.agl < G.LOW;
+  /* IRMAX: 2.7 nm. ASE: how far off the nose a target may be for a Sparrow to be steered well, the circle on the scope */
+  G.IRMAX = 5000; G.ASE = 20 * U.D2R; const nv = new V3(); G.offNose = (p, e) => Math.acos(U.clamp(nv.copy(e.pos).sub(p.pos).normalize().dot(p.f), -1, 1));
+  G.sparrow = p => p.wpn.some(w => w.k === 'aim7');
+  /* the player's set can be turned down to 15 or 5 nm */
+  const SET = {}; for (const n of [15, 5]) SET[n] = Object.assign({}, G.RADAR.us, { rng: n * 1852, far: n, div: n === 15 ? 3 : 5 }); G.radarOf = p => (p.player && p.side === 'us' && SET[p.rr]) || G.RADAR[p.side];
+  const beam = (p, e, wide = 0) => { if (!p.T.scope || !p.radar || p.rpm < .3 || p.ground || e.ground) return false; const K = G.radarOf(p); b.copy(e.pos).sub(p.pos); const d = b.length(); return d < K.rng && b.dot(p.f) > d * Math.cos(K.half + wide) && !G.inClutter(e) && !G.inClutter(p) && W.los(p.pos, e.pos); };
+  const see = new V3(); G.senses = (p, e) => { const d = e.pos.distanceTo(p.pos); if (p.T.heli) return d < 4200 && a.copy(e.pos).sub(p.pos).dot(G.cam.getWorldDirection(see)) > d * .35 ? 1 : 0; return G.contacts.has(e) || e === p.lock ? 2 : d < G.TAG ? 1 : 0; };
+  const unlock = p => { p.lock = null; p.lockT = p.lockOut = 0; p.resetSeek(); }, lockOn = (p, e) => { p.lock = p.target = e; p.lockT = p.lockOut = 0; G.tgtLock = true; p.resetSeek(); };
+  let scanT = 0, boreT = 0, boreE = null, rwrN = 0, pingT = 0;
+  const radarStep = (p, dt) => {
+    if ((scanT -= dt) < 0) {
+      scanT = .15; G.contacts.clear(); for (const e of G.planes) if (e !== p && e.alive && beam(p, e, e === p.lock ? .09 : 0)) G.contacts.add(e);
+      /* the all-round receiver: every enemy radar whose beam is on us; hot when it is aiming */
+      G.rwr = []; if (!p.T.heli && !G.inClutter(p)) {
+        for (const e of G.planes) if (e.alive && e.side === p.foe && beam(e, p)) G.rwr.push({ at: e.pos, s: 1 - e.pos.distanceTo(p.pos) / G.RADAR[e.side].rng, lock: e.seek.kind === 'radar' && e.seek.state >= 2 && e.seek.target === p });
+        if (G.groundFire) for (const g of W.guns) { if (!g.s.alive || g.side === p.side || (g.kind !== 'sam' && g.kind !== 'zsu')) continue; const d = Math.hypot(g.x - p.pos.x, g.y - p.pos.y, g.z - p.pos.z), m = G.AA[g.kind].rng * 1.5; if (d < m) G.rwr.push({ at: g, s: 1 - d / m, sam: true, lock: g.kind === 'sam' && g.t === p }); }
+      }
+      if (G.rwr.length > rwrN && G.env.uTime.value > pingT) { pingT = G.env.uTime.value + 4; G.audio.ping(); } rwrN = G.rwr.length;
+    }
+    const L = p.lock; if (L) {
+      if (!L.alive) unlock(p);
+      else if (G.contacts.has(L)) { const t = p.lockT; p.lockOut = 0; p.lockT += dt; if (!G.tgtLock || !p.target || !p.target.alive) { p.target = L; G.tgtLock = true; } if (t < G.ACQ && p.lockT >= G.ACQ) { if (L.side === p.foe) G.audio.locked(); else G.audio.sel(); } }
+      else if ((p.lockOut += dt) > .5) {       // off the scope, too low or hidden: back to searching, SCAN or BORE as it was set
+        unlock(p); G.audio.deny(); G.say(G.inClutter(p) ? 'Troppo basso: contatto radar perso' : 'Contatto radar perso', 'warn', 2); }
+    }
+    /* BORE: whatever contact comes into the circle is taken by itself */
+    if (!p.bore || !p.radar) { boreT = 0; return; } const dir = G.gaze || p.f, from = G.gaze ? G.cam.position : p.pos; let best = null, bs = 0; const rim = Math.cos(G.BORE);
+    for (const e of G.contacts) { const c = b.copy(e.pos).sub(from).normalize().dot(dir), k = c + (e.side === p.foe ? .002 : 0); if (c > rim && k > bs) { bs = k; best = e; } }
+    if (best && !p.lock) { boreT = best === boreE ? boreT + dt : 0; boreE = best; if (boreT > .12) { boreT = 0; lockOn(p, best); G.audio.sel(); } } else boreT = 0;
+  };
+  const ready = () => { const p = G.player; return p && p.alive && p.T.scope && G.state === 'play' ? p : null; };
+  G.BORE = 6 * U.D2R;
+  /* RANGE: 25, 15, 5 nm, OFF, and round again */
+  G.cycleRange = () => { const p = ready(); if (!p) return; const l = [25, 15, 5], i = l.indexOf(p.rr); if (!p.radar) { p.rr = 25; p.radar = true; } else if (i === 2) { p.radar = false; unlock(p); G.contacts.clear(); } else p.rr = l[i + 1]; scanT = 0; G.audio.notch(); G.say(p.radar ? 'Radar: ' + p.rr + ' nm' : 'Radar spento: i missili a terra ti vedono più tardi', 'info', 1.8); };
+  G.toggleRadar = () => { const p = ready(); if (!p) return; p.radar = !p.radar; unlock(p); G.contacts.clear(); G.say(p.radar ? 'Radar acceso' : 'Radar spento: i missili a terra ti vedono più tardi', p.radar ? 'good' : 'info', 2.2); G.audio.notch(); };
+  G.toggleBore = () => { const p = ready(); if (!p || !G.sparrow(p)) return; p.bore = !p.bore; if (p.bore && !p.radar) p.radar = true; G.audio.notch(); G.say(p.bore ? 'BORE: guarda un contatto e il radar lo prende da solo' : 'SCAN: il radar cerca davanti a te', 'info', 2.4); };
+  /* LOCK: the contact picked with Select, otherwise the one nearest the nose; pressed again it lets go and the radar is back in SCAN */
+  G.pressLock = () => {
+    const p = ready(); if (!p || !G.sparrow(p)) return; const no = t => { G.audio.deny(); G.say(t, 'info', 2); }; if (p.lock) { unlock(p); p.bore = false; G.audio.notch(); return; } if (!p.radar) return no('Radar spento: premi Range per accenderlo');
+    let t = G.tgtLock && G.contacts.has(p.target) ? p.target : null; if (!t) { let s = 1e9; for (const e of G.contacts) { a.copy(e.pos).sub(p.pos).normalize(); const k = Math.acos(U.clamp(a.dot(p.f), -1, 1)) + (e.side === p.foe ? 0 : .15); if (k < s) { s = k; t = e; } } }
+    if (!t) return no(G.inClutter(p) ? 'Troppo basso: il radar vede solo il terreno' : 'Nessun contatto sul radar'); G.audio.click(); lockOn(p, t);
+  };
+
+  const HOME = { us: { x: -3400, z: 9000 }, vp: { x: 3200, z: -5500 } };
+  const lerpSkill = () => R(G.level.skill[0], G.level.skill[1]);
+  const theTu = () => G.YEARS[W.year].tu;
+  G.resolveType = (t, y) => t === 'tu' ? (y ? G.YEARS[y].tu : theTu()) : t;
+
+  /* ---------- spawning: everyone takes off, MiGs and Tupolevs from Vinh, the Americans from Nakhon Phanom ---------- */
+  const gate = key => { const B = W.BASE[key], d = Math.cos(B.out) > 0 ? -1 : 1; return { B, d, z: B.z - d * 1430 }; };       // d: which way along z they roll
+  const atGate = (p, g) => p.alive && p.ground && Math.abs(p.pos.x - g.B.x) < 70 && Math.abs(p.pos.z - g.z) < 620;
+  const blocked = side => { const g = gate(side); return G.planes.some(p => !p.player && atGate(p, g)); }, queue = side => G.player && G.player.side === side && atGate(G.player, gate(side)) ? 2 : 0;   // with the player waiting at the start, others line up ahead
+  const lineUp = (type, side, slot, ai) => {
+    const g = gate(side), T = G.TYPES[type], lane = T.big ? 0 : slot & 1 ? 13 : -13, p = new G.Plane(type, { safe: 2 }); p.place(g.B.x + lane, g.B.y + T.gear, g.z + g.d * slot * 92, g.B.out, 0); p.ground = true; p.gearK = 1; p.thr = 0;
+    new G.AI(p, Object.assign({ skill: lerpSkill(), home: HOME[side], lane }, ai)); return p;
+  };
+  const spawn = (type, side, pos, hdg, speed, ai) => { const p = new G.Plane(type, { safe: 1 }); p.place(pos[0], pos[1], pos[2], hdg, speed); p.flown = true; new G.AI(p, Object.assign({ skill: lerpSkill(), home: HOME[side] }, ai)); return p; };
+  const over = (x, z, h) => Math.max(h, W.ground(x, z) + 700);
+  const aMig = () => Math.random() < (W.year === 1972 ? .15 : .4) ? 'mig17' : 'mig21';
+  const fighter = (side, slot = 0, hold = .3, near) => {
+    const us = side === 'us', type = us ? (Math.random() < .84 ? 'f4' : 'f105') : aMig(), ai = { role: 'fighter', prefer: Math.random() < (us ? .3 : .7) ? 'bomber' : null, hold };
+    const p = near ? spawn(type, side, [near.x + R(-1100, 1100), over(near.x, near.z, near.y + R(-200, 500)), near.z + R(-600, 600)], near.h, 250, ai) : lineUp(type, side, slot, ai); if (type === 'f105') p.wi = 1; return p;
+  };
+  /* bombers aim at a block of the city, not always at the same square */
+  const block = o => { if (o.kind !== 'città') return o; const a1 = R(0, 6.28), r1 = Math.sqrt(Math.random()) * .8; return { name: o.name, kind: o.kind, side: o.side, y: o.y, x: o.x + Math.cos(a1) * W.CITY.rx * r1, z: o.z + Math.sin(a1) * W.CITY.rz * r1, get dead() { return o.dead; } }; };
+  G.pickObjective = (side, city = .5) => { const l = W.objectives.filter(o => o.side === side && !o.dead); if (!l.length) return null; const c = l.find(o => o.kind === 'città'); return c && Math.random() < city ? block(c) : block(U.pick(l)); };
+  const bomber = (side, near, slot = 0, big, hold = 0) => {
+    const us = side === 'us', B = W.BASE[side], type = us ? big ? 'b52' : U.pick(['f105', 'f111']) : theTu(), T = G.TYPES[type]; let o = G.pickObjective(us ? 'vp' : 'us', type === 'b52' ? .7 : .2); if (!o) return null; for (let i = 0; i < 6 && Math.hypot(o.x - B.x, o.z - B.z) < 9000; i++) o = G.pickObjective(us ? 'vp' : 'us', type === 'b52' ? .7 : .2);
+    const ai = { role: 'bomber', alt: T.tfr ? 200 : T.big ? R(2300, 3100) : R(1300, 1900), obj: o, hold }, p = near ? spawn(type, side, [near.x, over(near.x, near.z, near.y + (near.up === undefined ? 400 : near.up)), near.z], near.h, T.vMil * .85, ai) : lineUp(type, side, slot, ai), w = p.wpn[0]; if (type !== 'b52') w.n = Math.min(w.n, T.big ? 36 : type === 'f105' ? 18 : 12); return p;
+  };
+  /* one B-52 in the air at a time, whoever flies it: the first is already on its way when the war begins, the next takes off from Nakhon Phanom when it is gone */
+  const up52 = () => G.planes.some(p => p.type === 'b52' && p.alive && !p.gone), first52 = () => { if (!up52()) bomber('us', { x: -6200, z: 12500, y: 2500, h: .18, up: 0 }, 0, true); };
+  /* mid-air starting points, facing the other side */
+  const AIR = { us: { x: -4300, y: 2600, z: 10800, h: .16 }, vp: { x: 3600, y: 2300, z: -300, h: -1.75 } };
+  G.spawnPlayer = (type, start) => {
+    G.releaseMe(); type = G.resolveType(type); if (type === 'b52') for (const e of G.planes) if (e.type === 'b52' && e.ai && e.ai.role !== 'drone') e.gone = true;      // the player takes over from the one in the air
+    const T = G.TYPES[type], side = T.side, p = G.player = new G.Plane(type, { player: true, safe: 5, fit: G.cfg && G.cfg.fit, navy: start === 'nave' && !!T.navy && !!W.cat() }), q = AIR[side];
+    const home = start === 'gialam' && side === 'vp' ? 'gl' : side, B = W.BASE[home]; if (start === 'gialam') start = 'pista';
+    if (T.heli) {                                         // from a pad, or already on the way to the trail
+      if (start === 'pista') { const [x, z] = B.pads[2]; p.place(x, B.y + T.gear, z, B.out, 0); p.ground = true; p.flown = false; p.eng = false; p.rpm = 0; p.safe = 1e9; G.inp.thr = 0; }
+      else { const t = side === 'us' ? W.gen.trail : W.gen.column, h = Math.atan2(t.x - B.x, B.z - t.z), d = Math.hypot(t.x - B.x, t.z - B.z), k = Math.max(.12, 1 - 2300 / d), x = U.lerp(B.x, t.x, k), z = U.lerp(B.z, t.z, k); p.place(x, W.ground(x, z) + 110, z, h, 42); p.flown = true; p.gearDn = !T.rgear; p.gearK = T.rgear ? 0 : 1; G.inp.thr = .5; }
+    }
+    else if (start === 'nave' && W.cat()) { const k = W.cat(); p.place(k.x, k.y + T.gear, k.z, 0, 0); p.ground = true; p.flown = false; p.naval = true; p.arrest = 'pronto'; p.gearK = 1; p.safe = 1e9; p.eng = false; p.rpm = 0; G.inp.thr = 0; }
+    else if (start !== 'volo' && T.navy !== 2) { const g = gate(home); p.place(g.B.x, g.B.y + T.gear, g.z, g.B.out, 0); p.ground = true; p.flown = false; p.gearK = 1; p.safe = 1e9; p.eng = false; p.rpm = 0; G.inp.thr = 0; }
+    else { const s = T.navy === 2 && W.cat(); if (s) { p.naval = true; p.place(s.x, 2300, s.z + 2500, -1.35, 240); } else p.place(q.x, over(q.x, q.z, T.big ? 2900 : T.tfr ? 900 : q.y), q.z, q.h, T.big ? 230 : 255); p.flown = true; p.gearDn = false; p.gearK = 0; G.inp.thr = .8; }
+    if (T.big) p.wi = -1; p.call = 0; G.lever(p, G.inp.thr); G.playerType = type; G.auto = null; G.gearCall = false; gearT = 0; rim = 0; camSnap = true; G.view = G.opt.vista; G.zoom = 1; G.deadT = 0; G.pip = null; G.stick = null; G.bombCam = null; G.look.x = G.look.y = 0; if (G.gyro) G.gyro.centre(); if (G.onSpawn) G.onSpawn(p); return p;
+  };
+  /* the throttle lever, 0 to 1. At zero the engine is cut; up to 10% the air brakes are out; from 90% the afterburner lights */
+  G.lever = (p, v) => {
+    p.eng = v > .004 && p.fuel > 0; if (p.T.heli) { p.ctrl.coll = !p.eng ? -1 : v < .42 ? (v - .42) / .42 : v > .58 ? (v - .58) / .42 : 0; p.ctrl.brake = 0; p.ab = false; p.thr = U.clamp(.55 + .45 * p.ctrl.coll, 0, 1); return; }
+    p.ctrl.brake = v <= .1 ? 1 : 0; p.thr = U.clamp((v - .1) / .8, 0, 1); p.ab = !!p.T.ab && !p.mayday && v >= .9 && p.rpm > .85; p.abk = .45 + .55 * U.clamp((v - .9) / .1, 0, 1); };
+
+  const orders = secs => { const T = G.player.T, us = G.side === 'us', w = G.player.wpn[0], strike = w && (w.W.kind === 'bomb' || w.W.tv); G.say(T.heli ? (us ? 'Colpisci i camion sul sentiero' : 'Colpisci la colonna americana') + ' e recupera i piloti abbattuti' : us ? (strike ? 'Distruggi Gia Lâm prima di perdere ' + LOSS + ' B-52' : 'Proteggi i B-52: se ne cadono ' + LOSS + ' la guerra è persa') : 'Abbatti ' + LOSS + ' B-52 prima che distruggano Gia Lâm', 'radio', secs); };
+  const tally = () => ({ kills: 0, big: 0, objs: 0, blds: 0, hits: 0, missiles: 0, bombs: 0, deaths: 0, score: 0, rounds: 0, saved: 0 }), clocks = () => ({ us: { f: 12, b: R(30, 40), k: 0, h: 6 }, vp: { f: 12, b: R(24, 40), k: 0 } });
+  G.start = o => {
+    G.warShow = 0;
+    const T = G.TYPES[G.resolveType(o.type, o.year)]; if (o.mode === 'duello' && (T.big || T.heli)) o.mode = 'battaglia';
+    G.clear(); G.cfg = o; G.side = o.side; G.mode = o.mode; G.level = G.LEVELS[o.level]; G.levelKey = o.level; W.reset(o.year);
+    G.force = { us: 100, vp: 100 }; G.time = 0; G.over = null; G.wave = 0; G.waveT = 2; G.stats = tally();
+    G.sp = clocks(); G.lost52 = 0; G.raze = o.side === 'us' ? { recluta: 1.95, veterano: 1.8, asso: 1.5 }[o.level] : { recluta: 1.15, veterano: 1.45, asso: 1.7 }[o.level]; G.groundFire = o.mode === 'battaglia'; G.state = 'play';
+    G.spawnPlayer(o.type, o.start);
+    if (o.mode === 'battaglia') {
+      const foe = o.side === 'us' ? 'vp' : 'us', air = o.start === 'volo';
+      for (let i = 0; i < 2; i++) fighter(o.side, i + 1, 2.2 - i * 1.6, air && AIR[o.side]); for (let i = 0; i < 3; i++) fighter(foe, i, 3 - i * 1.3, air && AIR[foe]); if (air) bomber('vp', AIR.vp); first52();
+      const strike = G.player.wpn[0] && G.player.wpn[0].W.kind === 'bomb'; orders(6.5);
+    } else if (o.mode === 'libero') { drones(); G.say('Volo libero: munizioni infinite, nessuno spara', 'radio', 5); }
+    else G.say('Duello: ondate sempre più numerose', 'radio', 5);
+  };
+  /* targets for practice, circling between the home field and the front */
+  const drones = () => { const us = G.side === 'us', H = AIR[G.side], D = [[us ? theTu() : 'b52', 2600], [us ? 'mig21' : 'f4', 2100], [us ? 'mig21' : 'f4', 1700]]; D.forEach(([t, y], i) => { const x = H.x - 2600 + i * 2600, z = H.z - 3700 + i * 700, p = spawn(t, G.TYPES[t].side, [x, Math.max(y, W.ground(x, z) + 600), z], i * 2, 210, { role: 'drone' }); p.ai.update = function () { G.level2d(this.p, this.p.heading + .32, Math.max(y, G.ahead(this.p, 9) + 400), .5); this.p.thr = .62; }; }); };
+  G.clear = () => { for (const p of G.planes) p.dispose(); G.planes.length = 0; G.resetWeapons(); fx.reset(); G.player = null; G.pip = null; G.stick = null; G.flash = 0; G.shake = 0; };
+
+  /* ---------- what happens when things die ---------- */
+  /* the war ends in one of two ways only: the city in ruins, or five B-52s shot down in flight. Everything else wears a side
+     down for a while: the weaker it is, the longer it takes to send up new aircraft */
+  const LOSS = G.LOSS = 5, drain = (side, v) => { if (G.mode === 'battaglia') G.force[side] = Math.max(15, G.force[side] - v); }, slack = side => 1 + (1 - G.force[side] / 100) * 1.3;
+  /* 'F-4 -> MiG-21': who brought down whom. The one line where the type of an enemy is named, once it is down */
+  const tally2 = (v, by) => { const h = v.lastHit, q = by || (h && v.age - h.t < 25 ? h.by : null); return q ? (q.T ? q.T.name : 'Contraerea') + ' -> ' + v.T.name + (v.crit ? ' (MAYDAY)' : '') : null; };
+  G.onKill = (v, by, how) => {
+    const cost = v.T.big ? 9 : v.player ? 7 : v.T.heli ? 4 : v.wpn[0] && v.wpn[0].W.kind === 'bomb' ? 8 : 6; drain(v.side, cost);
+    if (v.type === 'b52' && v.flown && G.mode === 'battaglia' && !G.over) { const h = v.lastHit, bad = q => q && (q.side !== v.side || q.player), foe = bad(by) || (h && bad(h.by) && v.age - h.t < 25); if (foe) { G.lost52++; G.warHit('b52'); G.say('B-52 abbattuto: ' + G.lost52 + ' su ' + LOSS, G.side === 'us' ? 'danger' : 'good', 4); if (G.lost52 >= LOSS) finish('vp'); } }
+    if (by && by.player && by.side === v.side) { if (!(v.type === 'b52' && v.flown)) G.say(tally2(v, by) + ', alleato', 'warn', 4); G.hitMark = .5; }
+    else if (by && by.player) { G.stats.kills++; if (v.T.big) G.stats.big++; G.stats.score += v.T.big ? 500 : v.T.heli ? 100 : 250; G.say(tally2(v, by), 'good', 4); G.audio.radio(); G.hitMark = .5; }
+    else if (v.player) { G.stats.deaths++; G.diedAt = performance.now(); camSnap = true; G.deadT = v.wreck ? 40 : 3; G.deadPos = v.pos.clone(); G.fellAt = 0; G.deadWhy = how === 'eject' ? 'Ti sei lanciato' : how === 'schianto' ? (v.belly ? 'A terra senza carrello' : 'Ti sei schiantato') : how === 'atomica' ? 'Sei stato travolto dall’onda d’urto' : by && by.type ? 'Abbattuto da un aereo nemico' : by && by.name === 'Contraerea' ? 'Abbattuto dalla contraerea' : by && by.kind ? 'Abbattuto dalla contraerea' : by && by.name ? 'Abbattuto da un missile da terra' : 'Aereo perduto'; if (how !== 'eject') G.say(G.canEject() ? G.deadWhy + ': EJECT!' : G.deadWhy, 'danger', 4); G.audio.silence(); }
+    else if (G.mode === 'battaglia' && v.type !== 'b52') G.say(tally2(v, by) || (v.side === G.side ? 'Perso un nostro ' + v.name : 'Abbattuto un aereo nemico'), v.side === G.side ? 'warn' : 'info');
+  };
+  G.onObjective = (o, src) => {
+    drain(o.side, o.value * 2.2); const mine = src && src.player; if (o.kind === 'città') { if (mine) G.stats.objs++; G.stats.score += mine ? 1500 : 0; G.say('Gia Lâm è distrutta', o.side === G.side ? 'danger' : 'good', 5); if (G.mode === 'battaglia' && !G.over) finish('us'); return; } if (mine) { G.stats.objs++; G.stats.score += 600; }
+    G.say((o.side === G.side ? 'Abbiamo perso: ' : 'Obiettivo distrutto: ') + o.name, o.side === G.side ? 'danger' : 'good', 4); if (mine) G.audio.radio();
+  };
+  const AAK = { sam: 1, aaa: 1, zsu: 1, ir: 1 };
+  G.onStructKilled = (s, src) => { if (s.kind === 'pier' || s.side === 'no') return; const mine = src && src.player; if (mine && s.gun) G.say('Distrutta: ' + s.gun.name.toLowerCase(), 'good', 1.8); else if (mine && s.kind === 'truck') G.say('Camion distrutto', 'good', 1.4); drain(s.side, AAK[s.kind] ? .5 : s.kind === 'parked' ? .6 : .045); if (src && src.player) { G.stats.blds++; G.stats.score += AAK[s.kind] || s.kind === 'parked' ? 60 : s.kind === 'truck' ? 40 : 12; } };
+  /* a pilot brought home flies again: his side gets some of its strength back */
+  G.onSaved = (P, how) => {
+    const own = P.player || P.mine; if (G.mode === 'battaglia') G.force[P.side] = Math.min(100, G.force[P.side] + (own ? 6 : 4));
+    if (how === 'tuo') { G.stats.saved++; G.stats.score += own ? 600 : 400; G.say(own ? 'Il tuo pilota è salvo! +600 punti' : 'Pilota in salvo! +400 punti', 'good', 4); G.audio.radio(); }
+    else if (P.player) { G.stats.score += 150; G.say('A bordo! L’elicottero ti riporta alla base', 'good', 4); G.audio.win(); G.meT = 5.5; }
+    else if (P.side === G.side) G.say(P.mine ? 'Il tuo pilota è stato recuperato' : 'Pilota recuperato', 'info');
+  };
+  /* a B-52 or Gia Lam has been hit: the plate with the state of the war comes up for a few seconds */
+  G.warShow = G.warB = G.warC = 0; G.warHit = (what, at) => { if (G.mode !== 'battaglia' || G.state !== 'play' || G.over) return; G.warShow = 4.5; if (at) G.warAt = at; if (what === 'b52') G.warB = 1.6; else G.warC = 1.6; };
+  G.onPlayerHit = d => { G.hurtFx = Math.min(1, G.hurtFx + .25 + d / 60); G.shake = Math.min(1.4, G.shake + d / 40); G.audio.hit(); if (navigator.vibrate) try { navigator.vibrate(25); } catch (e) { /* not allowed here */ } };
+  /* the moment the wheels touch down at home the aircraft has everything again: fuel, ammunition, repairs, and for a B-52 one atomic bomb */
+  G.onLand = (p, base) => {
+    if (!p.player) return; p.gearDn = true; if (base !== p.side) { G.say(base ? 'Questa è una base nemica: riparti' : 'A terra. Il rifornimento è alla tua base', 'info', 2.6); return; }
+    const T = p.T, used = p.hp < T.hp * .995 || p.fuel < .97 || p.ammo < (T.gun ? T.gun.n : 0) || p.flares < T.flares || p.wpn.some(w => w.n < w.max); if (!used) { G.say('Atterrato', 'good', 2); return; }
+    p.load(); p.resetSeek(); for (const [i, w] of p.wpn.entries()) if (p.wi < 0 && !T.big && i === 0 && w.n) p.wi = 0; const nk = p.wpn.find(w => w.k === 'nuke'); G.say(nk ? 'Rifornito di tutto, con ' + nk.n + (nk.n > 1 ? ' bombe atomiche' : ' bomba atomica') : 'Rifornito: carburante, armi e riparazioni', 'good', 4); G.audio.sel(); G.audio.servo(.7);
+  };
+  /* the undercarriage lever */
+  G.toggleGear = () => {
+    const p = G.player; if (!p || !p.alive || G.state !== 'play' || (p.T.heli && !p.T.rgear)) return; if (p.ground) { G.audio.deny(); G.say('Carrello bloccato: sei a terra', 'info', 1.8); return; }
+    if (!p.gearDn && !p.T.heli && p.speed > p.T.vGear) { G.audio.deny(); G.say('Troppo veloce per il carrello: scendi sotto ' + Math.round(p.T.vGear * 3.6) + ' km/h', 'warn', 2.4); return; }
+    p.gearDn = !p.gearDn; gearT = 0; G.say(p.gearDn ? 'Carrello giù' : 'Carrello su', 'info', 1.6); G.audio.servo(1.7); if (navigator.vibrate) try { navigator.vibrate(20); } catch (e) { /* not allowed here */ }
+  };
+  G.shakeAt = (x, y, z, s) => { const d = Math.hypot(x - G.camPos.x, y - G.camPos.y, z - G.camPos.z); if (d < 700 * s) G.shake = Math.min(1.6, G.shake + s * .5 * (1 - d / (700 * s))); };
+  G.onNuke = n => { const d = Math.hypot(n.x - G.camPos.x, n.y - G.camPos.y, n.z - G.camPos.z); const own = n.src === G.player; G.flash = Math.max(G.flash, U.clamp(1.25 - d / 26000, own ? .5 : 0, 1)); if (own) G.bombCam = null; if (G.opt.pip && n.src === G.player) G.pip = { k: 'nuke', n, t: 0, ang: Math.atan2(G.camPos.x - n.x, G.camPos.z - n.z) + .5 }; };
+  G.nukeFront = (n, r) => {
+    for (const p of G.planes) { if (!p.alive || n.hit.has(p)) continue; const d = Math.hypot(p.pos.x - n.x, p.pos.y - n.y, p.pos.z - n.z); if (d > r) continue; n.hit.add(p); const own = n.src === p ? null : n.src;
+      if (d < 1700) { p.safe = 0; p.hp = 0; p.die(own, 'atomica'); } else if (d < 3500) p.hurt(p.T.hp * .8 * (1 - (d - 1700) / 1800) / (p.player ? G.level.dmgIn : .55), own, 'atomica'); if (p.player && p.alive) { G.shake = U.clamp(2.2 - d / 5200, .3, 1.8); p.w.x += R(-.3, .3) * U.clamp(1.4 - d / 5000, 0, 1); p.w.z += R(-1, 1) * U.clamp(1.4 - d / 5000, 0, 1); if (d < 8000) G.say('Onda d’urto!', 'danger', 2); } }
+  };
+
+  /* ---------- director ---------- */
+  const count = (side, big) => { let n = 0; for (const p of G.planes) if (p.alive && p.side === side && p.ai && p.ai.role === (big ? 'bomber' : 'fighter') && (!big || p.ai.phase === 'in')) n++; return n; };
+  const direct = dt => {
+    G.time += dt;
+    for (let i = G.planes.length - 1; i >= 0; i--) { const p = G.planes[i]; if (!p.alive || p.gone) { if (p.gone && p.alive) p.dispose(); G.planes.splice(i, 1); } }
+    if (G.over) return; if (G.mode !== 'duello') G.directRescue(dt);
+    if (G.mode === 'battaglia') {
+      for (const s of ['us', 'vp']) {
+        const S = G.sp[s], mine = s === G.side, n = mine ? 2 : 2 + (G.levelKey === 'recluta' ? 0 : 1), k = slack(s); S.f -= dt / k; S.b -= dt / k; let next = false;
+        if (s === 'us') { if (up52()) S.h = 6; else { S.h -= dt; if ((next = S.h <= 0) && !blocked(s) && bomber(s, null, queue(s), true)) { S.h = 6; next = false; if (G.side === s) G.say('Un nuovo B-52 decolla da Nakhon Phanom', 'info', 3); } } } G.force[s] = Math.min(100, G.force[s] + dt * .11);
+        if (S.f <= 0 && !next) { S.f = 2; if (count(s, false) < n && !blocked(s)) { fighter(s, queue(s) + (Math.random() * 2 | 0)); S.f = R(6, 13); } }
+        if (S.b <= 0 && !next) { S.b = 3; if (count(s, true) < (s === 'us' ? 3 : 1) && !blocked(s)) { bomber(s, null, queue(s)); S.b = R(45, 70); } }
+      }
+    } else if (G.mode === 'duello' && G.player && G.player.alive && G.player.flown && G.player.agl > 200) {
+      if (!G.planes.some(p => p.alive && p.side !== G.side)) { G.waveT -= dt; if (G.waveT <= 0) { G.wave++; G.waveT = 5; const n = Math.min(4, 1 + (G.wave / 2 | 0)), p = G.player, us = G.side === 'us'; if (G.wave > 1) { p.load(); G.stats.score += 150 * (G.wave - 1); G.say('Ondata superata: riarmato e riparato', 'good'); } for (let i = 0; i < n; i++) { const an = p.heading + R(-.5, .5), D = 5200 + i * 500, x = U.clamp(p.pos.x + Math.sin(an) * D, 3000 - W.BX, W.BX - 3000), z = U.clamp(p.pos.z - Math.cos(an) * D, W.MID - W.BZ + 3000, W.MID + W.BZ - 3000); const t = us ? (i % 2 ? aMig() : 'mig21') : (i % 3 === 2 ? 'f105' : 'f4'), e = spawn(t, us ? 'vp' : 'us', [x, over(x, z, 1900) + R(0, 700), z], an + Math.PI, 260, { role: 'fighter' }); if (t === 'f105') e.wi = 1; } G.say('Ondata ' + G.wave + ': ' + n + (n > 1 ? ' nemici' : ' nemico'), 'radio'); } }
+    } else if (G.mode === 'libero' && G.player && G.player.alive) { const p = G.player; for (const w of p.wpn) if (w.n <= 0) { w.t = (w.t || 0) + dt; if (w.t > 2.5) { w.n = w.max; w.t = 0; } } if (p.ammo <= 0 && p.T.gun) p.ammo = p.T.gun.n; if (p.flares <= 0) p.flares = p.T.flares; if (!G.planes.some(e => e.alive && e.side !== G.side)) { G.waveT -= dt; if (G.waveT <= 0) { G.waveT = 8; drones(); } } }
+  };
+  /* it is decided: say so, count to five and begin again, while whoever is flying goes on flying. After an atomic bomb there is a moment to look at it first */
+  const finish = win => { if (G.over) return; G.over = win; G.overT = fx.nukes.some(n => n.t < 12) ? 10 : 5.4; G.overN = 0; if (win === G.side) { G.stats.score += 1500; G.audio.win(); } else if (win !== 'fine') G.audio.lose(); if (G.onEnd) G.onEnd(); };
+  /* a new war on the same map: city, bases and batteries stand again, the count starts from nothing, nobody in the air notices */
+  const renew = () => {
+    if (G.mode === 'duello') { if (G.onRenew) G.onRenew(); G.start(G.cfg); return; } const p = G.player; G.flash = Math.max(G.flash, .8); fx.nukes.length = 0; G.env.uBlast.value.w = 0; W.reset(W.year); if (G.markReset) G.markReset();
+    G.over = null; G.force = { us: 100, vp: 100 }; G.lost52 = 0; G.time = 0; G.stats = tally(); G.sp = clocks(); G.nearObj = null; G.pip = null; G.bombCam = null; if (p) { p.gt = null; p.seek.target = null; p.resetSeek(); }
+    for (const e of G.planes) { if (!e.alive || !e.ai) continue; e.gt = null; if (e.ai.role === 'bomber') { e.ai.obj = null; e.dropping = false; } } first52(); if (G.onRenew) G.onRenew(); if (p && p.alive) orders(5); G.audio.radio();
+  };
+
+  /* a little reward for flying under a bridge */
+  const stunt = () => {
+    const p = G.player; if (!p || !p.alive || p.pos.y > 60) return;
+    for (const o of W.objectives) { if (o.kind !== 'ponte' || Math.abs(p.pos.x - o.x) > 500 || Math.abs(p.pos.z - o.z) > 500) continue; const c = Math.cos(o.ang), s = Math.sin(o.ang), side = q => (q.x - o.x) * s + (q.z - o.z) * c, along = (p.pos.x - o.x) * c - (p.pos.z - o.z) * s; if (side(p.prev) * side(p.pos) <= 0 && Math.abs(along) < o.len / 2 && p.pos.y < 25 && (o.t = o.t || 0) < G.env.uTime.value) { o.t = G.env.uTime.value + 6; G.stats.score += 300; G.say('Sotto il ponte! +300 punti', 'good', 3.5); G.audio.win(); } }
+  };
+
+  /* ---------- the undercarriage: a word when it is forgotten, up or down ---------- */
+  let gearT = 0; const gears = dt => {
+    const p = G.player; G.gearCall = false; if (!p || !p.alive || p.ground || (p.T.heli && !p.T.rgear)) return; const T = p.T;
+    if (p.gearDn) { gearT += dt; if (p.speed > (T.heli ? 30 : T.vGear * .85) && gearT > (T.heli ? 14 : 8) && p.agl > 160) { gearT = -22; G.say(T.heli ? 'Carrello ancora fuori: premi GEAR per chiuderlo' : 'Carrello fuori: non superi ' + Math.round(T.vGear * 3.6) + ' km/h. Premi GEAR', 'warn', 3); } return; }
+    if (T.heli) { if (p.agl - T.gear < 4.5 && p.ctrl.coll < 0 && (gearT -= dt) < 0) { gearT = 5; G.say('Carrello su: premi GEAR per atterrare', 'warn', 2.6); G.audio.deny(); } return; }
+    const B = W.homeOf(p), d = Math.hypot(p.pos.x - B.x, p.pos.z - B.z); G.gearCall = d < 3600 && p.agl < 330 && p.vel.y < 2 && p.speed < T.vStall * 2.1 && p.tko <= 0; if (G.gearCall && (gearT -= dt) < 0) { gearT = 1.6; G.audio.deny(); }
+  };
+
+  /* ---------- the player's hands ---------- */
+  const autoFly = (p, dt) => {
+    const A = G.auto, T = p.T; if (T.tfr) { G.level2d(p, A.h, G.ahead(p, 6.5) + 95, .5); } else G.level2d(p, A.h, Math.max(A.alt, G.ahead(p, T.big ? 14 : 7) + 200), .45);
+  };
+  const assist = (p, x, y) => {
+    const c = p.ctrl, pm = p.pitchMax(), G0 = g0 * G.GK / Math.max(45, p.speed), bank = p.bank, th = p.climb, ax = Math.abs(x), big = p.T.big, cb = Math.max(.1, Math.cos(bank));
+    const top = !big && Math.abs(bank) > 1.9 && y > .3 && ax < .4; if (top) { c.pitch = y; c.roll = x * .5; p.hold = null; return; }   // carry on over the top of a loop
+    if (y > 0 && big) y *= 1 - U.smooth(.22, .42, th); if (y < 0) y *= big ? 1 - U.smooth(-.2, -.4, th) : 1 - U.smooth(-.95, -1.25, th);
+    let vert = G0 + y * pm; const lat = ax * .92 * pm; if (Math.abs(y) < .06) { const m = big ? .35 : .6; if (p.hold === null || p.hold === undefined) p.hold = U.clamp(th, -m, m); vert += U.clamp((p.hold - th) * 1.3, -.5 * pm, .5 * pm); } else p.hold = null;
+    const want = Math.sign(x) * Math.min(big ? 1.2 : 1.5, Math.atan2(lat, Math.max(vert, lat * .06 + .002))), err = U.wrap(want - bank);
+    c.roll = U.clamp(err * 3, -1, 1) * U.smooth(.08, .45, Math.cos(th));
+    let pull = Math.hypot(lat, Math.max(0, vert)) - G0; if (big || ax > .05) pull = Math.min(pull, Math.max(0, vert) / cb - G0 + (big ? 0 : .12));   // no more than keeps the turn level
+    c.pitch = vert < 0 && ax < .5 ? vert / pm / .6 : U.clamp(pull / pm, -1, 1) * Math.max(0, Math.cos(err)) + Math.min(0, y) * .3;
+  };
+  /* last-moment recovery for assisted flying: level the wings and pull when the ground is coming up */
+  const saveMe = p => {
+    if (p.ground || p.gearK > .3 || (W.baseAt(p.pos.x, p.pos.z) && p.speed < p.T.vStall * 1.9)) return false; const pm = Math.max(.05, p.pitchMax()), v = p.speed, th = p.climb, t = p.T.big ? 5 : 2.4, loss = th < 0 ? v / pm * (1 - Math.cos(th)) + v * Math.sin(-th) * (p.T.big ? 1.1 : .55) : 0, clear = p.pos.y - G.ahead(p, t);
+    if (clear > loss * 1.12 + (th < 0 ? 28 : 6)) return false; const c = p.ctrl, b = p.bank; c.roll = U.clamp(-b * 2.6, -1, 1); c.pitch = Math.abs(b) < 1.2 ? 1 : 0; c.yaw = 0; p.hold = null; return true;
+  };
+  /* helicopters: the stick tilts the rotor; gun, rockets and laser follow the crew's eyes, that is the middle of the screen */
+  const eye = new V3(), hit = new V3(), loc = new V3(), qi = new Q(); let gtT = 0, rim = 0; G.aimPt = new V3(); G.rktPt = new V3();
+  const AIMS = { truck: 1, zsu: 1, aaa: 1, ir: 1, sam: 1, tank: 1, ammo: 1, hangar: 1, parked: 1, plant: 1, tower: 1, bunker: 1, wagon: 1, span: 1, ship: 1 };
+  const heliHands = (p, i, gy, x, dt) => {
+    /* the further the stick goes the more it tilts; over the last fifth it begins to turn it over, faster and faster up to the rim */
+    const c = p.ctrl, T = p.T, wild = G.opt.volo === 'libero', full = wild ? .74 : 1, m = Math.hypot(i.x, i.fwd); c.pitch = U.clamp((-i.fwd + (gy ? gy.y * .74 : 0)) * G.opt.sens / full, -1, 1); c.roll = U.clamp((i.x + (gy ? gy.x * .74 : 0)) * G.opt.sens / full, -1, 1);
+    const ov = wild && m > .3 && !p.ground ? U.clamp((i.rim - .8) / .2, 0, 1) ** 1.7 : 0; if (ov < .3) rim = 0; else if (ov > .55 && !rim) { rim = 1; G.audio.notch(); if (navigator.vibrate) try { navigator.vibrate(25); } catch (e) { /* not allowed here */ } } c.over = ov; if (ov) { c.ox = i.x / m; c.oy = -i.fwd / m; }
+    G.cam.getWorldDirection(eye); const o = G.cam.position; let t = 1500; for (let k = 1; k <= 26; k++) { const l = 14 * 1.23 ** k; if (o.y + eye.y * l < W.ground(o.x + eye.x * l, o.z + eye.z * l)) { t = l * .93; break; } if (l > 3200) break; } hit.copy(o).addScaledVector(eye, t);
+    /* what the crosshair is resting on */
+    if ((gtT -= dt) < 0) { gtT = .22; let best = null, bs = .2; const cx = p.pos.x + eye.x * 2600, cz = p.pos.z + eye.z * 2600; W.near(cx, cz, 3400, s => { if (!s.alive || s.side !== p.foe || !AIMS[s.kind]) return; const m = G.markOf(s).pos, dx = m.x - o.x, dy = m.y - o.y, dz = m.z - o.z, d = Math.hypot(dx, dy, dz), an = Math.acos(U.clamp((dx * eye.x + dy * eye.y + dz * eye.z) / d, -1, 1)); if (an > .2 || d > 6800) return; const k = an + d * 9e-6 - (s === p.gt ? .035 : 0) - (s.gun || s.kind === 'truck' ? .02 : 0); if (k < bs) { bs = k; best = s; } }); p.gt = best; }
+    let near = null; if (G.opt.aim) { if (p.gt && p.gt.alive) { const m = G.markOf(p.gt).pos; a.copy(m).sub(o); const d = a.length(); if (d < 2600 && a.dot(eye) > d * .9962) near = m; } if (p.target && p.target.alive) { a.copy(p.target.pos).sub(o); const d = a.length(); if (d < 1700 && a.dot(eye) > d * .9962) near = G.lead(p, p.target, b); } } if (near) hit.copy(near);
+    /* the mount can only swing so far */
+    const A = T.gun.arc || [1.2, .3, .9]; loc.copy(hit).sub(p.pos).normalize().applyQuaternion(qi.copy(p.q).conjugate()); const az = U.clamp(Math.atan2(loc.x, -loc.z), -A[0], A[0]), el = U.clamp(Math.asin(U.clamp(loc.y, -1, 1)), -A[2], A[1]), dist = hit.distanceTo(p.pos); loc.set(Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el)).applyQuaternion(p.q); (p.aimDir = p.aimDir || new V3()).copy(loc); G.aimPt.copy(p.pos).addScaledVector(loc, Math.min(dist, 2500));
+    /* rockets leave along the pods, held level; close to a target they are laid on it */
+    const R0 = p.rktDir = p.rktDir || new V3(), pt = p.att.p * .16 - .012; R0.set(Math.sin(p.att.h) * Math.cos(pt), Math.sin(pt), -Math.cos(p.att.h) * Math.cos(pt)); if (p.u.y < .8) R0.copy(p.f); else if (G.opt.aim && p.gt && p.gt.alive) { const m = G.markOf(p.gt).pos; a.copy(m).sub(p.pos); const d = a.length(); a.divideScalar(d); a.y += .004 + d * 5.5e-6; a.normalize(); if (d < 2300 && a.dot(R0) > .978) R0.copy(a); }
+    const w = p.weapon; if (w && w.W.kind === 'rocket') G.rktAim(p, R0, G.rktPt);
+  };
+  /* spoken steps of the take-off */
+  const calls = p => {
+    if (!p.ground || p.T.heli || p.arrest) return; const T = p.T, v = p.speed; if (p.call === 0 && p.eng) { p.call = 1; } else if (p.call === 1 && p.rpm > .97) { p.call = 2; if (G.inp.thr < .7) G.say(T.ab ? 'Motori pronti: manetta tutta avanti' : 'Motori pronti: manetta al massimo', 'info', 3); }
+    if (p.call >= 1 && p.call < 3 && v > 41.7) { p.call = 3; G.say('150 km/h', 'radio', 1.6); G.audio.sel(); } else if (p.call === 3 && v > T.vStall * .93) { p.call = 4; G.say('Rotazione: porta su il muso', 'good', 3); G.audio.sel(); } if (v < 20 && p.call > 2) p.call = 2;
+  };
+  const drive = dt => {
+    const p = G.player, i = G.inp, c = p.ctrl, T = p.T; G.saving = false; G.lever(p, i.thr); c.yaw = i.yaw; calls(p); const gy = G.gyro && G.gyro.live ? G.gyro : null;
+    const x = U.clamp((i.x + (gy ? gy.x : 0)) * G.opt.sens, -1, 1), y = U.clamp((i.y + (gy ? gy.y : 0)) * G.opt.sens, -1, 1), busy = Math.abs(x) + Math.abs(y) > .12; const out = W.leaving(p), away = out && W.out(p.pos.x, p.pos.z);
+    G.leaving = out && W.out(p.pos.x, p.pos.z, 700);
+    if (away || (G.turning && W.out(p.pos.x, p.pos.z, 900))) { G.turning = true; c.over = 0; const [ix, iz] = W.inward(p.pos.x, p.pos.z); if (T.heli) G.heliTo(p, ix, iz, 120, 0); else G.level2d(p, Math.atan2(ix - p.pos.x, p.pos.z - iz), Math.max(p.pos.y, G.ahead(p, 6) + 400), 1.1); }
+    else {
+      G.turning = false; if (G.auto && busy) { G.auto = null; G.say('Autopilota disinserito', 'info', 1.6); }
+      if (T.heli) heliHands(p, i, gy, x, dt); else if (p.ground) { c.pitch = y; c.roll = x; } else if (G.auto) autoFly(p, dt); else if (G.opt.volo === 'assistito') { assist(p, x, y); G.saving = saveMe(p); } else { c.pitch = y; c.roll = x; }
+      /* a light hand on the stick when the lead mark is close to the nose */
+      if (G.opt.aim && T.gun && !T.heli && !p.ground && !G.auto && p.target && p.target.alive) { G.lead(p, p.target, a); a.sub(p.pos); const d = a.length(); a.divideScalar(d); const z = a.dot(p.f); if (d < 1500 && z > .994) { const k = (1 - Math.abs(x) * .7) * .55; c.yaw = U.clamp(c.yaw + a.dot(p.r) * 26 * k, -1, 1); c.pitch = U.clamp(c.pitch + a.dot(p.u) * 15 * k, -1, 1); } }
+    }
+    if (!T.heli) { tvEye(p, dt); if (p.weapon && p.weapon.W.kind === 'rocket') G.rktAim(p, p.f, G.rktPt); } p.limp();
+    const nm = p.wpn[p.wi] && p.wpn[p.wi].W.kind; p.trigger = i.fire && p.gunSel; p.dropping = i.drop && !p.cannon && (nm === 'bomb' || nm === 'rocket');
+    radarStep(p, dt);
+    /* nearest aircraft to the nose becomes the target unless one was picked */
+    if (!p.target || !p.target.alive || !G.senses(p, p.target)) { p.target = null; G.tgtLock = false; } G.tgtT = (G.tgtT || 0) - dt; if (G.tgtT < 0 && (!p.target || !G.tgtLock)) { G.tgtT = .4; p.target = bestTarget(p); }
+  };
+  /* the television bomb looks where the nose points: whatever is worth hitting closest to the middle of its picture */
+  const tvEye = (p, dt) => {
+    const w = p.weapon; if (!w || !w.W.tv) { p.gt = null; return; } if ((gtT -= dt) > 0 && p.gt && p.gt.alive) return; gtT = .2; const K = w.W, f = p.f, o = p.pos; let t = 7000; for (let l = 400; l < 9000; l += 300) if (o.y + f.y * l < W.ground(o.x + f.x * l, o.z + f.z * l)) { t = l; break; }
+    let best = null, bs = K.cone; const c0 = p.gt; for (const [l, r] of t > 6000 ? [[3000, 1500], [6500, 2300]] : [[t, 700 + t * .2]]) W.near(o.x + f.x * l, o.z + f.z * l, r, s => { if (!s.alive || s.of || s.side !== p.foe || s.kind === 'pier') return; const m = G.markOf(s).pos, dx = m.x - o.x, dy = m.y - o.y, dz = m.z - o.z, d = Math.hypot(dx, dy, dz); if (d > K.max || d < K.min) return; const an = Math.acos(U.clamp((dx * f.x + dy * f.y + dz * f.z) / d, -1, 1)); if (an > K.cone) return; const k = an - (s === c0 ? .03 : 0) - (s.gun || (s.obj && s.obj !== W.city && !s.obj.dead) ? .03 : 0); if (k < bs) { bs = k; best = s; } }); p.gt = best;
+  };
+  const bestTarget = p => { let t = null, s = 1e9; for (const e of G.planes) if (e.alive && e.side === p.foe && G.senses(p, e)) { a.copy(e.pos).sub(p.pos); const d = a.length(), k = d * (1.6 - a.dot(p.f) / d) - (e === p.target ? 700 : 0); if (k < s) { s = k; t = e; } } return t; };
+  /* Select: one radar contact after the other, nearest first; those already looked at wait their turn */
+  const seenT = new Set(); let selAt = 0; G.cycleTarget = () => {
+    const p = G.player; if (!p || !p.alive || p.T.heli) return; const l = G.planes.filter(e => e !== p && e.alive && (e.side === p.foe ? G.senses(p, e) : !e.ground && (G.contacts.has(e) || e.pos.distanceTo(p.pos) < G.TAG))).sort((m, n) => (m.side === p.side) - (n.side === p.side) || m.pos.distanceToSquared(p.pos) - n.pos.distanceToSquared(p.pos)), now = performance.now();
+    if (!l.length) { G.audio.deny(); G.say(!p.T.scope ? 'Nessun aereo in vista' : p.radar ? 'Nessun contatto sul radar' : 'Radar spento: accendilo per scegliere un bersaglio', 'info', 2); return; } if (now - selAt > 7000) seenT.clear(); selAt = now; if (p.target) seenT.add(p.target); let t = l.find(e => !seenT.has(e)); if (!t) { seenT.clear(); t = l.find(e => e !== p.target) || l[0]; }
+    seenT.add(t); p.target = t; G.tgtLock = true; p.resetSeek(); G.audio.sel();
+  };
+  G.toggleAuto = () => { const p = G.player; if (!p || !p.alive || p.ground || p.T.heli) return; if (G.auto) { G.auto = null; G.say('Autopilota disinserito', 'info', 1.6); } else { G.auto = { h: p.heading, alt: Math.max(p.pos.y, W.ground(p.pos.x, p.pos.z) + 300) }; G.say(p.T.tfr ? 'Radar di profilo: volo radente automatico' : 'Autopilota: rotta e quota mantenute', 'good', 2.4); } G.audio.sel(); };
+  G.fireSpecial = () => { const p = G.player; if (p && p.alive && G.state === 'play') p.launch(); };
+  G.views = () => { const p = G.player, l = ['insegui', 'cabina']; if (p && p.wpn.some(w => w.W.kind === 'bomb' || w.W.kind === 'nuke')) l.push('mirino'); return l; };
+  G.recentre = () => { G.look.x = G.look.y = 0; G.setZoom(1); };
+  G.nextView = () => { const l = G.views(); G.view = l[(l.indexOf(G.view) + 1) % l.length]; camSnap = true; G.recentre(); if (G.view !== 'mirino') { G.opt.vista = G.view; U.save('opt', G.opt); } };
+  G.orbitView = () => { G.view = G.view === 'esterna' ? G.opt.vista : 'esterna'; camSnap = true; };
+
+  /* ---------- one step ---------- */
+  const step = dt => {
+    fx.begin(); const p = G.player; if (p && p.alive) drive(dt);
+    for (const e of G.planes) { if (e.ai) e.ai.update(dt); e.update(dt); }
+    G.stepBullets(dt); G.stepMissiles(dt); G.stepFlares(dt); G.stepBombs(dt); G.stepWrecks(dt); G.stepPilots(dt); G.stepRescue(dt); G.stepGuns(dt); W.tick(dt); fx.step(dt); direct(dt); gears(dt); stunt();
+    if (G.me && G.meT > 0 && (G.meT -= dt) <= 0) { G.deadWhy = 'L’elicottero ti ha riportato alla base'; G.deadT = .05; }
+    if (p && !p.alive && G.deadT > 0 && !(G.me && G.deadT > 100)) { if (p.wreck) { G.deadPos.copy(p.wreck.pos); if (p.wreck.done && G.deadT > 3 && !G.me) G.deadT = 3; } G.deadT -= dt; if (G.deadT <= 0 && G.mode === 'duello') finish('fine'); else if (G.deadT <= 0) { G.state = 'morto'; G.audio.silence(); if (G.onDead) G.onDead(); } }
+    if (G.over && G.overT > 0) { G.overT -= dt; const n = Math.ceil(G.overT - .4); if (G.overT <= 0) renew(); else if (n !== G.overN && n > 0) { G.overN = n; if (G.onCount) G.onCount(n); } }
+    stickCam(dt);
+  };
+  G.sim = dt => { G.warShow -= dt; G.warB -= dt; G.warC -= dt; const n = Math.max(1, Math.ceil(dt / .0175)); for (let i = 0; i < n; i++) step(dt / n); G.shake *= Math.exp(-2.6 * dt); G.flash *= Math.exp(-(G.flash > .6 ? .9 : 1.5) * dt); G.hurtFx *= Math.exp(-2.2 * dt); G.hitMark -= dt; };
+
+  /* small second camera: rides the atomic bomb, then watches a stick of bombs land */
+  const stickCam = dt => {
+    const p = G.player; if (!G.opt.pip) { G.pip = null; return; }
+    if (G.pip) { G.pip.t += dt; if (G.pip.k === 'nuke' && G.pip.t > 26) G.pip = null; else if (G.pip.k === 'stick') { const mine = G.bombs.filter(o => o.owner === p && !o.rocket && o.k !== 'nuke'); if (mine.length) { const lo = mine.reduce((m, o) => o.pos.y < m.pos.y ? o : m); G.pip.c.lerp(a.set(lo.pos.x, W.ground(lo.pos.x, lo.pos.z), lo.pos.z), 1 - Math.exp(-1.6 * dt)); G.pip.end = 2.6; } else if ((G.pip.end -= dt) < 0) G.pip = null; } }
+    if (G.tvBomb) { if (G.missiles.includes(G.tvBomb)) { if (!G.pip || G.pip.k !== 'tv') G.pip = { k: 'tv', m: G.tvBomb, t: 0 }; else G.pip.m = G.tvBomb; } else { G.tvBomb = null; if (G.pip && G.pip.k === 'tv') G.pip.end = .9; } } if (G.pip && G.pip.k === 'tv' && G.pip.end && !G.tvBomb && (G.pip.end -= dt) <= 0) G.pip = null;
+    if (G.bombCam && G.bombs.includes(G.bombCam)) { if (!G.pip || G.pip.k !== 'bomba') G.pip = { k: 'bomba', o: G.bombCam, t: 0 }; } else if (G.pip && G.pip.k === 'bomba') G.pip = null;
+    if (!G.pip && p && G.bombs.length > 5) { const m = G.bombs.find(o => o.owner === p && !o.rocket && o.k !== 'nuke' && o.pos.y - W.ground(o.pos.x, o.pos.z) < 330); if (m && G.bombs.filter(o => o.owner === p && !o.rocket).length > 5) { const h = Math.atan2(m.vel.x, -m.vel.z); G.pip = { k: 'stick', t: 0, end: 2.6, c: new V3(m.pos.x + m.vel.x, W.ground(m.pos.x, m.pos.z), m.pos.z + m.vel.z), h, s: Math.random() < .5 ? -1 : 1 }; } }
+  };
+  G.pipCam = c => {
+    const P = G.pip; if (!P) return false;
+    if (P.k === 'tv') { const m = P.m; c.fov = 26; c.position.copy(m.pos).addScaledVector(m.dir, 3); c.up.set(0, 1, 0); c.lookAt(a.copy(m.pos).addScaledVector(m.dir, 200)); return true; }
+    if (P.k === 'bomba') { const o = P.o; a.copy(o.vel).normalize(); b.set(a.x, 0, a.z); if (b.lengthSq() < .01) b.set(0, 0, -1); b.normalize(); c.fov = 62; c.position.copy(o.pos).addScaledVector(b, -16).add(q1v.set(0, 11, 0)); c.up.set(0, 1, 0); c.lookAt(o.pos.x + b.x * 34, o.pos.y - 34, o.pos.z + b.z * 34); }
+    else if (P.k === 'nuke') { const n = P.n, d = 6300, an = P.ang + P.t * .008; c.fov = 50; c.position.set(n.x + Math.sin(an) * d, 0, n.z + Math.cos(an) * d); c.position.y = W.ground(c.position.x, c.position.z) + 520; c.up.set(0, 1, 0); c.lookAt(n.x, n.g + 1150 + 500 * U.smooth(2, 16, P.t), n.z); }
+    else { c.fov = 52; const h = P.h, s = P.s; c.position.set(P.c.x + Math.cos(h) * 620 * s + Math.sin(h) * 330, P.c.y + 250, P.c.z + Math.sin(h) * 620 * s - Math.cos(h) * 330); c.up.set(0, 1, 0); c.lookAt(P.c.x, P.c.y + 25, P.c.z); }
+    c.position.y = Math.max(c.position.y, W.ground(c.position.x, c.position.z) + 12); return true;
+  };
+  const q1v = new V3();
+
+  /* ---------- main camera ---------- */
+  let camSnap = true; const cq = new Q(), cp = new V3(), look = new V3(); G.sight = { pos: new V3(), t: 0, ok: false }; let orb = 0, lens = 60, zm = 1;
+  const gz = new V3(); G.camera = (c, dt) => {
+    G.gaze = null;
+    const p = G.player, T = p.T, lk = G.look, idle = !lk.x && !lk.y, snap = camSnap; c.up.set(0, 1, 0); let fov = 62;
+    /* zoom: in, the lens closes; out, it opens a little and then the camera backs away */
+    zm = snap ? G.zoom : U.damp(zm, G.zoom, 16, Math.max(dt, .004)); const back = Math.max(1, .75 / zm);
+    if (G.me && !p.alive) {                               // out of the aircraft: stay with the pilot, down to the ground and into the helicopter
+      const P = G.me, inH = P.ph === 'bordo' && P.h, D = inH ? P.h.pos : P.pos, r = inH ? 26 : P.ph === 'chute' ? 25 : P.ph === 'terra' ? 15 : 10; if (camSnap || !G.meR) { G.meR = r; orb = Math.atan2(-P.vel.x, -P.vel.z) + .7; } G.meR = U.damp(G.meR, r, 1.6, dt); if (idle) orb += dt * .1; G.viewNow = 'pilota'; G.own = true;
+      const o = orb - lk.x, e = U.clamp((P.ph === 'terra' ? .3 : .2) - lk.y, -1.1, 1.35); const mr = G.meR * back; cp.set(D.x + Math.sin(o) * Math.cos(e) * mr, D.y + 1.5 + Math.sin(e) * mr, D.z + Math.cos(o) * Math.cos(e) * mr); cp.y = Math.max(cp.y, W.ground(cp.x, cp.z) + 1.6); c.position.copy(cp); c.lookAt(D.x, D.y + (P.ph === 'chute' ? 3 : .4), D.z); camSnap = false; fov = 60;
+    }
+    else if (!p.alive) {                                       // ride down behind the burning wreck, then look at the crater
+      const D = G.deadPos, fl = p.wreck && !p.wreck.done, r = (fl ? T.big ? 105 : 46 : 150) * back; if (camSnap) orb = Math.atan2(-p.vel.x, -p.vel.z) + .5; if (idle) orb += dt * .13; G.viewNow = 'caduta'; G.own = true; const oa = orb - lk.x, oe = U.clamp(.42 - lk.y, -.2, 1.4), oc = Math.cos(oe) / Math.cos(.42);
+      cp.set(D.x + Math.sin(oa) * r * oc, D.y + r * Math.sin(oe) * 1.06, D.z + Math.cos(oa) * r * oc); cp.y = Math.max(cp.y, W.ground(cp.x, cp.z) + 12); if (camSnap || fl) c.position.copy(cp); else c.position.lerp(cp, 1 - Math.exp(-2.6 * dt)); c.lookAt(D.x, D.y + (fl ? 0 : 14), D.z); camSnap = false; fov = 64;
+    }
+    else {
+      const w = p.weapon, bomb = w && (w.W.kind === 'bomb' || w.W.kind === 'nuke'); if (bomb && !p.ground) { G.ccip(p, w.k, G.sight); G.sight.ok = true; } else G.sight.ok = false;
+      let v = G.view; if (v === 'mirino' && (!bomb || p.ground)) v = 'insegui'; G.own = v !== 'cabina' && v !== 'mirino'; G.viewNow = v;
+      if (v === 'mirino') {
+        p.at([0, -T.len * .08, -T.len * .2], c.position); const s = G.sight.pos; look.lerp(s, camSnap ? 1 : 1 - Math.exp(-9 * dt)); const d = c.position.distanceTo(look); a.copy(p.vel).setY(0).normalize(); c.up.copy(a); c.lookAt(look); fov = U.clamp(2 * Math.atan(900 / d) / U.D2R, 18, 64); c.up.set(0, 1, 0);
+      } else if (v === 'esterna') { if (idle) orb += dt * .4; const r = T.cam[0] * 1.25 * back, o = orb - G.look.x, e = U.clamp(.3 - G.look.y, -1.2, 1.4); cp.set(p.pos.x + Math.sin(o) * Math.cos(e) * r, p.pos.y + Math.sin(e) * r, p.pos.z + Math.cos(o) * Math.cos(e) * r); cp.y = Math.max(cp.y, W.ground(cp.x, cp.z) + 6); c.position.copy(cp); c.lookAt(p.pos); }
+      else {
+        /* free flight: the camera rolls with the aircraft all the way round; assisted: it banks less */
+        const less = v === 'cabina' || G.opt.volo === 'libero' ? 0 : .5; q2.copy(p.q); if (T.heli && v !== 'cabina') q2.setFromAxisAngle(Y, -p.att.h).multiply(q1.setFromAxisAngle(X, U.clamp(p.att.p * .12, -.06, .06))); else if (less) q2.multiply(q1.setFromAxisAngle(a.set(0, 0, 1), p.bank * less * Math.max(0, Math.cos(p.climb)) ** 2)); const watch = G.inp.look && p.target && p.target.alive;
+        if (watch) { a.copy(p.target.pos).sub(p.pos).normalize(); m4.lookAt(o3, a, v === 'cabina' ? p.u : Y); q2.setFromRotationMatrix(m4); }
+        const turnBy = q => { if (G.inp.back) q.multiply(q3.setFromAxisAngle(Y, Math.PI)); if (lk.x) q.multiply(q3.setFromAxisAngle(Y, -lk.x)); if (lk.y) q.multiply(q3.setFromAxisAngle(X, lk.y)); };
+        G.gaze = gz; if (v === 'cabina') { cq.copy(q2); if (!watch) turnBy(cq); p.at(T.eye, c.position); c.quaternion.copy(cq); gz.set(0, 0, -1).applyQuaternion(cq); fov = 68 + (p.ab ? 3 : 0); }
+        else {
+          if (camSnap) cq.copy(q2); else cq.slerp(q2, 1 - Math.exp(-(watch ? 5 : T.big ? 3.4 : 5.6) * dt)); q1.copy(cq); turnBy(q1); gz.set(0, 0, -1).applyQuaternion(q1); const near = p.ground ? .8 : 1, sp = U.clamp((p.speed - 150) / 300, 0, 1);
+          a.set(0, T.cam[1] * near, T.cam[0] * (near + sp * .1)).multiplyScalar(back).applyQuaternion(q1); cp.copy(p.pos).add(a); cp.y = Math.max(cp.y, W.ground(cp.x, cp.z) + 3.5); c.position.copy(cp); c.quaternion.copy(q1).multiply(q2.setFromAxisAngle(X, -.075 / Math.max(1, zm))); fov = 60 + sp * 9 + (p.ab ? 3 : 0);
+        }
+      }
+      camSnap = false;
+    }
+    if (G.shake > .02 && !calm) { const s = G.shake * .014; c.rotateX(R(-s, s)); c.rotateY(R(-s, s)); c.rotateZ(R(-s, s)); }
+    /* a wide, low page (the phone turned, the app's bar on top) shows the same width of world as a taller one, only less sky and ground:
+       so nothing on the screen changes size when the app turns */
+    lens = snap || G.viewNow === 'mirino' ? fov : U.damp(lens, fov, 4, dt); c.fov = 2 * Math.atan(Math.tan(lens * U.D2R / 2) / Math.max(1, c.aspect / 1.9) / Math.max(.75, zm)) / U.D2R;
+  };
+  const m4 = new THREE.Matrix4(), o3 = new V3();
+}

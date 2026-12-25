@@ -1,0 +1,113 @@
+/* Computer pilots. Fighters hunt, shoot and dodge; bombers fly a level run over a target and go home. */
+{
+  const U = G.U, W = G.W, V3 = THREE.Vector3, R = U.rand, g0 = 9.81;
+  const a = new V3(), b = new V3(), d3 = new V3(), aim = new V3(), Y = new V3(0, 1, 0);
+
+  G.GK = .5;                                            // how strongly gravity turns the nose; arcade flying, not a trainer
+
+  /* point the nose along a world direction by rolling the lift vector onto it and pulling */
+  G.steer = (p, d, gain = 1) => {
+    const c = p.ctrl, x = d.dot(p.r), y = d.dot(p.u), z = d.dot(p.f), ang = Math.acos(U.clamp(z, -1, 1)), bank = p.bank;
+    if (ang < .085) { c.roll = U.clamp(x * 9 - bank * .5, -.8, .8); c.pitch = U.clamp(y * 8 * gain + Math.abs(Math.sin(bank)) * .08, -.6, 1); c.yaw = U.clamp(x * 7, -1, 1); return ang; }
+    const phi = Math.atan2(x, y), soft = p.ai && !p.ai.low ? .58 + .42 * p.ai.skill : 1;
+    if (ang < .3 && Math.abs(phi) > 2.3) { c.roll = U.clamp(-bank * 1.5, -1, 1); c.pitch = -.55; c.yaw = U.clamp(x * 4, -1, 1); return ang; }
+    c.roll = U.clamp(phi * 1.9, -1, 1); const al = Math.cos(phi); c.pitch = al > 0 ? U.clamp(ang * 3.2 * gain, 0, soft) * al ** 1.4 : 0; c.yaw = 0; return ang;
+  };
+  /* wings-level flying: heading, altitude, gentle banks. Also the player's autopilot. */
+  G.level2d = (p, hdg, alt, mb = .5) => {
+    const c = p.ctrl, dh = U.wrap(hdg - p.heading), bank = p.bank, want = U.clamp(dh * 1.5, -mb, mb), pm = p.pitchMax(), G0 = g0 * G.GK / Math.max(60, p.speed);
+    c.roll = U.clamp((want - bank) * 2.2, -1, 1); const th = U.clamp((alt - p.pos.y) / (p.speed * 4.5), -.24, .3), cb = Math.max(.35, Math.cos(bank));
+    c.pitch = U.clamp(((th - p.climb) * 1.5 + (1 / cb - 1) * G0) / pm, -.8, 1); c.yaw = 0; return Math.abs(dh);
+  };
+  /* highest ground on the way */
+  G.ahead = (p, secs) => { let h = W.ground(p.pos.x, p.pos.z); for (let i = 1; i <= 7; i++) { const t = secs * i / 7; h = Math.max(h, W.ground(p.pos.x + p.vel.x * t, p.pos.z + p.vel.z * t)); } return h; };
+  /* where to aim the gun so that shells and target meet */
+  G.lead = (p, t, out) => {
+    const v = p.T.gun ? p.T.gun.v : 900; let s = p.pos.distanceTo(t.pos) / v; for (let i = 0; i < 2; i++) { out.copy(t.vel).sub(p.vel).multiplyScalar(s).add(t.pos); s = out.distanceTo(p.pos) / v; } return out;
+  };
+
+  G.AI = class AI {
+    constructor(p, o = {}) {
+      p.ai = this; this.p = p; this.role = o.role || (p.T.big ? 'bomber' : 'fighter'); this.skill = o.skill === undefined ? .5 : o.skill; this.t = R(1); this.tt = 0; this.mcd = R(4, 9); this.gun = 0; this.rest = 0; this.ext = 0; this.jink = new V3(); this.jt = 0; this.obj = o.obj || null; this.alt = o.alt || 2600; this.home = o.home; this.phase = 'in'; this.off = R(-1, 1); this.prefer = o.prefer || null; this.away = !p.ground; this.hold = o.hold || 0; this.lane = o.lane || 0; this.up = 0;
+      p.spreadK = 1 + (1 - this.skill) * 1.6; p.lockK = 1.7 - this.skill * .7;
+    }
+    update(dt) {
+      const p = this.p; if (!p.alive) return; p.trigger = false; this.mcd -= dt; this.t += dt; this.jt -= dt;
+      if (this.jt < 0) { this.jt = R(.6, 1.4); this.jink.set(R(-1, 1), R(-1, 1), R(-1, 1)); }
+      if (!this.away) { this.leave(dt); return; }
+      /* decoys */
+      if (p.threat && p.threat < 1500 && p.flCd <= 0 && Math.random() < dt * (.7 + this.skill * 2.2)) p.flare();
+      if (this.role === 'bomber') this.bomb(dt); else this.fight(dt);
+    }
+    /* roll down the runway, rotate, climb away straight before joining the fight */
+    leave(dt) {
+      const p = this.p, c = p.ctrl, T = p.T, B = W.BASE[p.side], dir = Math.cos(B.out) > 0 ? 1 : -1; c.brake = 0; c.yaw = 0;
+      if (p.ground) {
+        if ((this.hold -= dt) > 0) { p.thr = 0; c.pitch = c.roll = 0; return; }
+        p.thr = 1; p.ab = !!T.ab; c.roll = U.clamp((B.x + this.lane - p.pos.x) * dir * .02 - U.wrap(p.heading - B.out) * 2.5, -1, 1); c.pitch = p.speed > T.vStall * .95 ? .7 : 0; return;
+      }
+      this.up += dt; p.thr = 1; p.ab = !!T.ab && p.speed < T.vMil * .9; G.level2d(p, B.out, Math.max(B.y + 900, G.ahead(p, 8) + 350), .2); if (p.agl > (T.big ? 260 : 190) || this.up > 14) this.away = true;
+    }
+    pick() {
+      const p = this.p; let best = null, bs = 1e9;
+      for (const e of G.planes) {
+        if (!e.alive || e.side !== p.foe || e.ground) continue; let s = e.pos.distanceTo(p.pos); let n = 0; for (const f of G.planes) if (f !== p && f.alive && f.ai && f.ai.tgt === e) n++;
+        if (e.player && n >= G.level.gang) s += 22000; s += n * 2600; if (e.T.big) s += this.prefer === 'bomber' ? -7000 : 1200; if (e.T.heli) s += 3500; if (e === this.tgt) s -= 1500; if (s < bs) { bs = s; best = e; }
+      }
+      this.tgt = best; p.target = best;
+    }
+    fight(dt) {
+      const p = this.p, c = p.ctrl, T = p.T; c.brake = 0; this.tt -= dt; if (this.tt < 0 || (this.tgt && !this.tgt.alive)) { this.tt = R(1.2, 2.4); this.pick(); }
+      const t = this.tgt; p.thr = 1; p.ab = false;
+      /* hard deck first */
+      const gh = G.ahead(p, 5), marg = 190 + Math.max(0, -p.vel.y) * 2.7; this.low = p.pos.y < gh + marg; if (this.low) { d3.copy(p.f).setY(0).normalize().setY(p.pos.y < gh + 90 ? 1 : .55).normalize(); G.steer(p, d3, 1.5); p.ab = !T.big; return; }
+      /* stay in the arena */
+      if (W.out(p.pos.x, p.pos.z, 500) && W.leaving(p)) { const [ix, iz] = W.inward(p.pos.x, p.pos.z); d3.set(ix - p.pos.x, 0, iz - p.pos.z).normalize(); G.steer(p, d3); return; }
+      /* break into an incoming missile */
+      if (p.threat && p.threat < 1300 + this.skill * 700) { const m = G.missiles.find(q => q.target === p); if (m) { a.copy(m.pos).sub(p.pos).normalize(); d3.crossVectors(a, Y).multiplyScalar(this.off > 0 ? 1 : -1).addScaledVector(Y, -.25).addScaledVector(a, .25).normalize(); G.steer(p, d3, 1.4); p.ab = p.speed < T.vCorner; return; } }
+      if (!t) { const h = this.home; d3.set(h.x + Math.cos(this.t * .08 + this.off * 9) * 3200 - p.pos.x, 0, h.z + Math.sin(this.t * .08 + this.off * 9) * 3200 - p.pos.z); G.level2d(p, Math.atan2(d3.x, -d3.z), Math.max(1700, gh + 500), .8); p.thr = .75; return; }
+      a.copy(t.pos).sub(p.pos); const d = a.length(); a.divideScalar(d); const behind = t.f.dot(a), off = Math.acos(U.clamp(a.dot(p.f), -1, 1)), close = p.vel.dot(a) - t.vel.dot(a);
+      /* someone on my tail: turn hard, now and then reverse */
+      if (this.def > 0) { this.def -= dt; d3.copy(p.r).multiplyScalar(this.off > 0 ? 1 : -1).addScaledVector(p.f, .3).addScaledVector(Y, Math.sin(this.t * 1.7) * .35).normalize(); G.steer(p, d3, 1.3); p.ab = p.speed < T.vCorner * 1.05; return; }
+      if (Math.random() < dt * (.3 + this.skill)) for (const e of G.planes) if (e.alive && e.side === p.foe && !e.T.big) { b.copy(e.pos).sub(p.pos); const l = b.length(); if (l < 1100 && b.dot(p.f) / l < -.75 && b.dot(e.f) / l < -.93) { this.def = R(2, 4.5); this.off = R(-1, 1); break; } }
+      if (this.ext > 0) { this.ext -= dt; d3.copy(p.f).addScaledVector(Y, .12).addScaledVector(p.r, this.off * .3).normalize(); G.steer(p, d3); p.ab = true; return; }
+      if (d < (t.T.big ? 330 : 150) || (t.T.big && d < 520 && behind < .2)) { this.ext = R(2, 4); this.off = R(-1, 1); return; }
+      /* choose a missile for the range */
+      const L = G.level, inbound = t.player ? G.missiles.filter(m => m.target === t).length : 0; let wi = p.wpn.findIndex(w => w.W.kind === 'radar' && w.n > 0 && d > 2300 && d < 8200 && (!t.player || L.radar)); if (wi < 0) wi = p.wpn.findIndex(w => w.W.kind === 'ir' && w.n > 0); if (wi >= 0 && wi !== p.wi) { p.wi = wi; p.resetSeek(); }
+      if (wi >= 0 && this.mcd < 0 && p.seek.state === 3 && p.seek.target === t && inbound < L.maxIn && p.launch()) this.mcd = (t.player ? R(9, 17) / L.fire : R(8, 15));
+      /* pursuit */
+      G.lead(p, t, aim); const e = (1 - this.skill) * (t.player ? L.miss : 1) * 9; aim.addScaledVector(this.jink, e);
+      if (d > 2400) aim.copy(t.pos).addScaledVector(t.vel, Math.min(9, d / Math.max(150, p.speed + close * .2) * .55)); else if (behind < .25 && !t.T.big && d < 1500) aim.copy(t.pos).addScaledVector(t.f, -260);
+      aim.y = Math.max(aim.y, gh + 130); d3.copy(aim).sub(p.pos).normalize(); const an = G.steer(p, d3, d < 1200 ? 1.35 : 1);
+      const vw = Math.max(T.vStall * 1.8, d < 1400 && behind > .6 ? t.speed + U.clamp((d - 420) * .14, -45, 120) : T.vMil * 1.15); p.ab = p.speed < vw - 25 && (d > 900 || p.speed < T.vCorner); if (p.speed > vw + 15 && d < 1400 && off < .6) { p.thr = .25; c.brake = p.speed > vw + 45 ? 1 : 0; }
+      /* guns: short bursts */
+      if (this.rest > 0) this.rest -= dt; else if (T.gun && p.ammo > 0 && an < .032 + (t.T.big ? .03 : 0) + 9 / d && d < (t.T.big ? 1000 : 820)) { p.trigger = true; this.gun += dt; if (this.gun > .45 + this.skill * .5) { this.gun = 0; this.rest = (t.player ? R(.8, 2.1) / L.fire : R(.7, 1.6)); } }
+    }
+    next() {                                                 // another target; a B-52 turns too wide to take one that is beside it or behind
+      if (!G.pickObjective) return null; const p = this.p; if (p.type !== 'b52') return G.pickObjective(p.foe);
+      for (let i = 0; i < 12; i++) { const o = G.pickObjective(p.foe); if (!o) return null; const dx = o.x - p.pos.x, dz = o.z - p.pos.z, d = Math.hypot(dx, dz); if (d > 5000 && Math.abs(U.wrap(Math.atan2(dx, -dz) - p.heading)) < Math.min(1.2, d / 40000)) return o; }
+      return null;
+    }
+    bomb(dt) {
+      const p = this.p, T = p.T, c = p.ctrl; c.brake = 0; p.thr = 1; p.ab = !T.big && p.speed < T.vMil * .9;
+      const o = this.obj, low = this.alt < 700, need = G.ahead(p, T.big ? 16 : 8) + (low ? 110 : 420), alt = Math.max(low ? need : this.alt, need);
+      if (this.coast > 0) { this.coast -= dt; p.wi = 0; p.bayAI = true; p.dropping = this.coast < 28.8 && p.wpn[0].n > 0; G.level2d(p, p.heading, alt, .2); if (this.coast <= 0 || (p.wpn[0].n <= 0 && this.coast < 12)) { this.coast = 0; this.phase = 'out'; } return; }      // the atomic bomb is on its way down: straight on, all the Mk 82s follow it out
+      if (this.phase === 'in' && (!o || o.dead) && !p.dropping) { this.obj = this.next(); if (!this.obj) this.phase = 'out'; }
+      if (this.phase === 'in' && o) {
+        const dx = o.x - p.pos.x, dz = o.z - p.pos.z, d = Math.hypot(dx, dz), side = this.off * G.level.aiErr; G.level2d(p, Math.atan2(dx - dz / d * side, -(dz + dx / d * side)), alt, T.big ? .5 : .9);
+        p.bayAI = !!T.bay && (d < 6500 || p.dropping);
+        if (d < 11000 && (this.cc = (this.cc || 0) - dt) < 0) {
+          this.cc = .25; const nk = p.type === 'b52' ? p.wpn.findIndex(q => q.k === 'nuke' && q.n > 0) : -1;
+          if (nk >= 0) {                                   // a B-52 lets its one atomic bomb go first, then comes round for a run with everything else
+            p.wi = nk; const h = G.ccip(p, 'nuke', this.hit = this.hit || { pos: new V3() }), run = Math.hypot(h.pos.x - p.pos.x, h.pos.z - p.pos.z), al = dx * p.f.x + dz * p.f.z;
+            if (al - run < 60 && al - run > -700 && Math.abs(dx * p.f.z - dz * p.f.x) < 1500) { if (p.launch()) { this.coast = 30; const q = G.player; if (q && q.alive && q.pos.distanceTo(p.pos) < 14000) G.say('Un B-52 ha sganciato l’atomica: allontanati!', 'danger', 5); } } else if (al < -200) this.obj = null; return;
+          }
+          const w = p.wpn[0]; p.wi = 0; if (w.n > 0 && w.W.kind === 'bomb') { const h = G.ccip(p, w.k, this.hit = this.hit || { pos: new V3() }), run = Math.hypot(h.pos.x - p.pos.x, h.pos.z - p.pos.z), stick = w.n / w.W.rate * p.speed, al = (dx * p.f.x + dz * p.f.z); if (!p.dropping && al - run < stick * .5 && al - run > -stick && d > 50 && Math.abs(U.wrap(Math.atan2(dx, -dz) - p.heading)) < .35) p.dropping = true; else if (al < -200) { this.phase = 'out'; p.dropping = false; } }
+          if (w.n <= 0) { this.phase = 'out'; p.dropping = false; }
+        }
+      } else {                                              // bombs gone: turn west, over the mountains and out of the picture
+        p.dropping = p.bayAI = false; if (this.wz === undefined) this.wz = p.pos.z + Math.sign(this.home.z - p.pos.z) * 5000; G.level2d(p, Math.atan2(-26000 - p.pos.x, p.pos.z - this.wz), alt, T.big ? .5 : .9); if (Math.abs(p.pos.x) > 18500 || W.out(0, p.pos.z, -2500)) p.gone = true;
+      }
+    }
+  };
+}

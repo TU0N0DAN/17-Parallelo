@@ -52,7 +52,7 @@
       const p = this.p; let best = null, bs = 1e9;
       for (const e of G.planes) {
         if (!e.alive || e.side !== p.foe || e.ground) continue; let s = e.pos.distanceTo(p.pos); let n = 0; for (const f of G.planes) if (f !== p && f.alive && f.ai && f.ai.tgt === e) n++;
-        if (e.player && n >= G.level.gang) s += 22000; s += n * 2600; if (e.T.big) s += this.prefer === 'bomber' ? -7000 : 1200; if (e.T.heli) s += 3500; if (e === this.tgt) s -= 1500; if (s < bs) { bs = s; best = e; }
+        if ((e.player || e.human) && n >= G.level.gang) s += 22000; s += n * 2600; if (e.T.big) s += this.prefer === 'bomber' ? -7000 : 1200; if (e.T.heli) s += 3500; if (e === this.tgt) s -= 1500; if (s < bs) { bs = s; best = e; }
       }
       this.tgt = best; p.target = best;
     }
@@ -73,15 +73,15 @@
       if (this.ext > 0) { this.ext -= dt; d3.copy(p.f).addScaledVector(Y, .12).addScaledVector(p.r, this.off * .3).normalize(); G.steer(p, d3); p.ab = true; return; }
       if (d < (t.T.big ? 330 : 150) || (t.T.big && d < 520 && behind < .2)) { this.ext = R(2, 4); this.off = R(-1, 1); return; }
       /* choose a missile for the range */
-      const L = G.level, inbound = t.player ? G.missiles.filter(m => m.target === t).length : 0; let wi = p.wpn.findIndex(w => w.W.kind === 'radar' && w.n > 0 && d > 2300 && d < 8200 && (!t.player || L.radar)); if (wi < 0) wi = p.wpn.findIndex(w => w.W.kind === 'ir' && w.n > 0); if (wi >= 0 && wi !== p.wi) { p.wi = wi; p.resetSeek(); }
-      if (wi >= 0 && this.mcd < 0 && p.seek.state === 3 && p.seek.target === t && inbound < L.maxIn && p.launch()) this.mcd = (t.player ? R(9, 17) / L.fire : R(8, 15));
+      const L = G.level, man = t.player || t.human, inbound = man ? G.missiles.filter(m => m.target === t).length : 0; let wi = p.wpn.findIndex(w => w.W.kind === 'radar' && w.n > 0 && d > 2300 && d < 8200 && (!man || L.radar)); if (wi < 0) wi = p.wpn.findIndex(w => w.W.kind === 'ir' && w.n > 0); if (wi >= 0 && wi !== p.wi) { p.wi = wi; p.resetSeek(); }
+      if (wi >= 0 && this.mcd < 0 && p.seek.state === 3 && p.seek.target === t && inbound < L.maxIn && p.launch()) this.mcd = (man ? R(9, 17) / L.fire : R(8, 15));
       /* pursuit */
-      G.lead(p, t, aim); const e = (1 - this.skill) * (t.player ? L.miss : 1) * 9; aim.addScaledVector(this.jink, e);
+      G.lead(p, t, aim); const e = (1 - this.skill) * (man ? L.miss : 1) * 9; aim.addScaledVector(this.jink, e);
       if (d > 2400) aim.copy(t.pos).addScaledVector(t.vel, Math.min(9, d / Math.max(150, p.speed + close * .2) * .55)); else if (behind < .25 && !t.T.big && d < 1500) aim.copy(t.pos).addScaledVector(t.f, -260);
       aim.y = Math.max(aim.y, gh + 130); d3.copy(aim).sub(p.pos).normalize(); const an = G.steer(p, d3, d < 1200 ? 1.35 : 1);
       const vw = Math.max(T.vStall * 1.8, d < 1400 && behind > .6 ? t.speed + U.clamp((d - 420) * .14, -45, 120) : T.vMil * 1.15); p.ab = p.speed < vw - 25 && (d > 900 || p.speed < T.vCorner); if (p.speed > vw + 15 && d < 1400 && off < .6) { p.thr = .25; c.brake = p.speed > vw + 45 ? 1 : 0; }
       /* guns: short bursts */
-      if (this.rest > 0) this.rest -= dt; else if (T.gun && p.ammo > 0 && an < .032 + (t.T.big ? .03 : 0) + 9 / d && d < (t.T.big ? 1000 : 820)) { p.trigger = true; this.gun += dt; if (this.gun > .45 + this.skill * .5) { this.gun = 0; this.rest = (t.player ? R(.8, 2.1) / L.fire : R(.7, 1.6)); } }
+      if (this.rest > 0) this.rest -= dt; else if (T.gun && p.ammo > 0 && an < .032 + (t.T.big ? .03 : 0) + 9 / d && d < (t.T.big ? 1000 : 820)) { p.trigger = true; this.gun += dt; if (this.gun > .45 + this.skill * .5) { this.gun = 0; this.rest = (man ? R(.8, 2.1) / L.fire : R(.7, 1.6)); } }
     }
     next() {                                                 // another target; a B-52 turns too wide to take one that is beside it or behind
       if (!G.pickObjective) return null; const p = this.p; if (p.type !== 'b52') return G.pickObjective(p.foe);

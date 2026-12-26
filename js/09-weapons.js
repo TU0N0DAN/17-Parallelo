@@ -56,7 +56,7 @@
     if (K.tv) { G.audio.release(); if (p.player) G.tvBomb = m; } else if (m.t < 0) { if (p.player) G.audio.release(); } else if (p.player || (p.pos && p.pos.distanceTo(G.camPos) < 1500)) G.audio.launch(!p.player);
     if (p.player) { G.stats.missiles++; G.say(K.call, 'radio'); }
     if (target && target.player) G.say(at ? 'Lancio di ' + K.short + (K.kind === 'radar' ? '! Rompi e scendi sotto 100 m' : '! Rompi e lancia i flare') : K.kind === 'radar' ? 'Missile radar in arrivo: scendi sotto 100 m' : 'Missile in arrivo!', 'danger');
-    return m;
+    if (G.net.on) G.net.fired(m); return m;
   };
   /* the player's own Sparrows and Sidewinders: of those that hit, 65 in 100 bring a fighter down at once and the second always does; a bomber takes three, at most four */
   const shot = (m, p) => {
@@ -69,11 +69,11 @@
     const mine = m.owner.player && (m.k === 'aim7' || m.k === 'aim9' || m.W.sure) && m.target && m.target.T ? m.target : null; if (mine && mine.alive) shot(m, mine);
     for (const p of G.planes) if (p !== mine && p.alive && fair(m.owner, p)) { const e = p.pos.distanceTo(m.pos) - p.T.len * .12, r = m.W.fuze * 2.4; if (e < r) p.hurt(m.W.dmg * (1 - (Math.max(0, e) / r) ** 2), m.owner, m.W.short); }
   };
-  const off = i => { const m = G.missiles[i]; G.scene.remove(m.obj); m.trail.end(); G.missiles.splice(i, 1); };
+  const off = (i, how) => { const m = G.missiles[i]; if (G.net.on) G.net.ended(m, how); G.scene.remove(m.obj); m.trail.end(); G.missiles.splice(i, 1); };
   G.stepMissiles = dt => {
     for (const p of G.planes) p.threat = 0; for (let i = G.launches.length - 1; i >= 0; i--) { const l = G.launches[i]; if ((l.t += dt) > 8 && !G.missiles.includes(l.m)) G.launches.splice(i, 1); }
     for (let i = G.missiles.length - 1; i >= 0; i--) {
-      const m = G.missiles[i], K = m.W; const cold = m.t < 0; m.t += dt; m.prev.copy(m.pos); if (cold && m.t >= 0 && (m.owner.player || m.pos.distanceTo(G.camPos) < 1500)) G.audio.launch(!m.owner.player);
+      const m = G.missiles[i], K = m.W; if (m.ghost) { G.net.missile(m, i, dt); continue; } const cold = m.t < 0; m.t += dt; m.prev.copy(m.pos); if (cold && m.t >= 0 && (m.owner.player || m.pos.distanceTo(G.camPos) < 1500)) G.audio.launch(!m.owner.player);
       if (m.t < 0) m.fall += 9.8 * dt; else if (K.tv) m.speed = U.clamp(m.speed - (m.dir.y * 9.8 + m.speed * m.speed * 6e-5) * dt, 130, 330); else if (m.t < (m.sam ? 5 : 2.4)) m.speed = U.damp(m.speed, m.v1, m.sam ? .8 : 1.7, dt); else m.speed -= m.speed * (m.sam ? .03 : m.drag) * dt;
       let g = m.target; if (g && !g.alive && !K.tv) g = m.target = null;      // the television bomb goes on to the place it was shown
       if (m.sa && !m.fooled) {                             // rides the player's own beam: takes up whatever is held, and goes straight on while nothing is
@@ -99,8 +99,8 @@
         if (g.T && !m.fooled) g.threat = g.threat ? Math.min(g.threat, d) : d;
       }
       const h = W.ground(m.pos.x, m.pos.z); if (K.kind === 'agm' && m.t > .3 && (m.pos.y < h || (m.pos.y < h + 150 && W.hitAt(m.pos.x, m.pos.y, m.pos.z, 1)))) { m.pos.y = Math.max(h, m.pos.y); burst(m); off(i); continue; }
-      if (m.pos.y < h) { m.pos.y = h + 1; fx.boom(m.pos.x, m.pos.y, m.pos.z, .7, 'bomb'); W.blast(m.pos.x, m.pos.y, m.pos.z, 30, 40, m.owner); off(i); continue; }
-      if (m.t > m.life) { fx.boom(m.pos.x, m.pos.y, m.pos.z, .4, 'flak'); off(i); continue; }
+      if (m.pos.y < h) { m.pos.y = h + 1; fx.boom(m.pos.x, m.pos.y, m.pos.z, .7, 'bomb'); W.blast(m.pos.x, m.pos.y, m.pos.z, 30, 40, m.owner); off(i, 'g'); continue; }
+      if (m.t > m.life) { fx.boom(m.pos.x, m.pos.y, m.pos.z, .4, 'flak'); off(i, 't'); continue; }
       m.obj.position.copy(m.pos); m.obj.quaternion.setFromUnitVectors(FWD, m.dir); const L = m.sam && !m.small ? 4.5 : 2; a.copy(m.pos).addScaledVector(m.dir, -L); const burn = !K.tv && m.t >= 0 && m.t < (m.sam ? 5 : 2.6); if (burn) fx.spot(a.x, a.y, a.z, m.sam && !m.small ? 13 : 6.5, 0xffc27a, 1); m.trail.push(a.x, a.y, a.z, dt, !K.tv && m.t >= 0 && m.t < (m.sam ? 7 : 4.5));
     }
   };
@@ -130,12 +130,12 @@
   G.ccip = (p, k, out) => { sim.rocket = false; sim.k = k; sim.W = G.WPN[k]; sim.t = 0; sim.pos.copy(p.pos); sim.pos.y -= 3; sim.vel.copy(p.vel); let h = 0; for (let i = 0; i < 420; i++) { fall(sim, .1); h = W.ground(sim.pos.x, sim.pos.z); if (sim.pos.y <= h) break; } out.pos.set(sim.pos.x, h, sim.pos.z); out.t = sim.t; return out; };
   G.dropBomb = (p, k) => {
     const K = G.WPN[k], T = p.T, w = T.bay ? T.bay.w * .2 : 1.4, o = { k, W: K, owner: p, t: 0, pos: new V3(), vel: new V3() };
-    p.at(T.bay ? [R(-w, w), T.bay.y - T.bay.h / 2 - .6, (T.bay.z0 + T.bay.z1) / 2 - T.cg + R(-.32, .32) * (T.bay.z1 - T.bay.z0)] : [R(-w, w), -T.len * .06 - 1, R(-T.len, T.len) * .08], o.pos); o.vel.copy(p.vel).addScaledVector(p.r, R(-1, 1) * (T.big ? 9 : 4)); o.vel.y -= 6; G.bombs.push(o);
+    p.at(T.bay ? [R(-w, w), T.bay.y - T.bay.h / 2 - .6, (T.bay.z0 + T.bay.z1) / 2 - T.cg + R(-.32, .32) * (T.bay.z1 - T.bay.z0)] : [R(-w, w), -T.len * .06 - 1, R(-T.len, T.len) * .08], o.pos); o.vel.copy(p.vel).addScaledVector(p.r, R(-1, 1) * (T.big ? 9 : 4)); o.vel.y -= 6; G.bombs.push(o); if (G.net.on) G.net.dropped(o);
     if (p.player) { G.stats.bombs++; if (k === 'nuke') { G.audio.release(); G.say('Atomica sganciata: allontanati!', 'danger'); G.bombCam = o; } else if (G.stats.bombs % 2) G.audio.release(); }
   };
   G.fireRocket = (p, w) => {
     const K = w.W, s = w.n & 1 ? 1 : -1, d = new V3().copy(p.f), o = { k: 'rkt', W: K, owner: p, t: 0, pos: new V3(), vel: new V3(), dir: d, rocket: true }, z = p.T.heli ? .002 : .007; d.x += R(-z, z); d.y += R(-z, z); d.z += R(-z, z); d.normalize();
-    p.at([s * (p.type === 'huey' ? 2.02 : p.type === 'f5' ? 2.85 : 2.42), -.75, -1.6], o.pos); kick(p, d, o); o.trail = fx.trail({ w0: .4, w1: 2.8, life: 1.5, col: 0xe9e5da, a: .62, gap: .04 }); G.bombs.push(o);
+    p.at([s * (p.type === 'huey' ? 2.02 : p.type === 'f5' ? 2.85 : 2.42), -.75, -1.6], o.pos); kick(p, d, o); o.trail = fx.trail({ w0: .4, w1: 2.8, life: 1.5, col: 0xe9e5da, a: .62, gap: .04 }); G.bombs.push(o); if (G.net.on) G.net.dropped(o);
     fx.glow(o.pos.x, o.pos.y, o.pos.z, p.vel.x, p.vel.y, p.vel.z, 3, 7, .12, 0xffc070, 1); if (p.player || p.pos.distanceTo(G.camPos) < 1200) G.audio.rocket(!p.player); if (p.player) G.stats.missiles++;
   };
   const rocketStep = (o, i, dt) => {
@@ -196,11 +196,11 @@
     for (const g of W.guns) {
       if (!g.s.alive) continue; const K = G.AA[g.kind]; g.cd -= dt; g.look -= dt;
       if (g.look <= 0) {                                   // pick the nearest thing in reach; an aircraft with its radar off is found later
-        g.look = R(.4, .6); let best = 1e9; g.t = null; if (on) for (const p of G.planes) if (p.alive && p.side !== g.side && !p.ground && !(p.ai && p.ai.role === 'rescue')) { const d = Math.hypot(p.pos.x - g.x, p.pos.y - g.y, p.pos.z - g.z), far = g.kind === 'sam' && p.player && p.T.scope && !p.radar ? 6000 : K.rng; if (d < far && d < best && (g.kind !== 'sam' || (d > 1700 && p.agl > 420)) && (g.kind !== 'ir' || (d > 550 && p.agl > 45))) { best = d; g.t = p; } }
+        g.look = R(.4, .6); let best = 1e9; g.t = null; if (on) for (const p of G.planes) if (p.alive && p.side !== g.side && !p.ground && !(p.ai && p.ai.role === 'rescue')) { const d = Math.hypot(p.pos.x - g.x, p.pos.y - g.y, p.pos.z - g.z), far = g.kind === 'sam' && (p.player || p.human) && p.T.scope && !p.radar ? 6000 : K.rng; if (d < far && d < best && (g.kind !== 'sam' || (d > 1700 && p.agl > 420)) && (g.kind !== 'ir' || (d > 550 && p.agl > 45))) { best = d; g.t = p; } }
       }
       const t = g.t && g.t.alive ? g.t : null; if (t) { a.copy(t.pos).sub(b.set(g.x, g.y, g.z)); const yw = Math.atan2(a.x, -a.z), el = Math.atan2(a.y, Math.hypot(a.x, a.z)); g.yaw += U.clamp(U.wrap(yw - g.yaw), -dt * 1.5, dt * 1.5); g.el += U.clamp(U.clamp(el, .05, 1.45) - g.el, -dt, dt); g.on = Math.abs(U.wrap(yw - g.yaw)) < .16; } else { g.yaw = U.wrap(g.yaw + dt * .22 * g.dir); g.el += U.clamp(.5 - g.el, -dt * .3, dt * .3); g.on = false; }
-      if (!t || !g.on || g.cd > 0) continue; const d = a.length(), err = t.player ? L.flak : 1.5; b.set(g.x, g.y, g.z);
-      if (g.kind === 'sam' || g.kind === 'ir') {
+      if (!t || !g.on || g.cd > 0) continue; const d = a.length(), err = t.player || t.human ? L.flak : 1.5; b.set(g.x, g.y, g.z);
+      if (g.kind === 'sam' || g.kind === 'ir') { if (G.net.client) continue;      // a guest is told by the host
         const big = g.kind === 'sam', at = big ? 'samAt' : 'irAt'; g.cd = (big ? (g.side === 'us' ? R(26, 40) : R(17, 28)) : R(13, 22)) / L.sam; if (t.age < (t[at] || (big ? 11 : 6))) { g.cd = R(1, 3); continue; }
         if (W.los(b, t.pos)) { t[at] = t.age + R(11, 17) / L.sam; b.y += big ? 3 : 1; G.fireMissile(firer(g, K[g.side]), big ? (g.side === 'vp' ? 'sam' : 'hawk') : (g.side === 'vp' ? 'strela' : 'chap'), t, b); if (g.fired) g.fired(); } continue;
       }

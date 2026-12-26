@@ -52,9 +52,14 @@ body:not(.menu) #menu{display:none}
 #m-fit button{min-height:calc(34*var(--u))}
 .set b{color:var(--ink)}
 .set button:disabled{opacity:.6}
-.go{display:grid;grid-template-columns:minmax(0,1fr) calc(54*var(--u));gap:calc(6*var(--u));position:relative}
+.go{display:grid;grid-template-columns:minmax(0,1fr) calc(84*var(--u)) calc(54*var(--u));gap:calc(6*var(--u));position:relative}
 .go button{height:calc(52*var(--u));background:var(--deep);display:grid;place-items:center}.go svg{width:calc(26*var(--u))}
 #m-go,.acts .main{background:var(--acc);color:var(--on);font:400 calc(23*var(--u))/1 var(--head)}
+/* online: the list of servers; inside one, what belongs to the server is not for the guest to change */
+#net-l{display:grid;gap:calc(4*var(--u));min-height:calc(56*var(--u));align-content:start}#net-l button{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 calc(12*var(--u));text-align:left;min-height:calc(52*var(--u));padding:calc(7*var(--u)) calc(12*var(--u));background:var(--deep)}
+#net-l b,#net-l span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#net-l b{font-size:calc(18*var(--u))}#net-l span{grid-row:2}#net-l i{grid-area:1/2/3/3;align-self:center;font-style:normal}#net-l button:disabled{opacity:.55}
+#net-n{background:var(--deep);color:var(--ink);border:0;padding:0 calc(12*var(--u));font:inherit;font-size:max(16px,calc(17*var(--u)));user-select:text;-webkit-user-select:text}#sh-b .fine{font-size:calc(13.5*var(--u));opacity:.85}#sh-b a{color:inherit;font-weight:700}
+body.net :is(#m-mode,#m-year,#m-level,#m-war,#m-map){opacity:.45;pointer-events:none}
 #m-go:active,.acts .main:active{transform:translateY(2px)}
 
 /* ---- flight controls: hung from the four corners, two straight rows under the right thumb ---- */

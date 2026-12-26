@@ -1,6 +1,6 @@
 'use strict';
 /* Shared namespace and small maths helpers. Every other script hangs off G. */
-const G = window.G = { U: {}, stage: window.STAGE, planes: [], missiles: [], bombs: [], structs: [] };
+const G = window.G = { U: {}, net: {}, stage: window.STAGE, planes: [], missiles: [], bombs: [], structs: [] };
 {
   const U = G.U;
   U.TAU = Math.PI * 2;

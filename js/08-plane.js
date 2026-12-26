@@ -332,7 +332,7 @@
     flare() {
       if (this.flCd > 0 || this.flares <= 0 || this.ground) return false; this.flares--; this.flCd = .45;
       for (const s of [-1, 1]) { const v = this.vel.clone().multiplyScalar(.72).addScaledVector(this.r, s * R(14, 24)).addScaledVector(this.u, -R(12, 20)); G.flares.push({ pos: this.at([s * .6, -.6, this.T.len * .35], new V3()), vel: v, t: 0, life: R(2.6, 3.4), alive: true }); }
-      for (const m of G.missiles) if (m.target === this && m.W.kind === 'ir' && m.pos.distanceTo(this.pos) < 2600) { const p = this.ab ? .5 : .68;      // heat only: a radar does not see them
+      if (G.net.on) G.net.flared(this); for (const m of G.missiles) if (m.target === this && !m.ghost && m.W.kind === 'ir' && m.pos.distanceTo(this.pos) < 2600) { const p = this.ab ? .5 : .68;      // heat only: a radar does not see them
         if (Math.random() < p) { m.target = G.flares[G.flares.length - 1]; m.fooled = true; } }
       if (this.player) G.audio.flare(); return true;
     }
@@ -365,12 +365,12 @@
     }
 
     hurt(d, by, how) {
-      if (!this.alive || this.safe > 0) return; if (this.player) d *= G.level.dmgIn; else if (by && by.player) d *= G.level.dmgOut; else d *= this.T.big ? .85 : .55; if (this.type === 'b52' && !this.player && !(by && by.player)) d *= G.level.b52[G.side];
-      this.hp -= d; if (this.player && this.hp > 0) this.breakUp(d, how); if (by) this.lastHit = { by, t: this.age, how }; if (this.type === 'b52' && this.flown && by && (by.side !== this.side || by.player)) G.warHit('b52', this); if (this.player) G.onPlayerHit(d); if (this.hp <= 0) this.die(by, how, !!by && !this.player && !this.T.big && !this.T.heli && !this.ground && this.agl > 250 && Math.random() < .35);
+      if (!this.alive || this.safe > 0 || (G.net.on && G.net.hurt(this, d, by, how))) return; const man = by && (by.player || by.human); if (this.player) d *= man ? Math.max(.6, G.level.dmgIn) : G.level.dmgIn; else if (man) d *= G.level.dmgOut; else d *= this.T.big ? .85 : .55; if (this.type === 'b52' && !this.player && !man) d *= G.level.b52[G.side];
+      this.hp -= d; if (this.player && this.hp > 0) this.breakUp(d, how); if (by) this.lastHit = { by, t: this.age, how }; if (this.type === 'b52' && this.flown && by && (by.side !== this.side || man)) G.warHit('b52', this); if (this.player) G.onPlayerHit(d); if (this.hp <= 0) this.die(by, how, !!by && !this.player && !this.T.big && !this.T.heli && !this.ground && this.agl > 250 && Math.random() < .35);
     }
     /* crit: not blown apart but finished all the same: engine dead, ailerons gone. She rolls away trailing smoke, and it counts as a kill */
     die(by, how, crit) {
-      if (!this.alive) return; const out = how === 'eject', cold = out && this.hp > this.T.hp * .3; this.alive = false; this.hp = 0; this.trigger = this.firing = this.turretOn = false; const p = this.pos, T = this.T;
+      if (!this.alive) return; if (G.net.on) G.net.died(this, by, how, crit); const out = how === 'eject', cold = out && this.hp > this.T.hp * .3; this.alive = false; this.hp = 0; this.trigger = this.firing = this.turretOn = false; const p = this.pos, T = this.T;
       for (const t of this.trails) t.t.end(); if (this.soot) for (const t of this.soot) t.end(); this.shade.visible = false; for (const e of this.fl) e.visible = false;
       if (out && this.ground) { this.wreck = { idle: true, o: this.obj, pos: p.clone(), vel: this.vel.clone(), smoke: { end() { /* nothing burning */ } }, done: false, plane: this, len: T.len }; G.wrecks.push(this.wreck); }
       else if (how === 'schianto' || this.ground || this.agl < 12) { G.scene.remove(this.obj); G.crash(p.x, p.z, this, p.y); }

@@ -36,6 +36,7 @@ Gioco di volo 3D (scenari Vietnam e Iraq) in Three.js 0.160, script semplici sen
 | 11-game | partenze (`G.spawnPlayer`), radar LOCK/SCAN/BORE, ground radar (`G.mapSees`, `G.assist`), punteggio e vittoria, comandi (`heliHands`), autopilota, telecamere, `G.sim` |
 | 12-hud, 12a-cockpit, 12b-gyro | HUD, radar, ground radar (`mapOn`, `raid`); cabina (F-111, SR-71 e MiG-21 disegnate da foto in `ART`); giroscopio |
 | 13-ui | menu, stick e pulsanti, tastiera, messaggi, testi di aiuto |
+| 13b-net | **multiplayer online** (`G.net`): elenco dei server, ingresso, pacchetti 15 volte al secondo. Chi crea il server fa girare la guerra; ognuno decide cosa colpisce, il proprietario calcola il danno. Aerei degli altri: `p.mirror`, persone `p.human`. Collegamento diretto con `lib/trystero.min.js` (0.27.0), solo sul sito: nell'artifact il tasto Online rimanda al sito |
 | 14-main | ciclo principale, aereo nel menu, nemici in rosso con l'SR-71, visione notturna |
 
 Avanti è -z, nord è -z. Se cambia un comando, aggiorna anche i testi di aiuto in 13-ui.
@@ -43,6 +44,8 @@ Avanti è -z, nord è -z. Se cambia un comando, aggiorna anche i testi di aiuto 
 ## Prova
 `node --check js/FILE.js`, poi `node strumenti/prova.js wide caso.js foto.png` (e `tall` se cambia lo schermo). Esempio di `caso.js`:
 `const p = start('tu', 'volo', 'vp'); run(5); return [p.type, p.alive, p.wpn.map(w => w.k + ' ' + w.n)]`
+
+Multiplayer: `node strumenti/prova-rete.js caso.js [foto]` apre due o più telefoni finti collegati tra loro. Se aggiungi un'arma o un oggetto che si muove o fa danni, deve passare anche da `G.net` (vedi `fired`, `dropped`, `EV` in 13b-net).
 
 ## Aggiornare le due copie (sempre tutte e due)
 I file in `js/`, `css/` e `audio/` sono identici nelle due copie. `index.html` è diverso: non copiarlo dall'una all'altra, ripeti la modifica a mano.

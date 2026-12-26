@@ -91,8 +91,8 @@
     G.env.uTime.value += dt; G.cockpit.dt = dt; G.zoomShow -= dt; ui.tick(); let inside = false;
     if (G.state === 'menu') { cam.layers.enable(1); menuStep(dt); }
     else {
-      if (G.state !== 'pausa') { ui.input(dt); G.sim(dt); G.drawBullets(); }
-      if (G.player) { G.camera(cam, G.state === 'pausa' ? 0 : dt); G.midY = mid(); axis(cam, WW / 2, HH * G.midY); cam.updateProjectionMatrix(); if (G.own) cam.layers.enable(1); else cam.layers.disable(1); inside = G.viewNow === 'cabina' && G.player.alive; }
+      if (G.state !== 'pausa' || G.net.on) { ui.input(dt); G.sim(dt); G.drawBullets(); } if (G.net.on) G.net.tick(dt);
+      if (G.player) { G.camera(cam, G.state === 'pausa' && !G.net.on ? 0 : dt); G.midY = mid(); axis(cam, WW / 2, HH * G.midY); cam.updateProjectionMatrix(); if (G.own) cam.layers.enable(1); else cam.layers.disable(1); inside = G.viewNow === 'cabina' && G.player.alive; }
       ui.labels(); G.audio.update(G.player, dt, G.state !== 'play'); G.drawBombs();
     }
     { const p = G.player, nv = G.state !== 'menu' && !!G.nv && !!p && p.alive && !!p.T.nv; lift(nv); G.nvOn = nv; } recon();

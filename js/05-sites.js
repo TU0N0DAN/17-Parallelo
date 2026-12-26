@@ -34,10 +34,10 @@
   W.blast = (x, y, z, r, dmg, src) => W.near(x, z, r, s => {
     if (!s.alive || s.of) return; const d = dist3(s, x, y, z); if (d < r) W.hurt(s, dmg * (1 - (d / r) ** 1.4), src);
   });
-  W.hurt = (s, d, src) => { if (!s.alive) return; if (s.of) { W.hurt(s.of, d, src); return; } if (s.obj === W.city && src && !src.player) d *= G.raze || 1; s.hp -= d; if (s.hp <= 0) W.kill(s, src); else if (s.obj === W.city && G.warHit) G.warHit('città'); };
+  W.hurt = (s, d, src) => { if (!s.alive) return; if (s.of) { W.hurt(s.of, d, src); return; } if (G.net.on && G.net.struct(s, d, src)) return; if (s.obj === W.city && src && !src.player && !src.human) d *= G.raze || 1; s.hp -= d; if (s.hp <= 0) W.kill(s, src); else if (s.obj === W.city && G.warHit) G.warHit('città'); };
   /* quiet: true = already a heap, 'soft' = collapses without smoke */
   W.kill = (s, src, quiet) => {
-    if (!s.alive) return; s.alive = false; s.hp = 0;
+    if (!s.alive || (G.net.client && G.net.wait())) return; s.alive = false; s.hp = 0; if (G.net.on) G.net.razed(s, src, quiet);
     if (s.parts) wreck(s, quiet);
     if (s.onKill) s.onKill(s, src);
     if (!quiet) {

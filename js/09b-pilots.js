@@ -14,10 +14,11 @@
   const seatG = () => { if (geo.seat) return geo.seat; const g = new GB(); g.box(0, -.12, .05, .5, .16, .5, 0x3a4032); g.box(0, .42, .32, .48, 1.05, .14, 0x2b2f28); g.box(0, 1, .3, .36, .2, .16, 0x23271f); for (const s of [-1, 1]) { g.beam([s * .2, -.6, .4], [s * .2, 1.05, .42], .07, 0x6b706a); for (let i = 0; i < 3; i++) g.box(s * .06 * (i + .5), 1.13, .2, .05, .05, .05, i % 2 ? 0x161616 : 0xf0c52b); } const o = g.geo(); o.shared = true; return geo.seat = o; };
   const add = (side, player, pos, vel, ph, early) => {
     const o = new THREE.Group(), P = { side, player, pos, vel, t: 0, ph, early, wait: 0, k: 0, o, sm: 0, saved: false, name: 'Pilota' };
-    P.body = new THREE.Mesh(man(side, ph === 'seat'), M()); P.seat = new THREE.Mesh(seatG(), M()); P.seat.visible = ph === 'seat'; P.chute = new THREE.Mesh(G.chute(), M()); P.chute.visible = false; o.add(P.body, P.seat, P.chute); G.scene.add(o); list.push(P); return P;
+    P.body = new THREE.Mesh(man(side, ph === 'seat'), M()); P.seat = new THREE.Mesh(seatG(), M()); P.seat.visible = ph === 'seat'; P.chute = new THREE.Mesh(G.chute(), M()); P.chute.visible = false; o.add(P.body, P.seat, P.chute); G.scene.add(o); list.push(P); if (G.net.on) G.net.man(P); return P;
   };
+  G.addPilot = (side, pos, vel) => { if (list.length > 40) return null; const on = G.net.on; G.net.on = false; const P = add(side, false, pos, vel, 'fall', true); G.net.on = on; P.remote = true; return P; }; G.dropPilot = i => drop(i);
   /* computer crews bail out by themselves */
-  G.bail = p => { if (list.length > 18) return; add(p.side, false, p.pos.clone().add(new V3(R(-5, 5), 5, R(-5, 5))), p.vel.clone().multiplyScalar(.35), 'fall', true); };
+  G.bail = p => { if (list.length > 18 || p.mirror) return; add(p.side, false, p.pos.clone().add(new V3(R(-5, 5), 5, R(-5, 5))), p.vel.clone().multiplyScalar(.35), 'fall', true); };
 
   /* ---------- the player pulls both handles ---------- */
   G.canEject = () => { const p = G.player; return !!p && G.state === 'play' && !p.T.heli && !G.me && (p.alive || (p.wreck && !p.wreck.done)); };
@@ -30,7 +31,7 @@
   };
 
   /* the player moves on to another aircraft: his man stays where he is, for a helicopter to find */
-  G.releaseMe = () => { const P = G.me; if (!P) return; G.me = null; G.meT = 0; P.player = false; P.mine = true; P.wait = 0; if (P.saved) { if (P.h && P.h.crew) P.h.crew--; const i = list.indexOf(P); if (i >= 0) drop(i); } };
+  G.releaseMe = () => { const P = G.me; if (!P) return; G.me = null; G.meT = 0; P.player = false; P.mine = true; P.wait = 0; if (G.net.on) G.net.released(P); if (P.saved) { if (P.h && P.h.crew) P.h.crew--; const i = list.indexOf(P); if (i >= 0) drop(i); } };
 
   /* ---------- falling, hanging, waiting. The canopy opens by itself about five hundred metres above the ground, or at once if the man is lower ---------- */
   const OPEN = 500;
@@ -56,7 +57,7 @@
     }
   };
   const drop = i => { G.scene.remove(list[i].o); list.splice(i, 1); }; G.clearPilots = () => { while (list.length) drop(0); G.me = null; G.meT = 0; };
-  const board = (P, h) => { P.ph = 'bordo'; P.h = h; P.o.visible = false; h.crew++; };
+  const board = (P, h) => { P.ph = 'bordo'; P.h = h; P.o.visible = false; h.crew++; if (G.net.on) G.net.boarded(P, h); };
   const save = (P, why) => { P.saved = true; const i = list.indexOf(P); if (i >= 0) drop(i); if (G.onSaved) G.onSaved(P, why); };
 
   /* ---------- the player flying the rescue ---------- */

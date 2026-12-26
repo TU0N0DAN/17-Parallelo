@@ -20,7 +20,7 @@
     vp: { wall: 0x4b938d, rib: 0x62aaa3, panel: 0x4a9a92, frame: 0x4f8f8a, dark: 0x25302f, hood: 0x1f2627, seat: 0x5a4433, plate: '#3f928b', edge: '#79c4bc' }, old: { wall: 0x6e7a76, rib: 0x86928d, panel: 0x4a5250, frame: 0x7c8782, dark: 0x262b2a, hood: 0x23292a, seat: 0x5a4433, plate: '#373f3f', edge: '#5e6967' }
   };
   const SUIT = { us: [0x5f6b49, 0x4c573c, 0x74795f, 0x34372d], vp: [0x5b5a49, 0x47463a, 0x5a3f2b, 0x2e241b] };       // overalls, g-suit, gloves, boots
-  const TW = 1024, TH = 372, cvs = document.createElement('canvas'); cvs.width = TW; cvs.height = TH; const X = cvs.getContext('2d'); /* the Skyhawk's panel is taller, with a rounded top */ const DH = 512, cv4 = document.createElement('canvas'); cv4.width = TW; cv4.height = DH; const X4 = cv4.getContext('2d'); let tx4 = null, pm4 = null; const TVS = { x: 516, y: 104, w: 250, h: 204 }; G.tv = { t: null, live: false, ok: false, snow: false };
+  let tvPn = null; const TW = 1024, TH = 372, cvs = document.createElement('canvas'); cvs.width = TW; cvs.height = TH; const X = cvs.getContext('2d'); /* the Skyhawk's panel is taller, with a rounded top */ const DH = 512, cv4 = document.createElement('canvas'); cv4.width = TW; cv4.height = DH; const X4 = cv4.getContext('2d'); let tx4 = null, pm4 = null; const TVS = { x: 516, y: 104, w: 250, h: 204 }; G.tv = { t: null, live: false, ok: false, snow: false };
   let tex = null, pm = null, mIn, mGlass, mMir; const uCab = { value: new THREE.Color(0, 0, 0) };
 
   /* materials: daylight plus the red flood lamps at night; faint reflections on the glass; mirrors that show sky and ground */
@@ -127,7 +127,7 @@
     if (L.dome && !tx4) { tx4 = new THREE.CanvasTexture(cv4); tx4.generateMipmaps = false; tx4.minFilter = THREE.LinearFilter; pm4 = new THREE.ShaderMaterial({ uniforms: { m: { value: tx4 }, k: pm.uniforms.k, t: { value: null }, r: { value: new THREE.Vector4(TVS.x / TW, 1 - (TVS.y + TVS.h) / DH, TVS.w / TW, TVS.h / DH) }, on: { value: 0 }, ok: { value: 0 }, n: { value: 0 } }, vertexShader: 'varying vec2 u;void main(){u=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
       /* the television tube is part of the panel: the bomb's picture in grey, its lines, and the four hairs that close in when it is ready */
       fragmentShader: 'uniform sampler2D m,t;uniform vec3 k;uniform vec4 r;uniform float on,ok,n;varying vec2 u;float h(vec2 p){return fract(sin(dot(p,vec2(12.9,78.2))+n)*43758.5);}void main(){vec4 c=texture2D(m,u);if(c.a<.5)discard;vec2 q=(u-r.xy)/r.zw,e=abs(q-.5);if(max(e.x,e.y)<.5&&length(max(e-.42,0.))<.08){float g=.05+.03*h(floor(q*90.));if(on>1.5)g=h(floor(q*vec2(110.,90.)));else if(on>.5){g=dot(texture2D(t,q).rgb,vec3(.3,.59,.11));g=clamp((g-.45)*1.5+.45,0.,1.)*(.92+.08*sin(q.y*560.));float w=mix(.085,.05,ok);if(abs(e.x-w)<.006||abs(e.y-w*1.2)<.0075)g=1.;}g*=1.-1.1*dot(e,e);gl_FragColor=vec4(vec3(g)*vec3(.95,1.,.97),1.);return;}gl_FragColor=vec4(c.rgb*k*(.8+.2*smoothstep(0.,.16,1.-u.y)),1.);}' }); }
-    let art = null; if (R) art = artPanel(R, add); else { const pn = add(new THREE.PlaneGeometry(pw, ph), L.dome ? pm4 : pm); pn.position.set(px, py, pz); pn.rotation.x = -tilt; } const glass = add(gs.geo(), mGlass); glass.renderOrder = 9;
+    let art = null; if (R) art = artPanel(R, add); else { const pn = add(new THREE.PlaneGeometry(pw, ph), L.dome ? pm4 : pm); pn.position.set(px, py, pz); pn.rotation.x = -tilt; if (L.dome) tvPn = pn; } const glass = add(gs.geo(), mGlass); glass.renderOrder = 9;
     o.traverse(e => { e.layers.set(1); }); return { o, stick, lever, lp, base, arms, L, yoke: !!L.yoke, plate: null, art };
   };
   const cache = {}, get = t => cache[t] || (cache[t] = build(t));
@@ -358,6 +358,8 @@
   };
   /* drawn last: own airframe seen from the seat, then the interior */
   const hp = new V3(), hv = new V3(), ht = new V3(), e1 = new V3(), dir = new V3(), F0 = new V3(0, 0, -1), q0 = new Q(); let seen = null, tPaint = 0;
+  /* is this point of the picture (-1..1) on the television screen of the Skyhawk's panel */
+  const rc = new THREE.Raycaster(); rc.layers.enableAll(); C.onTv = (x, y) => { if (!tvPn || !G.tv.live) return false; cam.updateMatrixWorld(); rc.setFromCamera({ x, y }, cam); const h = rc.intersectObject(tvPn)[0]; if (!h) return false; const u = h.uv.x * TW, v = (1 - h.uv.y) * DH; return u > TVS.x - 20 && u < TVS.x + TVS.w + 20 && v > TVS.y - 20 && v < TVS.y + TVS.h + 20; };
   C.render = (gl, main, p, off) => {
     const c = get(p.type), T = p.T, now = performance.now(), dt = Math.min(.05, C.dt || .016), L = c.L; if (seen !== p) { seen = p; for (const k in S) delete S[k]; hp.set(0, 0, 0); hv.set(0, 0, 0); tPaint = 1; }
     tPaint += dt; if (tPaint > .045 || G.stop) { if (c.art) paintArt(p, c.art, Math.min(.1, tPaint)); else (L.dome ? paint4 : paint)(p, c, Math.min(.1, tPaint)); tPaint = 0; if (!c.art) (L.dome ? tx4 : tex).needsUpdate = true; } if (L.dome) { const u = pm4.uniforms; u.t.value = G.tv.t; u.on.value = G.tv.live && G.tv.t ? G.tv.snow ? 2 : 1 : 0; u.ok.value = G.tv.ok ? 1 : 0; u.n.value = now % 997 / 10; }

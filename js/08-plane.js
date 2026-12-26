@@ -353,7 +353,7 @@
           else if (K.gps) { go = G.inZone(this, z.pos); s.why = 'Coordinate fuori portata'; } else { a1.copy(z.pos).sub(this.pos); const d = a1.length(); go = d > K.min && d < K.max && a1.dot(this.f) / d > Math.cos(this.lz ? .8 : K.cone * 2.2); s.why = d > K.max ? 'Bersaglio lontano' : 'Bersaglio fuori asse'; }
           if (s.target !== z) { s.target = z; s.t = 0; } if (go) { s.t += dt; s.state = s.t >= K.lock ? 3 : 2; } else { s.t = 0; s.state = z ? 1 : 0; } return;
         }
-        const t = this.gt && this.gt.alive ? G.markOf(this.gt) : null; let ok = false; s.why = 'Nessun bersaglio a terra davanti'; if (t) { a1.copy(t.pos).sub(this.pos); const d = a1.length(); ok = d > K.min && d < K.max && a1.dot(this.f) / d > Math.cos(K.cone * 1.5) && W.los(this.pos, t.pos); if (!ok) s.why = d > K.max ? 'Bersaglio lontano' : 'Bersaglio coperto o fuori asse'; }
+        const t = K.tv ? this.tvp || null : this.gt && this.gt.alive ? G.markOf(this.gt) : null; let ok = false; s.why = K.tv ? 'Nessun punto: tocca il riquadro TV, poi il punto a terra' : 'Nessun bersaglio a terra davanti'; if (t) { a1.copy(t.pos).sub(this.pos); const d = a1.length(); ok = d > K.min && d < K.max && a1.dot(this.f) / d > Math.cos(K.cone * 1.5) && W.los(this.pos, t.pos); if (!ok) s.why = d > K.max ? 'Bersaglio lontano' : 'Bersaglio coperto o fuori asse'; }
         if (!ok) { s.state = t ? 1 : 0; s.t = Math.max(0, s.t - dt * 3); s.target = t; } else { if (s.target !== t) { s.target = t; s.t = 0; } s.t += dt; s.state = s.t >= K.lock ? 3 : 2; } return;
       }
       let best = null, bs = 1e9, hear = null, why = '';

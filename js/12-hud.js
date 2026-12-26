@@ -29,7 +29,7 @@
     used = []; if (p.wi >= 0 || p.T.gun) { proj(p.T.heli && G.aimPt ? w.copy(G.aimPt) : w.copy(p.pos).addScaledVector(p.f, 1400), cam, B); if (B.z > 0) take(B.x - 22 * S, B.y - 22 * S, 44 * S, 44 * S); }      // nothing is written over the sight
     const x = side(), b = G.pipBox, k = I.k, q = box(), no = bare(p), ax = altX(); take(cx - x - 4, rowY() - 38 * S, 74 * S, 122 * S); take(ax - 92 * S, rowY() - 22 * S, 96 * S, 84 * S);
     if (!no) { take(q.x - 4, 0, w0, q.y + q.h + 4); take(q.x1 - 6 - 2 * q.q, 0, w0, q.y + q.all + 4); take(q.x - 66 * k, 0, 66 * k, I.t + 64 * k); }
-    take(0, 0, I.l + (no ? 130 : 194) * k, I.t + 64 * k); take(0, 0, I.l + 66 * k, h0); if (p.T.broad && G.viewNow === 'mirino') take(cx - 80 * S, cy + 26 * S, 160 * S, Math.min(h0 * .24, w0 * .2, x - 74 * S) + 16 * S); if (p.T.nv) take(0, 0, I.l + 136 * k, I.t + 104 * k); if (G.warShow > 0) take(cx - 200 * S, 0, 400 * S, I.t + 40 * S); if (G.viewNow === 'laser') take(cx - 90 * S, cy - 80 * S, 180 * S, 180 * S);
+    take(0, 0, I.l + (no ? 130 : 194) * k, I.t + 64 * k); take(0, 0, I.l + 66 * k, h0); if (p.T.broad && G.viewNow === 'mirino') take(cx - 80 * S, cy + 26 * S, 160 * S, Math.min(h0 * .24, w0 * .2, x - 74 * S) + 16 * S); if (p.T.nv) take(0, 0, I.l + 136 * k, I.t + 104 * k); if (G.warShow > 0) take(cx - 200 * S, 0, 400 * S, I.t + 40 * S); if (G.viewNow === 'laser' || G.viewNow === 'tv') take(cx - 90 * S, cy - 80 * S, 180 * S, 180 * S);
     if (G.pipKind) take(b.x, b.y, b.w, b.h); if (G.lines) take(cx - 160 * k, I.t + 38 * k, 320 * k, G.logH || 0); if (touch) { const bx = w0 - I.r, by = h0 - I.b; take(bx - 390 * k, by - 38 * k, 390 * k + I.r, 38 * k + I.b); take(bx - 158 * k, by - 78 * k, 158 * k + I.r, 78 * k); if (!no) take(bx - 68 * k, by - (p.T.scope || p.T.gscope ? 212 : 172) * k, 68 * k + I.r, 140 * k); take(I.l + 72 * k, by - 144 * k, 146 * k, 144 * k + I.b); take(I.l + 232 * k, by - 50 * k, 146 * k, 50 * k + I.b); }
   };
   const path = (f, c = col.ink, lw = 1.6) => { X.beginPath(); f(); if (c !== col.faint) { X.strokeStyle = K; X.lineWidth = lw + 2; X.stroke(); } X.strokeStyle = c; X.lineWidth = lw; X.stroke(); };
@@ -47,7 +47,7 @@
     S = U.clamp(I.k * .9, .8, 1.3); col = TH[p.side]; naut = p.side === 'us'; cx = w0 / 2; cy = h0 * G.midY; X.lineJoin = 'round'; X.lineCap = 'round'; cam.updateMatrixWorld();
     const view = G.viewNow, live = p.alive && (G.state === 'play'); const fogK = W.inCloud(cam.position); if (fogK > .02 && view !== 'mirino') { const c = G.env.uFogCol.value; X.fillStyle = `rgba(${c.r * 255 | 0},${c.g * 255 | 0},${c.b * 255 | 0},${fogK * .86})`; X.fillRect(0, 0, w0, h0); }
     if (live && view === 'mirino' && !p.T.broad) scope(p, cam); if (live && view === 'cabina') ladder(p, cam);
-    if (live) { reserve(p, cam); others(p, cam); if (p.T.broad) gunsight(p, cam, view === 'mirino'); else if (view === 'laser') pod(p, cam); else if (view !== 'mirino') (p.T.heli ? eyes : sights)(p, cam); else aimText(p, h0); if (p.T.gscope) { held(p, cam); raid(p, cam, view); } ground(p, cam); flak(p, cam); gliders(p, cam); crews(p, cam); home(p, cam); strip(p, cam); tapes(p); warnings(p, cam, dt); }
+    if (live) { reserve(p, cam); others(p, cam); if (p.T.broad) gunsight(p, cam, view === 'mirino'); else if (view === 'laser') pod(p, cam); else if (view === 'tv') tvEye(p, cam); else if (view !== 'mirino') (p.T.heli ? eyes : sights)(p, cam); else aimText(p, h0); if (p.T.gscope) { held(p, cam); raid(p, cam, view); } ground(p, cam); flak(p, cam); gliders(p, cam); crews(p, cam); home(p, cam); strip(p, cam); tapes(p); warnings(p, cam, dt); }
     if (!p.alive && G.me && G.state === 'play') adrift(G.me, cam);
     if (G.zoomShow > 0) { X.globalAlpha = Math.min(1, G.zoomShow / .35); text('×' + G.zoom.toFixed(1).replace('.', ','), cx, cy - 36 * S, col.ink, 16); X.globalAlpha = 1; }
     bars(p); if (p.alive && !bare(p)) { sweep(p, dt); if (p.T.scope) radar(p); if (p.T.gscope) { mapSweep(p, dt); mapGlass(p); } around(p); }
@@ -117,7 +117,7 @@
     l.sort((a, b) => a.d - b.d); const bomb = p.weapon && (p.weapon.W.kind === 'bomb' || p.weapon.W.kind === 'nuke' || p.weapon.W.kind === 'shell' || p.weapon.W.tv); let shown = 0; const strike = p.T.heli || p.T.broad || p.wpn.some(q => q.W.kind === 'bomb' || q.W.tv);
     G.nearObj = l[0] || null;
     for (const t of l) {
-      if (t.z < 0 || t.x < 0 || t.x > w0 || t.y < roof(t.x) + 2 || t.y > (G.viewNow === 'cabina' ? cy + h0 * .24 : h0) || (t.d > 15000 && t.o !== W.city && !(G.recon && t.o.seen))) continue; const tc = G.recon && t.o.seen ? RED : AMB; if (G.viewNow !== 'laser' || Math.hypot(t.x - cx, t.y - cy) > 40 * S) dia(t.x, t.y, 6.5 * S, tc, false); if (t.o.left < .98) { X.fillStyle = tc; X.fillRect(t.x - 14, t.y + 10, 28 * t.o.left, 3); }
+      if (t.z < 0 || t.x < 0 || t.x > w0 || t.y < roof(t.x) + 2 || t.y > (G.viewNow === 'cabina' ? cy + h0 * .24 : h0) || (t.d > 15000 && t.o !== W.city && !(G.recon && t.o.seen))) continue; const tc = G.recon && t.o.seen ? RED : AMB; if ((G.viewNow !== 'laser' && G.viewNow !== 'tv') || Math.abs(t.x - cx) > 60 * S || t.y < cy - 40 * S || t.y > cy + 104 * S) dia(t.x, t.y, 6.5 * S, tc, false); if (t.o.left < .98) { X.fillStyle = tc; X.fillRect(t.x - 14, t.y + 10, 28 * t.o.left, 3); }
       if (t.o === W.city || ((strike || t.d < 4500) && shown < (bomb ? 4 : 2))) { const tx = U.clamp(t.x, 60, w0 - 60); X.font = '700 ' + Math.round(13 * S) + 'px ' + FONT; const w = X.measureText(t.o.name).width + 8; for (const y of [t.y - 11 * S, t.y + 37 * S]) if (free(tx - w / 2, y - 29 * S, w, 31 * S)) { shown++; take(tx - w / 2, y - 29 * S, w, 31 * S); text(t.o.name, tx, y - 15 * S, tc, 13); text(km(t.d), tx, y, tc, 13); break; } }      // over the mark or, where that is taken, under it
     }
     /* with bombs ready and nothing worth them in sight, an arrow: to whatever is close by, otherwise to the city */
@@ -143,7 +143,7 @@
     } else if (k.gps || k.laser) {                       // the coordinates that were given, or the spot of laser light
       const r = 13 * S, z = k.gps ? p.gps : s.target || (p.gt && p.gt.alive ? G.markOf(p.gt) : null), lit = k.gps || !!s.target, c = s.state === 3 ? RED : lit ? GRN : AMB; if (z && wp.n > 0) { proj(z.pos, cam, A); if (seen(A) && A.y > roof(A.x)) { bracket(A.x, A.y, s.state === 3 ? r : r * 1.4, c, 2.1); if (lit) path(() => { X.moveTo(A.x - 5 * S, A.y); X.lineTo(A.x + 5 * S, A.y); X.moveTo(A.x, A.y - 5 * S); X.lineTo(A.x, A.y + 5 * S); }, c, 1.8); label((k.gps ? s.state === 3 ? '' : 'FUORI PORTATA ' : '') + km(z.pos.distanceTo(p.pos)), A.x, A.y - r * 1.4 - 7 * S, c, 13, true); } else if (lit) pointer(z.pos, cam, c, km(z.pos.distanceTo(p.pos))); }
     } else if (k.tv && wp.n > 0) {                       // the television bomb: a frame on what its camera holds
-      const r = 13 * S, t = p.gt && p.gt.alive ? G.markOf(p.gt).pos : null; if (t) { proj(t, cam, A); if (A.z > 0) { const c = s.state === 3 ? RED : AMB; bracket(A.x, A.y, s.state === 3 ? r : r * 1.5, c, 2.1); if (s.state === 3) dia(A.x, A.y, r * .4, RED, false); label(km(t.distanceTo(p.pos)), A.x, A.y - r * 1.5 - 7 * S, c, 13, true); } }
+      const r = 13 * S, t = p.tvp ? p.tvp.pos : null; if (t) { proj(t, cam, A); if (A.z > 0) { const c = s.state === 3 ? RED : AMB; bracket(A.x, A.y, s.state === 3 ? r : r * 1.5, c, 2.1); if (s.state === 3) dia(A.x, A.y, r * .4, RED, false); label(km(t.distanceTo(p.pos)), A.x, A.y - r * 1.5 - 7 * S, c, 13, true); } }
     } else if (k.kind === 'rocket' && wp.n > 0) { proj(G.rktPt, cam, A); if (A.z > 0 && A.y < h0 - 6) { path(() => { X.moveTo(A.x + 12 * S, A.y); X.arc(A.x, A.y, 12 * S, 0, 7); }, AMB, 2); X.fillStyle = AMB; X.fillRect(A.x - 1.5, A.y - 1.5, 3, 3); }
     } else if (G.sight.ok) { if (T.bay && p.bay < .95) label('Stiva in apertura', bx, by + 40 * S, AMB, 13, true); proj(G.sight.pos, cam, A); if (A.z > 0 && A.y < h0 - 6) { path(() => { X.moveTo(A.x - 14, A.y); X.lineTo(A.x + 14, A.y); X.moveTo(A.x, A.y - 14); X.lineTo(A.x, A.y + 14); X.moveTo(A.x + 9, A.y); X.arc(A.x, A.y, 9, 0, 7); }, AMB, 2); } }
   }
@@ -165,6 +165,14 @@
     text(m ? m.target ? 'Impatto tra ' + Math.max(0, Math.round(m.pos.distanceTo(m.target.pos) / m.speed)) + ' s' : 'BOMBA SENZA LASER' : go ? 'SGANCIA' : z ? s.kind === 'agm' && s.state < 2 && p.weapon && p.weapon.W.laser ? s.why : 'LASER ON' : lim ? 'LIMITE CAMERA' : t ? 'PREMI LASER' : '', x, y + h + 17 * S, m && !m.target || !z && lim ? AMB : go ? RED : c, go ? 18 : 14); if (d) text(km(d.distanceTo(p.pos)), x, y + h + 34 * S, c, 13);
     const R = 21 * S, u = x - e - R - 10 * S, v = y + h + 4 * S, l = Math.hypot(q.dot(p.r), q.dot(p.f)) || 1, w1 = an > .88 ? AMB : c;
     path(() => { X.moveTo(u + R, v); X.arc(u, v, R, 0, 7); }, w1, 1.6); path(() => { X.moveTo(u, v - 6 * S); X.lineTo(u, v + 5 * S); X.moveTo(u - 6 * S, v + 3 * S); X.lineTo(u, v - 2 * S); X.lineTo(u + 6 * S, v + 3 * S); }, col.dim, 1.4); X.beginPath(); X.arc(u + q.dot(p.r) / l * an * R, v - q.dot(p.f) / l * an * R, 3.4 * S, 0, 7); X.fillStyle = w1; X.fill(); X.lineWidth = 1.5; X.strokeStyle = K; X.stroke();
+  }
+  /* ---------- the television bomb's eye on the whole screen: a frame on the point that was touched; once the bomb is on its way, what the bomb sees ---------- */
+  function tvEye(p, cam) {
+    const P = G.pip && G.pip.k === 'tv' ? G.pip : null, s = p.seek, t = p.tvp, ok = !P && s.state === 3, a = 22 * S, e = Math.min(w0 * .085, 86 * S), h = Math.min(h0 * .16, e), x = cx, y = cy;
+    if (P && P.end) { X.fillStyle = '#111'; X.fillRect(0, 0, w0, h0); X.fillStyle = 'rgba(255,255,255,.4)'; for (let i = 0; i < 420; i++) X.fillRect(Math.random() * w0, Math.random() * h0, 6 + Math.random() * 26, 2); return; }
+    path(() => { X.moveTo(x - e, y); X.lineTo(x - a, y); X.moveTo(x + a, y); X.lineTo(x + e, y); X.moveTo(x, y - h); X.lineTo(x, y - a); X.moveTo(x, y + a); X.lineTo(x, y + h); }, '#fff', 1.5); const q = P ? P.m.target && P.m.target.pos : t && t.pos;
+    if (q) { proj(q, cam, A); if (A.z > 0) bracket(A.x, A.y, (P || ok ? 14 : 20) * S, P || ok ? RED : AMB, 2.2); }
+    text(P ? 'TV ' + (q ? km(P.m.pos.distanceTo(q)) : '') : ok ? 'SGANCIA' : !t ? 'TOCCA UN PUNTO' : s.state === 2 ? 'LOCK' : s.why, x, y + h + 17 * S, ok ? RED : t && !P ? AMB : '#fff', ok ? 18 : 14); if (t && !P) text(km(t.pos.distanceTo(p.pos)), x, y + h + 34 * S, '#fff', 13);
   }
   /* ---------- helicopter: the crosshair follows the eyes, the small ring is where the rockets fall ---------- */
   function eyes(p, cam) {
@@ -191,10 +199,10 @@
   function tvMarks(p) {
     const b = G.pipBox, x = b.x + b.w / 2, y = b.y + b.h / 2, fly = G.pip && G.pip.k === 'tv', s = p.seek, ok = fly || s.state === 3, r = ok ? 12 : 20, c = '#fff';
     if (fly && G.pip.end) { X.fillStyle = '#111'; X.fillRect(b.x + 2, b.y + 2, b.w - 4, b.h - 4); X.fillStyle = 'rgba(255,255,255,.5)'; for (let i = 0; i < 150; i++) X.fillRect(b.x + 3 + Math.random() * (b.w - 12), b.y + 3 + Math.random() * (b.h - 6), 2 + Math.random() * 5, 1.4); return; }
-    path(() => { X.moveTo(b.x + 5, y); X.lineTo(x - r - 4, y); X.moveTo(x + r + 4, y); X.lineTo(b.x + b.w - 5, y); X.moveTo(x, b.y + 5); X.lineTo(x, y - r - 4); X.moveTo(x, y + r + 4); X.lineTo(x, b.y + b.h - 5); }, c, 1.2); if (fly || p.gt) bracket(x, y, r, ok ? RED : c, 1.8);
-    if (!fly && G.podOn(p)) { const u = b.x + b.w - 9 * S, v = b.y + 9 * S, n = 7 * S; path(() => { X.moveTo(u - n, v); X.lineTo(u, v); X.lineTo(u, v + n); X.moveTo(u, v); X.lineTo(u - n * 1.4, v + n * 1.4); }, c, 1.8); }      // it can be opened
+    path(() => { X.moveTo(b.x + 5, y); X.lineTo(x - r - 4, y); X.moveTo(x + r + 4, y); X.lineTo(b.x + b.w - 5, y); X.moveTo(x, b.y + 5); X.lineTo(x, y - r - 4); X.moveTo(x, y + r + 4); X.lineTo(x, b.y + b.h - 5); }, c, 1.2); if (fly || p.gt || p.tvp) bracket(x, y, r, ok ? RED : c, 1.8);
+    if (G.podOn(p) || G.tvOn(p)) { const u = b.x + b.w - 9 * S, v = b.y + 9 * S, n = 7 * S; path(() => { X.moveTo(u - n, v); X.lineTo(u, v); X.lineTo(u, v + n); X.moveTo(u, v); X.lineTo(u - n * 1.4, v + n * 1.4); }, c, 1.8); }      // it can be opened
     if (!fly && (p.lz || G.podOn(p))) { const m = G.missiles.find(q => q.owner === p && q.W.laser); text(m ? 'LASER, impatto tra ' + Math.max(0, Math.round(m.target ? m.pos.distanceTo(m.target.pos) / m.speed : 0)) + ' s' : ok ? 'SGANCIA' : p.lz ? 'LASER ' + km(p.lz.pos.distanceTo(p.pos)) : s.target ? 'LASER ALLEATO' : p.gt ? 'PREMI LASER' : 'CAMERA', x, b.y + b.h - 8, ok && !m ? RED : p.lz ? GRN : c, 13); return; }
-    text(fly ? 'TV ' + (G.pip.m.target ? km(G.pip.m.pos.distanceTo(G.pip.m.target.pos)) : '') : ok ? 'SGANCIA' : 'TV', x, b.y + b.h - 8, ok && !fly ? RED : c, 13);
+    text(fly ? 'TV ' + (G.pip.m.target ? km(G.pip.m.pos.distanceTo(G.pip.m.target.pos)) : '')   : ok ? 'SGANCIA' : p.tvp ? 'TV ' + km(p.tvp.pos.distanceTo(p.pos)) : 'TV: SCEGLI UN PUNTO', x, b.y + b.h - 8, ok && !fly ? RED : c, 13);
   }
 
   /* ---------- numbers ---------- */

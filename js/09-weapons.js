@@ -46,7 +46,7 @@
   /* ---------- missiles ---------- */
   G.fireMissile = (p, k, target, at) => {
     const K = G.WPN[k], m = { k, W: K, owner: p, side: p.side, target, t: 0, pos: new V3(), prev: new V3(), dir: new V3(), lost: 0, fooled: false, sam: !!at };
-    m.sa = !at && !!p.player && K.kind === 'radar'; const far = m.sa && K.far; m.life = far ? far.life : K.life; m.drag = far ? far.drag : .075; if (!at && p.player && K.kind === 'ir') { m.life = 18; m.drag = .03; }
+    m.sa = !at && !!p.player && K.kind === 'radar' && !K.active; const far = !at && !!p.player && K.kind === 'radar' && K.far; m.life = far ? far.life : K.life; m.drag = far ? far.drag : .075; if (!at && p.player && K.kind === 'ir') { m.life = 18; m.drag = .03; }
     if (at) { m.pos.copy(at); m.dir.copy(target.pos).sub(at).normalize(); m.dir.y = Math.max(m.dir.y, .55); m.dir.normalize(); m.speed = 90; m.v1 = K.spd; }
     else { const n = p.weapon.n, s = n & 1 ? -1 : 1; p.at([s * (p.T.heli ? 1.5 : p.T.span * .2), p.T.heli ? -.9 : -1.3, -1], m.pos); m.dir.copy(p.f); m.speed = p.speed; m.v1 = p.speed * .75 + K.spd; }
     if (m.sa) { m.err = 0; m.ev = new V3(R(-1, 1), R(-1, 1), R(-1, 1)).normalize(); }
@@ -66,7 +66,7 @@
   const burst = (m, d) => {
     if (m.W.kind === 'agm') { fx.boom(m.pos.x, m.pos.y, m.pos.z, m.W.boom || .85, 'bomb'); W.blast(m.pos.x, m.pos.y, m.pos.z, m.W.r, m.W.dmg, m.owner); return; }
     fx.boom(m.pos.x, m.pos.y, m.pos.z, m.sam && !m.small ? 1.5 : .9, 'mis');
-    const mine = m.owner.player && (m.k === 'aim7' || m.k === 'aim9') && m.target && m.target.T ? m.target : null; if (mine && mine.alive) shot(m, mine);
+    const mine = m.owner.player && (m.k === 'aim7' || m.k === 'aim9' || m.W.sure) && m.target && m.target.T ? m.target : null; if (mine && mine.alive) shot(m, mine);
     for (const p of G.planes) if (p !== mine && p.alive && fair(m.owner, p)) { const e = p.pos.distanceTo(m.pos) - p.T.len * .12, r = m.W.fuze * 2.4; if (e < r) p.hurt(m.W.dmg * (1 - (Math.max(0, e) / r) ** 2), m.owner, m.W.short); }
   };
   const off = i => { const m = G.missiles[i]; G.scene.remove(m.obj); m.trail.end(); G.missiles.splice(i, 1); };
@@ -79,7 +79,8 @@
       if (m.sa && !m.fooled) {                             // rides the player's own beam: takes up whatever is held, and goes straight on while nothing is
         const o = m.owner, L = o.alive && o.lock && o.lockT >= G.ACQ ? o.lock : null; g = L && Math.acos(U.clamp(a.copy(L.pos).sub(m.pos).normalize().dot(m.dir), -1, 1)) < K.gimbal ? L : null;
         if (g) m.led = true; else if (m.led) { m.led = false; if (o.alive && m.target && m.target.alive) G.say('AIM-7: guida persa', 'warn'); } m.target = g;
-      } else if (g && K.kind === 'radar' && !m.sam && !m.fooled) { const o = m.owner; a.copy(g.pos).sub(o.pos).normalize(); m.lost = o.alive && a.dot(o.f) > Math.cos(K.gimbal) && !(g.f && G.inClutter(g)) ? 0 : m.lost + dt; if (m.lost > .7) { if (m.owner.player) G.say('AIM-7: guida persa', 'warn'); g = m.target = null; } }
+      } else if (g && K.active) { m.lost = G.inClutter(g) ? m.lost + dt : 0; if (m.lost > .7) g = m.target = null; }      // sees for itself; only the ground can hide a target
+      else if (g && K.kind === 'radar' && !m.sam && !m.fooled) { const o = m.owner; a.copy(g.pos).sub(o.pos).normalize(); m.lost = o.alive && a.dot(o.f) > Math.cos(K.gimbal) && !(g.f && G.inClutter(g)) ? 0 : m.lost + dt; if (m.lost > .7) { if (m.owner.player) G.say('AIM-7: guida persa', 'warn'); g = m.target = null; } }
       else if (g && m.sam && K.kind === 'radar' && g.f) { m.lost = G.inClutter(g) ? m.lost + dt : 0; if (m.lost > .7) g = m.target = null; }      // down in the clutter the site loses its picture
       /* the player's Sparrow is as good as his steering: with the dot outside the circle its aim drifts off, back inside it settles again */
       if (m.sa && g) m.err = U.damp(m.err, G.offNose(m.owner, g) > G.ASE ? 320 : 0, m.err && G.offNose(m.owner, g) <= G.ASE ? 2.5 : 1, dt);
@@ -116,14 +117,16 @@
   /* ---------- bombs ---------- */
   const GR = 19.6, meshes = {}; let chute;
   const fall = (o, dt) => {                                // shared by the real bombs and the aiming point
-    if (o.rocket) { if (o.t < 1.05) o.vel.addScaledVector(o.dir, 560 * dt); else o.vel.multiplyScalar(Math.exp(-.12 * dt)); o.vel.y -= 6 * dt; }
+    if (o.rocket) { if (o.t < 1.05) o.vel.addScaledVector(o.dir, 560 * dt); else o.vel.multiplyScalar(Math.exp(-.12 * dt)); if (!o.line) o.vel.y -= 6 * dt; }
     else if (o.k === 'nuke') { const t = U.smooth(.6, 2, o.t); o.vel.x *= Math.exp(-.5 * t * dt); o.vel.z *= Math.exp(-.5 * t * dt); o.vel.y = Math.max(o.vel.y - GR * dt, U.lerp(-400, -120, t)); }
     else { const d = o.W.drag || .02; o.vel.x *= Math.exp(-d * dt); o.vel.z *= Math.exp(-d * dt); o.vel.y -= GR * dt; }
     o.pos.addScaledVector(o.vel, dt); o.t += dt;
   };
   const sim = { pos: new V3(), vel: new V3() };
   /* where a bomb released now would land */
-  G.rktAim = (p, dir, out) => { sim.rocket = true; sim.k = 'rkt'; sim.W = G.WPN.rkt; sim.t = 0; sim.dir = dir; sim.pos.copy(p.pos); sim.vel.copy(p.vel).addScaledVector(dir, 60); let h = 0; for (let i = 0; i < 90; i++) { fall(sim, .05); h = W.ground(sim.pos.x, sim.pos.z); if (sim.pos.y <= h) break; } sim.rocket = false; out.copy(sim.pos); return out; };
+  /* from a helicopter a rocket runs dead straight along the axis of the machine: neither its own drift nor weight bends it */
+  const kick = (p, dir, o) => { o.line = !!p.T.heli; if (o.line) o.vel.copy(dir).multiplyScalar(60 + Math.max(0, p.vel.dot(dir))); else o.vel.copy(p.vel).addScaledVector(dir, 60); };
+  G.rktAim = (p, dir, out) => { sim.rocket = true; sim.k = 'rkt'; sim.W = G.WPN.rkt; sim.t = 0; sim.dir = dir; sim.pos.copy(p.pos); kick(p, dir, sim); let h = 0; for (let i = 0; i < 90; i++) { fall(sim, .05); h = W.ground(sim.pos.x, sim.pos.z); if (sim.pos.y <= h) break; } sim.rocket = false; out.copy(sim.pos); return out; };
   G.ccip = (p, k, out) => { sim.rocket = false; sim.k = k; sim.W = G.WPN[k]; sim.t = 0; sim.pos.copy(p.pos); sim.pos.y -= 3; sim.vel.copy(p.vel); let h = 0; for (let i = 0; i < 420; i++) { fall(sim, .1); h = W.ground(sim.pos.x, sim.pos.z); if (sim.pos.y <= h) break; } out.pos.set(sim.pos.x, h, sim.pos.z); out.t = sim.t; return out; };
   G.dropBomb = (p, k) => {
     const K = G.WPN[k], T = p.T, w = T.bay ? T.bay.w * .2 : 1.4, o = { k, W: K, owner: p, t: 0, pos: new V3(), vel: new V3() };
@@ -131,8 +134,8 @@
     if (p.player) { G.stats.bombs++; if (k === 'nuke') { G.audio.release(); G.say('Atomica sganciata: allontanati!', 'danger'); G.bombCam = o; } else if (G.stats.bombs % 2) G.audio.release(); }
   };
   G.fireRocket = (p, w) => {
-    const K = w.W, s = w.n & 1 ? 1 : -1, d = new V3().copy(p.rktDir || p.f), o = { k: 'rkt', W: K, owner: p, t: 0, pos: new V3(), vel: new V3(), dir: d, rocket: true }; d.x += R(-.007, .007); d.y += R(-.007, .007); d.z += R(-.007, .007); d.normalize();
-    p.at([s * (p.type === 'huey' ? 2.02 : p.type === 'f5' ? 2.85 : 2.42), -.75, -1.6], o.pos); o.vel.copy(p.vel).addScaledVector(d, 60); o.trail = fx.trail({ w0: .4, w1: 2.8, life: 1.5, col: 0xe9e5da, a: .62, gap: .04 }); G.bombs.push(o);
+    const K = w.W, s = w.n & 1 ? 1 : -1, d = new V3().copy(p.f), o = { k: 'rkt', W: K, owner: p, t: 0, pos: new V3(), vel: new V3(), dir: d, rocket: true }, z = p.T.heli ? .002 : .007; d.x += R(-z, z); d.y += R(-z, z); d.z += R(-z, z); d.normalize();
+    p.at([s * (p.type === 'huey' ? 2.02 : p.type === 'f5' ? 2.85 : 2.42), -.75, -1.6], o.pos); kick(p, d, o); o.trail = fx.trail({ w0: .4, w1: 2.8, life: 1.5, col: 0xe9e5da, a: .62, gap: .04 }); G.bombs.push(o);
     fx.glow(o.pos.x, o.pos.y, o.pos.z, p.vel.x, p.vel.y, p.vel.z, 3, 7, .12, 0xffc070, 1); if (p.player || p.pos.distanceTo(G.camPos) < 1200) G.audio.rocket(!p.player); if (p.player) G.stats.missiles++;
   };
   const rocketStep = (o, i, dt) => {

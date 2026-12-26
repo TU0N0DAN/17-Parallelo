@@ -19,7 +19,7 @@
   /* ---------- first screen: the chosen aircraft flying over the theatre ---------- */
   let show = null, ma = 2.2, mt = 0, my = 700; const mv = new V3(), mq = new THREE.Quaternion();
   G.showcase = (type, year, navy = false) => {
-    if (W.year !== year) W.setYear(year); if (show && show.type === type && show.wh === navy) return; if (show) { show.dispose(); const i = G.planes.indexOf(show); if (i >= 0) G.planes.splice(i, 1); }
+    if (W.year !== year) { if (!!G.YEARS[year].iraq !== W.iraq) { W.generate(W.gen.seed, year); G.hud.makeMap(); } else W.setYear(year); } if (show && show.type === type && show.wh === navy) return; if (show) { show.dispose(); const i = G.planes.indexOf(show); if (i >= 0) G.planes.splice(i, 1); }
     show = new G.Plane(type, { navy }); show.wh = navy; G.planes.splice(G.planes.indexOf(show), 1); show.speed = 200; show.thr = .8; show.ab = !!show.T.ab && !show.T.big; if (show.soot) show.soot.forEach(t => { t.a *= .7; });
   };
   const menuStep = dt => {
@@ -58,6 +58,33 @@
 
   /* ---------- loop ---------- */
   let last = 0, slow = 0, acc = 0, frames = 0, tq = 0, tc = 0; 
+  /* ---------- reconnaissance: while an SR-71 is in the air its side sees the enemy's aircraft and anti-aircraft lit up in red ---------- */
+  const tone = (o, a, b) => o.traverse(e => { if (e.isMesh && e.material === a) e.material = b; });
+  /* from afar the hull is a speck: a red point takes its place, a few pixels wide whatever the distance. Close by the red hull is enough */
+  let dots = null, nd = 0; const DOT = 240, dot = (x, y, z) => { if (nd < DOT) dots.geometry.attributes.position.setXYZ(nd++, x, y, z); }, dotsUp = () => {
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(DOT * 3), 3)); dots = new THREE.Points(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { px: { value: 1 } }, vertexShader: 'uniform float px; varying float a; void main() { vec4 v = modelViewMatrix * vec4(position, 1.); float d = length(v.xyz); a = smoothstep(500., 1500., d); v.xyz *= 1. - max(25., d * .025) / max(d, 60.); gl_Position = projectionMatrix * v; gl_PointSize = px * mix(11., 6.5, smoothstep(1500., 20000., d)); }', fragmentShader: 'varying float a; void main() { float d = length(gl_PointCoord - .5) * 2.; gl_FragColor = vec4(1., .09 + .3 * smoothstep(.45, 0., d), .05, a * smoothstep(1., .55, d)); }' })); dots.frustumCulled = false; dots.renderOrder = 7; scene.add(dots);
+  };
+  const recon = () => {
+    const me = G.player, by = me && G.state !== 'menu' && G.planes.some(p => p.T.recon && p.side === me.side && p.alive && !p.ground && !p.gone); G.recon = !!by;
+    if (!dots) dotsUp(); nd = 0; for (const p of G.planes) { const on = by && p.side !== me.side && p.alive; if (!!p.lit !== !!on) { p.lit = on; tone(p.obj, on ? W.matGloss() : W.matRed(), on ? W.matRed() : W.matGloss()); } if (on) dot(p.pos.x, p.pos.y, p.pos.z); }
+    for (const g of W.guns) {
+      const on = by && g.side !== me.side && g.s.alive; if (!!g.lit !== !!on) { g.lit = on; if (g.s.alive) for (const q of g.s.parts) { q.I.color(q.i, on ? 0xffffff : g.side === 'us' ? 0xe9e6cf : 0xffffff); if (on) { q.I.mesh.instanceColor.setXYZ(q.i, 3.4, .42, .34); } } }
+      if (on) dot(g.x, g.y + 6, g.z);
+    }
+    dots.geometry.setDrawRange(0, nd); dots.geometry.attributes.position.needsUpdate = nd > 0; dots.material.uniforms.px.value = G.pr;
+  };
+
+  /* ---------- night vision: more light on the world after dark, then the finished picture is read back and shown in green, with its grain ---------- */
+  let nT = null, nS = null, nC = null, lifted = false; const setYear = W.setYear; W.setYear = y => { lifted = false; setYear(y); };
+  const lift = on => { if (lifted === on) return; W.setYear(W.year); lifted = on; if (!on || G.env.uNight.value < .2) return; const e = G.env; for (const [k, m, a] of [['uSunCol', 2, .04], ['uSky', 2.4, .06], ['uGnd', 2.3, .04], ['uFogCol', 1.8, .03], ['uFogSun', 1.8, .03], ['uZen', 2, .03]]) { const c = e[k].value; c.setRGB(c.r * m + a, c.g * m + a, c.b * m + a); } };
+  const tube = () => {
+    const w = gl.domElement.width, h = gl.domElement.height; if (!nT || nT.image.width !== w || nT.image.height !== h) { if (nT) nT.dispose(); nT = new THREE.FramebufferTexture(w, h); nT.minFilter = nT.magFilter = THREE.LinearFilter; }
+    if (!nS) { nC = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1); nS = new THREE.Scene(); const q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, uniforms: { t: { value: null }, s: { value: 0 }, k: { value: 1 }, r: { value: new THREE.Vector2() } }, vertexShader: 'varying vec2 v; void main() { v = uv; gl_Position = vec4(position.xy, 0., 1.); }',
+      fragmentShader: 'uniform sampler2D t; uniform float s, k; uniform vec2 r; varying vec2 v; float h(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233)) + s) * 43758.5453); } void main() { float g = dot(texture2D(t, v).rgb, vec3(.34, .5, .16)); g = 1. - exp(-g * k); vec2 q = v - .5; q.x *= .8; g += (h(floor(v * r)) - .5) * .11; g *= 1. - dot(q, q) * 1.1; gl_FragColor = vec4(g * g * .55 + .01, g * 1.02 + .02, g * .34 + .01, 1.); }' })); q.frustumCulled = false; nS.add(q); nS.q = q; }
+    gl.copyFramebufferToTexture(new THREE.Vector2(0, 0), nT); const u = nS.q.material.uniforms; u.t.value = nT; u.s.value = Math.random() * 40; u.k.value = G.env.uNight.value > .2 ? 1.7 : 1.2; u.r.value.set(WW / 1.6, HH / 1.6); gl.render(nS, nC);
+  };
+  G.toggleNight = () => { const p = G.player; if (!p || !p.T.nv || !p.alive) return; G.nv = !G.nv; G.audio.sel(); };
+
   G.frame = dt => {
     G.env.uTime.value += dt; G.cockpit.dt = dt; G.zoomShow -= dt; ui.tick(); let inside = false;
     if (G.state === 'menu') { cam.layers.enable(1); menuStep(dt); }
@@ -66,7 +93,8 @@
       if (G.player) { G.camera(cam, G.state === 'pausa' ? 0 : dt); G.midY = mid(); axis(cam, WW / 2, HH * G.midY); cam.updateProjectionMatrix(); if (G.own) cam.layers.enable(1); else cam.layers.disable(1); inside = G.viewNow === 'cabina' && G.player.alive; }
       ui.labels(); G.audio.update(G.player, dt, G.state !== 'play'); G.drawBombs();
     }
-    cam.updateMatrixWorld(); W.haze(cam.position); W.updateTrees(cam.position); fx.flush(); gl.clear(true, true, false); gl.render(scene, cam); if (inside) G.cockpit.render(gl, cam, G.player, c => axis(c, WW / 2, HH * G.midY));
+    { const p = G.player, nv = G.state !== 'menu' && !!G.nv && !!p && p.alive && !!p.T.nv; lift(nv); G.nvOn = nv; } recon();
+    cam.updateMatrixWorld(); W.haze(cam.position); W.updateTrees(cam.position); fx.flush(); gl.clear(true, true, false); gl.render(scene, cam); if (inside) G.cockpit.render(gl, cam, G.player, c => axis(c, WW / 2, HH * G.midY)); if (G.nvOn) tube();
     if (G.state !== 'menu') drawPip(); else pipShow(''); G.hud.draw(cam, dt, ui.touch);
   };
   const tick = now => {

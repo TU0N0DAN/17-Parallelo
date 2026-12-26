@@ -1,6 +1,6 @@
 # 17° Parallelo
 
-Gioco di volo 3D (Vietnam) in Three.js 0.160, script semplici senza build. Si gioca su iPhone. Rispondi in italiano, breve, senza emoji.
+Gioco di volo 3D (scenari Vietnam e Iraq) in Three.js 0.160, script semplici senza build. Si gioca su iPhone. Rispondi in italiano, breve, senza emoji.
 
 ## Come lavorare
 - Leggi solo i file che servono: usa la mappa qui sotto e `grep`. Le righe sono lunghissime: tagliale (`| cut -c1-400`), non stampare file interi.
@@ -13,17 +13,20 @@ Gioco di volo 3D (Vietnam) in Three.js 0.160, script semplici senza build. Si gi
 - Dei nemici si mostra solo la distanza, mai il modello. Eccezione: la riga di abbattimento ("F-4 -> MiG-21").
 - La visuale resta dove la lascia il giocatore.
 - Rifornimento solo atterrando.
-- Gli elicotteri non hanno radar.
+- Gli elicotteri non hanno radar. Il loro autopilota tiene inclinazione e manetta; i razzi vanno dritti lungo l'asse.
+- Portaerei "Yankee Station" per gli aerei, "LHA Carrier" e le LZ Alpha, Bravo e Charlie solo per gli elicotteri.
+- SR-71 in volo: aerei e contraerea nemici rossi (`recon` in 14-main).
+- Visione notturna solo sull'F-117.
 - Si perde con 5 B-52 abbattuti.
-- La barra della guerra appare solo quando un B-52 o Gia Lâm vengono danneggiati.
+- La barra della guerra appare solo quando un B-52 o la città (Gia Lâm, Baghdad) vengono danneggiati.
 
 ## Dove sta cosa (js/, tutto appeso a `G`; `G.U` matematica, `G.W` mondo, `G.fx` effetti)
 | File | Contenuto |
 |---|---|
 | 00-stage | schermo, rotazione a telefono dritto, unità `--u` |
 | 02-gfx | luci, materiali, costruttore dei modelli |
-| 03-world | mappa dal seme, `W.BASE` (us Nakhon Phanom, vp Vinh, gl Gia Lâm), basi, piste, anni |
-| 04-models | **`G.WPN` armi, `G.TYPES` aerei (prestazioni, carico `wpn`), `TOP` velocità massime**, modelli 3D |
+| 03-world | mappa dal seme, `W.BASE` (us Nakhon Phanom, vp Vinh, gl Gia Lâm), basi, piste, anni `G.YEARS`; **scenario Iraq: gli anni con `iraq: 1`, `W.iraq`, nomi in `THEATRE`** |
+| 04-models | **`G.WPN` armi, `G.TYPES` aerei (prestazioni, carico `wpn`), `TOP` velocità massime**, `G.FLEET` (Vietnam) e `G.GULF` (Iraq), modelli 3D |
 | 05-sites | città, ponti, basi, portaerei, contraerea, strade |
 | 06-fx, 07-audio | effetti; suoni |
 | 08-plane | volo: `fly` aerei, `hover`/`loose` elicotteri (assistito/libero), `roll` a terra, cavi e catapulta; `MOUNT` posizione delle armi; danni |
@@ -32,7 +35,7 @@ Gioco di volo 3D (Vietnam) in Three.js 0.160, script semplici senza build. Si gi
 | 11-game | partenze (`G.spawnPlayer`), radar LOCK/SCAN/BORE, punteggio e vittoria, comandi (`heliHands`), autopilota, telecamere, `G.sim` |
 | 12-hud, 12a-cockpit, 12b-gyro | HUD e radar; cabina; giroscopio |
 | 13-ui | menu, stick e pulsanti, tastiera, messaggi, testi di aiuto |
-| 14-main | ciclo principale, aereo nel menu |
+| 14-main | ciclo principale, aereo nel menu, nemici in rosso con l'SR-71, visione notturna |
 
 Avanti è -z, nord è -z. Se cambia un comando, aggiorna anche i testi di aiuto in 13-ui.
 

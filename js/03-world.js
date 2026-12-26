@@ -8,8 +8,15 @@
   G.YEARS = {
     1967: { op: 'Rolling Thunder', light: 'giorno', tu: 'tu16', az: 135, el: 47, sun: [.74, .7, .58], sky: [.46, .53, .62], gnd: [.3, .29, .24], cloud: 0xeef4f4, hor: 0xc3dfe2, fogSun: 0xf7efcf, zen: 0x2a74bd, fog: 5.6e-5, night: 0, sea: 0x2f7f95, riv: 0x9d6946 },
     1968: { op: 'Niagara', light: 'tramonto', tu: 'tu95', az: -112, el: 13, sun: [1.02, .62, .34], sky: [.44, .37, .5], gnd: [.3, .22, .24], cloud: 0xe6a592, hor: 0xeaa27c, fogSun: 0xffd08a, zen: 0x3c4a86, fog: 6.2e-5, night: .25, sea: 0x7a6f8c, riv: 0xa85a3e },
-    1972: { op: 'Linebacker II', light: 'notte', tu: 'tu22', az: 40, el: 42, sun: [.24, .3, .44], sky: [.17, .22, .36], gnd: [.09, .1, .17], cloud: 0x33476b, hor: 0x2b4568, fogSun: 0x5a7899, zen: 0x070d24, fog: 6.4e-5, night: 1, sea: 0x3d6f93, riv: 0x7a6a6c }
+    1972: { op: 'Linebacker II', light: 'notte', tu: 'tu22', az: 40, el: 42, sun: [.24, .3, .44], sky: [.17, .22, .36], gnd: [.09, .1, .17], cloud: 0x33476b, hor: 0x2b4568, fogSun: 0x5a7899, zen: 0x070d24, fog: 6.4e-5, night: 1, sea: 0x3d6f93, riv: 0x7a6a6c },
+    /* the other theatre: Iraq, desert from end to end */
+    1991: { iraq: 1, op: 'Desert Storm', light: 'notte', tu: 'tu22', az: 40, el: 42, sun: [.27, .31, .43], sky: [.19, .22, .34], gnd: [.12, .11, .15], cloud: 0x33435f, hor: 0x33425c, fogSun: 0x66799a, zen: 0x070c20, fog: 6.4e-5, night: 1, sea: 0x3d6f93, riv: 0x6f7a80 },
+    1998: { iraq: 1, op: 'Desert Fox', light: 'tramonto', tu: 'tu16', az: -112, el: 13, sun: [1.02, .64, .36], sky: [.45, .38, .46], gnd: [.32, .24, .2], cloud: 0xe8ac8a, hor: 0xe9ad7c, fogSun: 0xffd591, zen: 0x45507f, fog: 6.4e-5, night: .25, sea: 0x71708c, riv: 0x8d7d66 },
+    2003: { iraq: 1, op: 'Iraqi Freedom', light: 'giorno', tu: 'tu22', az: 145, el: 54, sun: [.76, .7, .57], sky: [.46, .5, .54], gnd: [.36, .31, .23], cloud: 0xf5efe2, hor: 0xe0d2b2, fogSun: 0xfbeec6, zen: 0x3f7fbd, fog: 6.2e-5, night: 0, sea: 0x2f8a92, riv: 0x5f7d72 }
   };
+  /* what the fixed places are called in the two theatres; the map underneath is the same */
+  const THEATRE = [{ city: 'Gia Lâm', us: 'Nakhon Phanom', vp: 'Vinh', gl: 'Gia Lâm', foe: 'VPAF' }, { city: 'Baghdad', us: 'Al Jaber', vp: 'Tallil', gl: 'Al Rasheed', foe: 'IRAQ' }];
+  W.iraq = false; W.theatre = y => { const q = W.iraq = !!G.YEARS[y].iraq, n = W.names = THEATRE[q ? 1 : 0]; CITY.name = n.city; for (const k of BK) BASE[k].name = n[k]; return q; };
 
   /* ---------- layout: a long strip of country, 27 km across and 68 from end to end, with coarser land all round it ---------- */
   const CELL = 160, OUT = 20, GR = 1.13; W.MID = -2750;     // MID: the z of the middle of the strip
@@ -64,6 +71,7 @@
     const ridge = 1 - Math.abs(U.fbm(u / gen.mF + o[6], v / (gen.mF * gen.mS) + o[7], 4) * 2 - 1);
     h += c * Math.min(1.25, m) * (ridge ** 3 * 1750 * gen.mA + 60);
     h += c * Math.max(0, U.fbm(x / 2900 + o[8], z / 2900 + o[9], 4) - .52) * 1500 * gen.hB;
+    if (W.iraq) h += c * 30 * (1 - Math.abs(U.fbm(u / 2100 + o[1], v / 760 + o[0], 2) * 2 - 1)) ** 3;      // dunes
     if (rd < 3800) h = U.lerp(12 + 9 * U.noise(x / 500, z / 500), h, U.smooth(120, 3800, rd) ** .8);
     h = U.lerp(h, CITY.y, 1 - U.smooth(1, 1.5, cityD(x, z)));
     return U.lerp(h, -46, U.smooth(coast(z) - 350, coast(z) + 900, x));
@@ -83,7 +91,7 @@
   };
   const roll = seed => {
     const r = U.rng(seed * 7919 + 13), R = (a, b) => a + r() * (b - a), an = R(0, Math.PI);
-    gen = W.gen = { seed, r, o: Array.from({ length: 12 }, () => r() * 400), cx: R(8900, 10800), ca: R(1200, 3600), cb: R(400, 1300), mA: R(.5, 1.15), mF: R(5000, 7800), mS: R(.55, 1.5), mT: R(.36, .52), mB: R(.1, .7), mN: R(0, .6), hB: R(.55, 1.35), co: Math.cos(an), si: Math.sin(an), lakes: [], hue: r() * 900 | 0 };
+    gen = W.gen = { seed, r, o: Array.from({ length: 12 }, () => r() * 400), cx: R(8900, 10800), ca: R(1200, 3600), cb: R(400, 1300), mA: R(.5, 1.15), mF: R(5000, 7800), mS: R(.55, 1.5), mT: R(.36, .52), mB: R(.1, .7), mN: R(0, .6), hB: R(.55, 1.35), co: Math.cos(an), si: Math.sin(an), lakes: [], hue: r() * 900 | 0 }; if (W.iraq) { gen.mA *= .34; gen.hB *= .3; gen.mB *= .3; gen.mN *= .3; }
     PADS = FIXED.slice(); KARST = []; RIV = W.rivers = [];
     /* the big river always crosses the city, then wanders off as it likes */
     const C = CITY, A = BASE.us, V = BASE.vp, Z0 = W.MID - BZ, Z1 = W.MID + BZ;
@@ -116,13 +124,20 @@
     gen.column = place(V.x - 7100, V.x + 3200, V.z - 6100, V.z + 6700, 330, 190, 420, (x, z) => { const d = Math.hypot(x - V.x, z - V.z); return d > 3600 && d < 6400 && x < coast(z) - 900; });      // and an American one on the move, for the Hinds of Vinh
     gen.ammo = place(-12500, 3500, A.z - 10500, A.z + 3400, 420, 360, 480); gen.fuel = place(-12500, 3500, A.z - 10500, A.z + 3400, 420, 360, 480); gen.fort = place(-11500, 1500, 4500, 13500, 520, 420, 650);
     gen.fleet = { x: 0, z: R(C.z - 1500, C.z + 4500) }; gen.fleet.x = Math.min(14800, coast(gen.fleet.z) + R(2600, 4200));      // in the gulf, off Gia Lam
+    /* the desert's own targets: oil fields, launchers, plants, bunkers */
+    gen.oil = []; gen.more = []; if (W.iraq) { const wide = (x, z) => x < coast(z) - 1300; for (const [z0, z1] of [[C.z - 6500, C.z - 1500], [-24500, -17500], [-15500, -8000], [-6500, 5500]]) gen.oil.push(place(-12500, 7500, z0, z1, 460, 380, 420, wide)); for (const [z0, z1] of [[C.z - 7000, C.z + 5500], [-23500, -12000], [-13000, -1500], [V.z - 3500, V.z + 5200]]) gen.more.push(place(-12800, 5500, z0, z1, 380, 320, 420, wide)); }
     const free = (x, z, m) => cityD(x, z) > 1.5 && W.riverDist(x, z) > m && !inPad(x, z, m + 900) && x < coast(z) - m - 400 && calm(x, z) > .25;
     for (let i = 0, n = 1 + r() * 6 | 0; i < n; i++) for (let t = 0; t < 40; t++) { const lx = R(-13000, 7000), lz = R(Z0 + 4000, Z1 - 5000), lr = R(260, 760); if (free(lx, lz, lr * 1.3)) { gen.lakes.push([lx, lz, lr]); break; } }
     /* limestone towers: always some at sea, now and then a group among the paddies */
     for (const [a, b] of [[C.z - 5000, V.z - 5000], [V.z - 2000, A.z]]) { const cz = R(a, b), sp = R(1600, 3400), n = 8 + r() * 15 | 0; for (let i = 0; i < n; i++) { const kz = cz + (r() + r() - 1) * sp, kx = coast(kz) + 900 + r() * 4200; if (Math.hypot(kx - gen.fleet.x, kz - gen.fleet.z) > 1500 && Math.hypot(kx - V.x, kz - V.z) > 3000) KARST.push([kx, kz, R(170, 400), R(190, 570), -46]); } }
     for (let g = 0, n = r() * 5 | 0; g < n; g++) for (let t = 0; t < 40; t++) { const kx = R(-12500, 6500), kz = R(Z0 + 4000, Z1 - 5000); if (!free(kx, kz, 1500)) continue; for (let i = 0, q = 4 + r() * 8 | 0; i < q; i++) KARST.push([kx + (r() - .5) * 2600, kz + (r() - .5) * 2600, R(150, 300), R(120, 330), 8]); break; }
+    if (W.iraq) { KARST.length = 0; gen.lakes.length = 0; }
+    /* the helicopters' own ship, off the southern coast and well away from the carrier; its place comes from separate dice */
+    { const q = U.rng(seed * 131 + 7), z = 6500 + q() * 8000; gen.lha = { x: Math.min(14600, coast(z) + 2500 + q() * 900), z }; const l = gen.lha; KARST = KARST.filter(k => Math.hypot(k[0] - l.x, k[1] - l.z) > 1500); }
+    /* three landing zones among the southern hills, for helicopters only */
+    gen.lz = [['LZ Alpha', gen.ammo], ['LZ Bravo', gen.fuel], ['LZ Charlie', gen.fort]].map(([name, p]) => ({ name, x: p.x, z: p.z, y: 0, out: 0, side: 'us', pads: [[-42, 34], [42, 34], [-42, -40], [42, -40]].map(d => [p.x + d[0], p.z + d[1]]) }));
     /* villages */
-    gen.villages = []; for (let i = 0; i < 170 && gen.villages.length < 21; i++) { const vx = R(-13000, 8500), vz = R(Z0 + 4500, Z1 - 4500); if (free(vx, vz, 380) && gen.villages.every(v => Math.hypot(v.x - vx, v.z - vz) > 2200) && land(vx, vz, W.riverDist(vx, vz)) < 110) gen.villages.push({ x: vx, z: vz, n: 7 + r() * 13 | 0 }); }
+    gen.villages = []; for (let i = 0; i < 170 && gen.villages.length < (W.iraq ? 13 : 21); i++) { const vx = R(-13000, 8500), vz = R(Z0 + 4500, Z1 - 4500); if (free(vx, vz, 380) && gen.villages.every(v => Math.hypot(v.x - vx, v.z - vz) > 2200) && land(vx, vz, W.riverDist(vx, vz)) < 110) gen.villages.push({ x: vx, z: vz, n: 7 + r() * 13 | 0 }); }
   };
 
   const NW = NX + 1, HT = new Float32Array(NW * (NZ + 1)), RD = new Float32Array(HT.length);
@@ -137,15 +152,20 @@
   };
   /* the carrier's flight deck counts as ground while she floats. cat: where the catapult takes hold of an aircraft */
   W.WIRES = [96, 76, 56, 36]; const DECK = 12.6; W.deck = (x, z) => { const s = W.carrier; if (!s || !s.alive) return 0; const dx = x - s.x, dz = z - s.z; return dz > -163 && dz < 159 && ((dx > -23 && dx < 23) || (dx > -35 && dx < 31 && dz > -50 && dz < 70)) ? DECK : 0; };
+  /* the second ship, a flat deck without catapult: helicopters only */
+  const LDECK = 15; W.lhaDeck = (x, z) => { const s = W.lha; if (!s || !s.alive) return 0; const dx = x - s.x, dz = z - s.z; return dx > -19 && dx < 19 && dz > -126 && dz < 126 ? LDECK : 0; }; W.LSPOTS = [-88, -44, 0, 44, 88]; W.lhaPad = i => W.lha && W.lha.alive ? { x: W.lha.x - 5, y: LDECK, z: W.lha.z + W.LSPOTS[i] } : null;
   W.cat = () => W.carrier && W.carrier.alive ? { x: W.carrier.x - 5, y: DECK, z: W.carrier.z - 48 } : null;
-  W.ground = (x, z) => Math.max(0, W.height(x, z), W.deck(x, z));    // land, water surface or deck
-  W.isWater = (x, z) => W.height(x, z) < 0 && !W.deck(x, z);
+  W.ground = (x, z) => Math.max(0, W.height(x, z), W.deck(x, z), W.lhaDeck(x, z));    // land, water surface or deck
+  W.isWater = (x, z) => W.height(x, z) < 0 && !W.deck(x, z) && !W.lhaDeck(x, z);
   /* where an aircraft belongs: the ship for those who fly from her, as long as she is afloat, otherwise the airfield */
-  W.homeOf = p => { const s = W.carrier; return p.naval && s && s.alive ? { x: s.x, z: s.z, y: DECK, name: 'Portaerei', out: 0, ship: true } : W.nearBase(p.side, p.pos); };
+  W.homeOf = p => { if (p.T.heli) return W.heliHome(p.side, p.pos); const s = W.carrier; return p.naval && s && s.alive ? { x: s.x, z: s.z, y: DECK, name: 'Yankee Station', out: 0, ship: true } : W.nearBase(p.side, p.pos); };
   /* the airfield of that side closest to a point: the North has two */
   W.nearBase = (side, q) => side === 'vp' && Math.abs(q.z - BASE.gl.z) < Math.abs(q.z - BASE.vp.z) ? BASE.gl : BASE[side];
 
-  W.baseAt = (x, z) => { if (W.deck(x, z)) return 'us'; for (const s of BK) { const b = BASE[s]; if (Math.abs(x - b.x) < 1100 && Math.abs(z - b.z) < 1950) return b.side; } return null; };
+  /* a helicopter has more places to go: the airfields, and for the Americans the landing zones and the LHA Carrier too */
+  W.heliHome = (side, q) => { let b = W.nearBase(side, q), d = Math.hypot(b.x - q.x, b.z - q.z); if (side === 'us') { const s = W.lha; for (const o of (gen ? gen.lz : []).concat(s && s.alive ? { x: s.x, z: s.z, y: LDECK, name: 'LHA Carrier', out: 0, ship: true } : [])) { const e = Math.hypot(o.x - q.x, o.z - q.z); if (e < d) { d = e; b = o; } } } return b; };
+  W.lzAt = (x, z) => gen && gen.lz.find(o => Math.abs(x - o.x) < 190 && Math.abs(z - o.z) < 170);
+  W.baseAt = (x, z) => { if (W.deck(x, z) || W.lhaDeck(x, z) || W.lzAt(x, z)) return 'us'; for (const s of BK) { const b = BASE[s]; if (Math.abs(x - b.x) < 1100 && Math.abs(z - b.z) < 1950) return b.side; } return null; };
   /* taxiways and flight line */
   W.apron = (x, z) => { for (const s of BK) { const b = BASE[s], e = s === 'us' ? 1 : -1, q = (x - b.x) * e; if (Math.abs(z - b.z) < 1560 && ((q > 212 && q < 248) || (q > 60 && q < 175 && W.padAt(x, z)))) return b.side; if (Math.abs(z - b.z) < 950 && q > 270 && q < 610) return b.side; } return null; };
   W.padAt = (x, z) => { for (const s of BK) if (BASE[s].pads.some(p => Math.abs(x - p[0]) < 19 && Math.abs(z - p[1]) < 19)) return BASE[s].side; return null; };
@@ -156,15 +176,22 @@
     const env = G.env; let shore = null;
     W.scene = scene;
     const flat = W.matFlat = G.mat({}), inst = G.mat({}), decal = G.mat({ offset: -3 }), dbl = G.mat({ double: true }), gl = G.mat({ gloss: 1 });
-    const wr = G.mat({ gloss: 1, burnt: 1 }); decal.depthWrite = false; W.matGloss = () => gl; W.matWreck = () => wr; const dm = G.mat({ gloss: 1, double: true }); W.matDoor = () => dm;
+    const wr = G.mat({ gloss: 1, burnt: 1 }); decal.depthWrite = false; W.matGloss = () => gl; W.matWreck = () => wr; const dm = G.mat({ gloss: 1, double: true }); W.matDoor = () => dm; const rd = G.mat({ gloss: 1 }); rd.uniforms.uTint.value = .8; W.matRed = () => rd;      // enemies seen by the SR-71
 
     /* terrain in 8 by 18 chunks */
     const CH = 26, chunks = [], pal = {
       pad: [0x7fae4b, 0x93ba58, 0xaebf5f, 0x6b9c46, 0xc6bb68, 0x5f9150, 0x8fae7a], jun: [0x3d7238, 0x33652f, 0x4a8040, 0x2f5c31, 0x44763a],
       mou: [0x5a7a48, 0x6a8350, 0x7b8a62, 0x8b8d78, 0x9a968a], sand: [0xdccb93, 0xd2be86], city: [0xb4a88e, 0xa79c84, 0xbdb097, 0x9d957f], bed: [0x8c7350, 0x7d6748], base: [0x9aa56a, 0xa3ad72, 0x8f9a62]
     };
+    const dry = {
+      dune: [0xd9bd84, 0xd1b278, 0xe0c78f, 0xc9aa6e, 0xd6b67c, 0xceb07a, 0xdcc18c], jun: [0xc79f64, 0xbc935a, 0xcda86d, 0xb48a54, 0xc19a62], mou: [0x9c7852, 0x8f6d4a, 0xab8763, 0x7f6247, 0xb59473],
+      sand: [0xe0d09c, 0xd6c48d], city: [0xc9b48c, 0xbfa97f, 0xd2bf98, 0xb8a379], bed: [0x9a8258, 0x8a744e], base: [0xc2a878, 0xcab183, 0xb89e6e], oasis: [0x98994f, 0x868d49, 0xb0a764]
+    };
+    /* Iraq: dunes and bare rock, with a thread of green along the rivers */
+    const dryCol = (x, h, z, ny, r, rd, P) => h < 1.5 ? P(dry.bed, r) : h < 7 && rd > 260 ? P(dry.sand, r) : cityD(x, z) < 1.04 ? P(dry.city, r) : inPad(x, z, 60) ? P(dry.base, r) : h > 420 || ny < .8 ? P(dry.mou, r) : rd < 230 && h < 40 && U.noise(x / 700 + gen.o[10], z / 700) > .42 ? P(dry.oasis, r) : h > 75 || ny < .975 ? P(dry.jun, r) : P(dry.dune, U.clamp(U.noise(x / 1300 + gen.o[10], z / 420 + gen.o[11]) * .8 + r * .25, 0, .99));
     const triCol = (x, h, z, ny, i, j, t, rd) => {
       const r = U.hash(i * 2 + t + gen.hue, j), P = (a, k) => a[Math.min(a.length - 1, k * a.length | 0)];
+      if (W.iraq) return dryCol(x, h, z, ny, r, rd, P);
       if (h < 1.5) return P(pal.bed, r);
       if (h < 7 && rd > 260) return P(pal.sand, r);
       if (rd < 95 && h < 14) return P(pal.sand, r * .99);
@@ -304,11 +331,12 @@
     /* a new map from a seed: land, water, clouds, then everything that stands on it */
     let H0 = null;
     W.generate = (seed, year) => {
-      roll(seed); sculpt(); H0 = HT.slice(); W.setYear(year); shore(); W.scatterClouds(); W.clearBurns();
+      W.theatre(year); roll(seed); sculpt(); H0 = HT.slice(); W.setYear(year); shore(); W.scatterClouds(); W.clearBurns();
       for (const c of chunks) { c.dirty = false; c.fill(true); } W.resetSites(); W.buildSites({ flat, inst, decal, dbl });
     };
     /* the same map again: mend craters, stand everything up */
     W.reset = year => {
+      if (!!G.YEARS[year].iraq !== W.iraq) { W.generate(gen.seed, year); if (G.hud.makeMap) G.hud.makeMap(); return; }
       W.setYear(year); W.clearBurns(); HT.set(H0);
       for (const c of chunks) if (c.dirty) { c.dirty = false; c.fill(true); }
       W.resetSites(); W.buildSites({ flat, inst, decal, dbl });
@@ -339,9 +367,10 @@
         for (let k = 0; k < 14; k++) {
           const gx = ci + i, gz = cj + j, h1 = U.hash(gx * 13 + k + gen.hue, gz * 7 - k * 5), h2 = U.hash(gx * 5 - k * 3, gz * 11 + k), x = (gx + h1 - .5) * T, z = (gz + h2 - .5) * T;
           const y = W.height(x, z); if (y < 3 || y > 900) continue;
-          const jungle = y > 60; if (!jungle && k > 2) break;
+          const jungle = !W.iraq && y > 60; if (!jungle && k > 2) break; if (W.iraq && (y > 40 || RD[idz(z) * NW + idx(x)] > 330)) continue;      // in the desert, palms along the rivers and nothing else
+         
           if (cityD(x, z) < 1.05 || inPad(x, z, 90) || W.burnt(x, z)) continue;
-          const pal = !jungle && h1 < .6, sc = (pal ? 19 : jungle ? 27 : 19) * (.75 + h2 * .6);
+          const pal = !jungle && (W.iraq || h1 < .6), sc = (pal ? 19 : jungle ? 27 : 19) * (.75 + h2 * .6);
           m.compose(p.set(x, y - .5, z), q.setFromAxisAngle(Y, h1 * 9), s.set(pal ? sc : sc * 1.15, sc, pal ? sc : sc * 1.15));
           (pal ? B : A).add(m, pal ? 0xffffff : cols[(h2 * 97 | 0) % 4]);
         }

@@ -42,7 +42,7 @@
     if (s.onKill) s.onKill(s, src);
     if (!quiet) {
       const h = s.y + s.hy * .4, big = Math.max(s.hx, s.hz);
-      if (s.kind === 'tank' || s.kind === 'ammo') G.fx.boom(s.x, h, s.z, s.kind === 'ammo' ? 2.6 : 2.1, 'fuel');
+      if (s.kind === 'tank' || s.kind === 'ammo' || s.kind === 'well') G.fx.boom(s.x, h, s.z, s.kind === 'ammo' ? 2.6 : 2.1, 'fuel');
       else if (s.kind !== 'span') { G.fx.dust(s.x, s.y + 12, s.z, big); }
       if (s.kind !== 'span' && s.kind !== 'pier') G.fx.fire(s.x, Math.max(W.ground(s.x, s.z), s.y) + 3, s.z, U.clamp(big / 16, .6, 2.2), s.kind === 'tank' ? 90 : 45);
     }
@@ -74,8 +74,10 @@
     if (left <= 1 - o.need + 1e-6) { o.dead = true; o.left = 0; if (G.onObjective) G.onObjective(o, src); }
   }
   /* need: share of the total strength that must go before it counts */
-  W.objective = (name, side, kind, x, z, parts, need, value) => {
-    const o = { name, side, kind, x, z, y: W.ground(x, z) + 20, parts, need, value, left: 1, dead: false, total: parts.reduce((a, s) => a + s.max, 0) }; o.now = o.total;
+  /* what the same places are called in Iraq */
+  const NOMI = { 'Ponte Long Biên': 'Ponte 14 Luglio', 'Fauci del Drago': 'Ponte di Kut', 'Ponte Duong': 'Ponte di Falluja', 'Ponte Viet Tri': 'Ponte di Ramadi', 'Ponte Phu Ly': 'Ponte di Habbaniya', 'Ponte Ninh Binh': 'Ponte di Hit', 'Ponte Ben Hai': 'Ponte di Nassiriya', 'Ponte Dong Hoi': 'Ponte di Samawa', 'Ponte Quang Khe': 'Ponte di Safwan', 'Ponte Song Ron': 'Ponte di Bassora', Raffineria: 'Raffineria di Daura', 'Scalo di Gia Lâm': 'Scalo di Baghdad', 'Colonna sul sentiero': 'Colonna irachena' };
+  W.objective = (key, side, kind, x, z, parts, need, value) => {
+    const o = { key, name: W.iraq && NOMI[key] || key, side, kind, x, z, y: W.ground(x, z) + 20, parts, need, value, left: 1, dead: false, total: parts.reduce((a, s) => a + s.max, 0) }; o.now = o.total;
     for (const s of parts) s.obj = o; W.objectives.push(o); return o;
   };
 
@@ -92,9 +94,16 @@
     const hangG = new GB(); { const n = 6; for (let i = 0; i < n; i++) { const P = (k, z) => [-Math.cos(k / n * Math.PI) / 2, Math.sin(k / n * Math.PI), z]; hangG.quad(P(i, -.5), P(i + 1, -.5), P(i + 1, .5), P(i, .5), 0xffffff, [0, 0, 0]); hangG.tri(P(i, -.5), P(i + 1, -.5), [0, 0, -.5], 0xc9c9bf, [0, .2, 0]); hangG.tri(P(i, .5), P(i + 1, .5), [0, 0, .5], 0x3a3f3c, [0, .2, 0]); } }
     const CAP = 1450, bg = boxG.geo(); bg.setAttribute('aLive', new THREE.InstancedBufferAttribute(new Float32Array(CAP).fill(1), 1));
     const I = W.inst = {
-      bld: new G.Inst(bg, W.matWin = W.matWin || G.matWindows(), CAP, scene), box: new G.Inst(boxG.geo(), mats.inst, 1500, scene), roof: new G.Inst(roofG.geo(), mats.inst, 1150, scene),
-      cyl: new G.Inst(cylG.geo(), mats.inst, 90, scene), stack: new G.Inst(stackG.geo(), mats.inst, 8, scene), hang: new G.Inst(hangG.geo(), mats.inst, 24, scene)
+      bld: new G.Inst(bg, W.matWin = W.matWin || G.matWindows(), CAP, scene), box: new G.Inst(boxG.geo(), mats.inst, 2600, scene), roof: new G.Inst(roofG.geo(), mats.inst, 1150, scene),
+      cyl: new G.Inst(cylG.geo(), mats.inst, 140, scene), stack: new G.Inst(stackG.geo(), mats.inst, 20, scene), hang: new G.Inst(hangG.geo(), mats.inst, 60, scene)
     };
+    if (W.iraq) {                                        // dome, oil derrick, beam pump, missile on its lorry
+      const N = (n, f) => { const g = new GB(); f(g); return new G.Inst(g.geo(), mats.inst, n, scene); };
+      I.dome = N(24, g => { const n = 12, m = 5, P = (a, b) => [Math.cos(a) * Math.cos(b) / 2, Math.sin(b), Math.sin(a) * Math.cos(b) / 2]; for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) { const a = i / n * U.TAU, b = (i + 1) / n * U.TAU, c = j / m * Math.PI / 2, d = (j + 1) / m * Math.PI / 2; g.quad(P(a, c), P(b, c), P(b, d), P(a, d), 0xffffff, [0, 0, 0]); } });
+      I.der = N(20, g => { const c = 0x6b6f6c; for (const s of [-1, 1]) for (const t of [-1, 1]) g.beam([s * 5, 0, t * 5], [s * 1.1, 36, t * 1.1], .7, c); for (let k = 0; k < 5; k++) { const h = 3 + k * 7, w = 5 - h / 36 * 3.9, h2 = h + 7, w2 = 5 - h2 / 36 * 3.9; for (const s of [-1, 1]) { g.beam([-w, h, s * w], [w, h, s * w], .4, 0x858a86); g.beam([s * w, h, -w], [s * w, h, w], .4, 0x858a86); g.beam([-w, h, s * w], [w2, h2, s * w2], .35, 0x858a86); g.beam([s * w, h, w], [s * w2, h2, -w2], .35, 0x858a86); } } g.box(0, 1, 0, 14, 2, 14, 0x5a5650); g.box(0, 37, 0, 3.4, 2, 3.4, 0xb8463a); });
+      I.pump = N(40, g => { g.box(0, .5, 1, 5, 1, 15, 0x6b6557); for (const s of [-1, 1]) g.beam([s * 1.6, 1, 1], [0, 9, 0], .7, 0x4f5a5c); g.beam([0, 10.4, -7], [0, 8.6, 7], 1.1, 0xc98a2c, .8); g.box(0, 9.6, -7.4, 1.1, 3.6, 1.6, 0x3b3f40); g.beam([0, 9.4, -7.8], [0, .5, -7.8], .22, 0x2b2d2e); g.box(0, 2.6, 7, 2.6, 4, 2.6, 0x3b4a50); g.beam([0, 8.6, 6.6], [0, 2.4, 6.6], .5, 0x8c3b2e); });
+      I.scud = N(8, g => { g.box(0, 1.6, 0, 3, 1.2, 13, 0x7a6f4c); for (const s of [-1, 1]) for (const z of [-4.6, -1.8, 1.8, 4.6]) g.box(s * 1.4, .9, z, .8, 1.8, 1.8, 0x1e1f1c); g.box(0, 3, -5.2, 2.9, 2, 2.4, 0x85794f); g.loft([[-6.6, 6.2, .1, .1], [-4.4, 6.2, .9, .9], [4.6, 6.2, .9, .9], [5.2, 6.2, .7, .7]], 8, 0x6e7a52); g.beam([0, 2.2, 5], [0, 5.6, 5], .8, 0x4c4a3a); g.beam([0, 2.2, -1], [0, 5.6, -1], .6, 0x4c4a3a); });
+    }
     const put = (k, x, y, z, w, h, d, col, ang = 0, o = {}) => {
       const p = Object.assign({ I: I[k], p: new V3(x, y, z), q: new Q().setFromAxisAngle(Y, ang), s: new V3(w, h, d) }, o);
       p.i = p.I.add(T.m.compose(p.p, p.q, p.s), col); if (k === 'bld') p.live = 1; return p;
@@ -178,7 +187,7 @@
     const south = pickW(['Ponte Ben Hai', 'Ponte Dong Hoi', 'Ponte Quang Khe', 'Ponte Song Ron']); bridge(south, 'us', 1, spot(1, -7500, 5000, w1), w1, Math.round(w1 / 78), pickW(['truss', 'gir', 'truss']), 9);
 
     /* ---- the city ---- */
-    const S = 156, walls = [0xd9c9a3, 0xcdbb98, 0xe3d9c2, 0xbfc3bd, 0xc9a27c, 0xd6b45f, 0xa9b3b5, 0xdcd2c8, 0xb58f78], tiles = [0xa9553b, 0x96482f, 0xb5674a, 0x7c5142];
+    const S = 156, dry = W.iraq, walls = dry ? [0xd8c096, 0xcdb384, 0xe2cfa8, 0xc4a878, 0xd0bb98, 0xbda27a, 0xdccbab, 0xc9b28c, 0xb59a70] : [0xd9c9a3, 0xcdbb98, 0xe3d9c2, 0xbfc3bd, 0xc9a27c, 0xd6b45f, 0xa9b3b5, 0xdcd2c8, 0xb58f78], tiles = [0xa9553b, 0x96482f, 0xb5674a, 0x7c5142];
     const keep = (x, z, m) => W.riverDist(x, z) > m && !W.pads(x, z, 60) && Object.values(ends).every(e => e.every(p => Math.hypot(p[0] - x, p[1] - z) > 95)) && !W.nearBridge(x, z);
     W.nearBridge = (x, z) => W.objectives.some(o => { if (o.kind !== 'ponte') return false; const dx = x - o.x, dz = z - o.z, c = Math.cos(o.ang), s = Math.sin(o.ang); return Math.abs(dx * c - dz * s) < o.len / 2 + 200 && Math.abs(dx * s + dz * c) < 60; });
     let nB = 0; const town = [];
@@ -190,7 +199,7 @@
       for (let k = 0; k < n; k++) {
         const x = bx + (n === 1 ? R(-22, 22) : (k % 2 ? 1 : -1) * (core ? R(38, 44) : R(32, 42))), z = bz + (n < 3 ? R(-32, 32) : (k > 1 ? 1 : -1) * R(32, 42));
         const big = core && rnd() < .6, w = big ? R(46, 74) : R(28, 50), dd = big ? R(46, 74) : R(28, 50), h = big ? R(56, 135) : core ? R(28, 58) : R(15, 36);
-        const col = pick(walls), tl = pick(tiles), fl = pick([0x8b8478, 0x9a9184, 0x77716a, 0x8f5b44]), gable = rnd() < .8 && !big && h < 30, rc = gable ? tl : fl;
+        const col = pick(walls), tl = pick(tiles), fl = pick(dry ? [0xb8a27a, 0xa89570, 0xc4b088, 0x9c8a68] : [0x8b8478, 0x9a9184, 0x77716a, 0x8f5b44]), gable = rnd() < .8 && !big && h < 30 && !dry, rc = gable ? tl : fl;
         if (!keep(x, z, 60) || gy(x, z) < 6 || nB >= 900) continue; nB++;
         town.push(block('bld', x, z, w, h, dd, col, { hp: 30 + w * dd * h * .00055, extra: y => [gable ? put('roof', x, y + h, z, w + 4, h * .38 + 2, dd + 4, rc) : put('box', x, y + h, z, w + 1.6, 1.8, dd + 1.6, rc)] }));
       }
@@ -198,8 +207,15 @@
     for (let i = -8; i <= 8; i++) { const x = C.x + (i * 2 + .5) * S; if (Math.abs(i * 2 * S / C.rx) < .96) { const h = C.rz * Math.sqrt(1 - ((x - C.x) / C.rx) ** 2) * .97; strip(x, C.z - h, x, C.z + h, 15, 0x77736a, 1); } }
     for (let j = -6; j <= 6; j++) { const z = C.z + (j * 2 + .5) * S; if (Math.abs((z - C.z) / C.rz) < .96) { const h = C.rx * Math.sqrt(1 - ((z - C.z) / C.rz) ** 2) * .97; strip(C.x - h, z, C.x + h, z, 15, 0x77736a, 1); } }
     /* pagoda and flag tower: two things to recognise the centre by */
+    if (dry) {
+      const mosque = (x, z, k) => { const y = gy(x, z), ps = [put('box', x, y, z, 62 * k, 20 * k, 62 * k, 0xe4d6b4), put('cyl', x, y + 20 * k, z, 38 * k, 8 * k, 38 * k, 0xdccba4), put('dome', x, y + 28 * k, z, 40 * k, 24 * k, 40 * k, 0x2f8f9a)]; for (const e of [-1, 1]) for (const f of [-1, 1]) { ps.push(put('cyl', x + e * 36 * k, y, z + f * 36 * k, 7 * k, 62 * k, 7 * k, 0xe9dcbc)); ps.push(put('dome', x + e * 36 * k, y + 62 * k, z + f * 36 * k, 9 * k, 11 * k, 9 * k, 0x2f8f9a)); } town.push(W.add({ x, y: y - 5, z, hx: 38 * k, hy: 48 * k, hz: 38 * k, hp: 220, kind: 'bld', side: 'vp', parts: ps })); };
+      mosque(C.x + 840, C.z + 940, 1.15); mosque(C.x - 760, C.z + 420, .8);
+      /* the crossed swords over the parade ground */
+      const x = C.x - 1120, z = C.z + 800, y = gy(x, z), ps = [put('box', x - 34, y, z, 9, 13, 9, 0x8d8a80), put('box', x + 34, y, z, 9, 13, 9, 0x8d8a80)]; for (const e of [-1, 1]) for (let i = 0; i < 7; i++) { const t = i / 7, u = (i + 1) / 7, X = q => x + e * (34 - 44 * q), H = q => y + 13 + 34 * Math.sin(q * 1.75), l = Math.hypot(X(u) - X(t), H(u) - H(t)); ps.push(put('box', X(t), H(t), z + e * 1.6, 2.4 - t * 1.3, l + .4, 1.4, 0xcfd3d2, 0, { q: new Q().setFromUnitVectors(Y, T.p.set(X(u) - X(t), H(u) - H(t), 0).normalize()) })); } town.push(W.add({ x, y: y - 5, z, hx: 38, hy: 52, hz: 5, hp: 220, kind: 'bld', side: 'vp', parts: ps }));
+    } else {
     { const x = C.x + 840, z = C.z + 940, y = gy(x, z), ps = []; for (let k = 0; k < 5; k++) { const w = 34 - k * 5; ps.push(put('box', x, y + k * 13, z, w * .72, 13, w * .72, 0xd8b25a)); ps.push(put('roof', x, y + k * 13 + 9.5, z, w * 1.35, 6, w * 1.35, 0xa23b2c)); } town.push(W.add({ x, y: y - 5, z, hx: 14, hy: 72, hz: 14, hp: 140, kind: 'bld', side: 'vp', parts: ps })); }
     { const x = C.x - 1120, z = C.z + 800, y = gy(x, z); const ps = [put('box', x, y, z, 42, 12, 42, 0xb9a88a), put('box', x, y + 12, z, 28, 12, 28, 0xc6b698), put('box', x, y + 24, z, 10, 34, 10, 0xb9a88a), put('box', x, y + 58, z, .9, 26, .9, 0xe8e4d8), put('box', x + 9, y + 71, z, 17, 11, .6, 0xd32a22)]; town.push(W.add({ x, y: y - 5, z, hx: 21, hy: 62, hz: 21, hp: 220, kind: 'bld', side: 'vp', parts: ps })); }
+    }
     W.city = W.objective(C.name, 'vp', 'città', C.x, C.z, town, .7, 0); W.city.y = 90;       // seven tenths of it in ruins and the city is lost
 
     /* ---- northern industry ---- */
@@ -239,23 +255,47 @@
       b.pads.forEach(([px, pz], i) => { strip(px, pz - 18, px, pz + 18, 36, 0x55574f, .8, 40); for (const e of [-1, 1]) { strip(px + e * 16.4, pz - 17, px + e * 16.4, pz + 17, 1.2, 0xe0b43a, 1.1, 40); strip(px - 17, pz + e * 16.4, px + 17, pz + e * 16.4, 1.2, 0xe0b43a, 1.1, 40); strip(px + e * 4, pz - 7, px + e * 4, pz + 7, 2, 0xf0ede2, 1.1, 40); } strip(px - 4, pz, px + 4, pz, 2, 0xf0ede2, 1.1, 40); strip(px + ex * 18, pz, X + ex * 214, pz, 14, 0x5a5b57, .7, 60); });
       const H = [];
       for (let k = 0; k < 5; k++) H.push(block('hang', X + ex * 660, Z - 620 + k * 230, 96, 34, 118, hc, { hp: 200, kind: 'hangar', side, ang: ex > 0 ? Math.PI / 2 * 3 : Math.PI / 2 }));
-      const nm = 'Hangar di ' + (us ? 'Nakhon Phanom' : 'Vinh'), mid = gl ? null : W.objective(nm, side, 'hangar', X + ex * 660, Z - 160, H, .6, 8); if (mid) mid.y = 60;
+      const nm = 'Hangar di ' + b.name, mid = gl ? null : W.objective(nm, side, 'hangar', X + ex * 660, Z - 160, H, .6, 8); if (mid) mid.y = 60;
       const tw = block('box', X + ex * 330, Z + 700, 16, 38, 16, 0xd8d6c8, { hp: 140, kind: 'tower', side, extra: q => [put('bld', X + ex * 330, q + 38, Z + 700, 26, 10, 26, 0x7f9aa0)] });
       const rd = block('cyl', X + ex * 560, Z + 800, 34, 26, 34, 0xf0eee4, { hp: 130, kind: 'tower', side }), op = block('bld', X + ex * 480, Z + 760, 60, 14, 34, 0xc4bfae, { hp: 120, kind: 'tower', side });
       if (us) W.objective('Torre e radar', side, 'radar', X + ex * 460, Z + 740, [tw, rd, op], .75, 7).y = 60;
       for (let k = 0; k < 10; k++) block('bld', X + ex * (800 + (k % 2) * 90), Z - 700 + (k >> 1) * 150 + 30, 60, 9, 26, 0xb8b196, { hp: 40, side });
       /* parked aircraft */
       const park = (type, x, z, a) => { const m = new THREE.Mesh(G.model(type).parked(), W.matGloss()); m.position.set(x, y + G.TYPES[type].gear + .6, z); m.rotation.y = a; scene.add(m); const T0 = G.TYPES[type]; W.add({ x, y: y - 3, z, hx: T0.span / 2, hy: 12, hz: T0.len / 2, ang: a, hp: 45, kind: 'parked', side, parts: [{ mesh: m }] }); };
-      for (let k = 0; k < (us ? 6 : gl ? 5 : 8); k++) park(us ? (k % 3 === 2 ? 'f105' : 'f4') : k % 3 === 1 ? 'mig17' : 'mig21', X + ex * 330, Z - 560 + k * (us ? 74 : 60), -ex * Math.PI / 2);
+      for (let k = 0; k < (us ? 6 : gl ? 5 : 8); k++) park(dry ? (us ? ['f16', 'f15', 'f18'][k % 3] : k % 3 === 1 ? 'mig29k' : k % 3 ? 'su57' : 'mig21') : us ? (k % 3 === 2 ? 'f105' : 'f4') : k % 3 === 1 ? 'mig17' : 'mig21', X + ex * 330, Z - 560 + k * (us ? 74 : 60), -ex * Math.PI / 2);
       for (const [i, t] of us ? [[0, 'ah1'], [3, 'huey']] : [[0, 'mi24'], [3, 'mi4']]) park(t, b.pads[i][0], b.pads[i][1], us ? 0 : Math.PI);
       for (let k = 0; k < (gl ? 0 : 2); k++) park(us ? 'b52' : G.YEARS[W.year].tu, X + ex * 480, Z + 180 + k * 150, -ex * Math.PI / 2);
     };
     base('us'); base('vp'); base('gl');
 
     /* ---- southern depots and the fire base ---- */
-    { const { x, z } = gen.ammo, P = []; for (let i = 0; i < 4; i++) for (let j = 0; j < 3; j++) P.push(block('box', x - 180 + i * 120, z - 120 + j * 120, 52, 12, 40, [0x7f8763, 0x8a8f6c, 0x767c5a][(i + j) % 3], { hp: 75, kind: 'ammo', side: 'us', extra: y => [put('box', x - 180 + i * 120, y, z - 120 + j * 120 + 30, 70, 7, 8, 0x9a8a62), put('box', x - 180 + i * 120, y, z - 120 + j * 120 - 30, 70, 7, 8, 0x9a8a62)] })); W.objective('Deposito munizioni', 'us', 'deposito', x, z, P, .6, 8).y = 40; }
-    { const { x, z } = gen.fuel, P = []; for (let i = 0; i < 4; i++) for (let j = 0; j < 3; j++) P.push(block('cyl', x - 170 + i * 105, z - 110 + j * 100, 50, 24, 50, (i + j) % 2 ? 0xdfe3de : 0xaab59a, { hp: 70, kind: 'tank', side: 'us' })); W.objective('Deposito carburante', 'us', 'deposito', x, z, P, .6, 8).y = 45; }
-    { const { x, z } = gen.fort, P = []; for (let i = 0; i < 14; i++) { const a = i / 14 * U.TAU, r = i % 2 ? 120 : 190; P.push(block('box', x + Math.cos(a) * r, z + Math.sin(a) * r, 34, 9, 22, i % 2 ? 0x9a8a62 : 0x7f8763, { hp: 48, kind: 'bunker', side: 'us', ang: -a })); } P.push(block('box', x, z, 60, 16, 44, 0x8a8f6c, { hp: 130, kind: 'bunker', side: 'us' })); W.objective('Base avanzata', 'us', 'base', x, z, P, .6, 7).y = 80; }
+    const stand = (type, x, y, z, a) => { const m = new THREE.Mesh(G.model(type).parked(), W.matGloss()), T0 = G.TYPES[type]; m.position.set(x, y + T0.gear + .6, z); m.rotation.y = a; scene.add(m); return W.add({ x, y: y - 3, z, hx: T0.span / 2, hy: 7, hz: T0.len / 2, ang: a, hp: 45, kind: 'parked', side: 'us', parts: [{ mesh: m }] }); };
+    /* landing zones: beaten earth, four pads, sandbags all round, tents and crates. pads[0] stays free for whoever flies from here */
+    gen.lz.forEach((L, n) => {
+      const { x, z } = L, y = L.y = gy(x, z), P = [], dirt = dry ? 0xb4935f : 0x9b6a46; strip(x - 118, z, x + 118, z, 216, dirt, .45, 40); strip(x, z - 108, x, z - 330, 9, dirt, .5, 45);
+      for (const [px, pz] of L.pads) { strip(px, pz - 14, px, pz + 14, 28, 0x5b5d52, .8, 28); for (const e of [-1, 1]) { strip(px + e * 13, pz - 13.5, px + e * 13, pz + 13.5, 1, 0xe0b43a, 1.1, 28); strip(px - 13.5, pz + e * 13, px + 13.5, pz + e * 13, 1, 0xe0b43a, 1.1, 28); strip(px + e * 3.4, pz - 6, px + e * 3.4, pz + 6, 1.7, 0xf0ede2, 1.1, 28); } strip(px - 3.4, pz, px + 3.4, pz, 1.7, 0xf0ede2, 1.1, 28); }
+      for (let i = 0; i < 14; i++) { const a = i / 14 * U.TAU; P.push(block('box', x + Math.cos(a) * 158, z + Math.sin(a) * 142, 30, 8, 18, i % 2 ? 0x9a8a62 : dry ? 0xb09a6c : 0x7f8763, { hp: 48, kind: 'bunker', side: 'us', ang: -a })); }
+      for (let i = 0; i < 4; i++) P.push(block('hang', x - 102 + (i % 2) * 16, z - 60 + (i >> 1) * 74 + (i % 2) * 34, 15, 8, 24, dry ? 0xb8a273 : 0x646e48, { hp: 40, kind: 'bunker', side: 'us', ang: Math.PI / 2 }));
+      for (let i = 0; i < 5; i++) P.push(block('box', x + 98, z - 66 + i * 32, 18, 6, 12, i % 2 ? 0x7f8763 : 0x8a8f6c, { hp: 55, kind: 'ammo', side: 'us' }));
+      P.push(block('box', x, z + 92, 8, 17, 8, 0x8a7a55, { hp: 60, kind: 'tower', side: 'us', extra: q => [put('box', x, q + 17, z + 92, 12, 4, 12, 0x6f7650)] }));
+      stand('huey', L.pads[3][0], y, L.pads[3][1], .2); if (n !== 1) stand('ah1', L.pads[2][0], y, L.pads[2][1], -.15);
+      W.objective(L.name, 'us', 'base', x, z, P, .6, 8).y = 45;
+    });
+
+    /* ---- Iraq: oil fields and what else is worth a bomb ---- */
+    if (dry) {
+      gen.oil.forEach(({ x, z }, k) => {
+        const P = [], solid = (kind, px, pz, r, h, hp, s) => { const y = gy(px, pz) - .5; const o = W.add({ x: px, y: y - 5, z: pz, hx: r, hy: h + 5, hz: r, hp, kind: 'well', side: 'vp', low: .3, parts: [put(kind, px, y, pz, s, s, s, 0xffffff, kind === 'pump' ? R(0, 6) : 0)] }); P.push(o); W.smokes.push({ s: o, x: px, y: y + 5, z: pz, burn: 1 }); return o; };
+        for (let i = 0; i < 3; i++) solid('der', x - 230 + i * 215 + R(-30, 30), z - 170 + (i % 2) * 70, 6, 36, 80, 1); for (let i = 0; i < 6; i++) solid('pump', x - 300 + i * 112 + R(-22, 22), z + 60 + (i % 2) * 130 + R(-18, 18), 7, 16, 50, 1.6);
+        for (let i = 0; i < 4; i++) P.push(block('cyl', x + 300 + (i % 2) * 62, z - 200 + (i >> 1) * 66, 48, 20, 48, i % 3 ? 0xe4e0d0 : 0xc9c4b0, { hp: 70, kind: 'tank' })); const st = block('stack', x + 390, z + 60, 6, 48, 6, 0xffffff, { hp: 60, kind: 'plant' }); P.push(st); W.smokes.push({ s: st, x: x + 390, y: gy(x + 390, z + 60) + 48, z: z + 60, flame: 1 });
+        strip(x - 380, z + 8, x + 420, z + 8, 9, 0xa58a5c, .6, 45); W.objective(['Pozzi di Kirkuk', 'Pozzi di Taji', 'Pozzi di Majnoon', 'Pozzi di Rumaila'][k], 'vp', 'pozzi', x, z, P, .6, 8).y = 55;
+      });
+      const [pal, che, scu, bun] = gen.more;
+      { const { x, z } = pal, P = [block('bld', x, z, 150, 34, 60, 0xe0cfa6, { hp: 300, kind: 'plant', extra: y => [put('dome', x, y + 34, z, 56, 30, 56, 0x2f8f9a), put('cyl', x - 60, y + 34, z, 18, 6, 18, 0xdccba4), put('dome', x - 60, y + 40, z, 20, 12, 20, 0xc9a24a), put('cyl', x + 60, y + 34, z, 18, 6, 18, 0xdccba4), put('dome', x + 60, y + 40, z, 20, 12, 20, 0xc9a24a)] })]; for (const e of [-1, 1]) { P.push(block('bld', x + e * 105, z + 70, 40, 22, 90, 0xd6c296, { hp: 130, kind: 'plant' })); P.push(block('box', x + e * 150, z - 120, 14, 26, 14, 0xc4ae80, { hp: 60, kind: 'tower' })); } strip(x, z + 40, x, z + 300, 16, 0x9c8c6c, .7, 45); W.objective('Palazzo presidenziale', 'vp', 'palazzo', x, z, P, .7, 9).y = 70; }
+      { const { x, z } = che, P = []; for (let i = 0; i < 6; i++) P.push(block('cyl', x - 180 + (i % 3) * 62, z - 70 + (i / 3 | 0) * 64, 34, 30, 34, 0xd9d6c8, { hp: 70, kind: 'tank' })); P.push(block('bld', x + 80, z - 50, 120, 26, 54, 0xc2b390, { hp: 190, kind: 'plant' }), block('bld', x + 90, z + 60, 80, 18, 44, 0xb5a47e, { hp: 130, kind: 'plant' })); const st = block('stack', x + 175, z, 10, 74, 10, 0xffffff, { hp: 70, kind: 'plant' }); P.push(st); W.smokes.push({ s: st, x: x + 175, y: gy(x + 175, z) + 74, z }); W.objective('Impianto chimico', 'vp', 'centrale', x, z, P, .65, 8).y = 55; }
+      { const { x, z } = scu, P = []; for (let i = 0; i < 4; i++) { const px = x - 150 + i * 100, pz = z + (i % 2) * 90 - 45, y = gy(px, pz), a = R(-.4, .4); strip(px, pz - 20, px, pz + 20, 40, 0x8f8468, .6, 40); P.push(W.add({ x: px, y: y - 3, z: pz, hx: 4, hy: 14, hz: 11, ang: a, hp: 55, kind: 'truck', side: 'vp', low: .3, parts: [put('scud', px, y + .6, pz, 1.5, 1.5, 1.5, 0xffffff, a)] })); P.push(block('box', px + 34, pz + 30, 20, 6, 12, 0x8a7a55, { hp: 40, kind: 'ammo' })); } W.objective('Rampe Scud', 'vp', 'colonna', x, z, P, .65, 9).y = 30; }
+      { const { x, z } = bun, P = [block('box', x, z, 90, 13, 60, 0xa79a80, { hp: 420, kind: 'bunker' })]; for (const e of [-1, 1]) { P.push(block('hang', x + e * 105, z + 20, 40, 17, 52, 0xb09f7c, { hp: 170, kind: 'bunker' })); P.push(block('box', x + e * 60, z - 90, 26, 9, 20, 0x9c8c66, { hp: 80, kind: 'bunker' })); } P.push(block('box', x + 20, z + 70, 3, 44, 3, 0x7c8488, { hp: 40, kind: 'tower' })); W.objective('Bunker di comando', 'vp', 'base', x, z, P, .7, 9).y = 40; }
+    }
 
     /* ---- carrier ---- */
     {
@@ -265,23 +305,30 @@
       for (let k = -9; k <= 9; k++) g.box(-6 - k * .9, 12.7, k * 15, 1.4, .3, 8, 0xe8e6da);
       g.box(25, 22, 24, 11, 20, 36, 0xa3abae); g.box(25, 34, 18, 9, 7, 20, 0xb2babd); g.box(25, 42, 20, 2, 22, 2, 0x7c8488); g.box(25, 48, 20, 14, 1.4, 5, 0x7c8488);
       g.box(-5, 12.6, -106, .9, .2, 112, 0x23282a); for (const w of W.WIRES) for (const e of [-21, 15]) g.box(e, 12.8, w, 1.3, .7, 2, 0xd9b43c);      // catapult track, the drums of the arresting wires
-      const m = new THREE.Mesh(g.geo(), W.matFlat); m.position.set(x, 0, z); scene.add(m); for (let k = 0; k < 6; k++) { const q = new THREE.Mesh(G.model(k < 2 ? 'f4' : 'a4', true).parked(), W.matGloss()); q.position.set(k < 2 ? 13 : 15.5, 12.5 + G.TYPES[k < 2 ? 'f4' : 'a4'].gear, -138 + k * 17); q.rotation.y = Math.PI / 2; m.add(q); }
+      const m = new THREE.Mesh(g.geo(), W.matFlat); m.position.set(x, 0, z); scene.add(m); for (let k = 0; k < 6; k++) { const q = new THREE.Mesh(G.model(dry ? 'f18' : k < 2 ? 'f4' : 'a4', true).parked(), W.matGloss()); q.position.set(k < 2 ? 13 : 15.5, 12.5 + G.TYPES[dry ? 'f18' : k < 2 ? 'f4' : 'a4'].gear, -138 + k * 17); q.rotation.y = Math.PI / 2; m.add(q); }
       const s = W.add({ x, y: -10, z, hx: 32, hy: 21, hz: 160, hp: 950, kind: 'ship', side: 'us', mesh: m });
       s.onKill = () => { isl.alive = false; let t = 0; for (let k = 0; k < 5; k++) G.fx.boom(x + U.rand(-20, 20), 20, z + U.rand(-130, 130), 2.4, 'fuel'); anims.push(dt => { t += dt; m.rotation.z = Math.min(.32, t * .02); m.rotation.x = Math.min(.12, t * .006); m.position.y = -Math.min(26, t * .8); return t < 40; }); };
-      W.objective('Portaerei', 'us', 'nave', x, z, [s], 1, 12).y = 60; W.carrier = s; const isl = W.add({ x: x + 25, y: 10, z: z + 22, hx: 6, hy: 38, hz: 19, hp: 950, kind: 'ship', side: 'us', of: s });      // the island: a wall to run into, its damage is the ship's
+      W.objective('Yankee Station', 'us', 'nave', x, z, [s], 1, 12).y = 60; W.carrier = s; const isl = W.add({ x: x + 25, y: 10, z: z + 22, hx: 6, hy: 38, hz: 19, hp: 950, kind: 'ship', side: 'us', of: s });      // the island: a wall to run into, its damage is the ship's
       /* arresting wires: straight across the deck; the one the hook has taken is drawn out into a V, then springs back and quivers */
       const wg = new GB(); wg.box(0, 0, 0, 1, .17, .17, 0x101314); const wgeo = wg.geo(), ws = W.WIRES.map(w => ({ w, x: -3, z: 0, vx: 0, vz: 0, l: [-21, 15].map(e => { const q = new THREE.Mesh(wgeo, W.matFlat); q.e = e; q.frustumCulled = false; m.add(q); return q; }) }));
       const lay = o => { for (const q of o.l) { const dx = o.x - q.e, dz = o.z; q.position.set(q.e + dx / 2, 12.72, o.w + dz / 2); q.scale.x = Math.hypot(dx, dz); q.rotation.y = -Math.atan2(dz, dx); } }, hv = new V3(); ws.forEach(lay); W.wire = null;
       anims.push(dt => { const c = W.wire; ws.forEach((o, i) => {
         if (c && c.i === i) { if (c.p.alive && c.p.arrest === 'filo') { c.p.tail(hv); o.x = hv.x - x; o.z = hv.z - z - o.w; if (o.z * c.p.f.z < 0) o.z = 0; o.vx = o.vz = 0; lay(o); } else W.wire = null; return; }
         if (Math.abs(o.x + 3) + Math.abs(o.z) + Math.abs(o.vx) + Math.abs(o.vz) < .02) return; o.vx += (-(o.x + 3) * 90 - o.vx * 3.4) * dt; o.vz += (-o.z * 90 - o.vz * 3.4) * dt; o.x += o.vx * dt; o.z += o.vz * dt; lay(o); }); return W.carrier === s; });
+      /* ---- LHA Carrier: the helicopters' own ship, five spots down the port side, the island to starboard ---- */
+      { const { x, z } = gen.lha, g = new GB(), D0 = 15; g.loft([[-126, -4, 6, 26, 3], [-96, -4.5, 27, 30, 3], [-30, -4.5, 33, 30, 3], [104, -4.5, 33, 30, 3], [125, -4, 30, 28, 3]], 8, 0x8a9296); g.box(0, 13.4, 0, 38, 3.2, 252, 0x565c60); g.box(0, 5, 125.2, 20, 12, 1, 0x2b3033);
+        g.box(13.6, 23, 10, 8, 16, 66, 0xa3abae); g.box(13.6, 33.5, 0, 7, 5, 26, 0xb2babd); g.box(13.6, 36, 28, 5, 9, 9, 0x8d9598); for (const k of [-6, 20]) { g.box(13.6, 43, k, 1.4, 16, 1.4, 0x7c8488); g.box(13.6, 48, k, 9, 1.2, 3, 0x7c8488); }
+        for (const e of [-15.5, 7.5]) g.box(e, D0 + .08, 0, .6, .2, 246, 0xe8e6da); for (const q of W.LSPOTS) { for (let i = 0; i < 12; i++) { const a = i / 12 * U.TAU, b = (i + 1) / 12 * U.TAU; g.beam([-5 + Math.cos(a) * 8.4, D0 + .1, q + Math.sin(a) * 8.4], [-5 + Math.cos(b) * 8.4, D0 + .1, q + Math.sin(b) * 8.4], .2, 0xe0b43a, .7); } g.box(-5, D0 + .1, q, 10, .2, .7, 0xe8e6da); }
+        const m = new THREE.Mesh(g.geo(), W.matFlat); m.position.set(x, 0, z); scene.add(m); for (const [t, i] of [['huey', 0], ['huey', 1], ['ah1', 4]]) { const q = new THREE.Mesh(G.model(t).parked(), W.matGloss()); q.position.set(-5, D0 + G.TYPES[t].gear, W.LSPOTS[i]); m.add(q); }
+        const s = W.add({ x, y: -10, z, hx: 18, hy: 23, hz: 125, hp: 800, kind: 'ship', side: 'us', mesh: m }), isl2 = W.add({ x: x + 13.6, y: 10, z: z + 10, hx: 4, hy: 36, hz: 33, hp: 800, kind: 'ship', side: 'us', of: s });
+        s.onKill = () => { isl2.alive = false; let t = 0; for (let k = 0; k < 4; k++) G.fx.boom(x + U.rand(-14, 14), 20, z + U.rand(-100, 100), 2.2, 'fuel'); anims.push(dt => { t += dt; m.rotation.z = -Math.min(.34, t * .02); m.rotation.x = -Math.min(.12, t * .006); m.position.y = -Math.min(27, t * .8); return t < 40; }); }; W.objective('LHA Carrier', 'us', 'nave', x, z, [s], 1, 10).y = 55; W.lha = s; }
       const bg2 = new GB(); bg2.box(0, .6, 0, 3, 2, 13, 0x6d5238, .9, 1.15); bg2.box(0, 2.6, 2, 2.4, 2, 4, 0x9d8a66); bg2.tri([0, 2, -4], [0, 12, -1], [0, 3, 4], 0xc99a5a);
       const boats = new G.Inst(bg2.geo(), mats.dbl, 70, scene);
       for (let i = 0; i < 110 && boats.mesh.count < 62; i++) { const bx = i < 39 ? R(-9000, 8000) : R(9500, 14500), bz = i < 39 ? 0 : W.MID + R(-30000, 30000); let zz = bz; if (i < 39) { const p = W.rivers[i % 3].p; zz = p.reduce((a, q) => Math.abs(q[0] - bx) < Math.abs(a[0] - bx) ? q : a)[1] + R(-60, 60); } if (W.height(bx, zz) > -6) continue; boats.add(T.m.compose(new V3(bx, 0, zz), new Q().setFromAxisAngle(Y, R(0, 6)), new V3(1.5, 1.5, 1.5))); }
     }
 
     /* ---- anti-aircraft: emplacement, turret that turns, barrels that rise ---- */
-    const geo = f => { const g = new GB(); f(g); return g.geo(); }, sand = (g, n, r, w) => { for (let i = 0; i < n; i++) { const a = i / n * U.TAU; const c = Math.cos(a), q = Math.sin(a); g.beam([c * r - q * w / 2, .55, q * r + c * w / 2], [c * r + q * w / 2, .55, q * r - c * w / 2], 1.25, i % 2 ? 0xa8966a : 0x9a8a60, 1.7); g.beam([c * (r + .2) - q * w * .42, 1.45, q * (r + .2) + c * w * .42], [c * (r + .2) + q * w * .42, 1.45, q * (r + .2) - c * w * .42], .8, i % 2 ? 0x968558 : 0xb0a074, 1.2); } }, inst = (g, n = 40) => new G.Inst(g, mats.inst, n, scene);
+    const geo = f => { const g = new GB(); f(g); return g.geo(); }, sand = (g, n, r, w) => { for (let i = 0; i < n; i++) { const a = i / n * U.TAU; const c = Math.cos(a), q = Math.sin(a); g.beam([c * r - q * w / 2, .55, q * r + c * w / 2], [c * r + q * w / 2, .55, q * r - c * w / 2], 1.25, i % 2 ? 0xa8966a : 0x9a8a60, 1.7); g.beam([c * (r + .2) - q * w * .42, 1.45, q * (r + .2) + c * w * .42], [c * (r + .2) + q * w * .42, 1.45, q * (r + .2) - c * w * .42], .8, i % 2 ? 0x968558 : 0xb0a074, 1.2); } }, inst = (g, n = 64) => new G.Inst(g, mats.inst, n, scene);
     const AA = {
       aaa: { hp: 60, h: 14, t: 1, v: 2.5, base: inst(geo(g => { sand(g, 13, 8.4, 3.7); g.box(0, .4, 0, 8, .5, 1, 0x4c523d); g.box(0, .4, 0, 1, .5, 8, 0x4c523d); })), tur: inst(geo(g => { g.box(0, .7, 0, 2.3, 1.7, 2.4, 0x6d7454); for (const s of [-1, 1]) g.box(s * 1.35, 1.7, -1.5, 1.7, 2.2, .22, 0x5d6448); g.box(1.3, 1, 1.2, .8, .7, .8, 0x3c4038); })), bar: inst(geo(g => { g.box(0, 0, .5, 1.3, 1, 2.6, 0x59604a); for (const s of [-.42, .42]) { g.beam([s, 0, -.6], [s, 0, -6.6], .32, 0x3c4038); g.box(s, 0, -6.8, .5, .5, .8, 0x2d302b); } })) },
       zsu: { hp: 55, h: 10, t: 1.75, v: 2.55, base: inst(geo(g => { g.box(0, 1.15, .2, 2.9, 1.2, 6, 0x66704d); g.box(0, .95, -3.1, 2.8, .8, .9, 0x5d6646); for (const s of [-1, 1]) g.box(s * 1.5, .62, 0, .62, 1.16, 6.5, 0x2c2e28); })), tur: inst(geo(g => { g.box(0, .55, .2, 2.7, 1.1, 3.2, 0x6f7955); g.beam([0, 1, 1.5], [0, 1.9, 1.5], .22, 0x4c523d); g.box(0, 2.1, 1.42, 1.7, 1.1, .22, 0x8a9078); g.box(-.8, 1.25, .2, .7, .3, .8, 0x4c523d); })), bar: inst(geo(g => { g.box(0, 0, -1, 1.5, .8, 1.6, 0x59624a); for (const s of [-.45, .45]) for (const y of [-.17, .17]) g.beam([s, y, -1.6], [s, y, -4.2], .17, 0x2d302b); })) },
@@ -310,8 +357,9 @@
     /* self-propelled guns and heat-seeking launchers: round the city, the airfields, the bridges and the trail */
     for (const p of [[-2200, 300], [1400, 500]]) dig('zsu', 'vp', C.x + p[0], C.z + p[1]); for (const p of [[-400, -2000], [1000, 2000]]) dig('ir', 'vp', C.x + p[0], C.z + p[1]);
     for (const side of ['us', 'vp']) { const b = W.BASE[side], ex = side === 'us' ? 1 : -1; dig('zsu', side, b.x - ex * 420, b.z - 300); dig('zsu', side, b.x + ex * 1000, b.z + 560); dig('ir', side, b.x - ex * 700, b.z + 620); }
-    for (const o of W.objectives.slice()) if (o.kind === 'ponte') { const e = ends[o.name][0], f = ends[o.name][1], n = k => [k[0] + (k[0] - o.x) * .4 + 130, k[1] + (k[1] - o.z) * .4]; dig('zsu', o.side, ...n(e)); if (o.name !== 'Ponte Long Biên') dig(o.side === 'us' ? 'aaa' : 'ir', o.side, ...n(f)); }
+    for (const o of W.objectives.slice()) if (o.kind === 'ponte') { const e = ends[o.key][0], f = ends[o.key][1], n = k => [k[0] + (k[0] - o.x) * .4 + 130, k[1] + (k[1] - o.z) * .4]; dig('zsu', o.side, ...n(e)); if (o.key !== 'Ponte Long Biên') dig(o.side === 'us' ? 'aaa' : 'ir', o.side, ...n(f)); }
     dig('ir', 'us', gen.ammo.x - 330, gen.ammo.z - 200); dig('ir', 'us', gen.fuel.x + 330, gen.fuel.z - 200); dig('zsu', 'us', gen.fort.x - 60, gen.fort.z + 300);
+    for (const o of gen.oil.concat(gen.more)) { dig('aaa', 'vp', o.x + 330, o.z + 250); dig('zsu', 'vp', o.x - 330, o.z - 60); } if (dry) { sam('vp', gen.oil[2].x - 420, gen.oil[2].z - 300); dig('ir', 'vp', gen.oil[3].x + 100, gen.oil[3].z - 330); dig('ir', 'vp', gen.more[2].x + 60, gen.more[2].z - 260); }
     /* a column halted on a dirt road: lorries, crates, a couple of guns to look after it */
     const trk = inst(geo(g => { g.box(0, .95, .2, 2.1, .35, 6.6, 0x33352d); for (const s of [-1, 1]) for (const w of [-2.3, 1.2, 2.5]) g.box(s * .95, .5, w, .4, 1, 1, 0x1e1f1c); g.box(0, 1.75, -2.3, 2.2, 1.5, 1.5, 0x5f6b45); g.box(0, 1.35, -3.4, 1.9, .8, .9, 0x5f6b45); g.box(0, 2.05, -2.98, 1.8, .6, .12, 0x20282a); g.box(0, 2.1, 1.35, 2.4, 2, 4.2, 0x7c7a58); g.box(0, 3.15, 1.35, 2, .25, 4.2, 0x8b8964); }), 40), apc = inst(geo(g => { g.box(0, 1.25, 0, 2.6, 1.5, 5, 0x5d6446); g.box(0, .95, -2.7, 2.4, .9, .8, 0x565d41); for (const s of [-1, 1]) g.box(s * 1.2, .62, 0, .5, 1.1, 5.2, 0x2c2e28); g.box(0, 2.2, -.4, .9, .5, .9, 0x4c523d); g.beam([0, 2.35, -.6], [0, 2.4, -2.1], .12, 0x2d302b); }), 16);
     const convoy = (side, o, name) => {
@@ -325,7 +373,7 @@
     /* ---- villages: a few tiled roofs around a well ---- */
     for (const v of gen.villages) for (let i = 0; i < v.n; i++) {
       const a = i * 2.4 + R(-.3, .3), r = 34 + Math.sqrt(i) * 46, x = v.x + Math.cos(a) * r, z = v.z + Math.sin(a) * r, w = R(18, 30), d = R(16, 24), h = R(9, 15); if (gy(x, z) < 4 || W.hitAt(x, gy(x, z) + 4, z, 14)) continue;
-      block('bld', x, z, w, h, d, pick(walls), { hp: 34, side: 'no', ang: a, extra: y => [put('roof', x, y + h, z, w + 5, h * .5 + 2, d + 5, pick(tiles), a)] });
+      block('bld', x, z, w, h, d, pick(walls), { hp: 34, side: 'no', ang: a, extra: y => [dry ? put('box', x, y + h, z, w + 1.4, 1.6, d + 1.4, 0xb8a27a, a) : put('roof', x, y + h, z, w + 5, h * .5 + 2, d + 5, pick(tiles), a)] });
     }
 
     /* ---- roads: the cheapest way over the ground, found on a coarse grid ---- */
@@ -362,12 +410,13 @@
   W.tick = dt => {
     if (G.env.uNight.value > .2) for (const k of ['us', 'vp', 'gl']) { const b = W.BASE[k], d = Math.hypot(G.camPos.x - b.x, G.camPos.z - b.z); if (d < 8500) { const s = 2 + d / 900; for (const q of LT[k]) G.fx.spot(q[0], q[1], q[2], s, q[3], .85); } }
     if (G.env.uNight.value > .2 && W.carrier && W.carrier.alive) { const c = W.carrier, d = Math.hypot(G.camPos.x - c.x, G.camPos.z - c.z); if (d < 7000) for (let i = -5; i <= 5; i++) for (const e of [-1, 1]) G.fx.spot(c.x - 5 + e * 14, 13.4, c.z + i * 30, 1 + d / 900, i === -5 ? 0xff5a48 : i === 5 ? 0x57ff9a : 0xffe2a8, .85); }
+    if (G.env.uNight.value > .2) { const c = W.lha; if (c && c.alive && Math.hypot(G.camPos.x - c.x, G.camPos.z - c.z) < 7000) { const s = 1 + Math.hypot(G.camPos.x - c.x, G.camPos.z - c.z) / 900; for (const q of W.LSPOTS) for (const [i, j] of [[-9, 0], [9, 0], [0, -9], [0, 9]]) G.fx.spot(c.x - 5 + i, 15.6, c.z + q + j, s, 0x7fb8ff, .85); } for (const L of W.gen.lz) { const d = Math.hypot(G.camPos.x - L.x, G.camPos.z - L.z); if (d < 6000) for (const p of L.pads) for (const e of [-1, 1]) for (const f of [-1, 1]) G.fx.spot(p[0] + e * 13, L.y + 1.4, p[1] + f * 13, 1.4 + d / 900, 0x7fb8ff, .85); } }
     for (const g of W.guns) { if (g.reload > 0) g.reload -= dt; if (g.s.alive && Math.abs(g.x - G.camPos.x) < 6000 && Math.abs(g.z - G.camPos.z) < 6000) W.aimGun(g); }
     for (const b of W.beams) { const t = G.env.uTime.value * .16 + b.i * 2.1; b.m.visible = b.q.s.alive; b.m.rotation.set(Math.sin(t * 1.3) * .5, 0, Math.cos(t) * .55); }
     for (let i = anims.length - 1; i >= 0; i--) if (!anims[i](dt)) anims.splice(i, 1);
-    sm -= dt; if (sm < 0) { sm = .34; for (const s of W.smokes) if (s.s.alive && G.camPos.distanceToSquared(T.p.set(s.x, s.y, s.z)) < 9e7) { if (s.flame) G.fx.glow(s.x, s.y + 5, s.z, 0, 9, 0, 9, 3, .8, 0xffa040, .9); else G.fx.puff(s.x, s.y, s.z, U.rand(3, 8), U.rand(7, 11), U.rand(-2, 2), 7, 27, 7.5, 0x8d8a86, 0xb9b8b4, { drag: .1 }); } }
+    sm -= dt; if (sm < 0) { sm = .34; for (const s of W.smokes) if (s.s.alive === !s.burn && G.camPos.distanceToSquared(T.p.set(s.x, s.y, s.z)) < 9e7) { if (s.burn) { G.fx.glow(s.x, s.y + 6, s.z, 0, 24, 0, 12, 5, .9, 0xff8a30, .95); G.fx.puff(s.x, s.y + 14, s.z, U.rand(6, 11), U.rand(13, 18), U.rand(-2, 2), 10, 46, 9, 0x17140f, 0x3a352e, { drag: .06 }); } else if (s.flame) G.fx.glow(s.x, s.y + 5, s.z, 0, 9, 0, 9, 3, .8, 0xffa040, .9); else G.fx.puff(s.x, s.y, s.z, U.rand(3, 8), U.rand(7, 11), U.rand(-2, 2), 7, 27, 7.5, 0x8d8a86, 0xb9b8b4, { drag: .1 }); } }
   };
   W.resetSites = () => {
     if (W.sites) { W.scene.remove(W.sites); W.sites.traverse(o => { if (o.isInstancedMesh) o.dispose(); if (o.geometry && !o.geometry.shared) o.geometry.dispose(); }); }
-    W.carrier = null; anims.length = 0; grid.clear(); W.objectives.length = W.guns.length = W.smokes.length = W.beams.length = G.structs.length = 0; };
+    W.carrier = W.lha = null; anims.length = 0; grid.clear(); W.objectives.length = W.guns.length = W.smokes.length = W.beams.length = G.structs.length = 0; };
 }

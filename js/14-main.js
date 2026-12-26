@@ -58,17 +58,19 @@
 
   /* ---------- loop ---------- */
   let last = 0, slow = 0, acc = 0, frames = 0, tq = 0, tc = 0; 
-  /* ---------- reconnaissance: while an SR-71 is in the air its side sees the enemy's aircraft and anti-aircraft lit up in red ---------- */
+  /* ---------- reconnaissance: while an SR-71 is in the air its side sees the enemy's aircraft lit up in red, and of what stands on the ground whatever its ground radar covers at that moment ---------- */
   const tone = (o, a, b) => o.traverse(e => { if (e.isMesh && e.material === a) e.material = b; });
   /* from afar the hull is a speck: a red point takes its place, a few pixels wide whatever the distance. Close by the red hull is enough */
   let dots = null, nd = 0; const DOT = 240, dot = (x, y, z) => { if (nd < DOT) dots.geometry.attributes.position.setXYZ(nd++, x, y, z); }, dotsUp = () => {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(DOT * 3), 3)); dots = new THREE.Points(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { px: { value: 1 } }, vertexShader: 'uniform float px; varying float a; void main() { vec4 v = modelViewMatrix * vec4(position, 1.); float d = length(v.xyz); a = smoothstep(500., 1500., d); v.xyz *= 1. - max(25., d * .025) / max(d, 60.); gl_Position = projectionMatrix * v; gl_PointSize = px * mix(11., 6.5, smoothstep(1500., 20000., d)); }', fragmentShader: 'varying float a; void main() { float d = length(gl_PointCoord - .5) * 2.; gl_FragColor = vec4(1., .09 + .3 * smoothstep(.45, 0., d), .05, a * smoothstep(1., .55, d)); }' })); dots.frustumCulled = false; dots.renderOrder = 7; scene.add(dots);
   };
-  const recon = () => {
+  let mapN = 0; const recon = () => {
     const me = G.player, by = me && G.state !== 'menu' && G.planes.some(p => p.T.recon && p.side === me.side && p.alive && !p.ground && !p.gone); G.recon = !!by;
     if (!dots) dotsUp(); nd = 0; for (const p of G.planes) { const on = by && p.side !== me.side && p.alive; if (!!p.lit !== !!on) { p.lit = on; tone(p.obj, on ? W.matGloss() : W.matRed(), on ? W.matRed() : W.matGloss()); } if (on) dot(p.pos.x, p.pos.y, p.pos.z); }
+    if (--mapN < 0) { mapN = 8; const eyes = by ? G.planes.filter(p => p.T.recon && p.side === me.side && p.alive && !p.gone) : [], s = (o, live) => { o.seen = live && by && o.side !== me.side && eyes.some(p => G.mapSees(p, o.x, o.y, o.z)); }; for (const g of W.guns) s(g, g.s.alive); for (const o of W.objectives) s(o, !o.dead); }
+    for (const o of W.objectives) if (by && o.seen && !o.dead) dot(o.x, o.y + 10, o.z);
     for (const g of W.guns) {
-      const on = by && g.side !== me.side && g.s.alive; if (!!g.lit !== !!on) { g.lit = on; if (g.s.alive) for (const q of g.s.parts) { q.I.color(q.i, on ? 0xffffff : g.side === 'us' ? 0xe9e6cf : 0xffffff); if (on) { q.I.mesh.instanceColor.setXYZ(q.i, 3.4, .42, .34); } } }
+      const on = by && g.seen && g.side !== me.side && g.s.alive; if (!!g.lit !== !!on) { g.lit = on; if (g.s.alive) for (const q of g.s.parts) { q.I.color(q.i, on ? 0xffffff : g.side === 'us' ? 0xe9e6cf : 0xffffff); if (on) { q.I.mesh.instanceColor.setXYZ(q.i, 3.4, .42, .34); } } }
       if (on) dot(g.x, g.y + 6, g.z);
     }
     dots.geometry.setDrawRange(0, nd); dots.geometry.attributes.position.needsUpdate = nd > 0; dots.material.uniforms.px.value = G.pr;

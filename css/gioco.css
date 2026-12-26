@@ -61,7 +61,7 @@ body:not(.menu) #menu{display:none}
 #look{position:absolute;inset:0;z-index:2;touch-action:none}
 #pad{position:absolute;inset:0 var(--r) var(--b) var(--l);z-index:4;pointer-events:none;color:var(--hud)}
 #pad>*{position:absolute}#pad :is(#stick,#yaw,button){pointer-events:auto;touch-action:none}
-body:not(.fly) :is(#pad,#thr,#b-pause,#look,#b-gyro,#eject,#b-radar,#b-gear),body.keys #pad,body.down :is(#pad,#thr,#b-gyro,#b-radar,#b-gear),.noej #eject,.heli :is(#b-radar,#b-tgt),.norad :is(#b-radar,#b-lock,#b-bore),.nobore :is(#b-bore,#b-lock,#b-tgt,#b-rng),.noarm :is(#b-fire,#b-wpn,#n-wpn),.norng #b-rng,.nogear #b-gear{display:none}
+body:not(.fly) :is(#pad,#thr,#b-pause,#look,#b-gyro,#eject,#b-radar,#b-gear),body.keys #pad,body.down :is(#pad,#thr,#b-gyro,#b-radar,#b-gear),.noej #eject,.heli :is(#b-radar,#b-tgt),.norad :is(#b-radar,#b-lock,#b-bore),.nobore :is(#b-bore,#b-lock,#b-tgt,#b-rng),.noarm :is(#b-fire,#b-wpn,#n-wpn),.gnd #b-bore,.norng #b-rng,.nogear #b-gear{display:none}
 #stick{left:calc(62*var(--u));bottom:calc(-1*var(--b));width:calc(166*var(--u));height:calc(158*var(--u) + var(--b))}
 #base{position:absolute;left:calc(14*var(--u));bottom:calc(var(--b) + 4*var(--u));width:calc(136*var(--u));height:calc(136*var(--u));border-radius:50%;border:2px solid currentColor;background:rgba(8,16,20,.26);opacity:.75}
 #knob{position:absolute;left:50%;top:50%;width:calc(56*var(--u));height:calc(56*var(--u));margin:calc(-28*var(--u));border-radius:50%;background:currentColor;opacity:.72}

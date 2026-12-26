@@ -15,7 +15,8 @@ Gioco di volo 3D (scenari Vietnam e Iraq) in Three.js 0.160, script semplici sen
 - Rifornimento solo atterrando.
 - Gli elicotteri non hanno radar. Il loro autopilota tiene inclinazione e manetta; i razzi vanno dritti lungo l'asse.
 - Portaerei "Yankee Station" per gli aerei, "LHA Carrier" e le LZ Alpha, Bravo e Charlie solo per gli elicotteri.
-- SR-71 in volo: aerei e contraerea nemici rossi (`recon` in 14-main).
+- SR-71 in volo: aerei nemici sempre rossi; obiettivi e contraerea rossi solo mentre sono dentro il suo ground radar (`recon` in 14-main).
+- Ground radar (`T.gscope`) solo su SR-71 e F-111: SELECT e LOCK sugli obiettivi a terra. Con LOCK e bombe: linea verde e triangolini nell'HUD; sgancia sempre il giocatore.
 - Visione notturna solo sull'F-117.
 - Si perde con 5 B-52 abbattuti.
 - La barra della guerra appare solo quando un B-52 o la città (Gia Lâm, Baghdad) vengono danneggiati.
@@ -32,8 +33,8 @@ Gioco di volo 3D (scenari Vietnam e Iraq) in Three.js 0.160, script semplici sen
 | 08-plane | volo: `fly` aerei, `hover`/`loose` elicotteri (assistito/libero), `roll` a terra, cavi e catapulta; `MOUNT` posizione delle armi; danni |
 | 09-weapons | proiettili, missili, flare, bombe, antiaerea |
 | 09b-pilots, 10-ai | espulsione e soccorsi; piloti del computer |
-| 11-game | partenze (`G.spawnPlayer`), radar LOCK/SCAN/BORE, punteggio e vittoria, comandi (`heliHands`), autopilota, telecamere, `G.sim` |
-| 12-hud, 12a-cockpit, 12b-gyro | HUD e radar; cabina; giroscopio |
+| 11-game | partenze (`G.spawnPlayer`), radar LOCK/SCAN/BORE, ground radar (`G.mapSees`, `G.assist`), punteggio e vittoria, comandi (`heliHands`), autopilota, telecamere, `G.sim` |
+| 12-hud, 12a-cockpit, 12b-gyro | HUD, radar, ground radar (`mapOn`, `raid`); cabina (F-111, SR-71 e MiG-21 disegnate da foto in `ART`); giroscopio |
 | 13-ui | menu, stick e pulsanti, tastiera, messaggi, testi di aiuto |
 | 14-main | ciclo principale, aereo nel menu, nemici in rosso con l'SR-71, visione notturna |
 

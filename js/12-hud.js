@@ -12,7 +12,7 @@
   H.size = (W0, H0, d) => { w0 = W0; h0 = H0; dpr = Math.min(2, d); C.width = W0 * dpr; C.height = H0 * dpr; };
   H.makeMap = () => { /* the painted map went with the old round radar */ };
   /* the instruments in the top right corner: radar scope above, for those who have one, all-round warning set below */
-  const box = H.box = full => { const k = I.k, W = 112 * k, h = full || !G.player || G.player.T.scope ? 86 * k : -8 * k, q = 30 * k; return { W, h, q, x: w0 - I.r - W, x1: w0 - I.r, y: I.t, all: h + 8 * k + 2 * q }; };
+  const box = H.box = full => { const k = I.k, W = 112 * k, h = full || !G.player || G.player.T.scope || G.player.T.gscope ? 86 * k : -8 * k, q = 30 * k; return { W, h, q, x: w0 - I.r - W, x1: w0 - I.r, y: I.t, all: h + 8 * k + 2 * q }; };
 
   const text = (s, x, y, c = col.ink, sz = 14, al = 'center') => { X.font = '700 ' + Math.round(sz * S) + 'px ' + FONT; X.textAlign = al; X.lineWidth = 3.2; X.strokeStyle = K; X.strokeText(s, x, y); X.fillStyle = c; X.fillText(s, x, y); };
   /* labels keep out of each other's way: whatever comes first in a frame keeps its place, the rest give up theirs */
@@ -29,7 +29,7 @@
     const x = side(), b = G.pipBox, k = I.k, q = box(), no = bare(p), ax = altX(); take(cx - x - 4, rowY() - 38 * S, 74 * S, 122 * S); take(ax - 92 * S, rowY() - 22 * S, 96 * S, 84 * S);
     if (!no) { take(q.x - 4, 0, w0, q.y + q.h + 4); take(q.x1 - 6 - 2 * q.q, 0, w0, q.y + q.all + 4); take(q.x - 66 * k, 0, 66 * k, I.t + 64 * k); }
     take(0, 0, I.l + (no ? 130 : 194) * k, I.t + 64 * k); take(0, 0, I.l + 66 * k, h0); if (G.warShow > 0) take(cx - 200 * S, 0, 400 * S, I.t + 40 * S);
-    if (G.pipKind) take(b.x, b.y, b.w, b.h); if (G.lines) take(cx - 160 * k, I.t + 38 * k, 320 * k, G.logH || 0); if (touch) { const bx = w0 - I.r, by = h0 - I.b; take(bx - 350 * k, by - 38 * k, 350 * k + I.r, 38 * k + I.b); take(bx - 158 * k, by - 78 * k, 158 * k + I.r, 78 * k); if (!no) take(bx - 68 * k, by - (p.T.scope ? 186 : 142) * k, 68 * k + I.r, 120 * k); take(I.l + 72 * k, by - 144 * k, 146 * k, 144 * k + I.b); take(I.l + 232 * k, by - 50 * k, 146 * k, 50 * k + I.b); }
+    if (G.pipKind) take(b.x, b.y, b.w, b.h); if (G.lines) take(cx - 160 * k, I.t + 38 * k, 320 * k, G.logH || 0); if (touch) { const bx = w0 - I.r, by = h0 - I.b; take(bx - 350 * k, by - 38 * k, 350 * k + I.r, 38 * k + I.b); take(bx - 158 * k, by - 78 * k, 158 * k + I.r, 78 * k); if (!no) take(bx - 68 * k, by - (p.T.scope || p.T.gscope ? 186 : 142) * k, 68 * k + I.r, 120 * k); take(I.l + 72 * k, by - 144 * k, 146 * k, 144 * k + I.b); take(I.l + 232 * k, by - 50 * k, 146 * k, 50 * k + I.b); }
   };
   const path = (f, c = col.ink, lw = 1.6) => { X.beginPath(); f(); if (c !== col.faint) { X.strokeStyle = K; X.lineWidth = lw + 2; X.stroke(); } X.strokeStyle = c; X.lineWidth = lw; X.stroke(); };
   /* world point to screen; z>0 when in front */
@@ -46,10 +46,10 @@
     S = U.clamp(I.k * .9, .8, 1.3); col = TH[p.side]; naut = p.side === 'us'; cx = w0 / 2; cy = h0 * G.midY; X.lineJoin = 'round'; X.lineCap = 'round'; cam.updateMatrixWorld();
     const view = G.viewNow, live = p.alive && (G.state === 'play'); const fogK = W.inCloud(cam.position); if (fogK > .02 && view !== 'mirino') { const c = G.env.uFogCol.value; X.fillStyle = `rgba(${c.r * 255 | 0},${c.g * 255 | 0},${c.b * 255 | 0},${fogK * .86})`; X.fillRect(0, 0, w0, h0); }
     if (live && view === 'mirino') scope(p, cam); if (live && view === 'cabina') ladder(p, cam);
-    if (live) { reserve(p, cam); others(p, cam); if (view !== 'mirino') (p.T.heli ? eyes : sights)(p, cam); else aimText(p, h0); ground(p, cam); flak(p, cam); crews(p, cam); home(p, cam); strip(p, cam); tapes(p); warnings(p, cam, dt); }
+    if (live) { reserve(p, cam); others(p, cam); if (view !== 'mirino') (p.T.heli ? eyes : sights)(p, cam); else aimText(p, h0); if (p.T.gscope) { held(p, cam); raid(p, cam, view); } ground(p, cam); flak(p, cam); crews(p, cam); home(p, cam); strip(p, cam); tapes(p); warnings(p, cam, dt); }
     if (!p.alive && G.me && G.state === 'play') adrift(G.me, cam);
     if (G.zoomShow > 0) { X.globalAlpha = Math.min(1, G.zoomShow / .35); text('×' + G.zoom.toFixed(1).replace('.', ','), cx, cy - 36 * S, col.ink, 16); X.globalAlpha = 1; }
-    bars(p); if (p.alive && !bare(p)) { sweep(p, dt); if (p.T.scope) radar(p); around(p); }
+    bars(p); if (p.alive && !bare(p)) { sweep(p, dt); if (p.T.scope) radar(p); if (p.T.gscope) { mapSweep(p, dt); mapGlass(p); } around(p); }
     if (G.hurtFx > .02) { const g = X.createRadialGradient(cx, h0 / 2, Math.min(w0, h0) * .32, cx, h0 / 2, Math.hypot(w0, h0) * .56); g.addColorStop(0, 'rgba(200,20,10,0)'); g.addColorStop(1, 'rgba(200,20,10,' + G.hurtFx * .75 + ')'); X.fillStyle = g; X.fillRect(0, 0, w0, h0); }
     if (live && p.mayday) {                                // engine hit: the edges of the picture beat red
       const k = still ? .5 : .5 + .5 * Math.sin(performance.now() / 210), g = X.createRadialGradient(cx, h0 / 2, Math.min(w0, h0) * .42, cx, h0 / 2, Math.hypot(w0, h0) * .56); g.addColorStop(0, 'rgba(220,20,10,0)'); g.addColorStop(1, 'rgba(220,20,10,' + (.2 + .4 * k).toFixed(2) + ')'); X.fillStyle = g; X.fillRect(0, 0, w0, h0);
@@ -94,8 +94,8 @@
     l.sort((a, b) => a.d - b.d); const bomb = p.weapon && (p.weapon.W.kind === 'bomb' || p.weapon.W.kind === 'nuke' || p.weapon.W.tv); let shown = 0; const strike = p.T.heli || p.wpn.some(q => q.W.kind === 'bomb' || q.W.tv);
     G.nearObj = l[0] || null;
     for (const t of l) {
-      if (t.z < 0 || t.x < 0 || t.x > w0 || t.y < roof(t.x) + 2 || t.y > (G.viewNow === 'cabina' ? cy + h0 * .24 : h0) || (t.d > 15000 && t.o !== W.city)) continue; dia(t.x, t.y, 6.5 * S, AMB, false); if (t.o.left < .98) { X.fillStyle = AMB; X.fillRect(t.x - 14, t.y + 10, 28 * t.o.left, 3); }
-      if (t.o === W.city || ((strike || t.d < 4500) && shown < (bomb ? 4 : 2))) { const tx = U.clamp(t.x, 60, w0 - 60); X.font = '700 ' + Math.round(13 * S) + 'px ' + FONT; const w = X.measureText(t.o.name).width + 8; for (const y of [t.y - 11 * S, t.y + 37 * S]) if (free(tx - w / 2, y - 29 * S, w, 31 * S)) { shown++; take(tx - w / 2, y - 29 * S, w, 31 * S); text(t.o.name, tx, y - 15 * S, AMB, 13); text(km(t.d), tx, y, AMB, 13); break; } }      // over the mark or, where that is taken, under it
+      if (t.z < 0 || t.x < 0 || t.x > w0 || t.y < roof(t.x) + 2 || t.y > (G.viewNow === 'cabina' ? cy + h0 * .24 : h0) || (t.d > 15000 && t.o !== W.city && !(G.recon && t.o.seen))) continue; const tc = G.recon && t.o.seen ? RED : AMB; dia(t.x, t.y, 6.5 * S, tc, false); if (t.o.left < .98) { X.fillStyle = tc; X.fillRect(t.x - 14, t.y + 10, 28 * t.o.left, 3); }
+      if (t.o === W.city || ((strike || t.d < 4500) && shown < (bomb ? 4 : 2))) { const tx = U.clamp(t.x, 60, w0 - 60); X.font = '700 ' + Math.round(13 * S) + 'px ' + FONT; const w = X.measureText(t.o.name).width + 8; for (const y of [t.y - 11 * S, t.y + 37 * S]) if (free(tx - w / 2, y - 29 * S, w, 31 * S)) { shown++; take(tx - w / 2, y - 29 * S, w, 31 * S); text(t.o.name, tx, y - 15 * S, tc, 13); text(km(t.d), tx, y, tc, 13); break; } }      // over the mark or, where that is taken, under it
     }
     /* with bombs ready and nothing worth them in sight, an arrow: to whatever is close by, otherwise to the city */
     const go = !bomb || !l[0] ? null : !p.T.big && l[0].d < 9000 ? l[0] : l.find(t => t.o === W.city) || l[0]; if (go && !(go.z > 0 && go.x > 10 && go.x < w0 - 10 && go.y > roof(go.x) + 4 && go.y < h0 - 10) && G.viewNow !== 'mirino') pointer(w.set(go.o.x, go.o.y, go.o.z), cam, AMB, km(go.d));
@@ -234,6 +234,46 @@
     { const b = W.homeOf(p), [ix, iy] = spot(b), l = Math.min(1, Math.hypot(b.x - p.pos.x, b.z - p.pos.z) / 7400) * r * .88, u = x + ix * l, v = y + iy * l, a = r * .13; X.fillStyle = BLUE; X.fillRect(u - a, v - a * .28, a * 2, a * .56); X.fillRect(u - a * .28, v - a, a * .56, a * 2); }
     X.fillStyle = PH(.95); X.beginPath(); X.moveTo(x, y - r * .17); X.lineTo(x + r * .11, y + r * .14); X.lineTo(x - r * .11, y + r * .14); X.fill();
   };
+  /* ---------- the ground radar: a red picture of the land ahead, painted again and again by a line that swings from side to side. The nose is at the bottom, slopes that face us shine,
+     water and whatever hides behind a hill stay dark ---------- */
+  const MW = 168, MH = 129, NB = 64, NG = 40, FAN = Math.PI / 4; let mapC = null, MX = null, mapB = 0, mapDir = 1, mapFor = null, mapR = 0;
+  const mapRay = (p, i, N) => {
+    const a0 = (i / NB * 2 - 1) * FAN, a1 = ((i + 1.25) / NB * 2 - 1) * FAN, h = p.heading + (a0 + a1) / 2, sx = Math.sin(h), cz = -Math.cos(h), dr = N.rng * 1.32 / NG, s0 = Math.sin(a0), c0 = Math.cos(a0), s1 = Math.sin(a1), c1 = Math.cos(a1), px = MH * 1.32 / NG; let y0 = W.ground(p.pos.x, p.pos.z), top = -9;
+    for (let j = 0; j < NG; j++) {
+      const r = (j + .5) * dr, x = p.pos.x + sx * r, z = p.pos.z + cz * r, y = W.ground(x, z), el = (y - p.pos.y) / r, hid = el < top - .002, sea = W.isWater(x, z); top = Math.max(top, el);
+      const v = U.clamp(hid ? .02 : sea ? .05 : .26 + (y - y0) / dr * 2.6 + Math.random() * .2 - j / NG * .08, .02, 1); y0 = y; MX.fillStyle = `rgb(${18 + 225 * v | 0},${6 + 70 * v * v | 0},${6 + 52 * v * v | 0})`;
+      const q0 = j * px, q1 = (j + 1.3) * px; MX.beginPath(); MX.moveTo(MW / 2 + s0 * q0, MH - c0 * q0); MX.lineTo(MW / 2 + s0 * q1, MH - c0 * q1); MX.lineTo(MW / 2 + s1 * q1, MH - c1 * q1); MX.lineTo(MW / 2 + s1 * q0, MH - c1 * q0); MX.fill();
+    }
+  };
+  const mapSweep = (p, dt) => {
+    if (!mapC) { mapC = document.createElement('canvas'); mapC.width = MW; mapC.height = MH; MX = mapC.getContext('2d'); } const N = G.radarOf(p); if (mapFor !== p || mapR !== N.rng || !p.radar) { mapFor = p; mapR = N.rng; MX.fillStyle = '#050101'; MX.fillRect(0, 0, MW, MH); }
+    if (!p.radar || p.rpm < .3 || p.ground) return; const was = mapB; mapB += mapDir * Math.min(dt, .05) * NB / 1.3; const lo = Math.min(was, mapB), hi = Math.max(was, mapB); for (let i = Math.floor(lo) + 1; i <= hi; i++) if (i >= 0 && i < NB) mapRay(p, i, N); if (mapB > NB) { mapB = NB; mapDir = -1; } else if (mapB < 0) { mapB = 0; mapDir = 1; }
+  };
+  /* drawn on the glass and on the instrument panel; ht is the full range, z the size of the lettering */
+  const mapOn = H.mapOn = (X, p, x, y, wd, ht, z) => {
+    const N = G.radarOf(p), on = p.radar && p.rpm > .3 && !p.ground, x0 = x + wd / 2, y1 = y + ht, k = ht / N.rng, tx = (s, u, v, al, c = '#ff8b78') => { X.font = '700 ' + z + 'px ' + FONT; X.textAlign = al; X.lineWidth = z * .28; X.strokeStyle = 'rgba(10,0,0,.8)'; X.strokeText(s, u, v); X.fillStyle = c; X.fillText(s, u, v); }; X.fillStyle = '#050101'; X.fillRect(x, y, wd, ht);
+    if (!on) { tx('RADAR', x0, y + ht * .48, 'center', '#a5493d'); tx(p.radar ? 'IN ATTESA' : 'SPENTO', x0, y + ht * .48 + z * 1.3, 'center', p.radar ? AMB : RED); return; }
+    if (mapC) X.drawImage(mapC, x0 - ht * MW / MH / 2, y, ht * MW / MH, ht); X.save(); X.beginPath(); X.rect(x, y, wd, ht); X.clip(); X.lineCap = 'butt';
+    { const an = (mapB / NB * 2 - 1) * FAN, l = ht * 1.5; for (const [w, c] of [[z * .55, 'rgba(255,40,24,.35)'], [z * .16, 'rgba(255,120,96,.95)']]) { X.beginPath(); X.moveTo(x0, y1); X.lineTo(x0 + Math.sin(an) * l, y1 - Math.cos(an) * l); X.lineWidth = w; X.strokeStyle = c; X.stroke(); } }
+    const h = p.heading, sh = Math.sin(h), ch = Math.cos(h), at = q => { const dx = q.x - p.pos.x, dz = q.z - p.pos.z; return [x0 + (dx * ch + dz * sh) * k, y1 - (dx * sh - dz * ch) * k]; };
+    for (const c of G.mapped) { if (!c.alive) continue; const [u, v] = at(c.pos), r = z * (c.gun ? .14 : .26); X.fillStyle = c.gun ? '#ff9c80' : '#ffe2d2'; X.fillRect(u - r, v - r, r * 2, r * 2); }
+    const L = p.glock || p.gpick; if (L && L.alive) { const [u, v] = at(L.pos), r = z * .5; X.lineWidth = Math.max(.8, z * .09); X.strokeStyle = p.glock ? '#ff5b45' : 'rgba(255,91,69,.6)'; X.beginPath(); X.moveTo(x, v); X.lineTo(x + wd, v); X.moveTo(u, y); X.lineTo(u, y1); X.stroke(); if (p.glock && (p.glockT >= G.ACQ || performance.now() % 240 < 130)) { X.lineWidth = Math.max(1.2, z * .14); X.strokeStyle = GRN; X.strokeRect(u - r, v - r, r * 2, r * 2); } }
+    X.restore(); tx(String(N.far), x + z * .4, y + z * 1.05, 'left');
+  };
+  function mapGlass(p) { const q = box(), r = 5; X.save(); panel(q.x, q.y, q.W, q.h, r); X.clip(); X.globalAlpha = .92; mapOn(X, p, q.x, q.y, q.W, q.h, Math.round(10 * S)); X.restore(); panel(q.x, q.y, q.W, q.h, r); X.lineWidth = 1.5; X.strokeStyle = p.radar ? 'rgba(255,120,96,.7)' : col.faint; X.stroke(); }
+  /* the place picked or held on the ground radar, seen through the glass */
+  function held(p, cam) {
+    const L = p.glock || p.gpick; if (!L || !L.alive) return; const on = !!p.glock, c = on ? GRN : AMB, d = L.pos.distanceTo(p.pos); proj(L.pos, cam, A); if (!(A.z > 0 && A.x > 10 && A.x < w0 - 10 && A.y > roof(A.x) && A.y < h0 - 10 && !corner(A))) { if (on) pointer(L.pos, cam, c, km(d)); return; }
+    if (!on || p.glockT >= G.ACQ || performance.now() % 240 < 130) bracket(A.x, A.y, 13 * S, c, 2.1); label(km(d), A.x + 17 * S, A.y + 29 * S, c, 13, true);
+  }
+  /* radar-assisted release. The green line shows which way the target lies: steer until it runs through the middle of the sight. Of the two small triangles on it one stands still
+     and one comes down as the moment gets closer: when they meet, the bombs have to go */
+  function raid(p, cam, view) {
+    const q = G.assist(p); if (!q || q.al < 0) return; let x = cx, y = cy; if (view !== 'mirino') { proj(w.copy(p.pos).addScaledVector(p.f, 1400), cam, B); if (B.z < 0) return; x = B.x; y = B.y; }
+    const H = 40 * S, u = x + U.clamp(q.err * 700 * S, -64 * S, 64 * S), tri = (v, s, c) => { X.beginPath(); X.moveTo(u + s * 1.5 * S, v); X.lineTo(u + s * 11 * S, v - 5.5 * S); X.lineTo(u + s * 11 * S, v + 5.5 * S); X.closePath(); X.lineWidth = 3; X.strokeStyle = K; X.stroke(); X.fillStyle = c; X.fill(); };
+    path(() => { X.moveTo(u, y - H); X.lineTo(u, y + H); }, '#3dff6a', 2.4); if (!q.bomb || q.t < -1.6) return; const now = q.t < .1 && q.t > -.9 && Math.abs(q.off) < 70, c = now ? '#ffffff' : '#ffe9a0';
+    tri(y, 1, c); tri(y - U.clamp(q.t / 15, -.12, 1) * (H - 4 * S), -1, c); if (now) text('SGANCIA', x, y + 60 * S, RED, 19);
+  }
   function around(p) { const q = box(), r = q.q, x = q.x1 - r, y = q.y + q.h + 8 * I.k + r; warnOn(X, p, x, y, r); }
   /* ---------- things that want attention ---------- */
   let wt = 0;

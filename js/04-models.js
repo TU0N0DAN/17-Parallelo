@@ -71,7 +71,7 @@
   /* top: the highest speed in level flight, km/h, as Wikipedia gives it; low: the same near the ground, where it is known. Reached high up, less in the thick air below */
   const TOP = { f4: [2370], f105: [2240], f111: [2656, 1472], a4: [1083], f5: [1740], b52: [1050], mig21: [2175, 1300], mig17: [1145, 1100], tu16: [1050], tu95: [925], tu22: [1510], sr71: [4785, 1350], f16: [2178, 1480], f15: [2665, 1480], f18: [1915, 1400], f35: [1930, 1300], f22: [2414, 1500], f117: [993], b2: [1010], mig29k: [2200, 1400], su57: [2135, 1400] };      // SR-71: Mach 4,5
   for (const k in TOP) { const T = G.TYPES[k], [t, l] = TOP[k]; T.top = t; T.vTop = t / 3.6; T.vLow = Math.min(T.vTop, l ? l / 3.6 : T.ab ? T.vMil * Math.sqrt(T.aAB / T.aMil) : T.vTop); }
-  for (const k in G.TYPES) { const T = G.TYPES[k]; T.scope = !T.heli && (/^f(4|15|16|18|22|35)$/.test(k) || T.side === 'vp'); T.vGear = Math.round(T.vStall * .648) * 10 / 3.6; }
+  for (const k in G.TYPES) { const T = G.TYPES[k]; T.scope = !T.heli && (/^f(4|15|16|18|22|35)$/.test(k) || T.side === 'vp'); T.gscope = k === 'sr71' || k === 'f111'; T.vGear = Math.round(T.vStall * .648) * 10 / 3.6; }
   G.FLEET = { us: ['f4', 'f5', 'a4', 'f105', 'f111', 'b52', 'sr71', 'huey', 'ah1'], vp: ['mig21', 'mig17', 'mi24', 'tu'] };
   G.GULF = { us: ['f16', 'f15', 'f18', 'f22', 'f35', 'f117', 'b2', 'b52', 'sr71', 'huey', 'ah1'], vp: ['mig29k', 'su57', 'mig21', 'mi24', 'tu'] }; G.fleetOf = (side, iraq = G.W.iraq) => (iraq ? G.GULF : G.FLEET)[side];
   G.wpnOf = (T, fit) => (T.loads && T.loads[fit] || T).wpn;

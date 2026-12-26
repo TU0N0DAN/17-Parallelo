@@ -108,8 +108,8 @@
       ui.labels(); G.audio.update(G.player, dt, G.state !== 'play'); G.drawBombs();
     }
     { const p = G.player, nv = G.state !== 'menu' && !!p && p.alive && p.T.nv && (G.nv || (G.viewNow === 'laser' ? 'bn' : '')) || ''; lift(!nv || nv === 'ir' ? nv : 'heat'); G.nvOn = nv; G.env.uHot.value = nv && nv !== 'ir' ? 1 : 0; } recon();
-    cam.updateMatrixWorld(); W.haze(cam.position); W.updateTrees(cam.position); fx.flush(); gl.clear(true, true, false); gl.render(scene, cam); const heat = !!G.env.uHot.value; G.env.uHot.value = 0; if (heat) tube(); if (inside) G.cockpit.render(gl, cam, G.player, c => axis(c, WW / 2, HH * G.midY)); if (G.nvOn && !heat || G.state !== 'menu' && G.viewNow === 'tv' && G.player && G.player.alive) tube();
-    if (G.state !== 'menu') drawPip(); else pipShow(''); G.hud.draw(cam, dt, ui.touch); if (G.mapUp && G.player && G.player.alive && G.state !== 'menu') G.hud.gmap(ui.gmap, dt);
+    cam.updateMatrixWorld(); G.meteo.show(G.state !== 'menu', cam.position); W.haze(cam.position); W.updateTrees(cam.position); fx.flush(); gl.clear(true, true, false); gl.render(scene, cam); const heat = !!G.env.uHot.value; G.env.uHot.value = 0; if (heat) tube(); if (inside) G.cockpit.render(gl, cam, G.player, c => axis(c, WW / 2, HH * G.midY)); if (G.nvOn && !heat || G.state !== 'menu' && G.viewNow === 'tv' && G.player && G.player.alive) tube();
+    if (G.state !== 'menu') drawPip(); else pipShow(''); G.meteo.hide(); G.hud.draw(cam, dt, ui.touch); if (G.mapUp && G.player && G.player.alive && G.state !== 'menu') G.hud.gmap(ui.gmap, dt);
   };
   const tick = now => {
     if (G.stop) return; requestAnimationFrame(tick); const real = (now - last) / 1000; last = now; if (!(real > 0)) return; if ((tc += real) > .4) { tc = 0; if (S.changed()) G.resize(); } G.frame(Math.min(.05, real));

@@ -12,6 +12,8 @@ Gioco di volo 3D (scenari Vietnam e Iraq) in Three.js 0.160, script semplici sen
 - Niente scritte "aggancio/agganciato".
 - Dei nemici si mostra solo la distanza, mai il modello. Eccezione: la riga di abbattimento ("F-4 -> MiG-21").
 - La visuale resta dove la lascia il giocatore.
+- Niente frecce per i missili in arrivo (resta solo la scritta con la distanza).
+- Il mondo non finisce: oltre il limite il terreno continua senza obiettivi; il limite fa solo tornare indietro gli aerei.
 - Rifornimento solo atterrando.
 - Gli elicotteri non hanno radar. Il loro autopilota tiene inclinazione e manetta; i razzi vanno dritti lungo l'asse.
 - Portaerei "Yankee Station" per gli aerei, "LHA Carrier" e le LZ Alpha, Bravo e Charlie solo per gli elicotteri.
@@ -32,10 +34,11 @@ Gioco di volo 3D (scenari Vietnam e Iraq) in Three.js 0.160, script semplici sen
 |---|---|
 | 00-stage | schermo, rotazione a telefono dritto, unità `--u` |
 | 02-gfx | luci, materiali, costruttore dei modelli |
-| 03-world | mappa dal seme, `W.BASE` (us Nakhon Phanom, vp Vinh, gl Gia Lâm), basi, piste, anni `G.YEARS`; **scenario Iraq: gli anni con `iraq: 1`, `W.iraq`, nomi in `THEATRE`** |
+| 03-world | mappa dal seme (oltre la griglia continua in `outer()`, senza obiettivi), `W.BASE` (us Nakhon Phanom, vp Vinh, gl Gia Lâm), basi, piste, anni `G.YEARS`; **scenario Iraq: gli anni con `iraq: 1`, `W.iraq`, nomi in `THEATRE`** |
 | 04-models | **`G.WPN` armi, `G.TYPES` aerei (prestazioni, carico `wpn`), `TOP` velocità massime**, `G.FLEET` (Vietnam) e `G.GULF` (Iraq), modelli 3D |
 | 05-sites | città, ponti, basi, portaerei, contraerea, strade |
 | 06-fx, 07-audio | effetti; suoni |
+| 06b-meteo | **tempeste** (`G.meteo`): di sabbia con tornado in Iraq, tifoni con fulmini e tornado in Vietnam. Posizioni dal seme e da `G.time` (uguali in multiplayer). Volume nella nebbia degli shader (`G.GLSL_STORM`, `uStorm0/1`); il tornado danneggia solo l'aereo del giocatore |
 | 08-plane | volo: `fly` aerei, `hover`/`loose` elicotteri (assistito/libero), `roll` a terra, cavi e catapulta; `MOUNT` posizione delle armi; danni |
 | 09-weapons | proiettili, missili, flare, bombe, antiaerea |
 | 09b-pilots, 10-ai | espulsione e soccorsi; piloti del computer |

@@ -233,7 +233,55 @@
     W.haze = cam => {
       const a = Math.max(cam.y, 1) / 5200, far = 2.1 / (G.env.uFog.value * (1 - Math.exp(-a)) / a), off = s => Math.hypot(s.center.x - cam.x, s.center.z - cam.z) - s.radius;
       for (const c of chunks) { const d = off(c.L[0].g.boundingSphere), near = d < 9000; c.L[0].m.visible = near; c.L[1].m.visible = !near && d < far; }
+      for (const m of beyond) m.visible = off(m.geometry.boundingSphere) < far;
       for (const { mesh: m } of W.clouds) m.visible = !m.boundingSphere || off(m.boundingSphere) < far;
+    };
+
+    /* past the drawn map the land goes on, rolled from the same seed: hills, mountains, lakes and sea, and nothing to shoot at. Coarser and
+       coarser going out, further than the eye gets from anywhere inside the limit. Along the rim it takes the map's own points, so no seam shows */
+    const beyond = [], REACH = 80000;
+    const outer = () => {
+      for (const m of beyond) { scene.remove(m); m.geometry.dispose(); } beyond.length = 0;
+      const x0 = AX[0], x1 = AX[NX], z0 = AZ[0], z1 = AZ[NZ];
+      const lines = (A, n) => {
+        const l = [[A[0], 0]]; for (let i = 1; i <= n; i++) if (A[i] - l[l.length - 1][0] >= 700 || i === n) l.push([A[i], i]);
+        for (let v = A[0], d = 800; A[0] - v < REACH; d *= 1.08) l.unshift([v -= d, -1]); for (let v = A[n], d = 800; v - A[n] < REACH; d *= 1.08) l.push([v += d, -1]); return l;
+      };
+      const LX = lines(AX, NX), LZ = lines(AZ, NZ), seen = new Map();
+      const far = (x, z) => {
+        if (x >= x0 && x <= x1 && z >= z0 && z <= z1) return W.height(x, z);
+        const k = x + '_' + z; let h = seen.get(k); if (h !== undefined) return h; h = land(x, z, 4000);
+        if (!W.iraq) { const l = U.fbm(x / 6500 + gen.o[2], z / 6500 + gen.o[5], 2); if (l < .36) h = U.lerp(h, -20, U.smooth(.36, .28, l) * U.smooth(0, 5000, Math.max(x0 - x, x - x1, z0 - z, z - z1))); }
+        seen.set(k, h); return h;
+      };
+      const blocks = new Map(), pt = (x, z) => [x, far(x, z), z];
+      const tri = (l, p, q, r, i, j, t) => {
+        if (p[1] < -8 && q[1] < -8 && r[1] < -8) return;      // under the sea: never seen
+        let ux = q[0] - p[0], uy = q[1] - p[1], uz = q[2] - p[2], vx = r[0] - p[0], vy = r[1] - p[1], vz = r[2] - p[2];
+        let x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx; if (y < 0) { const s = q; q = r; r = s; x = -x; y = -y; z = -z; }
+        const n = Math.sqrt(x * x + y * y + z * z) || 1; x /= n; y /= n; z /= n;
+        const k = G.hex(triCol((p[0] + q[0] + r[0]) / 3, (p[1] + q[1] + r[1]) / 3, (p[2] + q[2] + r[2]) / 3, y, i, j, t, 4000));
+        for (const v of [p, q, r]) l.push(v[0], v[1], v[2], x, y, z, k[0], k[1], k[2]);
+      };
+      /* a cell against the rim: a, b its outer corners, c the map's points along the side they share */
+      const fan = (l, a, b, c, i, j) => { const m = (c.length - 1) >> 1; for (let k = 0; k < c.length - 1; k++) tri(l, k < m ? a : b, c[k], c[k + 1], i, j, k & 1); tri(l, a, c[m], b, i, j, 1); };
+      const span = (L, a, f) => { const c = []; for (let i = L[a][1]; i <= L[a + 1][1]; i++) c.push(f(i)); return c; };
+      for (let b = 0; b < LZ.length - 1; b++) for (let a = 0; a < LX.length - 1; a++) {
+        const xa = LX[a][0], xb = LX[a + 1][0], za = LZ[b][0], zb = LZ[b + 1][0], inX = xa >= x0 && xb <= x1, inZ = za >= z0 && zb <= z1;
+        if (inX && inZ) continue;
+        const key = (a >> 4) * 1000 + (b >> 4); let l = blocks.get(key); if (!l) blocks.set(key, l = []);
+        if (inZ && xb === x0) fan(l, pt(xa, za), pt(xa, zb), span(LZ, b, j => [x0, HT[j * NW], AZ[j]]), a, b);
+        else if (inZ && xa === x1) fan(l, pt(xb, za), pt(xb, zb), span(LZ, b, j => [x1, HT[j * NW + NX], AZ[j]]), a, b);
+        else if (inX && zb === z0) fan(l, pt(xa, za), pt(xb, za), span(LX, a, i => [AX[i], HT[i], z0]), a, b);
+        else if (inX && za === z1) fan(l, pt(xa, zb), pt(xb, zb), span(LX, a, i => [AX[i], HT[NZ * NW + i], z1]), a, b);
+        else { const p = pt(xa, za), q = pt(xb, za), r = pt(xa, zb), s = pt(xb, zb); tri(l, p, r, q, a, b, 0); tri(l, q, r, s, a, b, 1); }
+      }
+      for (const l of blocks.values()) {
+        const n = l.length / 9; if (!n) continue; const pos = new Float32Array(n * 3), nor = new Int8Array(n * 4), col = new Uint8Array(n * 4), g = new THREE.BufferGeometry();
+        for (let v = 0; v < n; v++) for (let k = 0; k < 3; k++) { pos[v * 3 + k] = l[v * 9 + k]; nor[v * 4 + k] = l[v * 9 + 3 + k] * 127; col[v * 4 + k] = l[v * 9 + 6 + k] * 255; }
+        g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 4, true)); g.setAttribute('color', new THREE.BufferAttribute(col, 4, true)); g.computeBoundingSphere();
+        const m = new THREE.Mesh(g, flat); m.matrixAutoUpdate = false; scene.add(m); beyond.push(m);
+      }
     };
 
     /* burn (and dig) a circle of ground: nuclear craters */
@@ -261,12 +309,13 @@
     /* sea and rivers: one sheet at y=0 with moving facets */
     {
       const S = 72, ax = [...Array(S + 1)].map((_, i) => { const k = i / S * 2 - 1; return Math.sign(k) * (Math.abs(k) * 14000 + Math.max(0, Math.abs(k) - .6) ** 2 * 250000); });
-      const az = [-1.1e5, -7e4]; for (let z = W.MID - 48000; z <= W.MID + 48000; z += 800) az.push(z); az.push(7e4, 1.1e5); const SZ = az.length - 1;
+      ax.unshift(-1.5e5); ax.push(1.5e5); const az = [-1.6e5, -7e4]; for (let z = W.MID - 48000; z <= W.MID + 48000; z += 800) az.push(z); az.push(7e4, 1.6e5); const SZ = az.length - 1;
       const g = new THREE.BufferGeometry(), p = [], riv = [], ix = [];
-      for (let j = 0; j <= SZ; j++) for (let i = 0; i <= S; i++) { p.push(ax[i], 0, az[j]); riv.push(0); }
-      for (let j = 0; j < SZ; j++) for (let i = 0; i < S; i++) { const a = j * (S + 1) + i; ix.push(a, a + S + 1, a + 1, a + 1, a + S + 1, a + S + 2); }
+      const SX = ax.length - 1;
+      for (let j = 0; j <= SZ; j++) for (let i = 0; i <= SX; i++) { p.push(ax[i], 0, az[j]); riv.push(0); }
+      for (let j = 0; j < SZ; j++) for (let i = 0; i < SX; i++) { const a = j * (SX + 1) + i; ix.push(a, a + SX + 1, a + 1, a + 1, a + SX + 1, a + SX + 2); }
       g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(p), 3)); g.setAttribute('aRiv', new THREE.BufferAttribute(new Float32Array(riv), 1)); g.setIndex(ix);
-      shore = () => { const a = g.attributes.aRiv; for (let j = 0, k = 0; j <= SZ; j++) for (let i = 0; i <= S; i++, k++) { const x = ax[i], z = az[j], c = coast(z); a.array[k] = x > c + 1800 ? 0 : (1 - U.smooth(c - 1500, c + 1800, x)) * (1 - U.smooth(900, 2300, U.polyDist(RIV[0].p, x, z))); } a.needsUpdate = true; };
+      shore = () => { const a = g.attributes.aRiv; for (let j = 0, k = 0; j <= SZ; j++) for (let i = 0; i <= SX; i++, k++) { const x = ax[i], z = az[j], c = coast(z); a.array[k] = x > c + 1800 ? 0 : (1 - U.smooth(c - 1500, c + 1800, x)) * (1 - U.smooth(900, 2300, U.polyDist(RIV[0].p, x, z))); } a.needsUpdate = true; };
       W.uSea = { value: new THREE.Color() }; W.uRiv = { value: new THREE.Color() };
       const m = new THREE.Mesh(g, new THREE.ShaderMaterial({
         uniforms: Object.assign({}, env, { uSea: W.uSea, uRiv: W.uRiv }),
@@ -296,12 +345,14 @@
         vertexShader: `varying vec3 vD;void main(){vD=position;vec4 p=projectionMatrix*mat4(mat3(viewMatrix))*vec4(position*100.,1.);gl_Position=p.xyww;}`,
         fragmentShader: `uniform vec3 uSun,uSunCol,uFogCol,uFogSun,uZen;uniform float uNight,uHot;varying vec3 vD;
         float h(vec3 p){return fract(sin(dot(p,vec3(12.9,78.2,37.7)))*43758.5);}
+        ${G.GLSL_STORM}
         void main(){vec3 d=normalize(vD);float s=max(dot(d,uSun),0.);
           vec3 hz=mix(uFogCol,uFogSun,s*s*s*.75);
           float y=max(d.y,0.);vec3 c=mix(hz,uZen,1.-pow(1.-min(1.,y*1.25),2.6));
           float day=1.-step(.6,uNight);
           c+=mix(vec3(.55,.62,.75),vec3(1.,.86,.6),day)*(smoothstep(.99935,.9996,s)*1.2+pow(s,420.)*.35+pow(s,28.)*.12*day);
           if(uNight>.6){vec3 q=floor(d*330.);float st=step(.9982,h(q))*smoothstep(.04,.3,d.y);c+=st*vec3(.8,.87,1.)*(.35+.65*h(q+3.));}
+          if(uStorm0.w>0.){float sa=stormA(cameraPosition,d,9e4);c=mix(c,uStormCol*(.93+.1*sin(d.x*23.+d.y*61.)*sin(d.z*19.+d.y*37.)),sa);}
           c+=(h(vec3(gl_FragCoord.xy,1.))-.5)/160.;
           gl_FragColor=vec4(c*(1.-.75*uHot),1.);}`
       }));
@@ -332,7 +383,7 @@
     let H0 = null;
     W.generate = (seed, year) => {
       W.theatre(year); roll(seed); sculpt(); H0 = HT.slice(); W.setYear(year); shore(); W.scatterClouds(); W.clearBurns();
-      for (const c of chunks) { c.dirty = false; c.fill(true); } W.resetSites(); W.buildSites({ flat, inst, hot, decal, dbl });
+      for (const c of chunks) { c.dirty = false; c.fill(true); } outer(); W.resetSites(); W.buildSites({ flat, inst, hot, decal, dbl });
     };
     /* the same map again: mend craters, stand everything up */
     W.reset = year => {

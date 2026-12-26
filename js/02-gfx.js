@@ -8,8 +8,26 @@
   const env = G.env = {
     uSun: u(new V3(.4, .7, .3).normalize()), uSunCol: u(new Color()), uSky: u(new Color()), uGnd: u(new Color()),
     uFogCol: u(new Color()), uFogSun: u(new Color()), uZen: u(new Color()), uFog: u(6e-5),
-    uBlast: u(new V4(0, 0, 0, 0)), uBlastCol: u(new Color(1, .8, .5)), uTime: u(0), uNight: u(0), uHot: u(0)      // uHot: 1 while the picture is taken for the FLIR: warm things come out in a colour nothing else has, 14-main turns it into heat
+    uBlast: u(new V4(0, 0, 0, 0)), uBlastCol: u(new Color(1, .8, .5)), uTime: u(0), uNight: u(0), uHot: u(0),     // uHot: 1 while the picture is taken for the FLIR: warm things come out in a colour nothing else has, 14-main turns it into heat
+    uStorm0: u(new V4(0, 0, 0, 0)), uStorm1: u(new V4(0, 0, 0, 0)), uStormCol: u(new Color()), uStormH: u(3000)      // the two storms: x, z, radius, thickness (06b-meteo)
   };
+
+  /* a storm is an upright cylinder of murk: what counts is how much of the line of sight runs inside it */
+  const STORM = G.GLSL_STORM = `
+  uniform vec4 uStorm0,uStorm1; uniform vec3 uStormCol; uniform float uStormH;
+  float stormCyl(vec4 s,vec3 o,vec3 d,float L){
+    if(s.w<=0.)return 0.;
+    float t0=0.,t1=L;
+    if(abs(d.y)>1e-4){float t=(uStormH-o.y)/d.y;if(d.y>0.)t1=min(t1,t);else t0=max(t0,t);}else if(o.y>uStormH)return 0.;
+    vec2 p=o.xz-s.xy;float a=max(dot(d.xz,d.xz),1e-6),b=dot(p,d.xz),q=b*b-a*(dot(p,p)-s.z*s.z);
+    if(q<=0.)return 0.;
+    q=sqrt(q);t0=max(t0,(-b-q)/a);t1=min(t1,(-b+q)/a);
+    if(t1<=t0)return 0.;
+    return (t1-t0)*s.w*(1.-smoothstep(uStormH*.5,uStormH,o.y+d.y*(t0+t1)*.5));
+  }
+  float stormA(vec3 o,vec3 d,float L){return 1.-exp(-stormCyl(uStorm0,o,d,L)-stormCyl(uStorm1,o,d,L));}
+  float stormTo(vec3 w){if(uStorm0.w<=0.)return 0.;vec3 r=w-cameraPosition;float L=max(length(r),.001);return stormA(cameraPosition,r/L,L);}
+  `;
 
   /* Lighting and fog are worked out per vertex: faces are flat anyway and it keeps phones cool. */
   const LIT = G.GLSL_LIT = `
@@ -18,11 +36,12 @@
     vec3 l=uSunCol*max(dot(n,uSun),0.)+mix(uGnd,uSky,n.y*.5+.5);
     if(uBlast.w>0.){vec3 b=uBlast.xyz-w;float d2=dot(b,b)+1.;l+=uBlastCol*uBlast.w*max(dot(n,b)*inversesqrt(d2)*.65+.35,0.)/(1.+d2*5e-8);}
     return l;}
+  ${STORM}
   float fogF(vec3 w){
     vec3 v=w-cameraPosition;float d=length(v),a=max(cameraPosition.y,0.)/5200.,b=max(w.y,0.)/5200.;
     float k=abs(a-b)<.002?exp(-a):(exp(-a)-exp(-b))/(b-a);
-    d*=uFog*k;return 1.-exp(-d*d);}
-  vec3 fogC(vec3 w){vec3 v=normalize(w-cameraPosition);float s=max(dot(v,uSun),0.);return mix(uFogCol,uFogSun,s*s*s*.75);}
+    d*=uFog*k;return 1.-exp(-d*d)*(1.-stormTo(w));}
+  vec3 fogC(vec3 w){vec3 v=normalize(w-cameraPosition);float s=max(dot(v,uSun),0.);return mix(mix(uFogCol,uFogSun,s*s*s*.75),uStormCol,stormTo(w));}
   `;
   const base = extra => Object.assign({}, env, extra);
   G.LIT = LIT; G.baseU = base;

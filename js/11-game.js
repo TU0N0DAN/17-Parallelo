@@ -371,7 +371,13 @@
 
   /* ---------- the player's hands ---------- */
   const autoFly = (p, dt) => {
-    const A = G.auto, T = p.T, q = T.gscope ? G.assist(p) : null;
+    const A = G.auto, T = p.T, q = T.gscope ? G.assist(p) : null, yw = G.inp.yaw;
+    /* the yaw slider banks the aircraft, 45 degrees at most, and the autopilot stays on and keeps the height. Let go and the wings come back level, slowly; then it carries on from the new heading (or goes back to its target, or to its circle) */
+    if (yw || A.rb !== undefined) {
+      if (A.rb === undefined) { A.rb = U.clamp(p.bank, -Math.PI / 4, Math.PI / 4); A.rt = 0; } const w = yw * Math.PI / 4, s = (yw ? T.big ? 18 : 40 : 12) * U.D2R * dt; A.rb += U.clamp((w - A.rb) * Math.min(1, 2.5 * dt), -s, s); A.h = p.heading;
+      G.level2d(p, p.heading + A.rb / 1.5, q && q.bomb && A.raid ? Math.max(A.ry, G.ahead(p, 8) + 250) : T.tfr ? G.ahead(p, 6.5) + 95 : Math.max(A.alt, G.ahead(p, T.big ? 14 : 7) + 200), Math.PI / 4); const e = A.rb - p.bank; if (Math.abs(e) < .12) A.rt = U.clamp(A.rt + e * dt * (T.big ? .6 : 1.5), -.35, .35); p.ctrl.roll = U.clamp(e * 3.4 + A.rt, -1, 1);
+      if (!yw && Math.abs(A.rb) < .01) A.rb = undefined; return;
+    }
     /* the bombing run: with a target held on the ground radar and bombs in hand it steers to it by itself, level, at the height it has now; the last stretch is flown straight. Letting go is the player's business */
     if (q && q.bomb && q.al > 0) { if (!A.raid) { A.raid = true; A.ry = Math.max(p.pos.y, W.ground(p.pos.x, p.pos.z) + 300); G.say('Autopilota: rotta sul bersaglio', 'good', 2.4); } if (q.d > q.run * .5 + 300) A.h = Math.atan2(NV.r.x, -NV.r.z); G.level2d(p, p.heading + U.clamp((q.d > q.run * .5 + 300 ? q.err : U.wrap(A.h - p.heading)) * 8, -1.5, 1.5), Math.max(A.ry, G.ahead(p, 8) + 250), 1.22); return; } A.raid = false;
     if (A.orbit) { if (G.viewNow === 'mirino' && G.gunAt) { A.x = G.gunAt.x; A.z = G.gunAt.z; } G.orbit(p, A.x, A.z, 2300, Math.max(A.alt, G.ahead(p, 14) + 300)); } else if (T.tfr) { G.level2d(p, A.h, G.ahead(p, 6.5) + 95, .5); } else G.level2d(p, A.h, Math.max(A.alt, G.ahead(p, T.big ? 14 : 7) + 200), .45);

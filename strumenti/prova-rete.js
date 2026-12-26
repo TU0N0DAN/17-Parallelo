@@ -9,7 +9,7 @@ const { chromium } = require('playwright'), fs = require('fs'), path = require('
   await c.addInitScript(() => {
     window.NETWIRE = () => { const id = 'p' + Math.random().toString(36).slice(2, 10), ch = new BroadcastChannel('rete'), seen = new Set(); let J, L, M; window.netBytes = 0;
       const meet = o => { if (!seen.has(o)) { seen.add(o); ch.postMessage({ hi: id, to: o }); J(o); } };
-      return { start(j, l, m) { J = j; L = l; M = m; ch.onmessage = e => { const d = e.data; if (d.to && d.to !== id) return; if (d.hi) meet(d.hi); else if (d.by) { seen.delete(d.by); L(d.by); } else setTimeout(() => M(JSON.parse(d.m), d.from), window.netLag || 40); }; ch.postMessage({ hi: id }); }, send(m, to) { const s = JSON.stringify(m); window.netBytes += s.length; ch.postMessage({ from: id, to, m: s }); }, busy: () => 0, up: () => true, close() { ch.postMessage({ by: id }); ch.close(); } }; };
+      return { start(j, l, m) { J = j; L = l; M = m; ch.onmessage = e => { const d = e.data; if (d.to && d.to !== id) return; if (d.hi) meet(d.hi); else if (d.by) { seen.delete(d.by); L(d.by); } else setTimeout(() => M(JSON.parse(d.m), d.from), window.netLag || 40); }; ch.postMessage({ hi: id }); }, send(m, to) { const s = JSON.stringify(m); window.netBytes += s.length; ch.postMessage({ from: id, to, m: s }); }, cast(m) { this.send(m); }, busy: () => 0, far: () => !!window.netFar, drop() { /* nothing kept */ }, up: () => true, close() { ch.postMessage({ by: id }); ch.close(); } }; };
   });
   for (let i = 0; i < n; i++) {
     const p = await c.newPage(); pg.push(p); p.on('pageerror', e => { console.log('ERRORE', 'ABCD'[i], e.stack); process.exitCode = 1; }); p.on('console', m => { if (/net/.test(m.text()) || m.type() === 'error') console.log('ABCD'[i], m.text()); });

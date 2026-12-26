@@ -45,7 +45,7 @@ Gioco di volo 3D (scenari Vietnam e Iraq) in Three.js 0.160, script semplici sen
 | 11-game | partenze (`G.spawnPlayer`), radar LOCK/SCAN/BORE, ground radar (`G.mapSees`, `G.assist`), punteggio e vittoria, comandi (`heliHands`), autopilota, telecamere, `G.sim` |
 | 12-hud, 12a-cockpit, 12b-gyro | HUD, radar, ground radar (`mapOn`, `raid`); cabina (F-111, SR-71 e MiG-21 disegnate da foto in `ART`); giroscopio |
 | 13-ui | menu, stick e pulsanti, tastiera, messaggi, testi di aiuto |
-| 13b-net | **multiplayer online** (`G.net`): elenco dei server, ingresso, pacchetti 15 volte al secondo. Chi crea il server fa girare la guerra; ognuno decide cosa colpisce, il proprietario calcola il danno. Aerei degli altri: `p.mirror`, persone `p.human`. Collegamento diretto con `lib/trystero.min.js` (0.27.0), solo sul sito: nell'artifact il tasto Online rimanda al sito |
+| 13b-net | **multiplayer online** (`G.net`): elenco dei server, ingresso, pacchetti 15 volte al secondo. Chi crea il server fa girare la guerra; ognuno decide cosa colpisce, il proprietario calcola il danno. Aerei degli altri: `p.mirror`, persone `p.human`. Elenco e ingresso passano da broker MQTT pubblici (`BROKERS`, funzionano anche con VPN); poi collegamento diretto con `lib/trystero.min.js` (0.27.0) se le reti lo permettono, se no la partita resta sul broker. Solo sul sito: nell'artifact il tasto Online rimanda al sito |
 | 14-main | ciclo principale, aereo nel menu, nemici in rosso con l'SR-71, visione notturna |
 
 Avanti è -z, nord è -z. Se cambia un comando, aggiorna anche i testi di aiuto in 13-ui.

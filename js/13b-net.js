@@ -1,7 +1,8 @@
 /* Online play. One phone keeps the server: its game runs the war (the computer's aircraft, the batteries, what is standing and
    what is not); the others fly their own aircraft and send it along. Everybody decides what he hits himself, and whoever owns the thing that
-   was hit works out the damage. The phones talk to each other directly (lib/trystero.min.js, loaded only when it is needed); the
-   list of servers is a room everyone who opens it is in */
+   was hit works out the damage. The list of servers, and the game until the phones have found each other, go through public
+   MQTT brokers (plain websockets, which get through a VPN as well); the phones then talk directly if their networks let them (lib/trystero.min.js,
+   loaded only when it is needed), and if not the game stays on the broker */
 {
   const N = G.net, U = G.U, W = G.W, fx = G.fx, ui = G.ui, V3 = THREE.Vector3, Q = THREE.Quaternion, R = U.rand, $ = id => document.getElementById(id), body = document.body, esc = ui.esc, FWD = new V3(0, 0, -1), a = new V3(), dq = new Q();
   const MAX = 4, RATE = 1 / 15, SITE = 'https://tu0n0dan.github.io/17-Parallelo/', APP = 'tu0n0dan.github.io/17-parallelo', now = () => performance.now() / 1000;
@@ -9,7 +10,7 @@
   const VER = (() => { let h = 2; for (const c of JSON.stringify([Object.keys(G.TYPES), Object.keys(G.WPN), G.YEARS])) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0; return 'a' + h.toString(36); })();
   /* on: a game with others is being played. host, client: which of the two we are. me: 0 the host, 1 to 3 the others */
   Object.assign(N, { on: false, host: false, client: false, joined: null, me: 0 });
-  let link = null, seq = 0, base = 0, sendT = 0, off = 0, best = 1e9, pingT = 0, pings = 0, rx = 0, quiet = 0, hit = null, raw = false, ids = new Map(), q = [], hurtS = new Map(), peers = new Map(), crew = new Map(), srv = null, known = new Set();
+  let link = null, seq = 0, base = 0, sendT = 0, off = 0, best = 1e9, pingT = 0, pings = 0, rx = 0, quiet = 0, beat = 0, ticks = 0, hit = null, raw = false, ids = new Map(), q = [], hurtS = new Map(), peers = new Map(), crew = new Map(), srv = null, known = new Set();
   const clock = () => now() + off, r1 = v => Math.round(v * 10) / 10, r2 = v => Math.round(v * 100) / 100, r4 = v => Math.round(v * 1e4) / 1e4, num = (v, m = 1e6) => Number.isFinite(v) ? U.clamp(v, -m, m) : 0;
   let who = ''; const nick = () => who || (who = String(U.load('nick', '') || '').slice(0, 14) || 'Pilota ' + (10 + Math.random() * 90 | 0)), call = t => { who = t.slice(0, 14); U.save('nick', who); };
 
@@ -117,41 +118,97 @@
   const planes = i => G.planes.filter(p => p.alive && !p.gone && (N.client ? !p.mirror : p.own !== i)).map(pack);
   const send = (id, m) => link && link.send(m, id);
   N.tick = dt => {
-    if (!N.on) return;
+    if (!N.on) return; if (now() - beat > 3) { rx = now(); for (const c of crew.values()) c.rx = rx; if (N.client) { best = 1e9; pings = pingT = 0; } } beat = now();      // back from another app
     if (N.client) {
       const s = now() - rx; if (s > 25) { N.leave(); ui.toMenu(); say('Collegamento perso', 'Il telefono che teneva la partita non risponde più.'); return; } if (s > 3 && (quiet -= dt) < 0) { quiet = 4; G.say('In attesa del server', 'warn', 3); }
       if ((pingT -= dt) < 0) { pingT = pings++ < 6 ? .7 : 5; send(srv, { k: 'ping', t: now() }); }
     } else for (const [id, c] of crew) if (now() - c.rx > (c.live ? 30 : 240)) lose(id);
-    if ((sendT -= dt) > 0) return; sendT = RATE;
+    if ((sendT -= dt) > 0) return; sendT = RATE; const rest = ++ticks % 3 === 0, hold = id => link.busy(id) > 6 || rest && link.far(id);      // through a broker 10 a second are enough
     if (N.client) {
-      for (const [k, m] of hurtS) q.push(['d', [...m].map(([i, d]) => [i, r1(d)]), k]); hurtS.clear(); if (best > 1e8 || link.busy(srv) > 6) return; const e = q; q = []; send(srv, { k: 's', t: r4(clock()), p: planes(), e, m: missiles() });
-    } else for (const [id, c] of crew) if (c.live && link.busy(id) <= 6) { const e = c.q; c.q = []; send(id, { k: 's', t: r4(clock()), p: planes(c.i), e, m: missiles(c.i), w: [G.lost52, r1(G.time)] }); }
+      for (const [k, m] of hurtS) q.push(['d', [...m].map(([i, d]) => [i, r1(d)]), k]); hurtS.clear(); if (best > 1e8 || hold(srv)) return; const e = q; q = []; send(srv, { k: 's', t: r4(clock()), p: planes(), e, m: missiles() });
+    } else for (const [id, c] of crew) if (c.live && !hold(id)) { const e = c.q; c.q = []; send(id, { k: 's', t: r4(clock()), p: planes(c.i), e, m: missiles(c.i), w: [G.lost52, r1(G.time)] }); }
   };
 
-  /* ---------- the wire. Trystero introduces the phones to each other through public relays, then they talk directly ---------- */
+  /* ---------- the wire ---------- */
+  const BROKERS = ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://test.mosquitto.org:8081/mqtt'], ROOM = 'parallelo17/2/';
+  /* one MQTT 3.1.1 broker, as little of it as we need: two topics heard, messages sent once, dialled again whenever it falls */
+  const broker = (url, me, got, ready) => {
+    const te = new TextEncoder(), td = new TextDecoder(), B = { ok: false, rtt: 9 }; let ws = null, dead = false, buf = new Uint8Array(0), wait = 1500, t0 = 0, seen = 0, redial = 0;
+    const str = s => { const b = te.encode(s); return [b.length >> 8, b.length & 255, ...b]; };
+    const pkt = (h, head, data) => { const n = head.length + (data ? data.length : 0), l = [h]; let v = n; do { l.push(v % 128 | (v > 127 ? 128 : 0)); v = v / 128 | 0; } while (v); const o = new Uint8Array(l.length + n); o.set(l); o.set(head, l.length); if (data) o.set(data, l.length + head.length); return o; };
+    const parse = () => {
+      for (;;) {
+        let n = 0, i = 1, m = 1; if (buf.length < 2) return; for (;; i++) { if (i >= buf.length) return; n += (buf[i] & 127) * m; m *= 128; if (!(buf[i] & 128)) { i++; break; } if (i > 4) { B.kick(); return; } } if (buf.length < i + n) return;
+        const h = buf[0], d = buf.subarray(i, i + n); buf = buf.subarray(i + n);
+        if (h >> 4 === 2) { if (d[1]) { ws.close(); return; } ws.send(pkt(0x82, [0, 1, ...str(ROOM + 'all'), 0, ...str(ROOM + me), 0])); } else if (h >> 4 === 9) { B.ok = true; B.rtt = (now() - t0) / 3; wait = 1500; ready(); } else if (h >> 4 === 13) B.rtt += (now() - t0 - B.rtt) * .5;
+        else if (h >> 4 === 3 && !(h & 1)) { const t = d[0] << 8 | d[1]; let x = null; try { x = JSON.parse(td.decode(d.subarray(2 + t))); } catch (e) { /* not ours */ } if (x && typeof x === 'object') got(x, B); }
+      }
+    };
+    const dial = () => {
+      if (dead) return; clearTimeout(redial); buf = new Uint8Array(0); t0 = seen = now(); const w = ws = new WebSocket(url, 'mqtt'); w.binaryType = 'arraybuffer'; w.onopen = () => { t0 = now(); w.send(pkt(0x10, [...str('MQTT'), 4, 2, 0, 30, ...str('p17' + Math.random().toString(36).slice(2, 14))])); };
+      w.onmessage = e => { if (w !== ws) return; seen = now(); const d = new Uint8Array(e.data); if (buf.length) { const o = new Uint8Array(buf.length + d.length); o.set(buf); o.set(d, buf.length); buf = o; } else buf = d; parse(); };
+      w.onclose = w.onerror = () => { if (w !== ws) return; ws = null; B.ok = false; if (!dead) { redial = setTimeout(dial, wait); wait = Math.min(wait * 1.7, 12000); } };
+    };
+    B.kick = () => { const w = ws; ws = null; B.ok = false; wait = 1500; if (w) w.close(); dial(); }; B.load = () => ws ? ws.bufferedAmount : 0; B.pub = (to, s) => { if (B.ok && ws && ws.readyState === 1) ws.send(pkt(0x30, str(ROOM + to), te.encode(s))); };
+    const beat = setInterval(() => { if (ws && now() - seen > (B.ok ? 13 : 9)) B.kick(); else if (B.ok) { t0 = now(); ws.send(new Uint8Array([0xc0, 0])); } }, 4000); B.close = () => { dead = true; B.ok = false; clearInterval(beat); clearTimeout(redial); if (ws) ws.close(); }; dial(); return B;
+  };
+  /* everything to one phone is numbered, so that nothing is lost or doubled when it changes road: over the direct line if there is one, or over the quickest broker both are on */
   const wires = async () => {
     if (window.NETWIRE) return window.NETWIRE();
-    const { joinRoom, getRelaySockets } = await import(new URL('lib/trystero.min.js', document.baseURI).href), room = joinRoom(Object.assign({ appId: APP, identity: 'none' }, window.NETCFG), 'cielo'), act = room.makeAction('g'), wait = new Map();
+    const cfg = window.NETCFG || {}, me = 'u' + Array.from(crypto.getRandomValues(new Uint8Array(9)), b => (b % 36).toString(36)).join('') + (Date.now() % 1e6).toString(36), P = new Map(), tids = new Map(), wait = new Map(); let bs = [], room = null, act = null, socks = null, ends = false, left = null, got = null, last = now(), beatT = 0, hid = 0;
+    const peer = id => { let p = P.get(id); if (!p) { if (P.size > 300) for (const [k, o] of P) if (!o.on) P.delete(k); P.set(id, p = { id, o: 0, ring: [], i: 1, buf: new Map(), top: 0, gap: 0, nk: 0, seen: now(), on: false, br: new Map(), use: null, tid: null }); } return p; };
+    const direct = (tid, s) => { wait.set(tid, (wait.get(tid) || 0) + 1); const done = () => wait.set(tid, Math.max(0, (wait.get(tid) || 1) - 1)); act.send(s, { target: tid }).then(done, done); };
+    const road = p => { let b = null; for (const [o, t] of p.br) if (o.ok && now() - t < 7 && (!b || o.rtt < b.rtt)) b = o; const u = p.use; if (b && u && u !== b && u.ok && now() - (p.br.get(u) || 0) < 7 && u.rtt < b.rtt * 1.5 + .02) b = u; return p.use = b; };
+    const push = (p, s) => { if (p.tid) return direct(p.tid, s); const b = road(p); if (b) b.pub(p.id, s); else for (const o of bs) o.pub(p.id, s); }, low = p => p.buf.size ? Math.min(...p.buf.keys()) : p.top + 1;
+    const drain = p => { let went = false; while (p.buf.has(p.i)) { const m = p.buf.get(p.i); p.buf.delete(p.i++); went = true; got(m, p.id); } p.gap = p.buf.size || p.top >= p.i ? went || !p.gap ? now() : p.gap : 0; };
+    const jump = (p, n) => { if (n > p.i) { p.i = n; for (const k of p.buf.keys()) if (k < n) p.buf.delete(k); } drain(p); };
+    const take = (x, b, tid) => {
+      const id = x.f; if (typeof id !== 'string' || id === me || id.length > 24 || ends) return; const p = peer(id); p.seen = now(); if (b) p.br.set(b, now()); if (tid) { if (!p.tid) p.tid = tid; tids.set(tid, id); }
+      if (Number.isInteger(x.n)) { p.on = true; if (x.n >= p.i && p.buf.size < 400) { p.buf.set(x.n, x.m); p.top = Math.max(p.top, x.n); drain(p); } } else if (x.m && ['ad', 'who', 'end'].includes(x.m.k)) got(x.m, id);
+      else if (Number.isInteger(x.l)) { if (x.l > p.top) { p.top = x.l; drain(p); } } else if (Number.isInteger(x.j)) jump(p, Math.min(x.j, p.top + 1));
+      else if (Array.isArray(x.z)) { const old = p.ring.length ? p.ring[0][0] : p.o + 1; if (x.z[0] < old) push(p, JSON.stringify({ f: me, j: old })); for (const [n, s] of p.ring) if (n >= x.z[0] && n <= x.z[1]) push(p, s); }
+    };
+    const cast = m => { const s = JSON.stringify({ f: me, m }); for (const b of bs) b.pub('all', s); for (const p of P.values()) if (p.tid) direct(p.tid, s); };
+    const turn = setInterval(() => {
+      const t = now(), slept = t - last > 3; last = t; if (slept) for (const p of P.values()) p.seen = t; const beat = t > beatT; if (beat) beatT = t + 2;
+      for (const p of P.values()) {
+        if (p.gap && t - p.gap > 5) { p.gap = t; jump(p, low(p)); } else if (p.gap && t - p.gap > .2 && t - p.nk > .4) { p.nk = t; push(p, JSON.stringify({ f: me, z: [p.i, low(p) - 1] })); }
+        if (p.on && beat) { const s = JSON.stringify({ f: me, l: p.o }); for (const b of bs) b.pub(p.id, s); if (p.tid) direct(p.tid, s); } if (p.on && t - p.seen > 20) { p.on = false; left(p.id); }
+      }
+    }, 120);
+    /* a phone that comes back from another app has dead sockets which do not know it yet */
+    const awake = () => { if (document.hidden) hid = Date.now(); else if (hid && Date.now() - hid > 4000) for (const b of bs) b.kick(); }; document.addEventListener('visibilitychange', awake);
     return {
-      start(join, left, got) { act.onMessage((d, c) => got(d, c.peerId)); room.onPeerLeave(({ peerId }) => { wait.delete(peerId); left(peerId); }); room.onPeerJoin(({ peerId }) => join(peerId), { replay: true }); },
-      send(m, id) { const n = id || '*'; wait.set(n, (wait.get(n) || 0) + 1); const done = () => wait.set(n, Math.max(0, (wait.get(n) || 1) - 1)); act.send(m, id ? { target: id } : undefined).then(done, done); }, busy: id => wait.get(id) || 0,
-      up: () => Object.values(getRelaySockets()).some(s => s && s.readyState === 1), close: () => room.leave()
+      start(join, l, g, ready) {
+        left = l; got = (m, id) => { try { g(m, id); } catch (e) { console.warn('net', e); } }; bs = (cfg.brokers || BROKERS).map(u => broker(u, me, take, ready));
+        if (cfg.direct !== false) import(new URL('lib/trystero.min.js', document.baseURI).href).then(({ joinRoom, getRelaySockets }) => {
+          if (ends) return; socks = getRelaySockets; room = joinRoom(Object.assign({ appId: APP, identity: 'none' }, cfg.trystero), 'cielo2'); act = room.makeAction('g'); act.onMessage((d, c) => { let x = null; try { x = JSON.parse(d); } catch (e) { return; } if (x && typeof x === 'object') take(x, null, c.peerId); });
+          room.onPeerLeave(({ peerId }) => { const p = P.get(tids.get(peerId)); tids.delete(peerId); wait.delete(peerId); if (p && p.tid === peerId) p.tid = null; }); room.onPeerJoin(({ peerId }) => { direct(peerId, JSON.stringify({ f: me, h: 1 })); ready(); }, { replay: true });
+        }).catch(e => console.warn('net', e));
+      },
+      send(m, id) { const p = peer(id), s = JSON.stringify({ f: me, n: ++p.o, m }); if (!p.on) { p.on = true; p.seen = now(); } p.ring.push([p.o, s]); if (p.ring.length > 120) p.ring.shift(); push(p, s); }, cast,
+      busy: id => { const p = peer(id); if (p.tid) return wait.get(p.tid) || 0; const b = road(p); return b && b.load() > 3e4 ? 99 : 0; }, far: id => !peer(id).tid, drop: id => { const p = P.get(id); if (p) p.on = false; },
+      up: () => bs.some(b => b.ok) || !!socks && Object.values(socks()).some(s => s && s.readyState === 1), again() { for (const b of bs) if (!b.ok) b.kick(); },
+      close() { ends = true; clearInterval(turn); document.removeEventListener('visibilitychange', awake); for (const b of bs) b.close(); if (room) return room.leave(); }
     };
   };
-  let opening = null, shutT = 0; const open = () => { clearTimeout(shutT); return link ? Promise.resolve(link) : opening || (opening = wires().then(l => { link = l; l.start(id => { peers.set(id, null); if (N.host) send(id, ad()); }, id => { peers.delete(id); gone(id); list(); }, (m, id) => { try { read(m, id); } catch (e) { console.warn('net', e); } }); return l; }).finally(() => { opening = null; })); };
+  /* a road has opened: whoever keeps a server says so, whoever is looking asks */
+  let told = false; const open4 = () => { if (N.host && N.on && !told && link && link.up()) { told = true; G.say('Server aperto. Tieni il gioco in primo piano, se no gli altri non lo vedono', 'good', 6); } }, ready = () => { if (!link) return; if (N.host) { shout(); open4(); } else if (sheetOn) { link.cast({ k: 'who' }); list(); } };
+  let opening = null, shutT = 0; const open = () => { clearTimeout(shutT); return link ? Promise.resolve(link) : opening || (opening = wires().then(l => { link = l; l.start(() => ready(), id => { peers.delete(id); gone(id); list(); }, (m, id) => { try { read(m, id); } catch (e) { console.warn('net', e); } }, ready); return l; }).finally(() => { opening = null; })); };
   const close = () => { clearTimeout(shutT); shutT = setTimeout(() => { if (!link || N.on || N.joined || sheetOn) return; const l = link; link = null; peers.clear(); Promise.resolve(l.close()).catch(() => { /* already closed */ }); }, 1500); };
 
   /* ---------- the list, coming in, going out ---------- */
-  const ad = () => ({ k: 'ad', v: VER, name: nick(), year: W.year, level: G.levelKey, n: 1 + crew.size, max: MAX }), shout = () => { if (N.host && link) for (const id of peers.keys()) if (!crew.has(id)) send(id, ad()); };
-  setInterval(() => { if (N.host) shout(); else if (sheetOn) list(); }, 4000);
-  const lose = id => { const c = crew.get(id); if (!c) return; crew.delete(id); for (const p of G.planes) if (p.mirror && p.own === c.i) vanish(p); known.delete(c.name); emit(['u', c.name]); G.say(c.name + ' è uscito dalla partita', 'info', 3); shout(); };
+  const ad = () => ({ k: 'ad', v: VER, name: nick(), year: W.year, level: G.levelKey, n: 1 + crew.size, max: MAX }), shout = () => { if (N.host && link) link.cast(ad()); };
+  let whoT = 0; setInterval(() => { if (N.host) { if (++whoT % 4 === 0) shout(); } else if (sheetOn) { if (link && now() < scan && ++whoT % 3 === 0) link.cast({ k: 'who' }); list(); } }, 1000);
+  const lose = id => { const c = crew.get(id); if (!c) return; crew.delete(id); link.drop(id); for (const p of G.planes) if (p.mirror && p.own === c.i) vanish(p); known.delete(c.name); emit(['u', c.name]); G.say(c.name + ' è uscito dalla partita', 'info', 3); shout(); };
   const gone = id => { if (N.host) lose(id); else if (srv && id === srv) { const fly = N.on; N.leave(); if (fly) ui.toMenu(); else ui.paint(); say('Partita finita', 'Chi teneva il server è uscito.'); } };
   const sites = () => { let h = G.structs.length; for (const s of G.structs) h = (h * 31 + s.kind.length * 7 + s.kind.charCodeAt(0)) % 1e9; return h; };
   const read = (m, id) => {
     if (!m || typeof m !== 'object') return;
     if (m.k === 's') { if (N.host) { const c = crew.get(id); if (c && c.live) { c.rx = now(); parcel(m, c.i); } } else if (N.client && id === srv) parcel(m, 0); }
     else if (m.k === 'ad') { if (!N.host) { peers.set(id, { v: m.v, name: String(m.name || '').slice(0, 14), year: G.YEARS[m.year] ? +m.year : 0, level: G.LEVELS[m.level] ? m.level : 'recluta', n: num(m.n, 9) | 0, max: num(m.max, 9) | 0, t: now() }); list(); } }
-    else if (m.k === 'end') { if (id === srv) gone(id); else { peers.set(id, null); list(); } }
+    else if (m.k === 'who') { if (N.host) shout(); }
+    else if (m.k === 'end') { peers.delete(id); if (id === srv) gone(id); else list(); }
     else if (m.k === 'bye') { if (N.host) lose(id); }
     else if (m.k === 'join' && N.host) {
       if (m.v !== VER) return send(id, { k: 'no', t: 'I due telefoni hanno versioni diverse del gioco: chiudetelo e riapritelo con la rete.' }); let i = 1; for (const used = new Set([...crew.values()].map(c => c.i)); used.has(i); i++); if (i >= MAX && !crew.has(id)) return send(id, { k: 'no', t: 'Il server è pieno.' });
@@ -172,27 +229,30 @@
 
   /* what the game does when it starts: before the first aircraft is on the runway, and once everything is there */
   N.begin = () => { if (N.host || N.joined) { N.on = true; N.client = !N.host; ids = new Map(); q = []; hurtS.clear(); known = new Set(); rx = now(); off = N.host ? 0 : off; best = 1e9; pings = pingT = sendT = 0; base = (1 + Math.random() * 4e8 | 0) * 1e6; } };
-  N.begun = () => { if (N.host) { shout(); G.say('Server aperto: gli altri possono entrare mentre voli', 'good', 5); } else if (N.client) send(srv, { k: 'in', s: sites() }); };
+  N.begun = () => { if (N.host) { told = false; shout(); open4(); if (!told) G.say('Sto aprendo il server…', 'info', 4); } else if (N.client) send(srv, { k: 'in', s: sites() }); };
   N.leave = () => {
-    if (link) { if (N.host) { for (const id of peers.keys()) send(id, { k: 'end' }); } else if (srv) send(srv, { k: 'bye' }); } N.on = N.host = N.client = false; N.me = 0; off = 0; crew.clear(); srv = null; q = []; if (N.joined && N.kept) { const y = N.kept.year; Object.assign(ui.cfg, N.kept); ui.theatre(y); } N.joined = N.kept = null; body.classList.remove('net'); close();
+    if (link) { if (N.host) { for (const id of crew.keys()) { send(id, { k: 'end' }); link.drop(id); } link.cast({ k: 'end' }); } else if (srv) { send(srv, { k: 'bye' }); link.drop(srv); } } N.on = N.host = N.client = false; N.me = 0; off = 0; crew.clear(); srv = null; q = []; if (N.joined && N.kept) { const y = N.kept.year; Object.assign(ui.cfg, N.kept); ui.theatre(y); } N.joined = N.kept = null; body.classList.remove('net'); close();
   };
   addEventListener('pagehide', () => { if (N.on || N.joined) { N.leave(); } });
   N.html = () => { const l = [[nick() + ' (tu)', G.side]].concat(G.planes.filter(p => p.mirror && p.human).map(p => [p.nick || 'Pilota', p.side])); return `<p>${N.host ? 'Il server è sul tuo telefono: se esci, la partita finisce per tutti.' : 'Sei nel server di ' + esc(N.joined.name) + '.'} In rete la partita non si ferma: l’aereo continua a volare.</p><ul class="goals">${l.map(([n, s]) => `<li><span>${esc(n)}</span><b>${s === 'us' ? 'USAF' : W.iraq ? 'Iraq' : 'VPAF'}</b></li>`).join('')}</ul>`; };
 
   /* ---------- the button and its sheet ---------- */
-  const here = /(^|\.)github\.io$|^localhost$|^127\.|^g\.test$/.test(location.hostname); let sheetOn = false, since = 0;
+  const here = /(^|\.)github\.io$|^localhost$|^127\.|^g\.test$/.test(location.hostname); let sheetOn = false, scan = 0, joinT = 0, note = ''; const SCAN = 30;
   const say = (t, x) => { sheetOn = false; ui.sheet(t, `<p>${esc(x)}</p>`, [['Va bene', () => { ui.shut(); }, 1]]); };
   const list = () => {
-    const d = $('net-l'); if (!d || !sheetOn) return; const l = [...peers].filter(([, s]) => s && now() - s.t < 14), wait = now() - since, h = l.map(([id, s]) => { const old = s.v !== VER, full = s.n >= s.max; return `<button type="button" data-net="${esc(id)}" ${old || full ? 'disabled' : ''}><b>${esc(s.name)}</b><span>${s.year ? (G.YEARS[s.year].iraq ? 'Iraq ' : 'Vietnam ') + s.year + ', ' + G.LEVELS[s.level].name : ''}</span><i>${old ? 'versione diversa' : full ? 'pieno' : s.n + ' di ' + s.max}</i></button>`; }).join('') || `<p>${!link && wait < 15 ? 'Mi collego…' : wait < 12 ? 'Cerco i server aperti…' : link && link.up() ? 'Nessun server aperto. Creane uno e fai aprire questa pagina a un altro giocatore.' : 'Non riesco a collegarmi. Controlla la rete e riprova.'}</p>`;
+    const d = $('net-l'); if (!d || !sheetOn) return; if (srv && !N.joined && now() > joinT) { srv = null; note = 'Il server non risponde. Tocca Aggiorna e riprova.'; } const t = Math.ceil(scan - now()), on = !!link && link.up(), g = $('sh-a').children[1]; if (g) g.textContent = t > 0 ? 'Cerco… ' + t : 'Aggiorna';
+    const l = srv ? [] : [...peers].filter(([, s]) => s && now() - s.t < 14), h = srv ? `<p>Entro nel server di ${esc((peers.get(srv) || { name: '' }).name)}…</p>` : (note ? `<p>${esc(note)}</p>` : '') + (l.map(([id, s]) => { const old = s.v !== VER, full = s.n >= s.max; return `<button type="button" data-net="${esc(id)}" ${old || full ? 'disabled' : ''}><b>${esc(s.name)}</b><span>${s.year ? (G.YEARS[s.year].iraq ? 'Iraq ' : 'Vietnam ') + s.year + ', ' + G.LEVELS[s.level].name : ''}</span><i>${old ? 'versione diversa' : full ? 'pieno' : s.n + ' di ' + s.max}</i></button>`; }).join('') || (note ? '' : `<p>${t > 0 ? on ? 'Cerco i server aperti…' : 'Mi collego…' : on ? 'Nessun server trovato. Chi lo ha creato deve tenere il gioco aperto in primo piano, con la stessa versione. Tocca Aggiorna per riprovare.' : 'Non riesco a collegarmi. Controlla la rete e tocca Aggiorna.'}</p>`));
     if (d.dataset.h !== h) { d.dataset.h = h; d.innerHTML = h; }
   };
   const keep = () => { const i = $('net-n'); if (i && i.value.trim()) call(i.value.trim()); };
-  const enter = id => { keep(); const s = peers.get(id); if (!s) return; srv = id; send(id, { k: 'join', v: VER, name: nick() }); $('net-l').innerHTML = `<p>Entro nel server di ${esc(s.name)}…</p>`; $('net-l').dataset.h = ''; };
+  const enter = id => { keep(); const s = peers.get(id); if (!s) return; srv = id; note = ''; joinT = now() + 15; send(id, { k: 'join', v: VER, name: nick() }); list(); };
+  /* looks for thirty seconds, starting from an empty list */
+  const search = () => { srv = null; note = ''; peers.clear(); scan = now() + SCAN; list(); open().then(l => { if (l.again) l.again(); l.cast({ k: 'who' }); list(); }, e => { console.warn('net', e); scan = 0; list(); }); };
   const lobby = () => {
     if (N.joined) { ui.sheet('Server di ' + N.joined.name, '<p>Scegli schieramento, aereo e partenza, poi premi Decolla. Scenario, anno e livello sono quelli del server.</p>', [['Va bene', () => ui.shut(), 1], ['Esci dal server', () => { ui.shut(); N.leave(); G.newMap(); ui.paint(); }]]); return; }
     if (!here) { ui.sheet('Partite online', `<p>L’app Claude non lascia collegare due telefoni tra loro. Le partite online si giocano sul sito, con lo stesso gioco:</p><p><a href="${SITE}" target="_blank" rel="noopener">${SITE.slice(8)}</a></p>`, [['Chiudi', () => ui.shut(), 1]]); return; }
-    sheetOn = true; since = now(); ui.sheet('Partite online', `<div class="opt"><label for="net-n">Il tuo nome</label><input id="net-n" type="text" maxlength="14" autocomplete="off" autocapitalize="words" spellcheck="false" value="${esc(nick())}"></div><div id="net-l"></div><p class="fine">Il server usa lo scenario, l’anno, il livello e l’aereo scelti nel menu, fino a ${MAX} giocatori. I telefoni si collegano direttamente: ognuno può vedere l’indirizzo IP degli altri.</p>`, [['Crea server', () => { keep(); if (!link) { list(); return; } sheetOn = false; ui.shut(); N.host = true; N.me = 0; ui.cfg.mode = 'battaglia'; ui.paint(); ui.go(); }, 1], ['Chiudi', () => { keep(); sheetOn = false; srv = null; ui.shut(); close(); }]]);
-    $('sh-b').onclick = e => { const b = e.target.closest('[data-net]'); if (b && !b.disabled) { G.audio.click(); enter(b.dataset.net); } }; $('net-n').onchange = keep; list(); open().then(list, e => { console.warn('net', e); since = -99; list(); });
+    sheetOn = true; ui.sheet('Partite online', `<div class="opt"><label for="net-n">Il tuo nome</label><input id="net-n" type="text" maxlength="14" autocomplete="off" autocapitalize="words" spellcheck="false" value="${esc(nick())}"></div><div id="net-l"></div><p class="fine">Il server usa lo scenario, l’anno, il livello e l’aereo scelti nel menu, fino a ${MAX} giocatori. I telefoni si collegano direttamente (ognuno può vedere l’indirizzo IP degli altri) oppure, se le reti non lo permettono, attraverso un server pubblico: usa un soprannome.</p>`, [['Crea server', () => { keep(); if (!link) { list(); return; } sheetOn = false; ui.shut(); N.host = true; N.me = 0; ui.cfg.mode = 'battaglia'; ui.paint(); ui.go(); }, 1], ['Aggiorna', search], ['Chiudi', () => { keep(); sheetOn = false; srv = null; ui.shut(); close(); }]]);
+    $('sh-b').onclick = e => { const b = e.target.closest('[data-net]'); if (b && !b.disabled) { G.audio.click(); enter(b.dataset.net); } }; $('net-n').onchange = keep; search();
   };
   { const b = document.createElement('button'); b.type = 'button'; b.id = 'm-net'; b.textContent = 'Online'; $('m-help').before(b); b.onclick = () => { G.audio.unlock(); G.audio.click(); lobby(); }; }
   N.paint = () => { body.classList.toggle('net', !!N.joined); $('m-net').textContent = N.joined ? 'Server' : 'Online'; };

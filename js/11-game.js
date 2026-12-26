@@ -131,10 +131,10 @@
       if (!s.alive || s.of || s.side !== p.foe || s.kind === 'pier') return; pv.copy(G.markOf(s).pos).sub(pe); const d = pv.length(); if (d > (full || p.T.recon ? podMax(p) : K.max) || !full && d < K.min || !within(p, pv.divideScalar(d))) return; const an = Math.acos(U.clamp(pv.dot(PD.dir), -1, 1)); if (an > Math.max(lim, full ? 22 / d : 0)) return;
       const k = an - (s === c0 ? lim * .2 : 0) - (!full && (s.gun || (s.obj && s.obj !== W.city && !s.obj.dead)) ? .03 : 0); if (k < bs) { bs = k; best = s; } }); p.gt = best;
   };
-  /* the Lodestar. With one in hand or in the air the turret stays where the player left it (PD.held), in the small picture too */
+  /* the LGM. With one in hand or in the air the turret stays where the player left it (PD.held), in the small picture too */
   const camFly = p => G.missiles.some(m => m.owner === p && m.W.cam), camUse = p => !!(p.weapon && p.weapon.W.cam) || camFly(p);
   G.camHold = p => { if (!PD.at) { G.podEye(p, pe); if (ray(pe, PD.dir, PD.pt)) PD.at = PD.pt; } PD.held = true; };
-  /* where a Lodestar is going: the laser lock, or what an SR-71 holds on its ground radar (kept to the end, m.gl), otherwise the spot the turret is laid on; with the turret on the sky, the way it looks. Its aircraft gone, the last place */
+  /* where a LGM is going: the laser lock, or what an SR-71 holds on its ground radar (kept to the end, m.gl), otherwise the spot the turret is laid on; with the turret on the sky, the way it looks. Its aircraft gone, the last place */
   G.camAim = m => {
     const p = m.owner; if (p.alive && p.lz && p.lz.alive) return p.lz; const L = p.alive && G.gndLock(p); if (L) m.gl = L; if (m.gl && m.gl.alive) return m.gl; if (!p.alive || !p.player || !PD.live) return m.target;
     const z = m.aim || (m.aim = { pos: new V3(), vel: new V3(), alive: true, sky: false }); z.sky = !PD.at; if (PD.at) z.pos.copy(PD.at); else z.pos.copy(m.pos).addScaledVector(PD.dir, 3000); return z;

@@ -72,7 +72,7 @@
       if (p.glock) aimAt(p.glock); if (p.gpick && p.gpick !== p.glock && !G.mapped.has(p.gpick)) p.gpick = null;
     }
     const L = p.glock; if (!L) return; if (!L.alive) { ungrab(p); p.gpick = null; return; }
-    if (G.mapSees(p, L.pos.x, L.pos.y, L.pos.z, true)) { const t = p.glockT; p.glockOut = 0; p.glockT += dt; if (t < G.ACQ && p.glockT >= G.ACQ) { G.audio.locked(); if (p.T.recon) G.say('Laser sul bersaglio: le GBU-27 alleate lo seguono', 'good', 2.6); } }
+    if (G.mapSees(p, L.pos.x, L.pos.y, L.pos.z, true)) { const t = p.glockT; p.glockOut = 0; p.glockT += dt; if (t < G.ACQ && p.glockT >= G.ACQ) { G.audio.locked(); if (p.T.recon) G.say('Laser sul bersaglio: le LGB alleate lo seguono', 'good', 2.6); } }
     else if ((p.glockOut += dt) > .8) { const gone = a.copy(L.pos).sub(p.pos).dot(p.f) < 0; ungrab(p); p.gpick = null; if (!gone) { G.audio.deny(); G.say('Contatto radar perso', 'warn', 2); } }      // flown over: nothing to say
   };
   const noMap = p => p.radar ? p.ground ? 'Il radar vede il terreno solo in volo' : 'Nessun obiettivo sul radar' : 'Radar spento: premi Range per accenderlo', refuse = t => { G.audio.deny(); G.say(t, 'info', 2); };
@@ -158,7 +158,7 @@
     const has = tvHas(p); if (G.tvFull()) { G.look.x = G.look.y = 0; if (has || tvFly()) TE.off = 0; else if ((TE.off += dt) > .4) G.tvView(false); }
     const t = p.tvp; if (!t) return; if (!has) { p.tvp = null; return; } pv.copy(t.pos).sub(p.pos); const d = pv.length(); TE.out = pv.dot(p.f) / d > TVC && W.los(p.pos, t.pos) ? 0 : TE.out + dt; if (TE.out > .6) { p.tvp = null; if (!tvFly()) { G.audio.deny(); G.say('TV: punto fuori dalla camera', 'warn', 2); } }
   };
-  /* one button, two jobs: LASER with a GBU-27 in hand or from the turret's picture, MAPPA with a JDAM or a MOAB. With no building under the cross the light goes on the ground itself */
+  /* one button, two jobs: LASER with a LGB in hand or from the turret's picture, GPS/INS with a JDAM or a MOAB. With no building under the cross the light goes on the ground itself */
   G.designate = () => { const p = G.player, full = G.podFull(), w = p && p.alive && G.state === 'play' && p.weapon; if (!p || !p.alive || G.state !== 'play' || (!full && !w) || (p.lz || full ? false : !w.W.gps && !w.W.laser)) return; if (!full && w.W.gps) G.openMap(!G.mapUp); else if (p.lz) { p.lz = null; G.audio.notch(); G.say('Laser spento', 'info', 1.6); } else {
     const no = t => { G.audio.deny(); G.say(t, 'warn', 2.2); }; if (p.ground) return no('Laser: solo in volo'); const t = p.gt && p.gt.alive ? G.markOf(p.gt) : full && PD.at ? { pos: PD.at.clone(), vel: new V3(), alive: true } : null; if (!t) return no(full ? 'Laser: nessun punto a terra al centro' : 'Laser: nessun bersaglio nel riquadro. Toccalo per puntare la camera'); const y = podWhy(p, t); if (y) return no('Laser: ' + y);
     if (!G.nv && !full) G.nv = 'bn'; p.lz = t; p.lzT = 0; PD.los = PD.tug = 0; G.audio.locked(); G.say('Laser acceso: resta sul bersaglio finché la camera lo vede', 'good', 3); } };

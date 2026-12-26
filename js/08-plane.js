@@ -349,7 +349,7 @@
       }
       if (s.kind === 'agm') {                             // laser spot on whatever the crew is looking at
         if (K.gps || K.laser) {                          // coordinates that can be reached from here; or a spot of laser light the bomb can see
-          const z = K.gps ? this.gps : this.lz && this.lz.alive ? this.lz : G.glint(this.side, this.pos, this.f, K.cone * 2.2, this, K.max); let go = false; if (!z) s.why = K.gps ? 'Nessuna coordinata: premi MAPPA' : 'Nessun laser: punta la camera e premi LASER';
+          const z = K.gps ? this.gps : this.lz && this.lz.alive ? this.lz : G.glint(this.side, this.pos, this.f, K.cone * 2.2, this, K.max); let go = false; if (!z) s.why = K.gps ? 'Nessuna coordinata: premi GPS/INS' : 'Nessun laser: punta la camera e premi LASER';
           else if (K.gps) { go = G.inZone(this, z.pos); s.why = 'Coordinate fuori portata'; } else { a1.copy(z.pos).sub(this.pos); const d = a1.length(); go = d > K.min && d < K.max && a1.dot(this.f) / d > Math.cos(this.lz ? .8 : K.cone * 2.2); s.why = d > K.max ? 'Bersaglio lontano' : 'Bersaglio fuori asse'; }
           if (s.target !== z) { s.target = z; s.t = 0; } if (go) { s.t += dt; s.state = s.t >= K.lock ? 3 : 2; } else { s.t = 0; s.state = z ? 1 : 0; } return;
         }

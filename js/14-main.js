@@ -36,21 +36,23 @@
   const pbox = { x: 0, y: 0, w: 0, h: 0 }; let pk = '';
   const pipShow = kind => {
     if (pk !== kind) { pk = kind; G.pipKind = kind; body.classList.toggle('haspip', !!kind); $('pip').classList.toggle('tv', kind === 'tv'); $('log').style.right = ''; } if (!kind) return;
-    const q = G.hud.box(), k = S.k, ej = q.x - 64 * k, big = kind === 'nuke' || kind === 'stick' || kind === 'tv', w = big ? U.clamp(S.uw * .23, 130, Math.min(300, ej - 8 - WW / 2 - 26 * k)) : U.clamp(Math.min(S.uh * .29, S.uh - 240 * k), 70, 190), h = big ? w * .7 : w, x = (big ? ej - 8 : q.x - 12 * k) - w, y = S.t + (big ? 38 : 70) * k, s = $('pip').style;
+    const q = G.hud.box(), k = S.k, ej = q.x - 64 * k, big = kind === 'nuke' || kind === 'volo' || kind === 'stick' || kind === 'tv', w = big ? U.clamp(S.uw * .23, 130, Math.min(300, ej - 8 - WW / 2 - 26 * k)) : U.clamp(Math.min(S.uh * .29, S.uh - 240 * k), 70, 190), h = big ? w * .7 : w, x = (big ? ej - 8 : q.x - 12 * k) - w, y = S.t + (big ? 38 : 70) * k, s = $('pip').style;
     if (pbox.w !== w || pbox.y !== y || pbox.x !== x || pbox.h !== h) { Object.assign(pbox, { x, y, w, h }); s.left = x + 'px'; s.top = y + 'px'; s.width = w + 'px'; s.height = h + 'px'; } if (big) $('log').style.right = WW - x + 6 + 'px';      // messages make room for the big picture
   };
   const sightCam = (c, p) => { p.at([0, -p.T.len * .08, -p.T.len * .2], c.position); const s = G.sight.pos, d = c.position.distanceTo(s); mv.copy(p.vel).setY(0).normalize(); c.up.copy(mv); c.lookAt(s); c.up.set(0, 1, 0); c.fov = U.clamp(2 * Math.atan(620 / d) / U.D2R, 14, 60); };
   /* the eye of the bomb still under the wing: on its target if it has one, otherwise straight ahead */
-  const tvCam = (c, p) => { p.at([0, -1.6, -p.T.len * .42], c.position); const z = p.lz || (p.gt && p.gt.alive ? G.markOf(p.gt) : null); if (z) { mv.copy(z.pos); c.fov = U.clamp(2 * Math.atan(170 / c.position.distanceTo(mv)) / U.D2R, 2.6, 16); } else { mv.copy(c.position).addScaledVector(p.f, 1000); c.fov = 14; } c.up.copy(p.u); c.lookAt(mv); c.up.set(0, 1, 0); };
+  /* the turret's picture has the whole screen: the small one shows the flight */
+  const backCam = (c, p) => { p.at([0, p.T.cam[1], p.T.cam[0]], c.position); c.position.y = Math.max(c.position.y, W.ground(c.position.x, c.position.z) + 3.5); c.quaternion.copy(p.q); c.fov = 58; };
+  const tvCam = (c, p) => { p.at([0, -1.6, -p.T.len * .42], c.position); const z = p.lz || (p.gt && p.gt.alive ? G.markOf(p.gt) : null); if (z) { mv.copy(z.pos); c.fov = U.clamp(2 * Math.atan(170 / c.position.distanceTo(mv)) / U.D2R, 2.6, 16); } else { mv.copy(c.position).addScaledVector(G.pod.live ? G.pod.dir : p.f, 1000); c.fov = 14; } c.up.copy(p.u); c.lookAt(mv); c.up.set(0, 1, 0); };
   /* the television picture is drawn small, then shown in grey with its lines */
   let tvT = null, tvS = null, tvC = null; const tvShow = () => {
     if (!tvT) { tvT = new THREE.WebGLRenderTarget(300, 210); tvC = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1); tvS = new THREE.Scene(); const q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, uniforms: { t: { value: tvT.texture } }, vertexShader: 'varying vec2 v; void main() { v = uv; gl_Position = vec4(position.xy, 0., 1.); }', fragmentShader: 'uniform sampler2D t; varying vec2 v; void main() { vec3 c = texture2D(t, v).rgb; float g = dot(c, vec3(.3, .59, .11)); g = clamp((g - .45) * 1.5 + .45, 0., 1.); g = mix(g, .97, smoothstep(.15, .45, min(c.r, c.b) - c.g)); g *= .92 + .08 * sin(v.y * 660.); gl_FragColor = vec4(vec3(g), 1.); }' })); q.frustumCulled = false; tvS.add(q); }
-    const p = G.player; G.env.uHot.value = p && (p.lz || (p.weapon && p.weapon.W.laser)) && !G.tvBomb ? 1 : 0;      // the laser turret looks through the FLIR
+    const p = G.player; G.env.uHot.value = p && (p.lz || (p.weapon && p.weapon.W.laser) || G.podOn(p)) && !G.tvBomb ? 1 : 0;      // the laser turret looks through the FLIR
     gl.setRenderTarget(tvT); gl.clear(true, true, false); gl.render(scene, pcam); gl.setRenderTarget(null); G.env.uHot.value = 0;
   };
   const drawPip = () => {
     const p = G.player, play = G.state === 'play', tube = !!p && p.type === 'a4' && G.viewNow === 'cabina'; G.tv.live = false; let kind = '';      // tube: in the Skyhawk's cockpit the bomb's picture is on the panel
-    if (play && G.pip && !(G.pip.k === 'stick' && G.viewNow === 'mirino') && G.pipCam(pcam)) kind = G.pip.k; else if (play && G.opt.pip && p && p.alive && G.sight.ok && G.viewNow !== 'mirino') { kind = 'mirino'; sightCam(pcam, p); } else if (play && (G.opt.pip || tube) && p && p.alive && !p.ground && (p.lz || (p.weapon && p.weapon.W.tv && !p.weapon.W.gps && p.weapon.n > 0))) { kind = 'tv'; tvCam(pcam, p); }
+    if (play && G.pip && !(G.pip.k === 'stick' && G.viewNow === 'mirino') && G.pipCam(pcam)) kind = G.pip.k; else if (play && p && p.alive && G.viewNow === 'laser') { kind = 'volo'; backCam(pcam, p); } else if (play && G.opt.pip && p && p.alive && G.sight.ok && G.viewNow !== 'mirino') { kind = 'mirino'; sightCam(pcam, p); } else if (play && (G.opt.pip || tube) && p && p.alive && !p.ground && (p.lz || (p.weapon && p.weapon.W.tv && !p.weapon.W.gps && p.weapon.n > 0) || G.podOn(p))) { kind = 'tv'; tvCam(pcam, p); }
     if (tube && kind === 'tv') { pipShow(''); pcam.aspect = 1.225; pcam.updateProjectionMatrix(); pcam.updateMatrixWorld(); pcam.layers.disable(1); tvShow(); Object.assign(G.tv, { t: tvT.texture, live: true, ok: !!G.pip || p.seek.state === 3, snow: !!(G.pip && G.pip.end) }); return; }
     pipShow(kind); if (!kind) return; pcam.aspect = pbox.w / pbox.h; pcam.updateProjectionMatrix(); pcam.updateMatrixWorld(); if (kind === 'mirino' || kind === 'tv') pcam.layers.disable(1); else pcam.layers.enable(1); const y = HH - pbox.y - pbox.h, b = 2;
     const tv = kind === 'tv'; if (tv) tvShow(); gl.setScissorTest(true); gl.setViewport(pbox.x + b, y + b, pbox.w - 2 * b, pbox.h - 2 * b); gl.setScissor(pbox.x + b, y + b, pbox.w - 2 * b, pbox.h - 2 * b); gl.clear(true, true, false); gl.render(tv ? tvS : scene, tv ? tvC : pcam); gl.setScissorTest(false); gl.setViewport(0, 0, WW, HH);
@@ -92,7 +94,7 @@
     gl.copyFramebufferToTexture(new THREE.Vector2(0, 0), nT); const u = nS.q.material.uniforms; u.t.value = nT; u.s.value = Math.random() * 40; u.k.value = G.env.uNight.value > .2 ? 1.7 : 1.2; u.m.value = G.nvOn === 'bn' ? 1 : G.nvOn === 'col' ? 2 : 0; u.r.value.set(WW / 1.6, HH / 1.6); gl.render(nS, nC);
   };
   /* one key: IRNV, the FLIR in black and white, then blue and orange, off */
-  G.toggleNight = () => { const p = G.player; if (!p || !p.T.nv || !p.alive) return; G.nv = G.nv === '' ? 'ir' : G.nv === 'ir' ? 'bn' : G.nv === 'bn' ? 'col' : ''; G.audio.sel(); };
+  G.toggleNight = () => { const p = G.player; if (!p || !p.T.nv || !p.alive) return; if (G.podFull()) G.nv = G.nv === 'ir' ? 'bn' : G.nv === 'col' ? 'ir' : 'col'; else G.nv = G.nv === '' ? 'ir' : G.nv === 'ir' ? 'bn' : G.nv === 'bn' ? 'col' : ''; G.audio.sel(); };
 
   G.frame = dt => {
     G.env.uTime.value += dt; G.cockpit.dt = dt; G.zoomShow -= dt; ui.tick(); let inside = false;
@@ -102,7 +104,7 @@
       if (G.player) { G.camera(cam, G.state === 'pausa' && !G.net.on ? 0 : dt); G.midY = mid(); axis(cam, WW / 2, HH * G.midY); cam.updateProjectionMatrix(); if (G.own) cam.layers.enable(1); else cam.layers.disable(1); inside = G.viewNow === 'cabina' && G.player.alive; }
       ui.labels(); G.audio.update(G.player, dt, G.state !== 'play'); G.drawBombs();
     }
-    { const p = G.player, nv = G.state !== 'menu' && !!p && p.alive && p.T.nv && G.nv || ''; lift(!nv || nv === 'ir' ? nv : 'heat'); G.nvOn = nv; G.env.uHot.value = nv && nv !== 'ir' ? 1 : 0; } recon();
+    { const p = G.player, nv = G.state !== 'menu' && !!p && p.alive && p.T.nv && (G.nv || (G.viewNow === 'laser' ? 'bn' : '')) || ''; lift(!nv || nv === 'ir' ? nv : 'heat'); G.nvOn = nv; G.env.uHot.value = nv && nv !== 'ir' ? 1 : 0; } recon();
     cam.updateMatrixWorld(); W.haze(cam.position); W.updateTrees(cam.position); fx.flush(); gl.clear(true, true, false); gl.render(scene, cam); const heat = !!G.env.uHot.value; G.env.uHot.value = 0; if (heat) tube(); if (inside) G.cockpit.render(gl, cam, G.player, c => axis(c, WW / 2, HH * G.midY)); if (G.nvOn && !heat) tube();
     if (G.state !== 'menu') drawPip(); else pipShow(''); G.hud.draw(cam, dt, ui.touch); if (G.mapUp && G.player && G.player.alive && G.state !== 'menu') G.hud.gmap(ui.gmap, dt);
   };

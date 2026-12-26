@@ -13,7 +13,7 @@
   G.SIDES = { us: 'USAF', vp: 'VPAF' };
   G.state = 'menu'; G.view = 'insegui'; G.inp = { x: 0, y: 0, fwd: 0, rim: 0, yaw: 0, fire: false, drop: false, thr: .8, look: false, back: false }; G.look = { x: 0, y: 0, held: false };
   G.zoom = 1; G.zoomShow = 0;                          // two fingers on the free part of the picture; it stays where they leave it
-  G.setZoom = z => { z = U.clamp(z, .45, G.viewNow === 'mirino' ? 4 : 6); if (Math.abs(z - 1) < .04) z = 1; if (Math.abs(z - G.zoom) > .004) { G.zoom = z; G.zoomShow = 1.2; } };
+  G.setZoom = z => { z = U.clamp(z, .45, G.viewNow === 'mirino' ? 4 : G.viewNow === 'laser' ? 8 : 6); if (Math.abs(z - 1) < .04) z = 1; if (Math.abs(z - G.zoom) > .004) { G.zoom = z; G.zoomShow = 1.2; } };
   /* volo: 'libero' = straight roll and pitch, any attitude, nothing levels itself; 'assistito' = banks and levels for you */
   G.opt = Object.assign({ volo: 'libero', vista: 'insegui', gyro: false, flip: false, invert: false, aim: true, sens: 1, pip: true, gfx: 'media' }, U.load('opt', {}));
   G.shake = 0; G.flash = 0; G.hurtFx = 0; G.hitMark = 0;
@@ -105,12 +105,52 @@
     const g = { pos: new V3(x, y, z), vel: new V3(), alive: true }; if (!G.inZone(p, g.pos)) { G.audio.deny(); G.say('Fuori portata: scegli un punto nella zona verde', 'warn', 2.2); return false; }
     p.gps = g; G.mapT = .9; G.audio.sel(); G.say('Coordinate assegnate', 'good', 1.8); return true;
   };
-  /* one button, two jobs: LASER with a GBU-27 in hand, MAPPA with a JDAM or a MOAB */
-  G.designate = () => { const p = G.player, w = p && p.alive && G.state === 'play' && p.weapon; if (!w || (p.lz ? false : !w.W.gps && !w.W.laser)) return; if (w.W.gps) G.openMap(!G.mapUp); else if (p.lz) { p.lz = null; G.audio.notch(); G.say('Laser spento', 'info', 1.6); } else {
-    const no = t => { G.audio.deny(); G.say(t, 'warn', 2.2); }; if (p.ground) return no('Laser: solo in volo'); const t = p.gt && p.gt.alive ? G.markOf(p.gt) : null; if (!t) return no('Laser: nessun bersaglio al centro'); if (!G.nv) G.nv = 'bn'; p.lz = t; p.lzT = 0; G.audio.locked(); G.say('Laser acceso: tieni il bersaglio in vista fino all’impatto', 'good', 3); } };
-  const laserStep = (p, dt) => {      // the turret sees ahead, below and a good way back, but not through hills, and only while the FLIR or the IRNV is on
+  /* ---------- the laser turret of an F-117 and a B-2. It hangs under the belly and turns all the way round, so it can look behind; upwards it stops 75 degrees from
+     straight down, measured on the aircraft and not on the horizon: any higher and it would see the wing. PD.at: the piece of ground it is laid on, which it keeps
+     whatever the aircraft does; null when it is looking at the sky. In the big picture (view 'laser') a finger moves it, in the small one it looks ahead by itself ---------- */
+  const PMAX = 75 * U.D2R, PC = Math.cos(PMAX), PS = Math.sin(PMAX), pe = new V3(), pd = new V3(), pv = new V3(), PD = G.pod = { dir: new V3(0, -.3, -1).normalize(), at: null, pt: new V3(), edge: false, live: false, off: 0, tug: 0, gt: 0, los: 0, back: null, told: false };
+  G.podEye = (p, out) => p.at([0, -1.6, -p.T.len * .42], out); G.podFull = () => G.view === 'laser';
+  const podOn = G.podOn = p => !!p && p.alive && !!p.T.laser && !p.ground && (!!p.lz || !!(p.weapon && p.weapon.W.laser && p.weapon.n > 0) || G.missiles.some(m => m.owner === p && m.W.laser));
+  const within = (p, d) => -d.dot(p.u) >= PC - 1e-6, keepIn = (p, d) => { if (within(p, d)) return false; b.copy(d).addScaledVector(p.u, -d.dot(p.u)); if (b.lengthSq() < 1e-8) b.copy(p.f); d.copy(b.normalize()).multiplyScalar(PS).addScaledVector(p.u, -PC).normalize(); return true; };
+  const ray = (o, d, out) => { let l0 = 0; for (let l = 40; l < 22000; l0 = l, l += 30 + l * .012) if (o.y + d.y * l < W.ground(o.x + d.x * l, o.z + d.z * l)) { for (let i = 0; i < 9; i++) { const m = (l0 + l) / 2; if (o.y + d.y * m < W.ground(o.x + d.x * m, o.z + d.z * m)) l = m; else l0 = m; } out.copy(o).addScaledVector(d, l); return true; } return false; };
+  /* is the way free: hills all along, buildings too, except those right beside the target */
+  const shine = (o, t) => { const x = t.x - o.x, y = t.y + 6 - o.y, z = t.z - o.z, d = Math.hypot(x, y, z), n = Math.ceil(d / 45); for (let i = 1; i < n; i++) { const k = i / n, X = o.x + x * k, Y = o.y + y * k, Z = o.z + z * k, h = Y - W.ground(X, Z); if (h < -4 && d * (1 - k) > 30 || h < 160 && d * (1 - k) > 120 && W.hitAt(X, Y, Z, 0)) return false; } return true; };
+  const podHome = (p, d) => { pv.copy(Math.abs(p.f.y) > .95 ? p.vel : p.f).setY(0).normalize(); const e = U.clamp(Math.atan2(p.agl, 7000), .3, .8); d.copy(pv).multiplyScalar(Math.cos(e)); d.y = -Math.sin(e); keepIn(p, d); };
+  const podWhy = (p, z) => { G.podEye(p, pe); pv.copy(z.pos).sub(pe); const d = pv.length(); return d > 15000 ? 'bersaglio lontano' : !within(p, pv.divideScalar(d)) ? 'bersaglio oltre i 75 gradi' : !shine(pe, z.pos) ? 'ostacolo in mezzo' : ''; };
+  const podPick = (p, full, t) => {      // what lies under the cross; in the small picture, whatever is worth hitting closest to its middle
+    const K = G.WPN.gbu27, c0 = p.gt, lim = full ? .022 / Math.max(1, G.zoom) : K.cone; let best = null, bs = 1e9; W.near(t.x, t.z, full ? U.clamp(pe.distanceTo(t) * .03, 40, 200) : 700 + pe.distanceTo(t) * .35, s => {
+      if (!s.alive || s.of || s.side !== p.foe || s.kind === 'pier') return; pv.copy(G.markOf(s).pos).sub(pe); const d = pv.length(); if (d > (full ? 15000 : K.max) || !full && d < K.min || !within(p, pv.divideScalar(d))) return; const an = Math.acos(U.clamp(pv.dot(PD.dir), -1, 1)); if (an > Math.max(lim, full ? 22 / d : 0)) return;
+      const k = an - (s === c0 ? lim * .2 : 0) - (!full && (s.gun || (s.obj && s.obj !== W.city && !s.obj.dead)) ? .03 : 0); if (k < bs) { bs = k; best = s; } }); p.gt = best;
+  };
+  const podStep = (p, dt) => {
+    const on = podOn(p), lk = G.look; if (G.podFull()) { if (on) PD.off = 0; else if ((PD.off += dt) > 1.6 || p.ground) G.podView(false); }
+    const full = G.podFull(); PD.live = !!p.T.laser && (on || full); if (!PD.live) { PD.at = null; PD.edge = false; return; } G.podEye(p, pe); const z = p.lz && p.lz.alive ? p.lz : null, d = PD.dir;
+    if (z) {      // on the target, and it stays there
+      if (full && (lk.x || lk.y)) { PD.tug += Math.abs(lk.x) + Math.abs(lk.y); lk.x = lk.y = 0; if (PD.tug > .3) { PD.tug = -4; G.say('Laser acceso: premi LASER per spegnerlo e muovere la camera', 'info', 2.4); } }
+      if (PD.at) PD.at.lerp(z.pos, 1 - Math.exp(-12 * dt)); else PD.at = PD.pt.copy(z.pos); d.copy(PD.at).sub(pe).normalize(); PD.edge = false; return;
+    }
+    if (full) {
+      PD.tug = 0; if (PD.at) d.copy(PD.at).sub(pe).normalize(); let moved = !PD.at;
+      if (lk.x || lk.y) { const k = G.PODFOV / 62, az = Math.atan2(d.x, -d.z) + lk.x * k, el = U.clamp(Math.asin(U.clamp(d.y, -1, 1)) + lk.y * k, -1.55, 1.3); lk.x = lk.y = 0; d.set(Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el)); moved = true; }
+      PD.edge = keepIn(p, d); if (moved || PD.edge) PD.at = ray(pe, d, PD.pt) ? PD.pt : null;
+    } else { podHome(p, d); PD.at = null; PD.edge = false; }
+    if ((PD.gt -= dt) < 0 || (p.gt && !p.gt.alive)) { PD.gt = .15; const t = full ? PD.at : ray(pe, d, a) ? a.clone() : null; if (t) podPick(p, full, t); else p.gt = null; }
+  };
+  /* the small picture touched: the turret takes the whole screen; touched again, or VIEW, and everything is as it was before */
+  G.podView = on => {
+    const p = G.player; if (on === G.podFull()) return; camSnap = true; if (on) {
+      if (!podOn(p)) return; PD.back = { view: G.view, x: G.look.x, y: G.look.y, zoom: G.zoom, nv: G.nv }; G.podEye(p, pe); const z = p.lz && p.lz.alive ? p.lz : p.gt && p.gt.alive ? G.markOf(p.gt) : null; if (z) PD.at = PD.pt.copy(z.pos); else { podHome(p, PD.dir); PD.at = ray(pe, PD.dir, PD.pt) ? PD.pt : null; }
+      PD.off = PD.tug = 0; G.view = 'laser'; G.look.x = G.look.y = 0; G.zoom = 1; if (!PD.told) { PD.told = true; G.say('Trascina per muovere la camera, tocca il riquadro per uscire', 'info', 3.2); }
+    } else { const o = PD.back || { view: G.opt.vista, x: 0, y: 0, zoom: 1, nv: G.nv }; G.view = o.view; G.look.x = o.x; G.look.y = o.y; G.zoom = o.zoom; G.nv = o.nv || (p && p.lz ? 'bn' : ''); PD.at = PD.back = null; }
+  };
+  /* one button, two jobs: LASER with a GBU-27 in hand or from the turret's picture, MAPPA with a JDAM or a MOAB. With no building under the cross the light goes on the ground itself */
+  G.designate = () => { const p = G.player, full = G.podFull(), w = p && p.alive && G.state === 'play' && p.weapon; if (!p || !p.alive || G.state !== 'play' || (!full && !w) || (p.lz || full ? false : !w.W.gps && !w.W.laser)) return; if (!full && w.W.gps) G.openMap(!G.mapUp); else if (p.lz) { p.lz = null; G.audio.notch(); G.say('Laser spento', 'info', 1.6); } else {
+    const no = t => { G.audio.deny(); G.say(t, 'warn', 2.2); }; if (p.ground) return no('Laser: solo in volo'); const t = p.gt && p.gt.alive ? G.markOf(p.gt) : full && PD.at ? { pos: PD.at.clone(), vel: new V3(), alive: true } : null; if (!t) return no(full ? 'Laser: nessun punto a terra al centro' : 'Laser: nessun bersaglio nel riquadro. Toccalo per puntare la camera'); const y = podWhy(p, t); if (y) return no('Laser: ' + y);
+    if (!G.nv && !full) G.nv = 'bn'; p.lz = t; p.lzT = 0; PD.los = PD.tug = 0; G.audio.locked(); G.say('Laser acceso: resta sul bersaglio finché la camera lo vede', 'good', 3); } };
+  const laserStep = (p, dt) => {      // cut at once by the 75 degrees, or by whatever comes in between; and it needs the FLIR or the IRNV, or the turret's own picture
     if (G.mapUp && (!p.weapon || !p.weapon.W.gps || p.weapon.n <= 0 || p.ground || (G.mapT > 0 && (G.mapT -= dt) <= 0))) G.openMap(false);
-    const z = p.lz; if (!z) return; if (!z.alive) { p.lz = null; return; } a.copy(z.pos).sub(p.pos); const d = a.length(), ok = G.nv && !p.ground && d < 15000 && a.dot(p.f) / d > -.6 && a.dot(p.u) / d < .5 && W.los(p.pos, b.copy(z.pos).setY(z.pos.y + 6)); p.lzT = ok ? 0 : (p.lzT || 0) + dt; if (p.lzT > .5) { p.lz = null; G.audio.deny(); G.say(G.nv ? 'Laser: bersaglio fuori vista' : 'Laser spento: serve FLIR o IRNV', 'warn', 2.4); }
+    const z = p.lz; if (!z) return; if (!z.alive) { p.lz = null; return; } let y = ''; G.podEye(p, pe); if (p.ground || !within(p, pv.copy(z.pos).sub(pe).normalize())) y = 'bersaglio oltre i 75 gradi'; else if ((PD.los -= dt) <= 0) { PD.los = .1; y = podWhy(p, z); }
+    p.lzT = G.nv || G.podFull() ? 0 : (p.lzT || 0) + dt; if (p.lzT > .5) y = 'serve FLIR o IRNV'; if (y) { p.lz = null; G.audio.deny(); G.say('Laser interrotto: ' + y, 'warn', 2.6); }
   };
   const ready = () => { const p = G.player; return p && p.alive && (p.T.scope || p.T.gscope) && G.state === 'play' ? p : null; };
   G.BORE = 6 * U.D2R;
@@ -170,7 +210,7 @@
     else if (start === 'nave' && W.cat()) { const k = W.cat(); p.place(k.x, k.y + T.gear, k.z, 0, 0); p.ground = true; p.flown = false; p.naval = true; p.arrest = 'pronto'; p.gearK = 1; p.safe = 1e9; p.eng = false; p.rpm = 0; G.inp.thr = 0; }
     else if (start !== 'volo' && T.navy !== 2) { const g = gate(home); p.place(g.B.x, g.B.y + T.gear, g.z + g.d * seat * 92, g.B.out, 0); p.ground = true; p.flown = false; p.gearK = 1; p.safe = 1e9; p.eng = false; p.rpm = 0; G.inp.thr = 0; }
     else { const s = T.navy === 2 && W.cat(); if (s) { p.naval = true; p.place(s.x, 2300, s.z + 2500, -1.35, 240); } else p.place(q.x + seat * 160, over(q.x + seat * 160, q.z, T.big ? 2900 : T.tfr ? 900 : q.y), q.z, q.h, T.broad ? 125 : T.big ? 230 : 255); p.flown = true; p.gearDn = false; p.gearK = 0; G.inp.thr = .8; }
-    if (T.big && !T.broad) p.wi = -1; p.call = 0; G.lever(p, G.inp.thr); G.playerType = type; G.auto = null; G.nv = ''; G.gunAt = null; G.mapUp = false; G.gearCall = false; gearT = 0; rim = 0; camSnap = true; G.view = G.opt.vista; G.zoom = 1; G.deadT = 0; G.pip = null; G.stick = null; G.bombCam = null; G.look.x = G.look.y = 0; if (G.gyro) G.gyro.centre(); if (G.onSpawn) G.onSpawn(p); return p;
+    if (T.big && !T.broad) p.wi = -1; p.call = 0; G.lever(p, G.inp.thr); G.playerType = type; G.auto = null; G.nv = ''; G.gunAt = null; G.mapUp = false; G.gearCall = false; gearT = 0; rim = 0; camSnap = true; G.view = G.opt.vista; G.zoom = 1; G.deadT = 0; G.pip = null; G.stick = null; G.bombCam = null; G.look.x = G.look.y = 0; PD.at = PD.back = null; PD.live = false; if (G.gyro) G.gyro.centre(); if (G.onSpawn) G.onSpawn(p); return p;
   };
   /* the throttle lever, 0 to 1. At zero the engine is cut; up to 10% the air brakes are out; from 90% the afterburner lights */
   G.lever = (p, v) => {
@@ -342,7 +382,7 @@
       if (T.heli) { heliHands(p, i, gy, x, dt); if (G.auto) { c.pitch = 0; c.roll = G.auto.roll; c.over = 0; } } else if (p.ground) { c.pitch = y; c.roll = x; } else if (G.auto) autoFly(p, dt); else if (G.opt.volo === 'assistito') { assist(p, x, y); G.saving = saveMe(p); } else { c.pitch = y; c.roll = x; }
       /* a light hand on the stick when the lead mark is close to the nose */
       if (G.opt.aim && T.gun && !T.heli && !T.broad && !p.ground && !G.auto && p.target && p.target.alive) { G.lead(p, p.target, a); a.sub(p.pos); const d = a.length(); a.divideScalar(d); const z = a.dot(p.f); if (d < 1500 && z > .994) { const k = (1 - Math.abs(x) * .7) * .55; c.yaw = U.clamp(c.yaw + a.dot(p.r) * 26 * k, -1, 1); c.pitch = U.clamp(c.pitch + a.dot(p.u) * 15 * k, -1, 1); } }
-    if (T.broad) gunner(p, dt); else if (!T.heli) { tvEye(p, dt); if (p.weapon && p.weapon.W.kind === 'rocket') G.rktAim(p, p.f, G.rktPt); } p.limp();
+    if (T.broad) gunner(p, dt); else if (!T.heli) { podStep(p, dt); if (!PD.live) tvEye(p, dt); if (p.weapon && p.weapon.W.kind === 'rocket') G.rktAim(p, p.f, G.rktPt); } p.limp();
     const nm = p.wpn[p.wi] && p.wpn[p.wi].W.kind; p.trigger = i.fire && p.gunSel && (!T.broad || !!p.aimPt); p.dropping = i.drop && !p.cannon && (nm === 'bomb' || nm === 'rocket' || nm === 'shell');
     radarStep(p, dt); laserStep(p, dt); if (p.T.gscope) mapStep(p, dt);
     /* nearest aircraft to the nose becomes the target unless one was picked */
@@ -381,9 +421,9 @@
   G.toggleAuto = () => { const p = G.player; if (!p || !p.alive || p.ground) return; if (G.auto) { G.auto = null; G.say('Autopilota disinserito', 'info', 1.6); } else if (p.T.heli) { G.auto = { heli: true, up: new V3(0, 1, 0).applyQuaternion(p.q.clone().conjugate()), p: p.att.p, r: p.att.r, roll: p.ctrl.roll, thr: G.inp.thr, arm: false }; G.say('Autopilota: inclinazione e manetta mantenute', 'good', 2.4); } else if (p.T.broad) { const m = G.gunAt || p.aimPt || (p.gt && G.markOf(p.gt).pos) || a.copy(p.pos).addScaledVector(p.r, -2300); G.auto = { orbit: true, x: m.x, z: m.z, alt: Math.max(p.pos.y, W.ground(p.pos.x, p.pos.z) + 900) }; G.say('Autopilota: gira a sinistra intorno al bersaglio', 'good', 2.6); } else { G.auto = { h: p.heading, alt: Math.max(p.pos.y, W.ground(p.pos.x, p.pos.z) + 300) }; G.say(p.T.tfr ? 'Radar di profilo: volo radente automatico' : 'Autopilota: rotta e quota mantenute', 'good', 2.4); } G.audio.sel(); };
   G.fireSpecial = () => { const p = G.player; if (p && p.alive && G.state === 'play') p.launch(); };
   G.views = () => { const p = G.player, l = ['insegui', 'cabina']; if (p && p.wpn.some(w => w.W.kind === 'bomb' || w.W.kind === 'nuke' || w.W.kind === 'shell')) l.push('mirino'); return l; };
-  G.recentre = () => { G.look.x = G.look.y = 0; G.gunAt = null; G.setZoom(1); };
-  G.nextView = () => { const l = G.views(); G.view = l[(l.indexOf(G.view) + 1) % l.length]; camSnap = true; G.recentre(); if (G.view !== 'mirino') { G.opt.vista = G.view; U.save('opt', G.opt); } };
-  G.orbitView = () => { G.view = G.view === 'esterna' ? G.opt.vista : 'esterna'; camSnap = true; };
+  G.recentre = () => { const p = G.player; G.look.x = G.look.y = 0; G.gunAt = null; G.setZoom(1); if (G.podFull() && p && p.alive && !p.lz) { podHome(p, PD.dir); PD.at = null; } };
+  G.nextView = () => { if (G.podFull()) return G.podView(false); const l = G.views(); G.view = l[(l.indexOf(G.view) + 1) % l.length]; camSnap = true; G.recentre(); if (G.view !== 'mirino') { G.opt.vista = G.view; U.save('opt', G.opt); } };
+  G.orbitView = () => { if (G.podFull()) G.podView(false); G.view = G.view === 'esterna' ? G.opt.vista : 'esterna'; camSnap = true; };
 
   /* ---------- one step ---------- */
   const step = dt => {
@@ -416,7 +456,7 @@
   const q1v = new V3();
 
   /* ---------- main camera ---------- */
-  G.GUNFOV = 26; let camSnap = true; const cq = new Q(), cp = new V3(), look = new V3(); G.sight = { pos: new V3(), t: 0, ok: false }; let orb = 0, lens = 60, zm = 1;
+  G.GUNFOV = 26; G.PODFOV = 24; let camSnap = true; const cq = new Q(), cp = new V3(), look = new V3(); G.sight = { pos: new V3(), t: 0, ok: false }; let orb = 0, lens = 60, zm = 1;
   const gz = new V3(); G.camera = (c, dt) => {
     G.gaze = null;
     const p = G.player, T = p.T, lk = G.look, idle = !lk.x && !lk.y, snap = camSnap; c.up.set(0, 1, 0); let fov = 62;
@@ -432,8 +472,9 @@
     }
     else {
       const w = p.weapon, bomb = w && (w.W.kind === 'bomb' || w.W.kind === 'nuke'); if (bomb && !p.ground) { G.ccip(p, w.k, G.sight); G.sight.ok = true; } else G.sight.ok = false;
-      let v = G.view; if (v === 'mirino' && (!(bomb || T.broad) || p.ground)) v = 'insegui'; G.own = v !== 'cabina' && v !== 'mirino'; G.viewNow = v;
+      let v = G.view; if (v === 'mirino' && (!(bomb || T.broad) || p.ground) || v === 'laser' && (!T.laser || p.ground)) v = 'insegui'; G.own = v !== 'cabina' && v !== 'mirino' && v !== 'laser'; G.viewNow = v;
       if (v === 'mirino' && T.broad) { G.gunEye(p, c.position); if (G.gunAt) look.copy(G.gunAt); c.lookAt(look); fov = G.GUNFOV; }
+      else if (v === 'laser') { G.podEye(p, c.position); if (PD.at) look.copy(PD.at); else look.copy(c.position).addScaledVector(PD.dir, 1000); c.lookAt(look); fov = G.PODFOV; }
       else if (v === 'mirino') {
         p.at([0, -T.len * .08, -T.len * .2], c.position); const s = G.sight.pos; look.lerp(s, camSnap ? 1 : 1 - Math.exp(-9 * dt)); const d = c.position.distanceTo(look); a.copy(p.vel).setY(0).normalize(); c.up.copy(a); c.lookAt(look); fov = U.clamp(2 * Math.atan(900 / d) / U.D2R, 18, 64); c.up.set(0, 1, 0);
       } else if (v === 'esterna') { if (idle) orb += dt * .4; const r = T.cam[0] * 1.25 * back, o = orb - G.look.x, e = U.clamp(.3 - G.look.y, -1.2, 1.4); cp.set(p.pos.x + Math.sin(o) * Math.cos(e) * r, p.pos.y + Math.sin(e) * r, p.pos.z + Math.cos(o) * Math.cos(e) * r); cp.y = Math.max(cp.y, W.ground(cp.x, cp.z) + 6); c.position.copy(cp); c.lookAt(p.pos); }
@@ -450,10 +491,10 @@
       }
       camSnap = false;
     }
-    if (G.shake > .02 && !calm) { const s = G.shake * .014; c.rotateX(R(-s, s)); c.rotateY(R(-s, s)); c.rotateZ(R(-s, s)); }
+    if (G.shake > .02 && !calm && G.viewNow !== 'laser') { const s = G.shake * .014; c.rotateX(R(-s, s)); c.rotateY(R(-s, s)); c.rotateZ(R(-s, s)); }
     /* a wide, low page (the phone turned, the app's bar on top) shows the same width of world as a taller one, only less sky and ground:
        so nothing on the screen changes size when the app turns */
-    lens = snap || G.viewNow === 'mirino' ? fov : U.damp(lens, fov, 4, dt); c.fov = 2 * Math.atan(Math.tan(lens * U.D2R / 2) / Math.max(1, c.aspect / 1.9) / Math.max(.75, zm)) / U.D2R;
+    lens = snap || G.viewNow === 'mirino' || G.viewNow === 'laser' ? fov : U.damp(lens, fov, 4, dt); c.fov = 2 * Math.atan(Math.tan(lens * U.D2R / 2) / Math.max(1, c.aspect / 1.9) / Math.max(.75, zm)) / U.D2R;
   };
   const m4 = new THREE.Matrix4(), o3 = new V3();
 }

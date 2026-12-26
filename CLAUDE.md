@@ -20,7 +20,9 @@ Gioco di volo 3D (scenari Vietnam e Iraq) in Three.js 0.160, script semplici sen
 - IRNV (visione notturna verde) e FLIR (bianco e nero, poi blu e arancio) su F-117, B-2, AC-130 e SR-71 (`nv` in 04-models, `tube` e `uHot` in 14-main).
 - Vietnam: si perde con 5 B-52 abbattuti. Iraq: niente B-52, si perde con 3 AC-130, uno alla volta (`G.vip`, `G.LOSS`).
 - AC-130 (`T.broad`): cannoni a sinistra, vista "Cannoni" fissa sul punto a terra, Auto gli gira intorno (`gunner`, `G.orbit`, `G.fireShell`).
-- JDAM e AGM-62 esplodono a 3/10 dell'atomica, senza fungo: colonna di fumo (`col` in `G.WPN`, `fx.tower`).
+- JDAM e AGM-62 esplodono a 3/10 dell'atomica, la MOAB a 6/10, senza fungo: colonna di fumo (`col` in `G.WPN`, `fx.tower`). Il danno arriva con l'onda d'urto, dopo l'impatto.
+- GBU-27 (`laser: 1`, F-117 e B-2, `T.laser`): segue solo un punto illuminato, dal tasto LASER (`#b-des`, `G.designate`, `p.lz`) o dal LOCK a terra di un SR-71 alleato (`G.spots`, `G.glint`); se la luce si spegne perde la guida.
+- JDAM e MOAB (`gps: 1`; F-117 e B-2, sull'F/A-18 solo JDAM): coordinate dalla mappa (tasto MAPPA, `G.openMap`, `G.setGps`, `H.gmap`), dentro la zona verde (`G.reach`: velocità, direzione, quota). GPS disturbato e deriva inerziale in `m.nav`. Non inseguono mai chi si muove.
 - La barra della guerra appare solo quando un B-52, un AC-130 o la città (Gia Lâm, Baghdad) vengono danneggiati.
 
 ## Dove sta cosa (js/, tutto appeso a `G`; `G.U` matematica, `G.W` mondo, `G.fx` effetti)

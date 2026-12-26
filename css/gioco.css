@@ -132,6 +132,7 @@ body:not(.tilt) #b-gyro{display:none}
 #b-gear span{font-size:calc(13.5*var(--u));line-height:1;font-weight:700;color:#fff}
 #b-gear[data-g=on]{background:rgba(24,132,52,.84)}#b-gear[data-g=mv]{background:rgba(196,130,16,.86)}
 #b-radar{position:absolute;z-index:6;touch-action:none;border-radius:6px}
+#gmap{position:absolute;z-index:3;display:none;touch-action:none;border-radius:4px;cursor:crosshair}body.fly.gmap:not(.down) #gmap{display:block}#pad #b-des{display:none;right:calc(156*var(--u));bottom:calc(50*var(--u));width:calc(88*var(--u))}.des:not(.down) #pad #b-des{display:block}.gmap #log{top:auto;bottom:calc(var(--b) + 86*var(--u))}#pad #b-des[data-m=laser]{background:rgba(150,30,24,.8)}#pad #b-des[data-m=laser][aria-pressed=true]{background:#ff3a26;color:#fff}#pad #b-des[data-m=gps]{background:rgba(20,104,96,.82)}#pad #b-des[data-m=gps][aria-pressed=true]{background:rgba(24,150,84,.95)}
 #pip{position:absolute;z-index:3;display:none;border:2px solid var(--hud)}
 body.fly.haspip:not(.down) #pip{display:block}
 #skip{position:absolute;z-index:3;left:0;right:0;bottom:calc(20*var(--u) + var(--b));text-align:center;font-weight:700;text-shadow:0 1px 3px #000;pointer-events:none;display:none}

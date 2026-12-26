@@ -51,7 +51,7 @@
   const pack = p => {
     const s = p.seek, sk = s && s.kind === 'radar' && s.state >= 2 && s.target && s.target.T ? nid(s.target) : 0, w = p.w;
     return [nid(p), p.type, (p.ab ? 1 : 0) | (p.ground ? 2 : 0) | (p.firing ? 4 : 0) | (p.mayday ? 8 : 0) | (p.radar ? 16 : 0) | (p.gearDn ? 32 : 0) | (p.eng ? 64 : 0) | (p.player || p.human ? 128 : 0) | (p.safe > 0 ? 256 : 0) | (p.flown ? 512 : 0) | (p.livery ? 1024 : 0) | (p.brk > .5 ? 2048 : 0),
-      r1(p.pos.x), r1(p.pos.y), r1(p.pos.z), r4(p.q.x), r4(p.q.y), r4(p.q.z), r4(p.q.w), r1(p.vel.x), r1(p.vel.y), r1(p.vel.z), r2(w.x), r2(w.y), r2(w.z), r2(p.thr), r2(p.rpm), Math.round(p.hp), r2(p.gearK), r2(p.bay), Math.max(0, p.wi), p.wpn.map(o => o.n), sk, p.aimDir ? [r4(p.aimDir.x), r4(p.aimDir.y), r4(p.aimDir.z)] : 0, p.player ? nick() : p.nick || 0, p.ai ? p.ai.role || 0 : 0, p.fit || 0];
+      r1(p.pos.x), r1(p.pos.y), r1(p.pos.z), r4(p.q.x), r4(p.q.y), r4(p.q.z), r4(p.q.w), r1(p.vel.x), r1(p.vel.y), r1(p.vel.z), r2(w.x), r2(w.y), r2(w.z), r2(p.thr), r2(p.rpm), Math.round(p.hp), r2(p.gearK), r2(p.bay), Math.max(0, p.wi), p.wpn.map(o => o.n), sk, p.aimDir ? [r4(p.aimDir.x), r4(p.aimDir.y), r4(p.aimDir.z)] : 0, p.player ? nick() : p.nick || 0, p.ai ? p.ai.role || 0 : 0, p.fit || 0, (z => z ? [r1(z.pos.x), r1(z.pos.y), r1(z.pos.z)] : 0)(G.spotOf(p))];
   };
   const take = (l, t, own) => {
     const id = l[0], T = Object.prototype.hasOwnProperty.call(G.TYPES, l[1]) && G.TYPES[l[1]]; if (!T || typeof id !== 'number') return; let p = ids.get(id), fresh = false; if (p && (!p.mirror || !p.alive)) return; const b = l[2] | 0;
@@ -64,6 +64,7 @@
     const g = U.clamp(clock() - t, 0, .7); a.copy(s.p).addScaledVector(s.v, g).addScaledVector(s.a, g * g / 2); if (fresh) { p.pos.copy(a); p.prev.copy(a); p.q.copy(s.q); p.att = { h: 0, p: 0, r: 0, y: 0 }; p.basis(); p.vel.copy(s.v); p.speed = s.v.length(); p.sync(); } else { s.e.copy(p.pos).sub(a); if (s.e.lengthSq() > 9e4) s.e.set(0, 0, 0); }
     p.ab = !!(b & 1); p.ground = !!(b & 2); p.mayday = !!(b & 8); p.radar = !!(b & 16); p.gearDn = !!(b & 32); p.eng = !!(b & 64); p.flown = !!(b & 512); p.thr = num(l[16], 1); p.rpm = num(l[17], 1); p.hp = Math.max(1, num(l[18])); s.gk = num(l[19], 1); s.bay = num(l[20], 1);
     p.wi = Math.max(0, Math.min(p.wpn.length - 1, l[21] | 0)); if (Array.isArray(l[22])) p.wpn.forEach((w, i) => { w.n = U.clamp(l[22][i] | 0, 0, w.max); }); const st = l[23] ? ids.get(l[23]) || null : null; p.seek.kind = st ? 'radar' : null; p.seek.state = st ? 3 : 0; p.seek.target = st; p.lock = st;
+    if (Array.isArray(l[28])) { const z = p.lzAt || (p.lzAt = { pos: new V3(), vel: new V3(), alive: true }); z.pos.set(num(l[28][0]), num(l[28][1]), num(l[28][2])); } else if (p.lzAt) { p.lzAt.alive = false; p.lzAt = null; }      // where its laser is pointing
     p.aimDir = Array.isArray(l[24]) ? (p.aimDir || new V3()).set(num(l[24][0], 1), num(l[24][1], 1), num(l[24][2], 1)) : null;
   };
   const vanish = p => { p.gone = true; ids.delete(p.nid); };

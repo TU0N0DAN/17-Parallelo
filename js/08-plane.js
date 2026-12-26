@@ -21,7 +21,7 @@
     mi24: { at2: [[3.2, -1.42, -.5], [-3.2, -1.42, -.5], [3.52, -1.42, -.5], [-3.52, -1.42, -.5]] },
     f16: { aim9x: [[4.82, -.12, 1], [-4.82, -.12, 1]], aim120: [[3.7, -.42, .7], [-3.7, -.42, .7], [2.9, -.5, .4], [-2.9, -.5, .4]], mk82: [[1.9, -.62, .4], [-1.9, -.62, .4], [2.25, -.5, .4], [-2.25, -.5, .4], [2.07, -.95, .4], [-2.07, -.95, .4]] },
     f15: { aim9x: [[2.95, -.2, 1], [-2.95, -.2, 1], [3.35, -.2, 1], [-3.35, -.2, 1]], aim120: [[1.72, -.72, -1.4], [-1.72, -.72, -1.4], [1.72, -.72, 2.6], [-1.72, -.72, 2.6]], gbu31: [[3.15, -.62, 1], [-3.15, -.62, 1], [.45, -.98, .4], [-.45, -.98, .4]] },
-    f18: { aim9x: [[5.85, -.08, 1.2], [-5.85, -.08, 1.2]], aim120: [[1.32, -.72, .6], [-1.32, -.72, .6], [3.6, -.5, .6], [-3.6, -.5, .6]], mk82: [[2.3, -.55, .6], [-2.3, -.55, .6], [3.6, -.55, .6], [-3.6, -.55, .6], [2.58, -.86, .6], [-2.58, -.86, .6], [2.02, -.86, .6], [-2.02, -.86, .6]], gbu31: [[2.3, -.6, .6], [-2.3, -.6, .6]] },
+    f18: { aim9x: [[5.85, -.08, 1.2], [-5.85, -.08, 1.2]], aim120: [[1.32, -.72, .6], [-1.32, -.72, .6], [3.6, -.5, .6], [-3.6, -.5, .6]], mk82: [[2.3, -.55, .6], [-2.3, -.55, .6], [3.6, -.55, .6], [-3.6, -.55, .6], [2.58, -.86, .6], [-2.58, -.86, .6], [2.02, -.86, .6], [-2.02, -.86, .6]], gbu31: [[.32, -1.05, .4], [-.32, -1.05, .4]] },
     mig29k: { r73: [[5, -.3, 1.7], [-5, -.3, 1.7], [4.2, -.32, 1.3], [-4.2, -.32, 1.3]], r77: [[3.4, -.38, .8], [-3.4, -.38, .8], [2.5, -.42, .4], [-2.5, -.42, .4]], fab500: [[2.5, -.6, .4], [-2.5, -.6, .4], [3.4, -.6, .9], [-3.4, -.6, .9]] },
     b2: { mk82: hold([-.6, 0, .6], [-.3, -.85], [-.2, 2.6]), nuke: [[0, -.5, 1.3]] },
     mig21: { k13: [[1.75, -.62, .4], [-1.75, -.62, .4], [2.5, -.6, 1.5], [-2.5, -.6, 1.5]] }
@@ -101,7 +101,7 @@
       const T = this.T, c = this.ctrl; this.age += dt; if (this.safe > 0) this.safe -= dt;
       this.prev.copy(this.pos); this.basis(); if (this.player) this.burn(dt);
       const h = T.heli, up = h ? .17 : this.rpm < .3 ? .13 : .42, want = this.eng ? (h && this.mayday ? .87 : 1) : 0; this.rpm = U.clamp(this.rpm + U.clamp(want - this.rpm, -dt * (h ? .12 : .4), dt * up), 0, 1); this.brk = U.clamp(this.brk + U.clamp(this.ctrl.brake - this.brk, -dt * 2.4, dt * 2.4), 0, 1); if (this.rpm < .85) this.ab = false; if (this.tko > 0) this.tko -= dt;
-      if (T.bay) { const k = this.weapon && this.weapon.W.kind, open = this.player ? k === 'bomb' || k === 'nuke' : !!this.bayAI, b0 = this.bay; this.bay = U.clamp(this.bay + (open ? dt : -dt) / 1.6, 0, 1); if (this.player && b0 !== this.bay && (b0 === 0 || b0 === 1)) G.audio.servo(1.6); }
+      if (T.bay) { const k = this.weapon && this.weapon.W.kind, open = this.player ? k === 'bomb' || k === 'nuke' || !!this.weapon && !!this.weapon.W.tv : !!this.bayAI, b0 = this.bay; this.bay = U.clamp(this.bay + (open ? dt : -dt) / 1.6, 0, 1); if (this.player && b0 !== this.bay && (b0 === 0 || b0 === 1)) G.audio.servo(1.6); }
       if (this.mayday) { this.mdT += dt; const lo = T.hp * .08; if (this.hp > lo) this.hp = Math.max(lo, this.hp - T.hp * .0025 * dt); }
       if (this.ground) this.roll(dt); else if (h) { if (this.player && G.opt.volo === 'libero') this.loose(dt); else this.hover(dt); } else this.fly(dt);
       if (!this.alive) return; if (this.hookM) this.hooks(dt); if (!h) this.sonic(dt);
@@ -322,6 +322,7 @@
       if (w.n <= 0) { if (this.player) { G.audio.deny(); G.say(w.W.short + ' esauriti', 'warn'); } return false; }
       if (w.W.kind === 'shell') { if (!this.aimPt) { if (this.player) { G.audio.deny(); G.say('Fuori tiro: i cannoni sparano solo a sinistra', 'warn', 2); } return false; } this.dropMin = 1; return true; }
       if (w.W.kind === 'nuke') { if (T0(this) && this.bay < .95) { if (this.player) G.say('Stiva in apertura', 'info', 1.2); return false; } w.n--; G.dropBomb(this, 'nuke'); return true; }
+      if (T0(this) && w.W.tv && this.bay < .95) { if (this.player) G.say('Stiva in apertura', 'info', 1.2); return false; } if (w.W.gps && this.player && !this.gps) { G.openMap(true); return false; }
       const s = this.seek; if (w.W.kind === 'radar' && this.player) {      // a Sparrow leaves whenever it is told to, and flies to whatever the radar holds, now or later
         w.n--; G.fireMissile(this, w.k, s.state === 3 ? s.target : null);
       } else if (w.W.kind === 'ir' && this.player) {     // a heat seeker leaves at once; with nothing in its eye it goes straight on and is wasted
@@ -347,6 +348,11 @@
         const L = this.lock; s.target = L; s.t = L ? Math.min(1, this.lockT / G.ACQ) * K.lock : 0; s.state = !L ? 0 : this.lockT >= G.ACQ ? 3 : 2; return;
       }
       if (s.kind === 'agm') {                             // laser spot on whatever the crew is looking at
+        if (K.gps || K.laser) {                          // coordinates that can be reached from here; or a spot of laser light the bomb can see
+          const z = K.gps ? this.gps : this.lz && this.lz.alive ? this.lz : G.glint(this.side, this.pos, this.f, K.cone * 2.2, this, K.max); let go = false; if (!z) s.why = K.gps ? 'Nessuna coordinata: premi MAPPA' : 'Nessun laser: tieni il bersaglio al centro e premi LASER';
+          else if (K.gps) { go = G.inZone(this, z.pos); s.why = 'Coordinate fuori portata'; } else { a1.copy(z.pos).sub(this.pos); const d = a1.length(); go = d > K.min && d < K.max && a1.dot(this.f) / d > Math.cos(K.cone * 2.2); s.why = d > K.max ? 'Bersaglio lontano' : 'Bersaglio fuori asse'; }
+          if (s.target !== z) { s.target = z; s.t = 0; } if (go) { s.t += dt; s.state = s.t >= K.lock ? 3 : 2; } else { s.t = 0; s.state = z ? 1 : 0; } return;
+        }
         const t = this.gt && this.gt.alive ? G.markOf(this.gt) : null; let ok = false; s.why = 'Nessun bersaglio a terra davanti'; if (t) { a1.copy(t.pos).sub(this.pos); const d = a1.length(); ok = d > K.min && d < K.max && a1.dot(this.f) / d > Math.cos(K.cone * 1.5) && W.los(this.pos, t.pos); if (!ok) s.why = d > K.max ? 'Bersaglio lontano' : 'Bersaglio coperto o fuori asse'; }
         if (!ok) { s.state = t ? 1 : 0; s.t = Math.max(0, s.t - dt * 3); s.target = t; } else { if (s.target !== t) { s.target = t; s.t = 0; } s.t += dt; s.state = s.t >= K.lock ? 3 : 2; } return;
       }

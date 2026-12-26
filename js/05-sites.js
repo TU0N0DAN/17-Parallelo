@@ -264,7 +264,7 @@
       const park = (type, x, z, a) => { const m = new THREE.Mesh(G.model(type).parked(), W.matGloss()); m.position.set(x, y + G.TYPES[type].gear + .6, z); m.rotation.y = a; scene.add(m); const T0 = G.TYPES[type]; W.add({ x, y: y - 3, z, hx: T0.span / 2, hy: 12, hz: T0.len / 2, ang: a, hp: 45, kind: 'parked', side, parts: [{ mesh: m }] }); };
       for (let k = 0; k < (us ? 6 : gl ? 5 : 8); k++) park(dry ? (us ? ['f16', 'f15', 'f18'][k % 3] : k % 3 === 1 ? 'mig29k' : k % 3 ? 'su57' : 'mig21') : us ? (k % 3 === 2 ? 'f105' : 'f4') : k % 3 === 1 ? 'mig17' : 'mig21', X + ex * 330, Z - 560 + k * (us ? 74 : 60), -ex * Math.PI / 2);
       for (const [i, t] of us ? [[0, 'ah1'], [3, 'huey']] : [[0, 'mi24'], [3, 'mi4']]) park(t, b.pads[i][0], b.pads[i][1], us ? 0 : Math.PI);
-      for (let k = 0; k < (gl ? 0 : 2); k++) park(us ? 'b52' : G.YEARS[W.year].tu, X + ex * 480, Z + 180 + k * 150, -ex * Math.PI / 2);
+      for (let k = 0; k < (gl ? 0 : 2); k++) park(us ? G.vip() : G.YEARS[W.year].tu, X + ex * 480, Z + 180 + k * 150, -ex * Math.PI / 2);
     };
     base('us'); base('vp'); base('gl');
 
@@ -328,7 +328,7 @@
     }
 
     /* ---- anti-aircraft: emplacement, turret that turns, barrels that rise ---- */
-    const geo = f => { const g = new GB(); f(g); return g.geo(); }, sand = (g, n, r, w) => { for (let i = 0; i < n; i++) { const a = i / n * U.TAU; const c = Math.cos(a), q = Math.sin(a); g.beam([c * r - q * w / 2, .55, q * r + c * w / 2], [c * r + q * w / 2, .55, q * r - c * w / 2], 1.25, i % 2 ? 0xa8966a : 0x9a8a60, 1.7); g.beam([c * (r + .2) - q * w * .42, 1.45, q * (r + .2) + c * w * .42], [c * (r + .2) + q * w * .42, 1.45, q * (r + .2) - c * w * .42], .8, i % 2 ? 0x968558 : 0xb0a074, 1.2); } }, inst = (g, n = 64) => new G.Inst(g, mats.inst, n, scene);
+    const geo = f => { const g = new GB(); f(g); return g.geo(); }, sand = (g, n, r, w) => { for (let i = 0; i < n; i++) { const a = i / n * U.TAU; const c = Math.cos(a), q = Math.sin(a); g.beam([c * r - q * w / 2, .55, q * r + c * w / 2], [c * r + q * w / 2, .55, q * r - c * w / 2], 1.25, i % 2 ? 0xa8966a : 0x9a8a60, 1.7); g.beam([c * (r + .2) - q * w * .42, 1.45, q * (r + .2) + c * w * .42], [c * (r + .2) + q * w * .42, 1.45, q * (r + .2) - c * w * .42], .8, i % 2 ? 0x968558 : 0xb0a074, 1.2); } }, inst = (g, n = 64) => new G.Inst(g, mats.hot, n, scene);
     const AA = {
       aaa: { hp: 60, h: 14, t: 1, v: 2.5, base: inst(geo(g => { sand(g, 13, 8.4, 3.7); g.box(0, .4, 0, 8, .5, 1, 0x4c523d); g.box(0, .4, 0, 1, .5, 8, 0x4c523d); })), tur: inst(geo(g => { g.box(0, .7, 0, 2.3, 1.7, 2.4, 0x6d7454); for (const s of [-1, 1]) g.box(s * 1.35, 1.7, -1.5, 1.7, 2.2, .22, 0x5d6448); g.box(1.3, 1, 1.2, .8, .7, .8, 0x3c4038); })), bar: inst(geo(g => { g.box(0, 0, .5, 1.3, 1, 2.6, 0x59604a); for (const s of [-.42, .42]) { g.beam([s, 0, -.6], [s, 0, -6.6], .32, 0x3c4038); g.box(s, 0, -6.8, .5, .5, .8, 0x2d302b); } })) },
       zsu: { hp: 55, h: 10, t: 1.75, v: 2.55, base: inst(geo(g => { g.box(0, 1.15, .2, 2.9, 1.2, 6, 0x66704d); g.box(0, .95, -3.1, 2.8, .8, .9, 0x5d6646); for (const s of [-1, 1]) g.box(s * 1.5, .62, 0, .62, 1.16, 6.5, 0x2c2e28); })), tur: inst(geo(g => { g.box(0, .55, .2, 2.7, 1.1, 3.2, 0x6f7955); g.beam([0, 1, 1.5], [0, 1.9, 1.5], .22, 0x4c523d); g.box(0, 2.1, 1.42, 1.7, 1.1, .22, 0x8a9078); g.box(-.8, 1.25, .2, .7, .3, .8, 0x4c523d); })), bar: inst(geo(g => { g.box(0, 0, -1, 1.5, .8, 1.6, 0x59624a); for (const s of [-.45, .45]) for (const y of [-.17, .17]) g.beam([s, y, -1.6], [s, y, -4.2], .17, 0x2d302b); })) },

@@ -15,7 +15,7 @@
       mat3 r=mat3(c,0.,-s,0.,1.,0.,s,0.,c)*mat3(1.,0.,0.,0.,k,q,0.,-q,k);
       vec3 n=r*normal,w=aP.xyz+r*position*(1.+.22*sin(aE.x*90.+position.x*7.+position.y*5.))*aP.w;
       vec3 o=aC.rgb*mix(lit(n,w),vec3(1.05),aE.y);
-      vC=mix(o,fogC(w),fogF(w)*(1.-aE.y*.55));vA=aC.a;gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);}`,
+      vC=mix(o,fogC(w),fogF(w)*(1.-aE.y*.55));if(uHot>0.)vC=mix(vC,vec3(1.,0.,1.),aE.y);vA=aC.a;gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);}`,
     fragmentShader: `${BAYER} varying vec3 vC;varying float vA;void main(){if(vA<.995&&b4(gl_FragCoord.xy)>=vA)discard;gl_FragColor=vec4(vC,1.);}`
   });
   const blobGeo = (cap, detail) => {
@@ -76,7 +76,7 @@
     pGeo = blobGeo(PC, 0); add(pGeo, puffMat(), 2);
     gGeo = quadGeo(); gGeo.setAttribute('aP', IBA(GC + 400, 4)); gGeo.setAttribute('aC', IBA(GC + 400, 4));
     const addMat = (vs, fs, o = {}) => new THREE.ShaderMaterial(Object.assign({ uniforms: env, vertexShader: vs, fragmentShader: fs, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }, o));
-    add(gGeo, addMat(`${G.GLSL_LIT} attribute vec4 aP,aC;varying vec4 vC;varying vec2 vU;void main(){vU=position.xy;vec4 v=viewMatrix*vec4(aP.xyz,1.);float d=length(v.xyz);v.xy+=position.xy*max(aP.w,d*.0011);v.z+=min(aP.w*.6,d*.3);vC=vec4(aC.rgb,aC.a*(1.-fogF(aP.xyz)*.75));gl_Position=projectionMatrix*v;}`,
+    add(gGeo, addMat(`${G.GLSL_LIT} attribute vec4 aP,aC;varying vec4 vC;varying vec2 vU;void main(){vU=position.xy;vec4 v=viewMatrix*vec4(aP.xyz,1.);float d=length(v.xyz);v.xy+=position.xy*max(aP.w,d*.0011);v.z+=min(aP.w*.6,d*.3);vC=vec4(uHot>0.?vec3(1.,0.,1.)*aC.r:aC.rgb,aC.a*(1.-fogF(aP.xyz)*.75));gl_Position=projectionMatrix*v;}`,
       `varying vec4 vC;varying vec2 vU;void main(){float d=length(vU);if(d>1.)discard;float a=1.-d;a=a*a*(1.+a*1.6);gl_FragColor=vec4((vC.rgb+a*a*.35)*a*vC.a,1.);}`), 6);
     tGeo = quadGeo(); tGeo.setAttribute('aA', IBA(TC, 3)); tGeo.setAttribute('aB', IBA(TC, 3)); tGeo.setAttribute('aC', IBA(TC, 4));
     fx.uPx = { value: 1 / 400 };
@@ -154,7 +154,7 @@
   const nukes = []; let kGeo, ball, shell, front;
   const KC = 330, kb = [], KR = 950;                     // KR: nothing is left standing inside this distance
   function initNuke(scene, add) {
-    kGeo = blobGeo(KC * 2, 1); add(kGeo, puffMat(), 2);
+    kGeo = blobGeo(KC * 2 + TN * TM, 1); add(kGeo, puffMat(), 2);
     const r = U.rng(45);
     for (let i = 0; i < KC; i++) { const ty = i < 150 ? 0 : i < 190 ? 1 : i < 260 ? 2 : 3; kb.push({ ty, a: r() * U.TAU, b: r() * U.TAU, c: r(), d: r(), e: r() }); }
     const basic = (o) => new THREE.ShaderMaterial(Object.assign({ transparent: true, depthWrite: false, uniforms: { uC: { value: new THREE.Color(1, 1, 1) }, uA: { value: 0 } } }, o));
@@ -168,6 +168,36 @@
     nukes.push(n); if (nukes.length > 2) nukes.shift(); if (G.onNuke) G.onNuke(n);
     if (G.audio) G.audio.nuke(x, y, z);
     return n;
+  };
+  /* the big conventional bombs: k is their size against the atomic one, .3 or .6. No mushroom, only a tall pile of smoke and debris that goes straight up. Whatever stands within
+     k times the atomic bomb's reach goes down; aircraft get off more lightly (air) */
+  const towers = [], TN = 90, TM = 8, tb = Array.from({ length: TN }, (_, i) => ({ sk: i < 22, a: U.hash(i, 3) * U.TAU, c: i < 22 ? U.hash(i, 7) : (i - 22) / (TN - 22), d: U.hash(i, 11), e: U.hash(i, 17) }));
+  fx.tower = (x, y, z, k, src) => {
+    const g = W.ground(x, z), n = { x, y: g + 60 * k, z, g, k, air: k * .5, t: 0, src, hit: new Set(), list: [] }, q = k * 10;
+    W.near(x, z, (KR + 700) * k, s => { if (s.alive) n.list.push([Math.hypot(s.x - x, s.z - z), s]); }); n.list.sort((a, b) => b[0] - a[0]);
+    towers.push(n); if (towers.length > TM) towers.shift(); fx.boom(x, g + 3, z, q, 'bomb'); if (G.audio) G.audio.boom(x, y, z, q);
+    for (let i = 0; i < 26; i++) { const a = R(U.TAU), v = R(10, 60) * Math.sqrt(q); fx.puff(x + Math.cos(a) * 20 * k, g + 5, z + Math.sin(a) * 20 * k, Math.cos(a) * v * .5, R(60, 130) * Math.sqrt(q) * .6, Math.sin(a) * v * .5, R(5, 11) * k, R(16, 34) * k, R(3, 6), 0x4a3d2c, 0x6f6250, { grav: 26, drag: .22 }); }
+    return n;
+  };
+  const stepTowers = (dt, o) => {
+    const A = kGeo.attributes;
+    for (let q = towers.length - 1; q >= 0; q--) {
+      const n = towers[q], k = n.k, t0 = n.t, L = 38 + 45 * k; n.t += dt; const t = n.t; if (t > L) { towers.splice(q, 1); continue; }
+      if (t0 < .3 && t >= .3 && !W.isWater(n.x, n.z)) { W.scorch(n.x, n.z, 1100 * k, 0); W.burn(n.x, n.z, 1000 * k); }
+      const li = 2.6 * k * Math.exp(-t * 1.7); if (li > env.uBlast.value.w) { env.uBlast.value.set(n.x, n.y + 160 * k, n.z, li); env.uBlastCol.value.setRGB(1, .72, .4); }
+      fx.spot(n.x, n.y + 200 * k, n.z, 1500 * k * Math.exp(-t * 1.6), 0xffb060, .9 * Math.exp(-t * 1.5));
+      const r1 = 345 * t + 420 * k * (1 - Math.exp(-t * 2.5)); n.r = r1; if (r1 < 4600 * k) { fx.ring(n.x, n.g + 8, n.z, r1, r1, .001, 0xfff2dc, .5 * (1 - r1 / (4600 * k)), .08); if (G.nukeFront) G.nukeFront(n, r1); }
+      while (n.list.length && n.list[n.list.length - 1][0] < r1) { const [d, s] = n.list.pop(); if (!s.alive) continue; if (d < KR * k) W.kill(s, n.src, s.obj || s.kind === 'span' ? false : Math.random() > .3 ? 'soft' : false); else W.hurt(s, 95 * (1 - (d - KR * k) / (700 * k)), n.src); }
+      const H = k * (260 + 3100 * (1 - Math.exp(-t / 7))), fade = 1 - U.smooth(L * .62, L, t), wet = W.isWater(n.x, n.z);
+      for (const b of tb) {
+        const a = b.a + t * .03; let px, py, pz, s, heat;
+        if (b.sk) { const r = k * (150 + 760 * (1 - Math.exp(-t / 4))) * (.5 + b.c * .5); px = Math.cos(a) * r; pz = Math.sin(a) * r; py = k * (30 + 90 * b.d); s = k * (90 + 130 * b.e) * U.smooth(0, 2.5, t) + 5; heat = Math.exp(-t / 1.2) * .6; }
+        else { const f = b.c, w = k * (105 + 210 * (1 - f) ** 3 + 95 * f) * Math.sqrt(b.d); px = Math.cos(a * 1.7) * w + f * f * t * 5 * k; pz = Math.sin(a * 1.7) * w; py = H * f + k * 40; s = k * (150 + 130 * b.e) * U.smooth(-.4, 2.2, t); heat = Math.exp(-t / (1.6 + 3 * k)) * (1.1 - f * .5); }
+        cA.setHex(wet ? b.d < .5 ? 0xc3d2d6 : 0xe2eaec : b.d < .35 ? 0x57493a : b.d < .7 ? 0x7b6c59 : 0x93867a); cB.setHex(b.e < .5 ? 0xff8a30 : 0xffc05a); const h = U.clamp(heat, 0, 1); col.copy(cA).lerp(cB, h);
+        A.aP.setXYZW(o, n.x + px, (b.sk ? W.ground(n.x + px, n.z + pz) : n.g) + py, n.z + pz, s); A.aC.setXYZW(o, col.r, col.g, col.b, fade); A.aE.setXY(o, b.e, h * .92); o++;
+      }
+    }
+    return o;
   };
   const stepNukes = dt => {
     let o = 0; const A = kGeo.attributes; env.uBlast.value.w = 0; ball.visible = shell.visible = false;
@@ -209,9 +239,9 @@
         A.aP.setXYZW(o, wx, gy + py, wz, s); A.aC.setXYZW(o, col.r, col.g, col.b, vis * fade); A.aE.setXY(o, b.e, h * .92); o++;
       }
     }
-    kGeo.instanceCount = o; if (o) for (const k of ['aP', 'aC', 'aE']) dirty(A[k], o);
+    o = stepTowers(dt, o); kGeo.instanceCount = o; if (o) for (const k of ['aP', 'aC', 'aE']) dirty(A[k], o);
   };
-  fx.nukes = nukes;
+  fx.nukes = nukes; fx.towers = towers;
 
   /* ---------- per frame ---------- */
   fx.step = dt => {
@@ -258,5 +288,5 @@
     }
     rGeo.setDrawRange(0, q); dirty(rGeo.index, q); for (const k of ['position', 'aT', 'aS', 'aC']) dirty(b[k], v);
   };
-  fx.reset = () => { P.n = L.n = 0; F.length = N.length = trails.length = fires.length = nukes.length = 0; tn = 0; sN = 0; if (sMesh) sMesh.count = 0; env.uBlast.value.w = 0; if (ball) ball.visible = shell.visible = false; };
+  fx.reset = () => { P.n = L.n = 0; F.length = N.length = trails.length = fires.length = nukes.length = towers.length = 0; tn = 0; sN = 0; if (sMesh) sMesh.count = 0; env.uBlast.value.w = 0; if (ball) ball.visible = shell.visible = false; };
 }

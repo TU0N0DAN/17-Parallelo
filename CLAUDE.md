@@ -17,9 +17,11 @@ Gioco di volo 3D (scenari Vietnam e Iraq) in Three.js 0.160, script semplici sen
 - Portaerei "Yankee Station" per gli aerei, "LHA Carrier" e le LZ Alpha, Bravo e Charlie solo per gli elicotteri.
 - SR-71 in volo: aerei nemici sempre rossi; obiettivi e contraerea rossi solo mentre sono dentro il suo ground radar (`recon` in 14-main).
 - Ground radar (`T.gscope`) solo su SR-71 e F-111: SELECT e LOCK sugli obiettivi a terra. Con LOCK e bombe: linea verde e triangolini nell'HUD; sgancia sempre il giocatore.
-- Visione notturna solo sull'F-117.
-- Si perde con 5 B-52 abbattuti.
-- La barra della guerra appare solo quando un B-52 o la città (Gia Lâm, Baghdad) vengono danneggiati.
+- IRNV (visione notturna verde) e FLIR (bianco e nero, poi blu e arancio) su F-117, B-2, AC-130 e SR-71 (`nv` in 04-models, `tube` e `uHot` in 14-main).
+- Vietnam: si perde con 5 B-52 abbattuti. Iraq: niente B-52, si perde con 3 AC-130, uno alla volta (`G.vip`, `G.LOSS`).
+- AC-130 (`T.broad`): cannoni a sinistra, vista "Cannoni" fissa sul punto a terra, Auto gli gira intorno (`gunner`, `G.orbit`, `G.fireShell`).
+- JDAM e AGM-62 esplodono a 3/10 dell'atomica, senza fungo: colonna di fumo (`col` in `G.WPN`, `fx.tower`).
+- La barra della guerra appare solo quando un B-52, un AC-130 o la città (Gia Lâm, Baghdad) vengono danneggiati.
 
 ## Dove sta cosa (js/, tutto appeso a `G`; `G.U` matematica, `G.W` mondo, `G.fx` effetti)
 | File | Contenuto |

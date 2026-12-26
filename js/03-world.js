@@ -175,7 +175,7 @@
   W.build = scene => {
     const env = G.env; let shore = null;
     W.scene = scene;
-    const flat = W.matFlat = G.mat({}), inst = G.mat({}), decal = G.mat({ offset: -3 }), dbl = G.mat({ double: true }), gl = G.mat({ gloss: 1 });
+    const flat = W.matFlat = G.mat({}), inst = G.mat({}), hot = G.mat({ hot: 1 }), decal = G.mat({ offset: -3 }), dbl = G.mat({ double: true }), gl = G.mat({ gloss: 1 });
     const wr = G.mat({ gloss: 1, burnt: 1 }); decal.depthWrite = false; W.matGloss = () => gl; W.matWreck = () => wr; const dm = G.mat({ gloss: 1, double: true }); W.matDoor = () => dm; const rd = G.mat({ gloss: 1 }); rd.uniforms.uTint.value = .8; W.matRed = () => rd;      // enemies seen by the SR-71
 
     /* terrain in 8 by 18 chunks */
@@ -294,7 +294,7 @@
       const m = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 16), new THREE.ShaderMaterial({
         uniforms: env, side: THREE.BackSide, depthWrite: false, depthTest: false,
         vertexShader: `varying vec3 vD;void main(){vD=position;vec4 p=projectionMatrix*mat4(mat3(viewMatrix))*vec4(position*100.,1.);gl_Position=p.xyww;}`,
-        fragmentShader: `uniform vec3 uSun,uSunCol,uFogCol,uFogSun,uZen;uniform float uNight;varying vec3 vD;
+        fragmentShader: `uniform vec3 uSun,uSunCol,uFogCol,uFogSun,uZen;uniform float uNight,uHot;varying vec3 vD;
         float h(vec3 p){return fract(sin(dot(p,vec3(12.9,78.2,37.7)))*43758.5);}
         void main(){vec3 d=normalize(vD);float s=max(dot(d,uSun),0.);
           vec3 hz=mix(uFogCol,uFogSun,s*s*s*.75);
@@ -303,7 +303,7 @@
           c+=mix(vec3(.55,.62,.75),vec3(1.,.86,.6),day)*(smoothstep(.99935,.9996,s)*1.2+pow(s,420.)*.35+pow(s,28.)*.12*day);
           if(uNight>.6){vec3 q=floor(d*330.);float st=step(.9982,h(q))*smoothstep(.04,.3,d.y);c+=st*vec3(.8,.87,1.)*(.35+.65*h(q+3.));}
           c+=(h(vec3(gl_FragCoord.xy,1.))-.5)/160.;
-          gl_FragColor=vec4(c,1.);}`
+          gl_FragColor=vec4(c*(1.-.75*uHot),1.);}`
       }));
       m.frustumCulled = false; m.renderOrder = -10; scene.add(m);
     }
@@ -332,14 +332,14 @@
     let H0 = null;
     W.generate = (seed, year) => {
       W.theatre(year); roll(seed); sculpt(); H0 = HT.slice(); W.setYear(year); shore(); W.scatterClouds(); W.clearBurns();
-      for (const c of chunks) { c.dirty = false; c.fill(true); } W.resetSites(); W.buildSites({ flat, inst, decal, dbl });
+      for (const c of chunks) { c.dirty = false; c.fill(true); } W.resetSites(); W.buildSites({ flat, inst, hot, decal, dbl });
     };
     /* the same map again: mend craters, stand everything up */
     W.reset = year => {
       if (!!G.YEARS[year].iraq !== W.iraq) { W.generate(gen.seed, year); if (G.hud.makeMap) G.hud.makeMap(); return; }
       W.setYear(year); W.clearBurns(); HT.set(H0);
       for (const c of chunks) if (c.dirty) { c.dirty = false; c.fill(true); }
-      W.resetSites(); W.buildSites({ flat, inst, decal, dbl });
+      W.resetSites(); W.buildSites({ flat, inst, hot, decal, dbl });
     };
   };
 

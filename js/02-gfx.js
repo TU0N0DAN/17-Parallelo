@@ -8,12 +8,12 @@
   const env = G.env = {
     uSun: u(new V3(.4, .7, .3).normalize()), uSunCol: u(new Color()), uSky: u(new Color()), uGnd: u(new Color()),
     uFogCol: u(new Color()), uFogSun: u(new Color()), uZen: u(new Color()), uFog: u(6e-5),
-    uBlast: u(new V4(0, 0, 0, 0)), uBlastCol: u(new Color(1, .8, .5)), uTime: u(0), uNight: u(0)
+    uBlast: u(new V4(0, 0, 0, 0)), uBlastCol: u(new Color(1, .8, .5)), uTime: u(0), uNight: u(0), uHot: u(0)      // uHot: 1 while the picture is taken for the FLIR: warm things come out in a colour nothing else has, 14-main turns it into heat
   };
 
   /* Lighting and fog are worked out per vertex: faces are flat anyway and it keeps phones cool. */
   const LIT = G.GLSL_LIT = `
-  uniform vec3 uSun,uSunCol,uSky,uGnd,uBlastCol,uFogCol,uFogSun; uniform vec4 uBlast; uniform float uFog;
+  uniform vec3 uSun,uSunCol,uSky,uGnd,uBlastCol,uFogCol,uFogSun; uniform vec4 uBlast; uniform float uFog,uHot;
   vec3 lit(vec3 n,vec3 w){
     vec3 l=uSunCol*max(dot(n,uSun),0.)+mix(uGnd,uSky,n.y*.5+.5);
     if(uBlast.w>0.){vec3 b=uBlast.xyz-w;float d2=dot(b,b)+1.;l+=uBlastCol*uBlast.w*max(dot(n,b)*inversesqrt(d2)*.65+.35,0.)/(1.+d2*5e-8);}
@@ -62,12 +62,23 @@
     o=o*.3+vec3(.05,.03,.02);
     #endif
     vC=mix(o,fogC(w.xyz),fogF(w.xyz));
+    if(uHot>0.){
+      #ifdef CLOUD
+      vC*=.45;
+      #endif
+      #ifdef GLOSS
+      float h=.62+.38*max(n.y,0.);vC=vec3(h,0.,h);
+      #endif
+      #ifdef HOT
+      float h=.3+.7*min(1.,instanceColor.r)*(.75+.25*n.y);vC=vec3(h,0.,h);
+      #endif
+    }
     gl_Position=projectionMatrix*viewMatrix*w;
   }`;
   const frag = `varying vec3 vC;void main(){gl_FragColor=vec4(vC,1.);}`;
   G.mat = (o = {}) => new THREE.ShaderMaterial({
     uniforms: base(o.gloss ? { uTint: u(0) } : o.cloud ? { uCloud: o.cloud } : {}), vertexShader: vert, fragmentShader: frag,
-    defines: Object.assign({}, o.gloss && { GLOSS: 1 }, o.cloud && { CLOUD: 1 }, o.burnt && { BURNT: 1 }),
+    defines: Object.assign({}, o.gloss && { GLOSS: 1 }, o.cloud && { CLOUD: 1 }, o.burnt && { BURNT: 1 }, o.hot && { HOT: 1 }),
     side: o.double ? THREE.DoubleSide : THREE.FrontSide,
     polygonOffset: !!o.offset, polygonOffsetFactor: o.offset || 0, polygonOffsetUnits: (o.offset || 0) * 4
   });

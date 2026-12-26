@@ -295,7 +295,7 @@
         while (this.gAcc >= 1 && this.ammo > 0) {
           this.gAcc--; this.ammo = Math.max(0, this.ammo - gn.per); if (gn.two) gn.off[0] *= -1; this.at(gn.off, a1); const s = gn.spread * (this.spreadK || 1);
           a2.copy(this.aimDir || this.f).addScaledVector(this.r, R(-s, s)).addScaledVector(this.u, R(-s, s)).normalize().multiplyScalar(gn.v).add(this.vel);
-          G.bullet(a1.x + a2.x * this.gAcc * .008, a1.y + a2.y * this.gAcc * .008, a1.z + a2.z * this.gAcc * .008, a2.x, a2.y, a2.z, 1.35, this, gn.dmg, gn.col);
+          G.bullet(a1.x + a2.x * this.gAcc * .008, a1.y + a2.y * this.gAcc * .008, a1.z + a2.z * this.gAcc * .008, a2.x, a2.y, a2.z, gn.life || 1.35, this, gn.dmg, gn.col);
           if (gn.pair) { a1.addScaledVector(this.r, -2 * gn.off[0]); G.bullet(a1.x + a2.x * this.gAcc * .008, a1.y + a2.y * this.gAcc * .008, a1.z + a2.z * this.gAcc * .008, a2.x, a2.y, a2.z, 1.35, this, gn.dmg, gn.col); }
         }
         this.at(gn.off, a1); fx.spot(a1.x + this.vel.x * dt, a1.y + this.vel.y * dt, a1.z + this.vel.z * dt, R(2.6, 4.4) * (T.heli ? .42 : gn.pair ? .6 : 1), gn.col, R(.5, 1)); if (gn.pair) { a1.addScaledVector(this.r, -2 * gn.off[0]); fx.spot(a1.x + this.vel.x * dt, a1.y + this.vel.y * dt, a1.z + this.vel.z * dt, R(1.6, 2.6), gn.col, R(.5, 1)); } if (this.ammo <= 0 && this.player) G.say('Munizioni finite: atterra alla base per rifornirti', 'warn');
@@ -309,8 +309,10 @@
           if (d < T.turret.rng && a2.dot(this.f) < -.3 && (this.age * .7 + this.id) % 1 < .55) { this.turretOn = true; this.tAcc += dt * 26; while (this.tAcc >= 1) { this.tAcc--; const s = p.player ? .02 : .016; a3.set(a2.x + R(-s, s), a2.y + R(-s, s), a2.z + R(-s, s)).multiplyScalar(880).add(this.vel); G.bullet(a1.x, a1.y, a1.z, a3.x, a3.y, a3.z, 1.3, this, T.turret.dps / 9, this.side === 'us' ? 0xffa04a : 0x7dff8a); } }
         }
       }
-      /* bombs fall while the button is held; a short press still drops a pair */
-      const wp = this.weapon; if (wp && wp.W.kind === 'rocket' && (this.dropping || this.dropMin > 0) && wp.n > 0 && !this.ground) { this.dAcc += dt * wp.W.rate; while (this.dAcc >= 1 && wp.n > 0) { this.dAcc--; wp.n--; if (this.dropMin > 0) this.dropMin--; G.fireRocket(this, wp); if (wp.n === 0 && this.player && G.mode !== 'libero') G.say('Razzi finiti: atterra alla base per rifornirti', 'warn'); } }
+      /* bombs fall while the button is held; a short press still drops a pair. The gunship's shells leave one at a time, when the piece is loaded again */
+      const wp = this.weapon; for (const w of this.wpn) if (w.cd > 0) w.cd -= dt;
+      if (wp && wp.W.kind === 'shell') { this.dAcc = .99; if ((this.dropping || this.dropMin > 0) && wp.n > 0 && !(wp.cd > 0) && !this.ground && this.aimPt) { wp.n--; wp.cd = 1 / wp.W.rate; this.dropMin = 0; G.fireShell(this, wp.k, this.aimPt); if (wp.n === 0 && this.player && G.mode !== 'libero') G.say(wp.W.short + ': colpi finiti, atterra alla base per rifornirti', 'warn'); } }
+      else if (wp && wp.W.kind === 'rocket' && (this.dropping || this.dropMin > 0) && wp.n > 0 && !this.ground) { this.dAcc += dt * wp.W.rate; while (this.dAcc >= 1 && wp.n > 0) { this.dAcc--; wp.n--; if (this.dropMin > 0) this.dropMin--; G.fireRocket(this, wp); if (wp.n === 0 && this.player && G.mode !== 'libero') G.say('Razzi finiti: atterra alla base per rifornirti', 'warn'); } }
       else if (wp && (wp.W.kind === 'bomb') && (this.dropping || this.dropMin > 0) && wp.n > 0 && !this.ground && (!T.bay || this.bay > .95)) { this.dAcc += dt * wp.W.rate; while (this.dAcc >= 1 && wp.n > 0) { this.dAcc--; wp.n--; if (this.dropMin > 0) this.dropMin--; G.dropBomb(this, wp.k); if (wp.n === 0 && this.player && G.mode !== 'libero') G.say((T.bay ? 'Stiva vuota' : 'Bombe finite') + ': atterra alla base per rifornirti', 'warn'); } } else this.dAcc = .99;
       if (this.flCd > 0) this.flCd -= dt;
     }
@@ -318,6 +320,7 @@
       const w = this.weapon; if (this.wi < 0) { if (this.player) { G.audio.deny(); G.say('Armi off: premi Arma per riattivarle', 'warn', 1.8); } return false; } if (!w || this.ground) return false;
       if (w.W.kind === 'bomb' || w.W.kind === 'rocket') { this.dropMin = Math.max(this.dropMin || 0, 2); return w.n > 0; }
       if (w.n <= 0) { if (this.player) { G.audio.deny(); G.say(w.W.short + ' esauriti', 'warn'); } return false; }
+      if (w.W.kind === 'shell') { if (!this.aimPt) { if (this.player) { G.audio.deny(); G.say('Fuori tiro: i cannoni sparano solo a sinistra', 'warn', 2); } return false; } this.dropMin = 1; return true; }
       if (w.W.kind === 'nuke') { if (T0(this) && this.bay < .95) { if (this.player) G.say('Stiva in apertura', 'info', 1.2); return false; } w.n--; G.dropBomb(this, 'nuke'); return true; }
       const s = this.seek; if (w.W.kind === 'radar' && this.player) {      // a Sparrow leaves whenever it is told to, and flies to whatever the radar holds, now or later
         w.n--; G.fireMissile(this, w.k, s.state === 3 ? s.target : null);
@@ -365,8 +368,9 @@
     }
 
     hurt(d, by, how) {
-      if (!this.alive || this.safe > 0 || (G.net.on && G.net.hurt(this, d, by, how))) return; const man = by && (by.player || by.human); if (this.player) d *= man ? Math.max(.6, G.level.dmgIn) : G.level.dmgIn; else if (man) d *= G.level.dmgOut; else d *= this.T.big ? .85 : .55; if (this.type === 'b52' && !this.player && !man) d *= G.level.b52[G.side];
-      this.hp -= d; if (this.player && this.hp > 0) this.breakUp(d, how); if (by) this.lastHit = { by, t: this.age, how }; if (this.type === 'b52' && this.flown && by && (by.side !== this.side || man)) G.warHit('b52', this); if (this.player) G.onPlayerHit(d); if (this.hp <= 0) this.die(by, how, !!by && !this.player && !this.T.big && !this.T.heli && !this.ground && this.agl > 250 && Math.random() < .35);
+      if (!this.alive || this.safe > 0 || (G.net.on && G.net.hurt(this, d, by, how))) return; const man = by && (by.player || by.human); if (this.player) d *= man ? Math.max(.6, G.level.dmgIn) : G.level.dmgIn; else if (man) d *= G.level.dmgOut; else d *= this.T.big ? .85 : .55; const vip = this.type === G.vip(); if (vip && !this.player && !man) d *= G.level.b52[G.side] * (this.T.broad ? .42 : 1);      // slow, and a long time over the target
+     
+      this.hp -= d; if (this.player && this.hp > 0) this.breakUp(d, how); if (by) this.lastHit = { by, t: this.age, how }; if (vip && this.flown && by && (by.side !== this.side || man)) G.warHit('b52', this); if (this.player) G.onPlayerHit(d); if (this.hp <= 0) this.die(by, how, !!by && !this.player && !this.T.big && !this.T.heli && !this.ground && this.agl > 250 && Math.random() < .35);
     }
     /* crit: not blown apart but finished all the same: engine dead, ailerons gone. She rolls away trailing smoke, and it counts as a kill */
     die(by, how, crit) {

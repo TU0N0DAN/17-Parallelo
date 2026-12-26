@@ -19,6 +19,8 @@
     c.roll = U.clamp((want - bank) * 2.2, -1, 1); const th = U.clamp((alt - p.pos.y) / (p.speed * 4.5), -.24, .3), cb = Math.max(.35, Math.cos(bank));
     c.pitch = U.clamp(((th - p.climb) * 1.5 + (1 / cb - 1) * G0) / pm, -.8, 1); c.yaw = 0; return Math.abs(dh);
   };
+  /* the gunship's way of flying: round and round a point on the ground, always with it on the left. From far away the same rule brings it in */
+  G.orbit = (p, cx, cz, R0, alt, mb = .85) => { const x = p.pos.x - cx, z = p.pos.z - cz, k = Math.hypot(x, z) / R0; return G.level2d(p, Math.atan2(z, x) - .5 * (1 - U.smooth(1.3, 2.4, k)) - U.clamp((k - 1) * 1.3, -.7, 1.45), alt, mb); };
   /* highest ground on the way */
   G.ahead = (p, secs) => { let h = W.ground(p.pos.x, p.pos.z); for (let i = 1; i <= 7; i++) { const t = secs * i / 7; h = Math.max(h, W.ground(p.pos.x + p.vel.x * t, p.pos.z + p.vel.z * t)); } return h; };
   /* where to aim the gun so that shells and target meet */
@@ -37,7 +39,7 @@
       if (!this.away) { this.leave(dt); return; }
       /* decoys */
       if (p.threat && p.threat < 1500 && p.flCd <= 0 && Math.random() < dt * (.7 + this.skill * 2.2)) p.flare();
-      if (this.role === 'bomber') this.bomb(dt); else this.fight(dt);
+      if (this.role === 'bomber') p.T.broad ? this.gunship(dt) : this.bomb(dt); else this.fight(dt);
     }
     /* roll down the runway, rotate, climb away straight before joining the fight */
     leave(dt) {
@@ -84,9 +86,19 @@
       if (this.rest > 0) this.rest -= dt; else if (T.gun && p.ammo > 0 && an < .032 + (t.T.big ? .03 : 0) + 9 / d && d < (t.T.big ? 1000 : 820)) { p.trigger = true; this.gun += dt; if (this.gun > .45 + this.skill * .5) { this.gun = 0; this.rest = (man ? R(.8, 2.1) / L.fire : R(.7, 1.6)); } }
     }
     next() {                                                 // another target; a B-52 turns too wide to take one that is beside it or behind
-      if (!G.pickObjective) return null; const p = this.p; if (p.type !== 'b52') return G.pickObjective(p.foe);
+      if (!G.pickObjective) return null; const p = this.p; if (p.type !== 'b52') return G.pickObjective(p.foe, p.T.broad ? .75 : .5);
       for (let i = 0; i < 12; i++) { const o = G.pickObjective(p.foe); if (!o) return null; const dx = o.x - p.pos.x, dz = o.z - p.pos.z, d = Math.hypot(dx, dz); if (d > 5000 && Math.abs(U.wrap(Math.atan2(dx, -dz) - p.heading)) < Math.min(1.2, d / 40000)) return o; }
       return null;
+    }
+    /* the AC-130: circles its objective and shoots at whatever is still standing around it, with the howitzer and the Bofors */
+    gunship(dt) {
+      const p = this.p, c = p.ctrl; c.brake = 0; let o = this.obj; if ((!o || o.dead || this.dry > 6) && (this.nx = (this.nx || 0) - dt) < 0) { this.nx = 2; this.dry = 0; o = this.obj = this.next(); this.mk = null; }
+      const alt = Math.max(this.alt, G.ahead(p, 14) + 700); if (!o) { p.thr = .7; G.orbit(p, p.pos.x + p.r.x * -2400, p.pos.z + p.r.z * -2400, 2400, alt, .5); return; }
+      const d = Math.hypot(o.x - p.pos.x, o.z - p.pos.z); p.thr = d < 4500 ? .72 : 1; G.orbit(p, o.x, o.z, 2300, alt); if (d > 7500 && p.speed < 255) p.speed += 13 * dt;      // on the long way there it is let go faster than it could, or the war would wait for it
+      if (d > 4600) return;
+      if (!this.mk || !this.mk.alive || (this.mt -= dt) < 0) { this.mk = null; if ((this.cc = (this.cc || 0) - dt) < 0) { this.cc = .4; const l = []; W.near(o.x, o.z, 800, s => { if (s.alive && s.side === p.foe && !s.of && s.kind !== 'pier') l.push(s); }); const s = l.length && U.pick(l); if (s && G.inArc(p, G.markOf(s).pos)) { this.mk = s; this.mt = R(4, 8); } this.dry = l.length ? 0 : (this.dry || 0) + .4; } }
+      this.g1 = (this.g1 || 0) - dt; this.g2 = (this.g2 || 0) - dt; if (!this.mk) return; const to = G.markOf(this.mk).pos, e = G.level.aiErr / 22;
+      if (this.g1 < 0) { this.g1 = 2.4; G.fireShell(p, 'm102', to, e); } if (this.g2 < 0) { this.g2 = (this.nb = (this.nb || 0) + 1) % 5 ? .45 : 1.6; G.fireShell(p, 'l60', to, e); }
     }
     bomb(dt) {
       const p = this.p, T = p.T, c = p.ctrl; c.brake = 0; p.thr = 1; p.ab = !T.big && p.speed < T.vMil * .9;

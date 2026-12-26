@@ -143,10 +143,15 @@
   /* one finger on the free part of the screen looks around, two fingers zoom; both stay where they are left. Two quick taps bring
      everything back to the front, at its natural size */
   const peek = (dx, dy) => { const K = G.look, k = .0059 / S.k / Math.max(1, G.zoom), x = K.x + dx * k; K.x = G.viewNow === 'cabina' ? U.clamp(x, -2.7, 2.7) : U.wrap(x); K.y = U.clamp(K.y - dy * k, -1.15, 1.2); };
-  { const z = $('look'), on = new Map(); let far = 0, tap = 0, gap = 0, z0 = 1; const span = () => { const [a, b] = [...on.values()]; return Math.max(24, Math.hypot(a[0] - b[0], a[1] - b[1])); };
-    z.addEventListener('pointerdown', e => { skip(); if (on.size > 1) return; grab(z, e.pointerId); if (!on.size) far = 0; on.set(e.pointerId, S.at(e)); if (on.size === 2) { gap = span(); z0 = G.zoom; far = 99; } });
-    z.addEventListener('pointermove', e => { const q = on.get(e.pointerId); if (!q) return; const [x, y] = S.at(e), dx = x - q[0], dy = y - q[1]; on.set(e.pointerId, [x, y]); if (on.size === 2) { G.setZoom(z0 * (span() / gap) ** 1.15); return; } far += Math.abs(dx) + Math.abs(dy); if (far > 5) peek(dx, dy); });
-    ends(z, e => { if (!on.delete(e.pointerId)) return; if (on.size) return; const n = performance.now(); if (far < 9 && e.type === 'pointerup') { if (n - tap < 330) { G.recentre(); G.audio.sel(); tap = 0; } else tap = n; } });
+  /* a finger whose end never arrives (the system took it, or the field was hidden under it) must not stay behind as a second finger:
+     the browser's own list of touches decides how many there are, and one that has been silent for long counts again only when it moves */
+  { const z = $('look'), on = new Map(), idle = new Set(); let far = 0, tap = 0, gap = 0, z0 = 1; const span = () => { const [a, b] = [...on.values()]; return Math.max(24, Math.hypot(a[0] - b[0], a[1] - b[1])); };
+    const put = e => { on.set(e.pointerId, [...S.at(e), performance.now()]); if (on.size === 2) { gap = span(); z0 = G.zoom; far = 99; } };
+    const keep = n => { if (on.size <= n) return; for (const k of [...on.keys()].slice(0, on.size - n)) on.delete(k); far = 0; }; ui.lookUp = () => { on.clear(); idle.clear(); };
+    z.addEventListener('pointerdown', e => { skip(); const n = performance.now(); for (const [k, q] of on) if (n - q[2] > 700) { on.delete(k); idle.add(k); } if (on.size > 1) return; grab(z, e.pointerId); if (!on.size) far = 0; put(e); });
+    z.addEventListener('pointermove', e => { const q = on.get(e.pointerId); if (!q) { if (on.size < 2 && idle.delete(e.pointerId)) put(e); return; } const [x, y] = S.at(e), dx = x - q[0], dy = y - q[1]; on.set(e.pointerId, [x, y, performance.now()]); if (on.size === 2) { G.setZoom(z0 * (span() / gap) ** 1.15); return; } far += Math.abs(dx) + Math.abs(dy); if (far > 5) peek(dx, dy); });
+    for (const t of ['touchstart', 'touchend', 'touchcancel']) z.addEventListener(t, e => { const n = e.targetTouches.length; if (n < 2) idle.clear(); keep(n); });
+    ends(z, e => { idle.delete(e.pointerId); if (!on.delete(e.pointerId)) return; if (on.size) return; const n = performance.now(); if (far < 9 && e.type === 'pointerup') { if (n - tap < 330) { G.recentre(); G.audio.sel(); tap = 0; } else tap = n; } });
     z.addEventListener('wheel', e => { e.preventDefault(); G.setZoom(G.zoom * Math.exp(-U.clamp(e.deltaY, -120, 120) * (e.ctrlKey ? .012 : .0022))); }, { passive: false }); }
   const hold = (id, down, up) => { const b = $(id); let on = false; b.addEventListener('pointerdown', e => { e.preventDefault(); on = true; b.classList.add('on'); grab(b, e.pointerId); down(); }); ends(b, () => { if (!on) return; on = false; b.classList.remove('on'); if (up) up(); }); };
   const kindNow = () => { const p = G.player; return p && p.weapon ? p.weapon.W.kind : ''; }, special = () => { const k = kindNow(); if (k === 'bomb' || k === 'rocket' || k === 'shell') inp.drop = true; G.fireSpecial(); };
@@ -193,7 +198,7 @@
     if (KEYS[e.code]) KEYS[e.code](); if (/^(Space|Enter|KeyF)$/.test(e.code)) shoot(true); if (e.code === 'KeyZ') cut = inp.thr <= .0101;    // a fresh press at the idle stop shuts the engine down
   });
   addEventListener('keyup', e => { key[e.code] = false; let0[e.code] = performance.now(); if (e.code === twice) twice = ''; if (/^(Space|Enter|KeyF)$/.test(e.code)) shoot(false); });
-  const release = ui.release = () => { for (const k in key) key[k] = false; twice = ''; inp.fire = inp.drop = inp.look = inp.back = false; inp.yaw = 0; ui.stickUp(); ui.yawUp(); }; addEventListener('blur', release);
+  const release = ui.release = () => { for (const k in key) key[k] = false; twice = ''; inp.fire = inp.drop = inp.look = inp.back = false; inp.yaw = 0; ui.stickUp(); ui.yawUp(); ui.lookUp(); }; addEventListener('blur', release);
   const pads = {}; ui.input = dt => {
     let gp = null; try { gp = navigator.getGamepads && [...navigator.getGamepads()].find(Boolean); } catch (e) { gp = null; }
     if (!ui.touch) {

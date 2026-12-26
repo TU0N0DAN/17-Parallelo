@@ -128,7 +128,7 @@
   function sights(p, cam) {
     const T = p.T, wp = p.weapon, k = wp && wp.W, s = p.seek, f = h0 / 2 / Math.tan(cam.fov * D / 2); w.copy(p.pos).addScaledVector(p.f, 1400); proj(w, cam, B); const bx = B.x, by = B.y; if (B.z < 0) return;
     /* gun cross; on a bombing run the big sight takes its place (raid) */
-    const run = T.gscope && G.assist(p); if (run && run.bomb && run.al >= 0) { /* see raid */ } else if (T.gun) { const hot = p.target && p.target.alive ? G.lead(p, p.target, w) && w.distanceTo(p.pos) : 1e9, near = hot < 1500; let on = false;
+    const run = T.gscope && G.assist(p); if (past && past.p === p || run && run.bomb && run.al >= 0) { /* see raid */ } else if (T.gun) { const hot = p.target && p.target.alive ? G.lead(p, p.target, w) && w.distanceTo(p.pos) : 1e9, near = hot < 1500; let on = false;
       if (near) { proj(w, cam, A); if (A.z > 0) { const d = Math.hypot(A.x - bx, A.y - by); on = d < 15 && hot < 1000 && p.gunSel; path(() => { X.moveTo(A.x + 7 * S, A.y); X.arc(A.x, A.y, 7 * S, 0, 7); }, on ? RED : AMB, 2); X.fillStyle = on ? RED : AMB; X.fillRect(A.x - 1.5, A.y - 1.5, 3, 3); if (d < 130 && d > 8) { X.setLineDash([3, 4]); path(() => { X.moveTo(bx, by); X.lineTo(A.x, A.y); }, 'rgba(255,190,61,.6)', 1); X.setLineDash([]); } } }
       const c = G.hitMark > 0 ? RED : on ? RED : col.ink; path(() => { X.moveTo(bx + 13 * S, by); X.arc(bx, by, 13 * S, 0, 7); for (const [i, j] of [[1, 0], [-1, 0], [0, 1]]) { X.moveTo(bx + i * 13 * S, by + j * 13 * S); X.lineTo(bx + i * 21 * S, by + j * 21 * S); } }, c, 1.7); X.fillStyle = c; X.fillRect(bx - 1.2, by - 1.2, 2.4, 2.4); if (on) text('FUOCO', bx + 30 * S, by + 34 * S, RED, 14, 'left');
       if (G.hitMark > 0) path(() => { for (const [i, j] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) { X.moveTo(bx + i * 6, by + j * 6); X.lineTo(bx + i * 12, by + j * 12); } }, '#fff', 2.2);
@@ -325,22 +325,25 @@
     const L = p.glock || p.gpick; if (!L || !L.alive) return; const on = !!p.glock, c = on ? GRN : AMB, d = L.pos.distanceTo(p.pos); proj(L.pos, cam, A); if (!(A.z > 0 && A.x > 10 && A.x < w0 - 10 && A.y > roof(A.x) && A.y < h0 - 10 && !corner(A))) { if (on) pointer(L.pos, cam, c, km(d)); return; }
     if (!on || p.glockT >= G.ACQ || performance.now() % 240 < 130) bracket(A.x, A.y, 13 * S, c, 2.1); label(km(d), A.x + 17 * S, A.y + 29 * S, c, 13, true);
   }
-  /* radar-assisted release, drawn like the F-111's sight. Upright green line: which way the target lies (LOCK), steer until it runs through the middle. Level green line, only with the
-     autopilot on: how far the target still is, in throws of the bomb; it sinks towards the middle, which it reaches overhead. The two triangles ride on the outer ring, and lean with the upright line:
-     the yellow one is the point of release, the white one the aircraft, 1,5 degrees for every second still to go. When they meet the bombs have to go; afterwards the white one is past it.
-     With the autopilot flying the run the sight turns red, the lines stay green */
+  /* radar-assisted release, drawn like the F-111's sight. Upright green line: it stands where the locked target is seen (LOCK), or at the edge of the ring if that is further out; steer until it runs through the middle. Level green line, only with the
+     autopilot on: how far the target still is, in time; it sinks towards the middle, a sixth of the ring above it at the moment of release (measured on the pictures of the real run: 0,37 0,27 0,17 0,08). The two triangles, alike, ride on the outer ring and lean with the upright line:
+     one is the point of release, the other the aircraft, 1,5 degrees for every second still to go; off course they stay close to each other, on course they open out. When they meet the bombs have to go; afterwards the aircraft's is past the other.
+     With the autopilot flying the run the sight turns red, the lines stay green.
+     Low down the target slips under the aircraft, and out of the lock, a moment after the release: the sight goes on by itself (past) until 7 seconds after it, so that the crossing can be seen, and the upright line no longer jumps aside for the few metres by which the target is passed */
+  let past = null;
   function raid(p, cam, view) {
-    const q = G.assist(p); if (!q || q.al < 0) return; let x = cx, y = cy; if (view !== 'mirino') { proj(w.copy(p.pos).addScaledVector(p.f, 1400), cam, B); if (B.z < 0) return; x = B.x; y = B.y; }
-    const r = 46 * S, bar = .93 * Math.tanh(q.err * 8), GL = '#3dff9a', c = q.auto ? '#ff5468' : col.ink;
+    let q = G.assist(p); const now = G.time; if (q && q.al >= 0) past = q.bomb && q.t < .3 && Math.abs(q.off) < 150 ? { q, p, at: now } : null; else { const o = past, L = p.glock, wp = p.weapon; if (!o || o.p !== p || now < o.at || L && L !== o.L || p.ground || !wp || wp.W.kind !== 'bomb' || o.q.t - (now - o.at) < -7) { past = null; return; } q = { ...o.q, t: o.q.t - (now - o.at), auto: !!G.auto, bomb: true }; }
+    if (past && p.glock) past.L = p.glock; let x = cx, y = cy; if (view !== 'mirino') { proj(w.copy(p.pos).addScaledVector(p.f, 1400), cam, B); if (B.z < 0) return; x = B.x; y = B.y; }
+    const r = 46 * S, bar = q.bar = q.bar !== undefined ? q.bar : U.clamp(Math.tan(U.clamp(q.bomb && q.al < q.run ? Math.atan2(q.off, q.run) : q.err, -1.2, 1.2)) * cam.projectionMatrix.elements[0] * w0 / 2 / r, -.93, .93), GL = '#3dff9a', c = q.auto ? '#ff5468' : col.ink;
     if (q.bomb) {
-      path(() => { for (const k of [1, .58]) { X.moveTo(x + r * k, y); X.arc(x, y, r * k, 0, 7); } for (const a of [0, 90, 180, 270]) { const u = Math.sin(a * D), v = Math.cos(a * D); X.moveTo(x + u * r * .84, y + v * r * .84); X.lineTo(x + u * r * 1.2, y + v * r * 1.2); X.moveTo(x + u * r * .5, y + v * r * .5); X.lineTo(x + u * r * .66, y + v * r * .66); } for (const a of [-60, -30, 30, 60]) { const u = Math.sin(a * D), v = Math.cos(a * D); X.moveTo(x + u * r, y + v * r); X.lineTo(x + u * r * 1.14, y + v * r * 1.14); }
+      path(() => { for (const k of [1, .58]) { X.moveTo(x + r * k, y); X.arc(x, y, r * k, 0, 7); } for (const a of [0, 90, 180, 270]) { const u = Math.sin(a * D), v = Math.cos(a * D); X.moveTo(x + u * r * .84, y + v * r * .84); X.lineTo(x + u * r * 1.2, y + v * r * 1.2); X.moveTo(x + u * r * .5, y + v * r * .5); X.lineTo(x + u * r * .66, y + v * r * .66); } for (const a of [-60, -30, 60]) { const u = Math.sin(a * D), v = Math.cos(a * D); X.moveTo(x + u * r, y + v * r); X.lineTo(x + u * r * 1.14, y + v * r * 1.14); }
         for (const s of [-1, 1]) { const e = x + s * r * 1.24; X.moveTo(e, y - r * .78); X.lineTo(e, y + r * .66); for (let i = 0; i < 9; i++) { const v = y + r * (-.7 + i * .16); X.moveTo(e, v); X.lineTo(e + s * r * (i % 4 ? .09 : .17), v); } } }, c, 1.5);
       path(() => { X.arc(x, y, r * .95, Math.PI * .68, Math.PI); }, c, 3.4); X.fillStyle = c; X.fillRect(x - 1.5, y - 1.5, 3, 3);
     }
     path(() => { X.moveTo(x + bar * r, y - r); X.lineTo(x + bar * r, y + r * .95); }, GL, 2.2); if (!q.bomb) return;
-    if (q.auto) { const v = y - r * Math.min(.93, .17 * Math.sqrt(q.d / Math.max(60, q.run))); path(() => { X.moveTo(x - r * .93, v); X.lineTo(x + r * .93, v); }, GL, 2.2); }
-    const at = .35 + .96 * bar, tri = (an, c) => { const s = Math.sin(an), k = Math.cos(an), a = r * 1.04, b = r * 1.24, t = r * .1; X.beginPath(); X.moveTo(x + s * a, y + k * a); X.lineTo(x + s * b + k * t, y + k * b - s * t); X.lineTo(x + s * b - k * t, y + k * b + s * t); X.closePath(); X.lineWidth = 2.6; X.strokeStyle = K; X.stroke(); X.fillStyle = c; X.fill(); };
-    tri(at, '#ffd84a'); tri(at + U.clamp(q.t * 1.5, -14, 50) * D, '#ffffff'); if (q.t < .1 && q.t > -.9 && Math.abs(q.off) < 70) text('SGANCIA', x, y + r * 1.24 + 20 * S, RED, 19);
+    if (q.auto) { const v = y - r * Math.min(.93, .17 * Math.sqrt(Math.max(0, 1 + q.t / 9))); path(() => { X.moveTo(x - r * .93, v); X.lineTo(x + r * .93, v); }, GL, 2.2); }
+    const at = .375 + .96 * bar, near = 1 - .85 * bar * bar, tri = (an, c) => { const s = Math.sin(an), k = Math.cos(an), a = r * 1.02, b = r * 1.2, t = r * .11; X.beginPath(); X.moveTo(x + s * a, y + k * a); X.lineTo(x + s * b + k * t, y + k * b - s * t); X.lineTo(x + s * b - k * t, y + k * b + s * t); X.closePath(); X.lineWidth = 2.6; X.strokeStyle = K; X.stroke(); X.fillStyle = c; X.fill(); };
+    tri(at, '#eef4ea'); tri(at + U.clamp(q.t * 1.5, -14, 50) * near * D, '#eef4ea'); if (q.t < .1 && q.t > -.9 && Math.abs(q.off) < 70) text('SGANCIA', x, y + r * 1.24 + 20 * S, RED, 19);
   }
   function around(p) { const q = box(), r = q.q, x = q.x1 - r, y = q.y + q.h + 8 * I.k + r; warnOn(X, p, x, y, r); }
   /* ---------- things that want attention ---------- */

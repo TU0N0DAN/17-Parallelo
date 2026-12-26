@@ -43,7 +43,7 @@
   /* the eye of the bomb still under the wing: on its target if it has one, otherwise straight ahead */
   /* the turret's picture has the whole screen: the small one shows the flight */
   const backCam = (c, p) => { p.at([0, p.T.cam[1], p.T.cam[0]], c.position); c.position.y = Math.max(c.position.y, W.ground(c.position.x, c.position.z) + 3.5); c.quaternion.copy(p.q); c.fov = 58; };
-  const tvCam = (c, p) => { p.at([0, -1.6, -p.T.len * .42], c.position); const z = p.lz || p.tvp || (G.pod.held && G.pod.at ? { pos: G.pod.at } : p.gt && p.gt.alive ? G.markOf(p.gt) : null); if (z) { mv.copy(z.pos); c.fov = U.clamp(2 * Math.atan(170 / c.position.distanceTo(mv)) / U.D2R, 2.6, 16); } else { mv.copy(c.position).addScaledVector(G.pod.live ? G.pod.dir : p.f, 1000); c.fov = 14; } c.up.copy(p.u); c.lookAt(mv); c.up.set(0, 1, 0); };
+  const tvCam = (c, p) => { p.at([0, -1.6, -p.T.len * .42], c.position); const z = p.lz || p.tvp || (p.weapon && p.weapon.W.cam && G.gndLock(p)) || (G.pod.held && G.pod.at ? { pos: G.pod.at } : p.gt && p.gt.alive ? G.markOf(p.gt) : null); if (z) { mv.copy(z.pos); c.fov = U.clamp(2 * Math.atan(170 / c.position.distanceTo(mv)) / U.D2R, 2.6, 16); } else { mv.copy(c.position).addScaledVector(G.pod.live ? G.pod.dir : p.f, 1000); c.fov = 14; } c.up.copy(p.u); c.lookAt(mv); c.up.set(0, 1, 0); };
   /* the television picture is drawn small, then shown in grey with its lines */
   let tvT = null, tvS = null, tvC = null; const tvShow = () => {
     if (!tvT) { tvT = new THREE.WebGLRenderTarget(300, 210); tvC = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1); tvS = new THREE.Scene(); const q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, uniforms: { t: { value: tvT.texture } }, vertexShader: 'varying vec2 v; void main() { v = uv; gl_Position = vec4(position.xy, 0., 1.); }', fragmentShader: 'uniform sampler2D t; varying vec2 v; void main() { vec3 c = texture2D(t, v).rgb; float g = dot(c, vec3(.3, .59, .11)); g = clamp((g - .45) * 1.5 + .45, 0., 1.); g = mix(g, .97, smoothstep(.15, .45, min(c.r, c.b) - c.g)); g *= .92 + .08 * sin(v.y * 660.); gl_FragColor = vec4(vec3(g), 1.); }' })); q.frustumCulled = false; tvS.add(q); }
@@ -63,16 +63,15 @@
 
   /* ---------- loop ---------- */
   let last = 0, slow = 0, acc = 0, frames = 0, tq = 0, tc = 0; 
-  /* ---------- reconnaissance: while an SR-71 is in the air its side sees the enemy's aircraft lit up in red, and of what stands on the ground whatever its ground radar covers at that moment ---------- */
-  const tone = (o, a, b) => o.traverse(e => { if (e.isMesh && e.material === a) e.material = b; });
-  /* from afar the hull is a speck: a red point takes its place, a few pixels wide whatever the distance. Close by the red hull is enough */
+  /* ---------- reconnaissance: while an SR-71 is up in the stratosphere (G.STRATO) its side sees lit up in red what stands on the ground, as far as its ground radar covers it at that moment. Never aircraft ---------- */
+  /* from afar a target is a speck: a red point takes its place, a few pixels wide whatever the distance */
   let dots = null, nd = 0; const DOT = 240, dot = (x, y, z) => { if (nd < DOT) dots.geometry.attributes.position.setXYZ(nd++, x, y, z); }, dotsUp = () => {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(DOT * 3), 3)); dots = new THREE.Points(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { px: { value: 1 }, uHot: G.env.uHot }, vertexShader: 'uniform float px; varying float a; void main() { vec4 v = modelViewMatrix * vec4(position, 1.); float d = length(v.xyz); a = smoothstep(500., 1500., d); v.xyz *= 1. - max(25., d * .025) / max(d, 60.); gl_Position = projectionMatrix * v; gl_PointSize = px * mix(11., 6.5, smoothstep(1500., 20000., d)); }', fragmentShader: 'uniform float uHot; varying float a; void main() { float d = length(gl_PointCoord - .5) * 2.; gl_FragColor = vec4(1., mix(.09 + .3 * smoothstep(.45, 0., d), 0., uHot), max(.05, uHot), a * smoothstep(1., .55, d)); }' })); dots.frustumCulled = false; dots.renderOrder = 7; scene.add(dots);
   };
-  let mapN = 0; const recon = () => {
-    const me = G.player, by = me && G.state !== 'menu' && G.planes.some(p => p.T.recon && p.side === me.side && p.alive && !p.ground && !p.gone); G.recon = !!by;
-    if (!dots) dotsUp(); nd = 0; for (const p of G.planes) { const on = by && p.side !== me.side && p.alive; if (!!p.lit !== !!on) { p.lit = on; tone(p.obj, on ? W.matGloss() : W.matRed(), on ? W.matRed() : W.matGloss()); } if (on) dot(p.pos.x, p.pos.y, p.pos.z); }
-    if (--mapN < 0) { mapN = 8; const eyes = by ? G.planes.filter(p => p.T.recon && p.side === me.side && p.alive && !p.gone) : [], s = (o, live) => { o.seen = live && by && o.side !== me.side && eyes.some(p => G.mapSees(p, o.x, o.y, o.z)); }; for (const g of W.guns) s(g, g.s.alive); for (const o of W.objectives) s(o, !o.dead); }
+  let mapN = 0; const high = p => p.T.recon && p.alive && !p.ground && !p.gone && (p.strato = p.pos.y > G.STRATO - (p.strato ? 500 : 0)), recon = () => {
+    const me = G.player, by = me && G.state !== 'menu' && G.planes.some(p => p.side === me.side && high(p)); if (by && !G.recon) G.say('SR-71 nella stratosfera: bersagli a terra in rosso', 'good', 3); G.recon = !!by;
+    if (!dots) dotsUp(); nd = 0;
+    if (--mapN < 0) { mapN = 8; const eyes = by ? G.planes.filter(p => p.side === me.side && high(p)) : [], s = (o, live) => { o.seen = live && by && o.side !== me.side && eyes.some(p => G.mapSees(p, o.x, o.y, o.z)); }; for (const g of W.guns) s(g, g.s.alive); for (const o of W.objectives) s(o, !o.dead); }
     for (const o of W.objectives) if (by && o.seen && !o.dead) dot(o.x, o.y + 10, o.z);
     for (const g of W.guns) {
       const on = by && g.seen && g.side !== me.side && g.s.alive; if (!!g.lit !== !!on) { g.lit = on; if (g.s.alive) for (const q of g.s.parts) { q.I.color(q.i, on ? 0xffffff : g.side === 'us' ? 0xe9e6cf : 0xffffff); if (on) { q.I.mesh.instanceColor.setXYZ(q.i, 3.4, .42, .34); } } }

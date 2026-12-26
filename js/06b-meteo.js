@@ -18,6 +18,14 @@
   /* how deep in a storm a point is, 0 to 1 */
   M.inside = p => { let k = 0; for (const c of M.cells) { const d = Math.hypot(p.x - c.x, p.z - c.z); k = Math.max(k, (1 - U.smooth(c.R * .6, c.R, d)) * (1 - U.smooth(H() * .55, H(), p.y))); } return k; };
 
+  /* how much storm lies between two points, 0 to 1: only the stretch below its top counts. jam: radar and laser through it come and go, more often the deeper it is */
+  const pt = { x: 0, y: 0, z: 0 };
+  M.through = (a, b) => {
+    const h = H(); let s = 0, e = 1, k = 0; if (a.y >= h && b.y >= h) return 0; if (a.y > h || b.y > h) { const c = (h - a.y) / (b.y - a.y); if (a.y > h) s = c; else e = c; }
+    for (let i = 0; i < 8; i++) { const t = s + (e - s) * i / 7; pt.x = a.x + (b.x - a.x) * t; pt.y = a.y + (b.y - a.y) * t; pt.z = a.z + (b.z - a.z) * t; k = Math.max(k, M.inside(pt)); } return k;
+  };
+  M.jam = (a, b, id = 0) => { const k = M.through(a, b); return k > .05 && U.noise(G.time * .9 + id * 7.3, id * 3.1 + .5) < k * .6; };
+
   /* ---------- what it does: buffeting inside, and the whirlwind takes hold of whoever flies into it ---------- */
   const dq = new THREE.Quaternion(), turn = (p, pitch, yaw, roll) => { if (p.T.heli && G.opt.volo !== 'libero') { p.att.p += pitch; p.att.h += yaw; p.att.r += roll; } else { p.q.multiply(dq.set(pitch / 2, -yaw / 2, -roll / 2, 1).normalize()); p.basis(); } };
   let bolts = [], next = 3, hurtT = 0, was = 0, warned = 0, flash = 0;

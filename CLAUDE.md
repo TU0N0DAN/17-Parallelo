@@ -17,15 +17,19 @@ Gioco di volo 3D (scenari Vietnam e Iraq) in Three.js 0.160, script semplici sen
 - Rifornimento solo atterrando.
 - Gli elicotteri non hanno radar. Il loro autopilota tiene inclinazione e manetta; i razzi vanno dritti lungo l'asse.
 - Portaerei "Yankee Station" per gli aerei, "LHA Carrier" e le LZ Alpha, Bravo e Charlie solo per gli elicotteri.
-- SR-71 in volo: aerei nemici sempre rossi; obiettivi e contraerea rossi solo mentre sono dentro il suo ground radar (`recon` in 14-main).
-- Ground radar (`T.gscope`) solo su SR-71 e F-111: SELECT e LOCK sugli obiettivi a terra. Con LOCK e bombe: linea verde e triangolini nell'HUD; sgancia sempre il giocatore.
+- SR-71: in rosso solo i bersagli a terra (obiettivi e contraerea), mai gli aerei, solo con l'SR-71 nella stratosfera (`G.STRATO`, 17.000 m) e dentro il suo ground radar (`recon` in 14-main). Ha 30 Lodestar.
+- Quota massima di ogni aereo da Wikipedia (`CEIL` in 04-models, `T.ceil`).
+- Ground radar (`T.gscope`) solo su SR-71 e F-111: SELECT e LOCK sugli obiettivi a terra. Con LOCK e bombe non guidate (F-111): mirino a due cerchi (`raid` in 12-hud), linea verde verticale e triangolini. Con l'autopilota l'aereo va da solo sul bersaglio (`autoFly`), il mirino diventa rosso (le linee restano verdi) e compare la linea verde orizzontale. Sgancia sempre il giocatore, quando i triangolini si toccano.
+- Calcolo dello sgancio: `G.assist` (formula chiusa) sulla posizione tenuta dall'INS e corretta dal radar GND (`G.ins`, `navStep`); senza eco l'INS tiene 4 secondi.
+- Tempeste: disturbano radar, radar GND e laser (`G.meteo.through`, `G.meteo.jam`).
+- Gittata (`run` in `G.WPN`): 25 nm AIM-7, AIM-120 e R-77; 5 nm AIM-9, K-13, AIM-9X e R-73. Poi il motore si spegne e cadono. AIM-120 e R-77 senza bersaglio ne cercano uno da soli; quelli del giocatore prendono anche gli alleati.
 - IRNV (visione notturna verde) e FLIR (bianco e nero, poi blu e arancio) su F-117, B-2, AC-130 e SR-71 (`nv` in 04-models, `tube` e `uHot` in 14-main).
 - Vietnam: si perde con 5 B-52 abbattuti. Iraq: niente B-52, si perde con 3 AC-130, uno alla volta (`G.vip`, `G.LOSS`).
 - AC-130 (`T.broad`): cannoni a sinistra, vista "Cannoni" fissa sul punto a terra, Auto gli gira intorno (`gunner`, `G.orbit`, `G.fireShell`).
 - JDAM e AGM-62 esplodono a 3/10 dell'atomica, le LGB a 2/10, la MOAB a 6/10, senza fungo: colonna di fumo (`col` in `G.WPN`, `fx.tower`). Il danno arriva con l'onda d'urto, dopo l'impatto.
 - LGB (ex GBU-27, chiave `gbu27`; `laser: 1`, F-117 e B-2, `T.laser`): segue solo un punto illuminato, dal tasto LASER (`#b-des`, `G.designate`, `p.lz`) o dal LOCK a terra di un SR-71 alleato (`G.spots`, `G.glint`); se la luce si spegne cade come una Mk 82.
-- Lodestar (chiave `lodestar`, `cam: 1`; F-117 e B-2, 30 colpi): missile a motore guidato dalla camera (`G.camAim`): al LOCK del LASER se c’è, altrimenti al punto della camera, seguito in tempo reale. Con un Lodestar selezionato o in volo la camera resta dove lasciata (`G.pod.held`), anche nel riquadro piccolo.
-- Camera laser (F-117 e B-2, `G.pod`, `G.podView`, `podStep`, vista `laser`): si apre toccando il riquadro, si chiude toccandolo ancora o con VIEW. Gira a 360 gradi, mai oltre 75 gradi dalla verticale della pancia (assi dell'aereo). Oltre i 75 gradi o con un ostacolo in mezzo (`podWhy`) il laser si spegne subito.
+- Lodestar (chiave `lodestar`, `cam: 1`; F-117, B-2 e SR-71, 30 colpi): missile a motore guidato dalla camera (`G.camAim`): al LOCK del LASER se c’è (sull'SR-71 anche al LOCK del radar GND, `G.gndLock`), altrimenti al punto della camera, seguito in tempo reale. Con un Lodestar selezionato o in volo la camera resta dove lasciata (`G.pod.held`), anche nel riquadro piccolo.
+- Camera laser (F-117, B-2 e SR-71, `G.pod`, `G.podView`, `podStep`, vista `laser`): si apre toccando il riquadro, si chiude toccandolo ancora o con VIEW. Gira a 360 gradi, mai oltre 75 gradi dalla verticale della pancia (assi dell'aereo). Oltre i 75 gradi o con un ostacolo in mezzo (`podWhy`) il laser si spegne subito.
 - Bombe TV (AGM-62, A-4): nessuna scelta automatica del bersaglio. Camera fissa in avanti lungo il muso; toccando il riquadro (o lo schermo sul pannello in cabina) prende tutto lo schermo (vista `tv`, `G.tvView`) e il punto toccato (`G.tap`, `G.tvTap`, `p.tvp`) è dove va la bomba; senza un punto toccato va al centro della camera al momento dello sgancio (`G.tvAim`).
 - JDAM (chiave `gbu31`) e MOAB (`gps: 1`; F-117 e B-2, sull'F/A-18 solo JDAM): coordinate dalla mappa (tasto GPS/INS, `G.openMap`, `G.setGps`, `H.gmap`), dentro la zona verde (`G.reach`: velocità, direzione, quota). GPS disturbato e deriva inerziale in `m.nav`. Non inseguono mai chi si muove.
 - La barra della guerra appare solo quando un B-52, un AC-130 o la città (Gia Lâm, Baghdad) vengono danneggiati.
@@ -47,7 +51,7 @@ Gioco di volo 3D (scenari Vietnam e Iraq) in Three.js 0.160, script semplici sen
 | 12-hud, 12a-cockpit, 12b-gyro | HUD, radar, ground radar (`mapOn`, `raid`); cabina (F-111, SR-71 e MiG-21 disegnate da foto in `ART`); giroscopio |
 | 13-ui | menu, stick e pulsanti, tastiera, messaggi, testi di aiuto |
 | 13b-net | **multiplayer online** (`G.net`): elenco dei server, ingresso, pacchetti 15 volte al secondo. Chi crea il server fa girare la guerra; ognuno decide cosa colpisce, il proprietario calcola il danno. Aerei degli altri: `p.mirror`, persone `p.human`. Elenco e ingresso passano da broker MQTT pubblici (`BROKERS`, funzionano anche con VPN); poi collegamento diretto con `lib/trystero.min.js` (0.27.0) se le reti lo permettono, se no la partita resta sul broker. Solo sul sito: nell'artifact il tasto Online rimanda al sito |
-| 14-main | ciclo principale, aereo nel menu, nemici in rosso con l'SR-71, visione notturna |
+| 14-main | ciclo principale, aereo nel menu, bersagli a terra in rosso con l'SR-71, visione notturna |
 
 Avanti è -z, nord è -z. Se cambia un comando, aggiorna anche i testi di aiuto in 13-ui.
 

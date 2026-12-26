@@ -127,8 +127,8 @@
   /* ---------- gun, seeker, radar lock, bomb mark ---------- */
   function sights(p, cam) {
     const T = p.T, wp = p.weapon, k = wp && wp.W, s = p.seek, f = h0 / 2 / Math.tan(cam.fov * D / 2); w.copy(p.pos).addScaledVector(p.f, 1400); proj(w, cam, B); const bx = B.x, by = B.y; if (B.z < 0) return;
-    /* gun cross */
-    if (T.gun) { const hot = p.target && p.target.alive ? G.lead(p, p.target, w) && w.distanceTo(p.pos) : 1e9, near = hot < 1500; let on = false;
+    /* gun cross; on a bombing run the big sight takes its place (raid) */
+    const run = T.gscope && G.assist(p); if (run && run.bomb && run.al >= 0) { /* see raid */ } else if (T.gun) { const hot = p.target && p.target.alive ? G.lead(p, p.target, w) && w.distanceTo(p.pos) : 1e9, near = hot < 1500; let on = false;
       if (near) { proj(w, cam, A); if (A.z > 0) { const d = Math.hypot(A.x - bx, A.y - by); on = d < 15 && hot < 1000 && p.gunSel; path(() => { X.moveTo(A.x + 7 * S, A.y); X.arc(A.x, A.y, 7 * S, 0, 7); }, on ? RED : AMB, 2); X.fillStyle = on ? RED : AMB; X.fillRect(A.x - 1.5, A.y - 1.5, 3, 3); if (d < 130 && d > 8) { X.setLineDash([3, 4]); path(() => { X.moveTo(bx, by); X.lineTo(A.x, A.y); }, 'rgba(255,190,61,.6)', 1); X.setLineDash([]); } } }
       const c = G.hitMark > 0 ? RED : on ? RED : col.ink; path(() => { X.moveTo(bx + 13 * S, by); X.arc(bx, by, 13 * S, 0, 7); for (const [i, j] of [[1, 0], [-1, 0], [0, 1]]) { X.moveTo(bx + i * 13 * S, by + j * 13 * S); X.lineTo(bx + i * 21 * S, by + j * 21 * S); } }, c, 1.7); X.fillStyle = c; X.fillRect(bx - 1.2, by - 1.2, 2.4, 2.4); if (on) text('FUOCO', bx + 30 * S, by + 34 * S, RED, 14, 'left');
       if (G.hitMark > 0) path(() => { for (const [i, j] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) { X.moveTo(bx + i * 6, by + j * 6); X.lineTo(bx + i * 12, by + j * 12); } }, '#fff', 2.2);
@@ -142,7 +142,7 @@
     } else if (k.kind === 'radar' && wp.n > 0) {
       const t = s.target; if (s.state >= 2 && t && t.pos.distanceTo(p.pos) < G.TAG) { proj(t.pos, cam, A); const q = s.state === 3 ? 1 : U.clamp(s.t / (k.lock * (p.lockK || 1)), 0, 1), r = U.lerp(74, 19, q) * S, c = s.state === 3 ? t.side === p.side ? BLUE : RED : AMB; if (A.z > 0) { path(() => { X.moveTo(A.x, A.y - r); X.lineTo(A.x + r, A.y); X.lineTo(A.x, A.y + r); X.lineTo(A.x - r, A.y); X.closePath(); }, c, 2.1); } }
     } else if (k.cam) {                                  // the Lodestar: the laser lock, or the spot the turret has been left on
-      const t = p.lz ? p.lz.pos : G.pod.held ? G.pod.at : null, c = p.lz ? RED : AMB, r = 13 * S; if (t && wp.n > 0) { proj(t, cam, A); if (seen(A) && A.y > roof(A.x)) { bracket(A.x, A.y, r, c, 2.1); label(km(t.distanceTo(p.pos)), A.x, A.y - r - 7 * S, c, 13, true); } else pointer(t, cam, c, km(t.distanceTo(p.pos))); }
+      const gl = !p.lz && G.gndLock(p), t = p.lz ? p.lz.pos : gl ? null : G.pod.held ? G.pod.at : null, c = p.lz ? RED : AMB, r = 13 * S; if (t && wp.n > 0) { proj(t, cam, A); if (seen(A) && A.y > roof(A.x)) { bracket(A.x, A.y, r, c, 2.1); label(km(t.distanceTo(p.pos)), A.x, A.y - r - 7 * S, c, 13, true); } else pointer(t, cam, c, km(t.distanceTo(p.pos))); }
     } else if (k.gps || k.laser) {                       // the coordinates that were given, or the spot of laser light
       const r = 13 * S, z = k.gps ? p.gps : s.target || (p.gt && p.gt.alive ? G.markOf(p.gt) : null), lit = k.gps || !!s.target, c = s.state === 3 ? RED : lit ? GRN : AMB; if (z && wp.n > 0) { proj(z.pos, cam, A); if (seen(A) && A.y > roof(A.x)) { bracket(A.x, A.y, s.state === 3 ? r : r * 1.4, c, 2.1); if (lit) path(() => { X.moveTo(A.x - 5 * S, A.y); X.lineTo(A.x + 5 * S, A.y); X.moveTo(A.x, A.y - 5 * S); X.lineTo(A.x, A.y + 5 * S); }, c, 1.8); label((k.gps ? s.state === 3 ? '' : 'FUORI PORTATA ' : '') + km(z.pos.distanceTo(p.pos)), A.x, A.y - r * 1.4 - 7 * S, c, 13, true); } else if (lit) pointer(z.pos, cam, c, km(z.pos.distanceTo(p.pos))); }
     } else if (k.tv && wp.n > 0) {                       // the television bomb: a frame on what its camera holds
@@ -270,6 +270,7 @@
     X.beginPath(); for (let i = 1; i < N.div; i++) { X.moveTo(X0, up(i / N.div)); X.lineTo(X0 + w, up(i / N.div)); } for (const a of [-30, 0, 30]) { X.moveTo(at(a * D / N.half), y + px); X.lineTo(at(a * D / N.half), Y1); } X.lineWidth = Math.max(.6, ln * .6); X.strokeStyle = PH(.17); X.stroke();
     { const dy = U.clamp(p.climb, -.6, .6) * h * .55, c = Math.cos(p.bank), s = Math.sin(p.bank); X.save(); X.beginPath(); X.rect(x, y, wd, ht); X.clip(); X.translate(X0 + w / 2, y + ht / 2 + dy); X.rotate(-Math.atan2(s, c)); X.beginPath(); for (const i of [-1, 1]) { X.moveTo(i * w * .14, 0); X.lineTo(i * w * .4, 0); } X.lineWidth = Math.max(.7, ln * .7); X.strokeStyle = PH(.34); X.stroke(); X.restore(); }      // artificial horizon
     if (G.inClutter(p) && !p.ground) { for (let i = 0; i < 70; i++) { X.fillStyle = PH(.12 + Math.random() * .4); X.fillRect(X0 + Math.random() * w, Y1 - h * Math.random() ** 2.2, z * .25, ln); } }      // nothing but the ground coming back
+    { const n = Math.round(110 * G.meteo.inside(p.pos)); for (let i = 0; i < n; i++) { X.fillStyle = PH(.12 + Math.random() * .5); X.fillRect(X0 + Math.random() * w, Y1 - h * Math.random(), z * (.15 + Math.random() * .5), ln); } }      // a storm: static
     { const g = at(beamAt), dir = p.lock ? 0 : sw < 1 ? 1 : -1; for (let i = 0; i < 7; i++) { const u = g - dir * i * w * .014; if (u < X0 || u > X0 + w) continue; X.fillStyle = PH(i ? .22 - i * .03 : .7); X.fillRect(u - ln * .5, y + px, i ? w * .014 : ln, h); } }
     const L = p.lock; for (const [e, m] of marks) { const u = at(m.az), v = up(m.r), q = z * .56; X.fillStyle = PH(Math.max(.12, 1 - (now - m.t) / 2.6).toFixed(2)); X.fillRect(u - q, v - ln * 1.1, q * 2, ln * 2.2); if (e === L || (e === p.target && G.tgtLock)) { X.fillStyle = PH(e === L && p.lockT < G.ACQ && performance.now() % 240 < 110 ? .15 : .95); for (const i of [-1, 1]) X.fillRect(u + i * q * 1.7 - ln / 2, v - z * .55, ln, z * 1.1); } }
     if (L && p.lockT >= G.ACQ) {                         // held: the allowed-error circle, the dot to steer into it, launch limits up the side, closing speed
@@ -299,7 +300,7 @@
     const a0 = (i / NB * 2 - 1) * FAN, a1 = ((i + 1.25) / NB * 2 - 1) * FAN, h = p.heading + (a0 + a1) / 2, sx = Math.sin(h), cz = -Math.cos(h), dr = N.rng * 1.32 / NG, s0 = Math.sin(a0), c0 = Math.cos(a0), s1 = Math.sin(a1), c1 = Math.cos(a1), px = MH * 1.32 / NG; let y0 = W.ground(p.pos.x, p.pos.z), top = -9;
     for (let j = 0; j < NG; j++) {
       const r = (j + .5) * dr, x = p.pos.x + sx * r, z = p.pos.z + cz * r, y = W.ground(x, z), el = (y - p.pos.y) / r, hid = el < top - .002, sea = W.isWater(x, z); top = Math.max(top, el);
-      const v = U.clamp(hid ? .02 : sea ? .05 : .26 + (y - y0) / dr * 2.6 + Math.random() * .2 - j / NG * .08, .02, 1); y0 = y; MX.fillStyle = `rgb(${18 + 225 * v | 0},${6 + 70 * v * v | 0},${6 + 52 * v * v | 0})`;
+      let v = U.clamp(hid ? .02 : sea ? .05 : .26 + (y - y0) / dr * 2.6 + Math.random() * .2 - j / NG * .08, .02, 1); const st = G.meteo.through(p.pos, w.set(x, y, z)); if (st > .05) v = U.lerp(v, Math.random(), st * .85); y0 = y; MX.fillStyle = `rgb(${18 + 225 * v | 0},${6 + 70 * v * v | 0},${6 + 52 * v * v | 0})`;
       const q0 = j * px, q1 = (j + 1.3) * px; MX.beginPath(); MX.moveTo(MW / 2 + s0 * q0, MH - c0 * q0); MX.lineTo(MW / 2 + s0 * q1, MH - c0 * q1); MX.lineTo(MW / 2 + s1 * q1, MH - c1 * q1); MX.lineTo(MW / 2 + s1 * q0, MH - c1 * q0); MX.fill();
     }
   };
@@ -324,13 +325,22 @@
     const L = p.glock || p.gpick; if (!L || !L.alive) return; const on = !!p.glock, c = on ? GRN : AMB, d = L.pos.distanceTo(p.pos); proj(L.pos, cam, A); if (!(A.z > 0 && A.x > 10 && A.x < w0 - 10 && A.y > roof(A.x) && A.y < h0 - 10 && !corner(A))) { if (on) pointer(L.pos, cam, c, km(d)); return; }
     if (!on || p.glockT >= G.ACQ || performance.now() % 240 < 130) bracket(A.x, A.y, 13 * S, c, 2.1); label(km(d), A.x + 17 * S, A.y + 29 * S, c, 13, true);
   }
-  /* radar-assisted release. The green line shows which way the target lies: steer until it runs through the middle of the sight. Of the two small triangles on it one stands still
-     and one comes down as the moment gets closer: when they meet, the bombs have to go */
+  /* radar-assisted release, drawn like the F-111's sight. Upright green line: which way the target lies (LOCK), steer until it runs through the middle. Level green line, only with the
+     autopilot on: how far the target still is, in throws of the bomb; it sinks towards the middle, which it reaches overhead. The two triangles ride on the outer ring, and lean with the upright line:
+     the yellow one is the point of release, the white one the aircraft, 1,5 degrees for every second still to go. When they meet the bombs have to go; afterwards the white one is past it.
+     With the autopilot flying the run the sight turns red, the lines stay green */
   function raid(p, cam, view) {
     const q = G.assist(p); if (!q || q.al < 0) return; let x = cx, y = cy; if (view !== 'mirino') { proj(w.copy(p.pos).addScaledVector(p.f, 1400), cam, B); if (B.z < 0) return; x = B.x; y = B.y; }
-    const H = 40 * S, u = x + U.clamp(q.err * 700 * S, -64 * S, 64 * S), tri = (v, s, c) => { X.beginPath(); X.moveTo(u + s * 1.5 * S, v); X.lineTo(u + s * 11 * S, v - 5.5 * S); X.lineTo(u + s * 11 * S, v + 5.5 * S); X.closePath(); X.lineWidth = 3; X.strokeStyle = K; X.stroke(); X.fillStyle = c; X.fill(); };
-    path(() => { X.moveTo(u, y - H); X.lineTo(u, y + H); }, '#3dff6a', 2.4); if (!q.bomb || q.t < -1.6) return; const now = q.t < .1 && q.t > -.9 && Math.abs(q.off) < 70, c = now ? '#ffffff' : '#ffe9a0';
-    tri(y, 1, c); tri(y - U.clamp(q.t / 15, -.12, 1) * (H - 4 * S), -1, c); if (now) text('SGANCIA', x, y + 60 * S, RED, 19);
+    const r = 46 * S, bar = .93 * Math.tanh(q.err * 8), GL = '#3dff9a', c = q.auto ? '#ff5468' : col.ink;
+    if (q.bomb) {
+      path(() => { for (const k of [1, .58]) { X.moveTo(x + r * k, y); X.arc(x, y, r * k, 0, 7); } for (const a of [0, 90, 180, 270]) { const u = Math.sin(a * D), v = Math.cos(a * D); X.moveTo(x + u * r * .84, y + v * r * .84); X.lineTo(x + u * r * 1.2, y + v * r * 1.2); X.moveTo(x + u * r * .5, y + v * r * .5); X.lineTo(x + u * r * .66, y + v * r * .66); } for (const a of [-60, -30, 30, 60]) { const u = Math.sin(a * D), v = Math.cos(a * D); X.moveTo(x + u * r, y + v * r); X.lineTo(x + u * r * 1.14, y + v * r * 1.14); }
+        for (const s of [-1, 1]) { const e = x + s * r * 1.24; X.moveTo(e, y - r * .78); X.lineTo(e, y + r * .66); for (let i = 0; i < 9; i++) { const v = y + r * (-.7 + i * .16); X.moveTo(e, v); X.lineTo(e + s * r * (i % 4 ? .09 : .17), v); } } }, c, 1.5);
+      path(() => { X.arc(x, y, r * .95, Math.PI * .68, Math.PI); }, c, 3.4); X.fillStyle = c; X.fillRect(x - 1.5, y - 1.5, 3, 3);
+    }
+    path(() => { X.moveTo(x + bar * r, y - r); X.lineTo(x + bar * r, y + r * .95); }, GL, 2.2); if (!q.bomb) return;
+    if (q.auto) { const v = y - r * Math.min(.93, .17 * Math.sqrt(q.d / Math.max(60, q.run))); path(() => { X.moveTo(x - r * .93, v); X.lineTo(x + r * .93, v); }, GL, 2.2); }
+    const at = .35 + .96 * bar, tri = (an, c) => { const s = Math.sin(an), k = Math.cos(an), a = r * 1.04, b = r * 1.24, t = r * .1; X.beginPath(); X.moveTo(x + s * a, y + k * a); X.lineTo(x + s * b + k * t, y + k * b - s * t); X.lineTo(x + s * b - k * t, y + k * b + s * t); X.closePath(); X.lineWidth = 2.6; X.strokeStyle = K; X.stroke(); X.fillStyle = c; X.fill(); };
+    tri(at, '#ffd84a'); tri(at + U.clamp(q.t * 1.5, -14, 50) * D, '#ffffff'); if (q.t < .1 && q.t > -.9 && Math.abs(q.off) < 70) text('SGANCIA', x, y + r * 1.24 + 20 * S, RED, 19);
   }
   function around(p) { const q = box(), r = q.q, x = q.x1 - r, y = q.y + q.h + 8 * I.k + r; warnOn(X, p, x, y, r); }
   /* ---------- things that want attention ---------- */

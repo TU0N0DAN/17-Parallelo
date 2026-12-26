@@ -123,7 +123,7 @@
       A.y += ((U.lerp(c.roll * H.yaw, Math.tan(A.r) * g0 * 2.4 / Math.max(22, Math.abs(fw)), k) + c.yaw * H.yaw) * lift + (lift < .3 ? .8 : 0) - A.y) * E(3.6); A.h = U.wrap(A.h + A.y * dt);
       fw += (-Math.tan(A.p) * g0 * lift - Math.tan(.42) * g0 / (H.v * H.v * (this.rush || 1) ** 2) * fw * Math.abs(fw) - (idle ? U.clamp(fw * .3, -2.4, 2.4) : 0)) * dt; sd += (Math.tan(A.r) * g0 * .6 * (1 - k * .85) * lift - sd * (.55 + 1.7 * k)) * dt;
       const cush = Math.max(0, this.agl - T.gear), hang = this.player && T.rgear && this.gearK < .95 && cush < 3 && this.eng ? (3 - cush) * 1.6 : -99, ct = Math.max(hang, c.coll > 0 ? c.coll * H.up : Math.max(c.coll * H.dn, -1.5 - cush * .28)), spin = this.eng ? 1 : U.smooth(.12, .4, this.rpm); vy += (U.clamp((ct - vy) * 1.5, -7, 8) * lift + (1 - lift) * U.clamp((U.lerp(-34, -13, spin) - vy) * .8, -g0, 6)) * dt;
-      const s2 = Math.sin(A.h), c2 = Math.cos(A.h); v.set(s2 * fw + c2 * sd, vy, -c2 * fw + s2 * sd); this.pos.addScaledVector(v, dt); this.speed = v.length(); this.gload = 1; this.stalling = false; this.fall = 0; if (this.pos.y > 3600) this.pos.y = U.lerp(this.pos.y, 3600, .03);
+      const s2 = Math.sin(A.h), c2 = Math.cos(A.h); v.set(s2 * fw + c2 * sd, vy, -c2 * fw + s2 * sd); this.pos.addScaledVector(v, dt); this.speed = v.length(); this.gload = 1; this.stalling = false; this.fall = 0; if (this.pos.y > T.ceil) this.pos.y = U.lerp(this.pos.y, T.ceil, .03);
       this.q.setFromAxisAngle(Y, -A.h).multiply(dq.setFromAxisAngle(a1.set(1, 0, 0), A.p * .55)).multiply(dq.setFromAxisAngle(a1.set(0, 0, 1), -A.r * .9)); this.basis(); if (this.speed > 4) this.dir.copy(v).divideScalar(this.speed); else this.dir.copy(this.f);
       if (this.player && this.rpm > .5) G.shake = Math.max(G.shake, .05 + .14 * U.smooth(5, 9, fw) * U.smooth(16, 11, fw));      // the shudder of translational lift
       const h = W.ground(this.pos.x, this.pos.z), agl = this.pos.y - h; this.legs(dt); if (this.settle(agl, h, Math.abs(A.p) < .3 && Math.abs(A.r) < .3)) return;
@@ -162,7 +162,7 @@
       if (u.y > .6 && this.eng) { let lo = -1.5 - cush * .28; if (T.rgear && this.gearK < .95 && cush < 3) lo = Math.max(lo, (3 - cush) * 1.6); if (vy < lo) P += Math.min((lo - vy) * 2.5, 14) * U.smooth(.6, .85, u.y); }
       P *= lift; const uf = u.x * s2 - u.z * c2, us = u.x * c2 + u.z * s2;
       fw += (P * uf - Math.sin(.38) * g0 / (H.v * H.v) * fw * Math.abs(fw) * (1 + 5 * Math.max(0, Math.abs(fw) / H.v - 1)) - (idle && !this.inv ? U.clamp(fw * .3, -2.4, 2.4) : 0)) * dt; sd += (P * us - sd * (.55 + 1.7 * k) * U.lerp(1, .3, B)) * dt; vy += (P * u.y - g0 - U.lerp(U.lerp(.29, .75, spin), KV, lift) * vy) * dt;
-      v.set(s2 * fw + c2 * sd, vy, -c2 * fw + s2 * sd); this.pos.addScaledVector(v, dt); this.speed = v.length(); this.gload = 1; this.stalling = false; this.fall = 0; if (this.pos.y > 3600) this.pos.y = U.lerp(this.pos.y, 3600, .03); if (this.speed > 4) this.dir.copy(v).divideScalar(this.speed); else this.dir.copy(f);
+      v.set(s2 * fw + c2 * sd, vy, -c2 * fw + s2 * sd); this.pos.addScaledVector(v, dt); this.speed = v.length(); this.gload = 1; this.stalling = false; this.fall = 0; if (this.pos.y > T.ceil) this.pos.y = U.lerp(this.pos.y, T.ceil, .03); if (this.speed > 4) this.dir.copy(v).divideScalar(this.speed); else this.dir.copy(f);
       A.p = U.clamp(pa / .55, -.5, .5); A.r = U.clamp(this.bank / .9, -.9, .9); if (this.rpm > .5) G.shake = Math.max(G.shake, .05 + .14 * U.smooth(5, 9, fw) * U.smooth(16, 11, fw) + .1 * B);
       const h = W.ground(this.pos.x, this.pos.z), agl = this.pos.y - h; this.legs(dt); if (this.settle(agl, h, u.y > .955)) return;
       if (u.y < .8) { const r = H.main[2] * Math.sqrt(Math.max(0, 1 - u.y * u.y)); if (agl + H.main[0] * u.y - r < 0) { this.die(this.lastHit && this.age - this.lastHit.t < 6 ? this.lastHit.by : null, 'schianto'); return; } }      // a blade in the ground
@@ -191,7 +191,7 @@
       this.dir.lerp(f, 1 - Math.exp(-3.4 * U.clamp(v / T.vStall - .4, .3, 1.5) * dt)).normalize();
       this.fall += ((1 - L) * 60 - this.fall) * (1 - Math.exp(-dt)); this.vel.copy(this.dir).multiplyScalar(this.speed); this.vel.y -= this.fall;
       this.pos.addScaledVector(this.vel, dt); this.gload = 1 * u.y + w.x * v / g0;
-      { const top = T.ceil || 12200; if (this.pos.y > top) this.pos.y = U.lerp(this.pos.y, top, .02); }
+      { const top = T.ceil; if (this.pos.y > top) this.pos.y = U.lerp(this.pos.y, top, .02); }
       /* the player works the undercarriage himself; for the others it comes down low and slow, and goes up after take-off */
       const h = W.ground(this.pos.x, this.pos.z), agl = this.pos.y - h; if (!this.player) this.gearDn = this.tko > 0 ? agl <= T.gear + 9 : this.speed < T.vStall * 1.75 && agl < 170 && !!W.baseAt(this.pos.x, this.pos.z);
       this.legs(dt);
@@ -351,7 +351,7 @@
         const L = this.lock; s.target = L; s.t = L ? Math.min(1, this.lockT / G.ACQ) * K.lock : 0; s.state = !L ? 0 : this.lockT >= G.ACQ ? 3 : 2; return;
       }
       if (s.kind === 'agm') {                             // laser spot on whatever the crew is looking at
-        if (K.cam) { s.target = this.lz && this.lz.alive ? this.lz : null; s.why = ''; s.state = 3; return; }
+        if (K.cam) { s.target = this.lz && this.lz.alive ? this.lz : G.gndLock(this); s.why = ''; s.state = 3; return; }
         if (K.gps || K.laser) {                          // coordinates that can be reached from here; or a spot of laser light the bomb can see
           const z = K.gps ? this.gps : this.lz && this.lz.alive ? this.lz : G.glint(this.side, this.pos, this.f, K.cone * 2.2, this, K.max); let go = false; if (!z) s.why = K.gps ? 'Nessuna coordinata: premi GPS/INS' : 'Nessun laser: punta la camera e premi LASER';
           else if (K.gps) { go = G.inZone(this, z.pos); s.why = 'Coordinate fuori portata'; } else { a1.copy(z.pos).sub(this.pos); const d = a1.length(); go = d > K.min && d < K.max && a1.dot(this.f) / d > Math.cos(this.lz ? .8 : K.cone * 2.2); s.why = d > K.max ? 'Bersaglio lontano' : 'Bersaglio fuori asse'; }
@@ -362,13 +362,13 @@
       }
       let best = null, bs = 1e9, hear = null, why = '';
       for (const e of G.planes) {
-        const ally = e.side !== this.foe; if (!e.alive || (ally && (!this.player || e === this || e.ground))) continue; a1.copy(e.pos).sub(this.pos); const d = a1.length(); if (d > Math.max(K.max * 1.5, 5600)) continue; a1.divideScalar(d);
+        const ally = e.side !== this.foe; if (!e.alive || (ally && (!this.player || e === this || e.ground))) continue; a1.copy(e.pos).sub(this.pos); const d = a1.length(); if (d > Math.max(K.max * 1.5, this.player ? G.IRMAX * 1.12 : 5600)) continue; a1.divideScalar(d);
         const off = Math.acos(U.clamp(a1.dot(this.f), -1, 1)), held = s.state === 3 && s.target === e, cone = held ? K.gimbal : K.cone; if (off > cone * (held ? 1 : 1.25)) continue;
         const asp = Math.acos(U.clamp(e.f.dot(a1), -1, 1)); let max = K.max, ok = true, no = '';
-        if (s.kind === 'ir' && this.player) { max = G.IRMAX; if (!K.all && asp > Math.PI / 2) { ok = false; no = 'Mettiti dietro al bersaglio'; } }      // the player's: 5 km, anywhere in the rear half
+        if (s.kind === 'ir' && this.player) { max = G.IRMAX; if (!K.all && asp > Math.PI / 2) { ok = false; no = 'Mettiti dietro al bersaglio'; } }      // the player's: 5 nm, anywhere in the rear half
         else if (s.kind === 'ir') { max *= (e.ab ? 1.25 : .45 + e.rpm * .3 + e.thr * .25) * U.lerp(1, .5, U.clamp(asp / Math.PI, 0, 1)); if (asp > K.aspect) { ok = false; no = K === G.WPN.k13 ? 'K-13: mettiti in coda al nemico' : 'Troppo di fronte per l’AIM-9'; } }
         if (s.kind !== 'ir' || !this.player) max = Math.min(max, K.life * (K.mean * (this.speed * .75 + K.spd) - e.vel.dot(a1)));      // and never where the missile would run out before getting there
-        if (d > max) { ok = false; no = no || 'Bersaglio lontano'; } if (d < K.min * .8) { ok = false; no = 'Troppo vicino'; } if (s.kind === 'radar' && (G.inClutter(e) || G.inClutter(this))) ok = false; if (off > cone) ok = false;
+        if (d > max) { ok = false; no = no || 'Bersaglio lontano'; } if (d < K.min * .8) { ok = false; no = 'Troppo vicino'; } if (s.kind === 'radar' && (G.inClutter(e) || G.inClutter(this) || G.meteo.jam(this.pos, e.pos, this.id))) ok = false; if (off > cone) ok = false;
         const sc = off + d * 1e-5 - (e === this.target ? (this.player && G.tgtLock ? (s.kind === 'ir' ? .32 : .8) : .12) : 0) - (held ? .3 : 0) + (ally && !(e === this.target && G.tgtLock) ? .12 : 0);       /* enemies before friends; a target picked with Select comes first */
         if (ok) { if (sc < bs) { bs = sc; best = e; } } else if (!hear) { hear = e; why = no; }
       }

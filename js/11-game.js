@@ -25,12 +25,12 @@
   G.RADAR = { us: { rng: 46300, half: 55 * U.D2R, unit: 1852, u: 'nm', far: 25, div: 5 }, vp: { rng: 20000, half: 55 * U.D2R, unit: 1000, u: 'km', far: 20, div: 4 } };
   G.TAG = 18520; G.ACQ = 1.4; G.LOW = 100; G.contacts = new Set(); G.rwr = []; G.gaze = null;
   G.inClutter = p => p.agl < G.LOW;
-  /* IRMAX: 2.7 nm. ASE: how far off the nose a target may be for a Sparrow to be steered well, the circle on the scope */
-  G.IRMAX = 5000; G.ASE = 20 * U.D2R; const nv = new V3(); G.offNose = (p, e) => Math.acos(U.clamp(nv.copy(e.pos).sub(p.pos).normalize().dot(p.f), -1, 1));
+  /* IRMAX: 5 nm, as far as a heat seeker's motor carries it. ASE: how far off the nose a target may be for a Sparrow to be steered well, the circle on the scope */
+  G.IRMAX = 9260; G.ASE = 20 * U.D2R; const nv = new V3(); G.offNose = (p, e) => Math.acos(U.clamp(nv.copy(e.pos).sub(p.pos).normalize().dot(p.f), -1, 1));
   G.sparrow = p => p.wpn.some(w => w.W.kind === 'radar');
   /* the player's set can be turned down to 15 or 5 nm */
   const SET = {}; for (const n of [15, 5]) SET[n] = Object.assign({}, G.RADAR.us, { rng: n * 1852, far: n, div: n === 15 ? 3 : 5 }); G.radarOf = p => (p.player && p.side === 'us' && SET[p.rr]) || G.RADAR[p.side];
-  const beam = (p, e, wide = 0) => { if (!p.T.scope || !p.radar || p.rpm < .3 || p.ground || e.ground) return false; const K = G.radarOf(p); b.copy(e.pos).sub(p.pos); const d = b.length(); return d < K.rng && b.dot(p.f) > d * Math.cos(K.half + wide) && !G.inClutter(e) && !G.inClutter(p) && W.los(p.pos, e.pos); };
+  const beam = (p, e, wide = 0) => { if (!p.T.scope || !p.radar || p.rpm < .3 || p.ground || e.ground) return false; const K = G.radarOf(p); b.copy(e.pos).sub(p.pos); const d = b.length(); return d < K.rng && b.dot(p.f) > d * Math.cos(K.half + wide) && !G.inClutter(e) && !G.inClutter(p) && !G.meteo.jam(p.pos, e.pos, e.id) && W.los(p.pos, e.pos); };
   const see = new V3(); G.senses = (p, e) => { const d = e.pos.distanceTo(p.pos); if (p.T.heli) return d < 4200 && a.copy(e.pos).sub(p.pos).dot(G.cam.getWorldDirection(see)) > d * .35 ? 1 : 0; return G.contacts.has(e) || e === p.lock ? 2 : d < G.TAG ? 1 : 0; };
   const unlock = p => { p.lock = null; p.lockT = p.lockOut = 0; p.resetSeek(); }, lockOn = (p, e) => { p.lock = p.target = e; p.lockT = p.lockOut = 0; G.tgtLock = true; p.resetSeek(); };
   let scanT = 0, boreT = 0, boreE = null, rwrN = 0, pingT = 0;
@@ -48,7 +48,7 @@
       if (!L.alive) unlock(p);
       else if (G.contacts.has(L)) { const t = p.lockT; p.lockOut = 0; p.lockT += dt; if (!G.tgtLock || !p.target || !p.target.alive) { p.target = L; G.tgtLock = true; } if (t < G.ACQ && p.lockT >= G.ACQ) { if (L.side === p.foe) G.audio.locked(); else G.audio.sel(); } }
       else if ((p.lockOut += dt) > .5) {       // off the scope, too low or hidden: back to searching, SCAN or BORE as it was set
-        unlock(p); G.audio.deny(); G.say(G.inClutter(p) ? 'Troppo basso: contatto radar perso' : 'Contatto radar perso', 'warn', 2); }
+        unlock(p); G.audio.deny(); G.say(G.inClutter(p) ? 'Troppo basso: contatto radar perso' : G.meteo.through(p.pos, L.pos) > .1 ? 'Tempesta: contatto radar perso' : 'Contatto radar perso', 'warn', 2); }
     }
     /* BORE: whatever contact comes into the circle is taken by itself */
     if (!p.bore || !p.radar) { boreT = 0; return; } const dir = G.gaze || p.f, from = G.gaze ? G.cam.position : p.pos; let best = null, bs = 0; const rim = Math.cos(G.BORE);
@@ -61,7 +61,7 @@
   const cellOf = (o, s) => o.gc || (o.gc = { o, s, gun: !!s, pos: new V3(o.x, s ? o.y + 4 : o.y, o.z), vel: new V3(), get alive() { return s ? s.alive : !o.dead; } });
   G.mapSees = (p, x, y, z, held) => {
     if (!p.T.gscope || !p.radar || !p.alive || p.ground || p.rpm < .3) return false; const R = G.radarOf(p).rng, h = p.heading, dx = x - p.pos.x, dz = z - p.pos.z, f = dx * Math.sin(h) - dz * Math.cos(h), s = Math.abs(dx * Math.cos(h) + dz * Math.sin(h));
-    return f > 0 && f < R * (held ? 1.05 : 1) && s < Math.min(f * (held ? 3 : 1), R * G.MAPW * (held ? 1.2 : 1)) && W.los(p.pos, nv.set(x, y + 15, z));
+    return f > 0 && f < R * (held ? 1.05 : 1) && s < Math.min(f * (held ? 3 : 1), R * G.MAPW * (held ? 1.2 : 1)) && !G.meteo.jam(p.pos, nv.set(x, y + 15, z), Math.abs(x + z) % 97) && W.los(p.pos, nv);
   };
   /* what is held is a place that can be hit: of a large target, the piece still standing nearest to its middle */
   const aimAt = c => { if (c.gun) return; let t = null, m = 1e12; for (const s of c.o.parts) if (s.alive && s.kind !== 'pier') { const d = (s.x - c.o.x) ** 2 + (s.z - c.o.z) ** 2; if (d < m) { m = d; t = s; } } if (t) c.pos.copy(G.markOf(t).pos); };
@@ -73,7 +73,7 @@
     }
     const L = p.glock; if (!L) return; if (!L.alive) { ungrab(p); p.gpick = null; return; }
     if (G.mapSees(p, L.pos.x, L.pos.y, L.pos.z, true)) { const t = p.glockT; p.glockOut = 0; p.glockT += dt; if (t < G.ACQ && p.glockT >= G.ACQ) { G.audio.locked(); if (p.T.recon) G.say('Laser sul bersaglio: le LGB alleate lo seguono', 'good', 2.6); } }
-    else if ((p.glockOut += dt) > .8) { const gone = a.copy(L.pos).sub(p.pos).dot(p.f) < 0; ungrab(p); p.gpick = null; if (!gone) { G.audio.deny(); G.say('Contatto radar perso', 'warn', 2); } }      // flown over: nothing to say
+    else { const gone = a.copy(L.pos).sub(p.pos).dot(p.f) < 0; if ((p.glockOut += dt) > (gone ? .8 : 4)) { const st = G.meteo.through(p.pos, L.pos) > .1; ungrab(p); p.gpick = null; if (!gone) { G.audio.deny(); G.say(st ? 'Tempesta: contatto radar perso' : 'Contatto radar perso', 'warn', 2); } } }      // flown over: nothing to say. With the echo gone the inertial platform carries on for four seconds
   };
   const noMap = p => p.radar ? p.ground ? 'Il radar vede il terreno solo in volo' : 'Nessun obiettivo sul radar' : 'Radar spento: premi Range per accenderlo', refuse = t => { G.audio.deny(); G.say(t, 'info', 2); };
   const pickGround = p => {      // objectives first, then the batteries; nearest first
@@ -85,16 +85,24 @@
     if (!t) { let s = 1e9; for (const c of G.mapped) { if (!c.alive) continue; const k = Math.abs(U.wrap(Math.atan2(c.pos.x - p.pos.x, p.pos.z - c.pos.z) - p.heading)) + (c.gun ? .15 : 0); if (k < s) { s = k; t = c; } } }
     if (!t) return refuse(noMap(p)); G.audio.click(); p.glock = p.gpick = t; p.glockT = p.glockOut = 0; aimAt(t);
   };
-  /* radar-assisted release: how far the aircraft's path passes from the target (angle, metres) and how long before the bombs have to go. A stick starts a little early, so that its middle falls on the target */
+  /* where the target is, seen from the aircraft: the inertial platform (INS) carries the last fix forward with the aircraft's own velocity, drifting a little; every echo of the ground
+     radar pulls it back to the truth. Through a storm the echoes are rough and count less, behind a hill there are none and the platform goes on alone. NV.r: target minus aircraft; NV.v: velocity as the platform feels it */
+  const NV = G.ins = { L: null, r: new V3(), v: new V3(), b: new V3(), t: 0 }; const navStep = (p, dt) => {
+    const L = p.glock; if (!L || p.glockT < G.ACQ) { NV.L = null; return; } if (NV.L !== L) { NV.L = L; NV.t = 0; NV.r.copy(L.pos).sub(p.pos); NV.b.set(R(-1, 1), 0, R(-1, 1)).multiplyScalar(.8); }
+    NV.t += dt; NV.v.copy(p.vel).add(NV.b); NV.r.addScaledVector(NV.v, -dt); if (p.glockOut > 0) return; const s = G.meteo.through(p.pos, L.pos), e = s * .05 * NV.r.length(); a.copy(L.pos).sub(p.pos); if (e > 0) { a.x += (U.noise(NV.t * 2, 1.7) - .5) * e; a.z += (U.noise(NV.t * 2, 8.3) - .5) * e; } NV.r.lerp(a, 1 - Math.exp(-(4 - 3 * s) * dt));
+  };
+  G.gndLock = p => p.T.recon && p.glock && p.glock.alive && p.glockT >= G.ACQ ? p.glock : null;
+  /* radar-assisted release: how far the aircraft's path passes from the target (angle, metres) and how long before the bombs have to go. A stick starts a little early, so that its middle falls on the target.
+     Closed form, no simulation: time of fall T from height and climb (gravity 19.6, bombs are pushed down at 6 m/s), throw = v (1 - exp(-k T)) / k with k the drag of the bomb, t = (distance along the path - throw) / v */
   G.assist = p => {
-    const L = p.glock; if (!L || p.glockT < G.ACQ || p.ground) return null; const v = Math.hypot(p.vel.x, p.vel.z); if (v < 30) return null; const fx = p.vel.x / v, fz = p.vel.z / v, dx = L.pos.x - p.pos.x, dz = L.pos.z - p.pos.z, al = dx * fx + dz * fz, off = dz * fx - dx * fz, w = p.weapon;
-    const o = { err: Math.atan2(off, Math.max(al, 1)), off, al, bomb: false, t: 0 }; if (w && w.n > 0 && w.W.kind === 'bomb' && !w.W.tv && G.sight.ok) { o.bomb = true; o.t = (al - ((G.sight.pos.x - p.pos.x) * fx + (G.sight.pos.z - p.pos.z) * fz)) / v - .4; } return o;
+    const L = p.glock, V = NV.v, r = NV.r; if (!L || NV.L !== L || p.glockT < G.ACQ || p.ground) return null; const v = Math.hypot(V.x, V.z); if (v < 30) return null; const fx = V.x / v, fz = V.z / v, dx = r.x, dz = r.z, al = dx * fx + dz * fz, off = dz * fx - dx * fz, w = p.weapon;
+    const o = { err: Math.atan2(off, Math.max(al, 1)), off, al, d: Math.hypot(dx, dz), bomb: false, t: 0, run: 0, auto: !!G.auto }; if (w && w.n > 0 && w.W.kind === 'bomb') { const k = w.W.drag || .02, y = V.y - 6, T = (y + Math.sqrt(y * y + 39.2 * Math.max(0, -r.y))) / 19.6; o.bomb = true; o.run = v * (1 - Math.exp(-k * T)) / k; o.t = (al - o.run) / v - .15; } return o;
   };
   /* ---------- laser light on the ground. Two kinds of source: the turret of an F-117 or a B-2 (p.lz), and an SR-71 that holds something on its ground radar. p.lzAt: the same, for an aircraft flown on another phone */
-  G.spotOf = p => { const z = !p.alive || p.gone ? null : p.mirror ? p.lzAt : p.lz || (p.T.recon && p.glock && p.glockT >= G.ACQ ? p.glock : null); return z && z.alive ? z : null; };
+  G.spotOf = p => { const z = !p.alive || p.gone ? null : p.mirror ? p.lzAt : p.lz || (p.glockOut < .8 ? G.gndLock(p) : null); return z && z.alive ? z : null; };
   G.spots = (side, but) => { const l = []; for (const p of G.planes) if (p.side === side && p !== but) { const z = G.spotOf(p); if (z) l.push(z); } return l; };
   /* the light a seeker at pos, looking along dir, can see: the one it is following already, or else the nearest to its axis */
-  G.glint = (side, pos, dir, cone, but, max, own) => { let t = null, s = cone; for (const z of G.spots(side, but)) { a.copy(z.pos).sub(pos); const d = a.length(); if (d > max) continue; const k = d < 60 ? 0 : Math.acos(U.clamp(a.dot(dir) / d, -1, 1)); if (k < cone && (k < s || z === own) && W.los(pos, b.copy(z.pos).setY(z.pos.y + 6))) { s = z === own ? -1 : k; t = z; } } return t; };
+  G.glint = (side, pos, dir, cone, but, max, own) => { let t = null, s = cone; for (const z of G.spots(side, but)) { a.copy(z.pos).sub(pos); const d = a.length(); if (d > max || G.meteo.jam(pos, z.pos, 3)) continue; const k = d < 60 ? 0 : Math.acos(U.clamp(a.dot(dir) / d, -1, 1)); if (k < cone && (k < s || z === own) && W.los(pos, b.copy(z.pos).setY(z.pos.y + 6))) { s = z === own ? -1 : k; t = z; } } return t; };
   /* ---------- coordinates for the bombs that steer by satellite. How far they can be sent: further from high up and at speed, straight ahead better than to the side; not right under the nose either */
   G.reach = (p, th) => { th = Math.abs(th); return th > 1.9 || p.ground ? 0 : Math.min(16000, (Math.max(0, p.agl) + p.speed * p.speed / 19.6 * .5) * 2.5) * Math.max(.22, .35 + .65 * Math.cos(th)); };
   G.reach0 = p => 250 + p.speed * Math.sqrt(Math.max(0, p.agl) / 4.9) * .3;
@@ -112,22 +120,23 @@
   G.podEye = (p, out) => p.at([0, -1.6, -p.T.len * .42], out); G.podFull = () => G.view === 'laser';
   const podOn = G.podOn = p => !!p && p.alive && !!p.T.laser && !p.ground && (!!p.lz || !!(p.weapon && (p.weapon.W.laser || p.weapon.W.cam) && p.weapon.n > 0) || G.missiles.some(m => m.owner === p && (m.W.laser || m.W.cam)));
   const within = (p, d) => -d.dot(p.u) >= PC - 1e-6, keepIn = (p, d) => { if (within(p, d)) return false; b.copy(d).addScaledVector(p.u, -d.dot(p.u)); if (b.lengthSq() < 1e-8) b.copy(p.f); d.copy(b.normalize()).multiplyScalar(PS).addScaledVector(p.u, -PC).normalize(); return true; };
-  const ray = (o, d, out) => { let l0 = 0; for (let l = 40; l < 22000; l0 = l, l += 30 + l * .012) if (o.y + d.y * l < W.ground(o.x + d.x * l, o.z + d.z * l)) { for (let i = 0; i < 9; i++) { const m = (l0 + l) / 2; if (o.y + d.y * m < W.ground(o.x + d.x * m, o.z + d.z * m)) l = m; else l0 = m; } out.copy(o).addScaledVector(d, l); return true; } return false; };
+  const ray = (o, d, out) => { let l0 = 0; const far = o.y > 9000 ? 70000 : 22000; for (let l = 40; l < far; l0 = l, l += 30 + l * .012) if (o.y + d.y * l < W.ground(o.x + d.x * l, o.z + d.z * l)) { for (let i = 0; i < 9; i++) { const m = (l0 + l) / 2; if (o.y + d.y * m < W.ground(o.x + d.x * m, o.z + d.z * m)) l = m; else l0 = m; } out.copy(o).addScaledVector(d, l); return true; } return false; };
   /* is the way free: hills all along, buildings too, except those right beside the target */
   const shine = (o, t) => { const x = t.x - o.x, y = t.y + 6 - o.y, z = t.z - o.z, d = Math.hypot(x, y, z), n = Math.ceil(d / 45); for (let i = 1; i < n; i++) { const k = i / n, X = o.x + x * k, Y = o.y + y * k, Z = o.z + z * k, h = Y - W.ground(X, Z); if (h < -4 && d * (1 - k) > 30 || h < 160 && d * (1 - k) > 120 && W.hitAt(X, Y, Z, 0)) return false; } return true; };
   const podHome = (p, d) => { pv.copy(Math.abs(p.f.y) > .95 ? p.vel : p.f).setY(0).normalize(); const e = U.clamp(Math.atan2(p.agl, 7000), .3, .8); d.copy(pv).multiplyScalar(Math.cos(e)); d.y = -Math.sin(e); keepIn(p, d); };
-  const podWhy = (p, z) => { G.podEye(p, pe); pv.copy(z.pos).sub(pe); const d = pv.length(); return d > 15000 ? 'bersaglio lontano' : !within(p, pv.divideScalar(d)) ? 'bersaglio oltre i 75 gradi' : !shine(pe, z.pos) ? 'ostacolo in mezzo' : ''; };
+  const podMax = p => p.T.recon ? 46300 : 15000;          // from the stratosphere the ground is a long way off
+  const podWhy = (p, z) => { G.podEye(p, pe); pv.copy(z.pos).sub(pe); const d = pv.length(); return d > podMax(p) ? 'bersaglio lontano' : !within(p, pv.divideScalar(d)) ? 'bersaglio oltre i 75 gradi' : !shine(pe, z.pos) ? 'ostacolo in mezzo' : ''; };
   const podPick = (p, full, t) => {      // what lies under the cross; in the small picture, whatever is worth hitting closest to its middle
     const K = G.WPN.gbu27, c0 = p.gt, lim = full ? .022 / Math.max(1, G.zoom) : K.cone; let best = null, bs = 1e9; W.near(t.x, t.z, full ? U.clamp(pe.distanceTo(t) * .03, 40, 200) : 700 + pe.distanceTo(t) * .35, s => {
-      if (!s.alive || s.of || s.side !== p.foe || s.kind === 'pier') return; pv.copy(G.markOf(s).pos).sub(pe); const d = pv.length(); if (d > (full ? 15000 : K.max) || !full && d < K.min || !within(p, pv.divideScalar(d))) return; const an = Math.acos(U.clamp(pv.dot(PD.dir), -1, 1)); if (an > Math.max(lim, full ? 22 / d : 0)) return;
+      if (!s.alive || s.of || s.side !== p.foe || s.kind === 'pier') return; pv.copy(G.markOf(s).pos).sub(pe); const d = pv.length(); if (d > (full || p.T.recon ? podMax(p) : K.max) || !full && d < K.min || !within(p, pv.divideScalar(d))) return; const an = Math.acos(U.clamp(pv.dot(PD.dir), -1, 1)); if (an > Math.max(lim, full ? 22 / d : 0)) return;
       const k = an - (s === c0 ? lim * .2 : 0) - (!full && (s.gun || (s.obj && s.obj !== W.city && !s.obj.dead)) ? .03 : 0); if (k < bs) { bs = k; best = s; } }); p.gt = best;
   };
   /* the Lodestar. With one in hand or in the air the turret stays where the player left it (PD.held), in the small picture too */
   const camFly = p => G.missiles.some(m => m.owner === p && m.W.cam), camUse = p => !!(p.weapon && p.weapon.W.cam) || camFly(p);
   G.camHold = p => { if (!PD.at) { G.podEye(p, pe); if (ray(pe, PD.dir, PD.pt)) PD.at = PD.pt; } PD.held = true; };
-  /* where a Lodestar is going: the laser lock, otherwise the spot the turret is laid on; with the turret on the sky, the way it looks. Its aircraft gone, the last place */
+  /* where a Lodestar is going: the laser lock, or what an SR-71 holds on its ground radar (kept to the end, m.gl), otherwise the spot the turret is laid on; with the turret on the sky, the way it looks. Its aircraft gone, the last place */
   G.camAim = m => {
-    const p = m.owner; if (p.alive && p.lz && p.lz.alive) return p.lz; if (!p.alive || !p.player || !PD.live) return m.target;
+    const p = m.owner; if (p.alive && p.lz && p.lz.alive) return p.lz; const L = p.alive && G.gndLock(p); if (L) m.gl = L; if (m.gl && m.gl.alive) return m.gl; if (!p.alive || !p.player || !PD.live) return m.target;
     const z = m.aim || (m.aim = { pos: new V3(), vel: new V3(), alive: true, sky: false }); z.sky = !PD.at; if (PD.at) z.pos.copy(PD.at); else z.pos.copy(m.pos).addScaledVector(PD.dir, 3000); return z;
   };
   const podStep = (p, dt) => {
@@ -362,7 +371,10 @@
 
   /* ---------- the player's hands ---------- */
   const autoFly = (p, dt) => {
-    const A = G.auto, T = p.T; if (A.orbit) { if (G.viewNow === 'mirino' && G.gunAt) { A.x = G.gunAt.x; A.z = G.gunAt.z; } G.orbit(p, A.x, A.z, 2300, Math.max(A.alt, G.ahead(p, 14) + 300)); } else if (T.tfr) { G.level2d(p, A.h, G.ahead(p, 6.5) + 95, .5); } else G.level2d(p, A.h, Math.max(A.alt, G.ahead(p, T.big ? 14 : 7) + 200), .45);
+    const A = G.auto, T = p.T, q = T.gscope ? G.assist(p) : null;
+    /* the bombing run: with a target held on the ground radar and bombs in hand it steers to it by itself, level, at the height it has now; the last stretch is flown straight. Letting go is the player's business */
+    if (q && q.bomb && q.al > 0) { if (!A.raid) { A.raid = true; A.ry = Math.max(p.pos.y, W.ground(p.pos.x, p.pos.z) + 300); G.say('Autopilota: rotta sul bersaglio', 'good', 2.4); } if (q.d > q.run * .5 + 300) A.h = Math.atan2(NV.r.x, -NV.r.z); G.level2d(p, p.heading + U.clamp((q.d > q.run * .5 + 300 ? q.err : U.wrap(A.h - p.heading)) * 8, -1.5, 1.5), Math.max(A.ry, G.ahead(p, 8) + 250), 1.22); return; } A.raid = false;
+    if (A.orbit) { if (G.viewNow === 'mirino' && G.gunAt) { A.x = G.gunAt.x; A.z = G.gunAt.z; } G.orbit(p, A.x, A.z, 2300, Math.max(A.alt, G.ahead(p, 14) + 300)); } else if (T.tfr) { G.level2d(p, A.h, G.ahead(p, 6.5) + 95, .5); } else G.level2d(p, A.h, Math.max(A.alt, G.ahead(p, T.big ? 14 : 7) + 200), .45);
   };
   const assist = (p, x, y) => {
     const c = p.ctrl, pm = p.pitchMax(), G0 = g0 * G.GK / Math.max(45, p.speed), bank = p.bank, th = p.climb, ax = Math.abs(x), big = p.T.big, cb = Math.max(.1, Math.cos(bank));
@@ -415,7 +427,7 @@
       if (G.opt.aim && T.gun && !T.heli && !T.broad && !p.ground && !G.auto && p.target && p.target.alive) { G.lead(p, p.target, a); a.sub(p.pos); const d = a.length(); a.divideScalar(d); const z = a.dot(p.f); if (d < 1500 && z > .994) { const k = (1 - Math.abs(x) * .7) * .55; c.yaw = U.clamp(c.yaw + a.dot(p.r) * 26 * k, -1, 1); c.pitch = U.clamp(c.pitch + a.dot(p.u) * 15 * k, -1, 1); } }
     if (T.broad) gunner(p, dt); else if (!T.heli) { podStep(p, dt); if (!PD.live) p.gt = null; tvStep(p, dt); if (p.weapon && p.weapon.W.kind === 'rocket') G.rktAim(p, p.f, G.rktPt); } p.limp();
     const nm = p.wpn[p.wi] && p.wpn[p.wi].W.kind; p.trigger = i.fire && p.gunSel && (!T.broad || !!p.aimPt); p.dropping = i.drop && !p.cannon && (nm === 'bomb' || nm === 'rocket' || nm === 'shell');
-    radarStep(p, dt); laserStep(p, dt); if (p.T.gscope) mapStep(p, dt);
+    radarStep(p, dt); laserStep(p, dt); if (p.T.gscope) { mapStep(p, dt); navStep(p, dt); }
     /* nearest aircraft to the nose becomes the target unless one was picked */
     if (!p.target || !p.target.alive || !G.senses(p, p.target)) { p.target = null; G.tgtLock = false; } G.tgtT = (G.tgtT || 0) - dt; if (G.tgtT < 0 && (!p.target || !G.tgtLock)) { G.tgtT = .4; p.target = bestTarget(p); }
   };

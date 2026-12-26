@@ -159,9 +159,15 @@
   const TVC = Math.cos(20 * U.D2R), TE = { off: 0, out: 0, told: false, dir: new V3(0, 0, -1) }; G.TVFOV = 16; G.tvFull = () => G.view === 'tv';
   const tvHas = p => !!p && p.alive && !p.ground && !!p.weapon && !!p.weapon.W.tv && !p.weapon.W.gps && !p.weapon.W.laser && p.weapon.n > 0, tvFly = () => !!G.tvBomb || !!(G.pip && G.pip.k === 'tv'); G.tvOn = p => tvHas(p) || !!p && p.alive && tvFly();
   G.tvView = on => { if (on === G.tvFull()) return; if (!on) { eyeOut(); return; } if (!G.tvOn(G.player)) return; eyeIn('tv'); TE.off = 0; if (!TE.told && !tvFly()) { TE.told = true; G.say('Tocca il punto dove mandare la bomba. Tocca il riquadro per uscire', 'info', 3.4); } };
-  G.tvTap = (o, d) => {      // o, d: the eye and the way the finger points
-    const p = G.player; if (!tvHas(p) || tvFly()) return; const no = t => { G.audio.deny(); G.say(t, 'warn', 1.8); }, hit = new V3(); if (!ray(o, d, hit)) return no('Tocca un punto a terra'); const L = hit.distanceTo(o);
+  const sight = (o, d, hit) => {      // the ground, or the building standing in front of it, along d
+    if (!ray(o, d, hit)) return false; const L = hit.distanceTo(o);
     for (let l = Math.max(40, L - 2500); l < L; l += 6) { const x = o.x + d.x * l, y = o.y + d.y * l, z = o.z + d.z * l; if (y - W.ground(x, z) < 200 && W.hitAt(x, y, z, 0)) { hit.set(x, y, z); break; } }
+    return true;
+  };
+  /* released with no point touched: the middle of the picture at that moment; looking at the sky, straight on along the nose */
+  G.tvAim = p => { const o = p.at([0, -1.6, -p.T.len * .42], new V3()), hit = new V3(); if (!sight(o, p.f, hit)) { hit.copy(o).addScaledVector(p.f, 12000); hit.y = W.ground(hit.x, hit.z); } return { pos: hit, vel: new V3(), alive: true }; };
+  G.tvTap = (o, d) => {      // o, d: the eye and the way the finger points
+    const p = G.player; if (!tvHas(p) || tvFly()) return; const no = t => { G.audio.deny(); G.say(t, 'warn', 1.8); }, hit = new V3(); if (!sight(o, d, hit)) return no('Tocca un punto a terra');
     if (hit.distanceTo(o) > 15000) return no('Punto troppo lontano'); p.tvp = { pos: hit, vel: new V3(), alive: true }; TE.out = 0; G.audio.sel();
   };
   const tvStep = (p, dt) => {

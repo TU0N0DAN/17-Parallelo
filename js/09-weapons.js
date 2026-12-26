@@ -55,7 +55,7 @@
     m.small = k === 'strela' || k === 'chap'; m.obj.scale.setScalar(at && !m.small ? 1 : 1.35); m.trail = fx.trail({ w0: at && !m.small ? 2.4 : 1.1, w1: at && !m.small ? 11 : 5.5, life: at ? 5 : 3.6, col: 0xf2efe8, a: .75, gap: .07 }); if (at) for (let i = 0; i < (m.small ? 4 : 9); i++) fx.puff(at.x + R(-3, 3), at.y - 3, at.z + R(-3, 3), R(-16, 16), R(1, 7), R(-16, 16), 3, R(9, 16), R(1.2, 2.4), 0xcfc4ae, 0xe2dccd, { drag: 1.6 }); G.missiles.push(m);
     if (K.gps) { const c = W.city, near = !c.dead && Math.hypot(target.pos.x - c.x, target.pos.z - c.z) < 5500; m.target = { pos: target.pos.clone(), vel: new V3(), alive: true }; m.nav = { to: target.pos.clone(), e: new V3(), d: new V3(R(-1, 1), 0, R(-1, 1)).normalize(), at: Math.random() < (near ? .45 : .15) ? R(2, 14) : 1e9, till: 0 }; }      // around the city the enemy jams the satellites
     if (K.tv) { G.audio.release(); if (p.player && !K.gps && !K.laser) G.tvBomb = m; } else if (m.t < 0) { if (p.player) G.audio.release(); } else if (p.player || (p.pos && p.pos.distanceTo(G.camPos) < 1500)) G.audio.launch(!p.player);
-    if (p.player) { G.stats.missiles++; G.say(K.call, 'radio'); }
+    if (p.player) { G.stats.missiles++; G.say(K.call, 'radio'); if (K.cam) G.camHold(p); }
     if (target && target.player) G.say(at ? 'Lancio di ' + K.short + (K.kind === 'radar' ? '! Rompi e scendi sotto 100 m' : '! Rompi e lancia i flare') : K.kind === 'radar' ? 'Missile radar in arrivo: scendi sotto 100 m' : 'Missile in arrivo!', 'danger');
     if (G.net.on) G.net.fired(m); return m;
   };
@@ -76,10 +76,11 @@
     for (const p of G.planes) p.threat = 0; for (let i = G.launches.length - 1; i >= 0; i--) { const l = G.launches[i]; if ((l.t += dt) > 8 && !G.missiles.includes(l.m)) G.launches.splice(i, 1); }
     for (let i = G.missiles.length - 1; i >= 0; i--) {
       const m = G.missiles[i], K = m.W; if (m.ghost) { G.net.missile(m, i, dt); continue; } const cold = m.t < 0; m.t += dt; m.prev.copy(m.pos); if (cold && m.t >= 0 && (m.owner.player || m.pos.distanceTo(G.camPos) < 1500)) G.audio.launch(!m.owner.player);
-      if (m.t < 0) m.fall += 9.8 * dt; else if (K.laser && !m.target && m.t > .22) { /* in the dark: see below */ } else if (K.tv) m.speed = U.clamp(m.speed - (m.dir.y * 9.8 + m.speed * m.speed * 6e-5) * dt, 130, 330); else if (m.t < (m.sam ? 5 : 2.4)) m.speed = U.damp(m.speed, m.v1, m.sam ? .8 : 1.7, dt); else m.speed -= m.speed * (m.sam ? .03 : m.drag) * dt;
+      if (m.t < 0) m.fall += 9.8 * dt; else if (K.laser && !m.target && m.t > .22) { /* in the dark: see below */ } else if (K.cam) m.speed = U.damp(m.speed, m.v1, 1.7, dt); else if (K.tv) m.speed = U.clamp(m.speed - (m.dir.y * 9.8 + m.speed * m.speed * 6e-5) * dt, 130, 330); else if (m.t < (m.sam ? 5 : 2.4)) m.speed = U.damp(m.speed, m.v1, m.sam ? .8 : 1.7, dt); else m.speed -= m.speed * (m.sam ? .03 : m.drag) * dt;
       let g = m.target; if (g && !g.alive && !K.tv) g = m.target = null;      // the television bomb goes on to the place it was shown
       /* GPS and inertial platform: where it believes the coordinates are. With the satellites jammed the error grows by itself, once they are back it goes away */
       if (m.nav) { const n = m.nav, me = m.owner.player; if (!n.till && m.t > n.at) { n.till = m.t + R(10, 45); n.at = 1e9; if (me) G.say(K.short + ': GPS disturbato, continua con l’inerziale', 'warn', 3); } if (n.till && m.t < n.till) { n.v = (n.v || .8) + .5 * dt; n.e.addScaledVector(n.d, n.v * dt); } else { if (n.till) { n.till = 0; n.v = 0; if (me) G.say(K.short + ': GPS ritrovato', 'info', 2.4); } n.e.multiplyScalar(Math.exp(-.7 * dt)); } g.pos.copy(n.to).add(n.e); g.pos.y = Math.max(n.to.y, W.ground(g.pos.x, g.pos.z)); }
+      if (K.cam) g = m.target = G.camAim(m);             // wherever the turret of its own aircraft says, moment by moment
       /* semi-active laser: it follows the light, wherever it comes from, and nothing else. In the dark it falls like any other bomb (fall, below) */
       if (K.laser) { const z = G.glint(m.side, m.pos, m.dir, .9, null, 14000, m.target); if (z) { m.dark = 0; m.lit = true; g = m.target = z; } else if ((m.dark = (m.dark || 0) + dt) > .35) { if (m.lit !== false) { m.lit = false; if (m.owner.player) G.say('LGB: laser interrotto, cade senza guida', 'warn', 3); } g = m.target = null; } }
       if (!g && K.laser && m.t > .22) { a.copy(m.dir).multiplyScalar(m.speed); const d = Math.exp(-.02 * dt); a.x *= d; a.z *= d; a.y -= GR * dt; m.speed = a.length(); m.dir.copy(a).divideScalar(m.speed); } else if (!g && K.tv && m.t > .22) { m.dir.y -= 9.8 / m.speed * dt; m.dir.normalize(); }
@@ -95,7 +96,7 @@
         a.copy(g.pos).sub(m.pos); const d = a.length(); a.divideScalar(d);
         if (Math.acos(U.clamp(a.dot(m.dir), -1, 1)) > Math.max(K.gimbal, .5) && d > 60 && m.t > .6) g = m.target = null;
         else {
-          const tg = Math.min(4, d / Math.max(220, m.speed - g.vel.dot(a))); b.copy(g.pos).addScaledVector(g.vel, tg * .96); if (K.kind === 'agm' && !K.tv && d > 380) b.y += (d - 380) * .24; else if (K.gps && d > 900) b.y = Math.min(b.y + (d - 900) * .32, Math.max(b.y, m.pos.y)); if (m.err) b.addScaledVector(m.ev, m.err); b.sub(m.pos).normalize();
+          const tg = Math.min(4, d / Math.max(220, m.speed - g.vel.dot(a))); b.copy(g.pos).addScaledVector(g.vel, tg * .96); if (K.kind === 'agm' && !K.tv && !g.sky && d > 380) b.y += (d - 380) * .24; else if (K.gps && d > 900) b.y = Math.min(b.y + (d - 900) * .32, Math.max(b.y, m.pos.y)); if (m.err) b.addScaledVector(m.ev, m.err); b.sub(m.pos).normalize();
           const an = Math.acos(U.clamp(b.dot(m.dir), -1, 1)), mx = K.turn * dt * U.clamp(m.speed / 420, .35, 1.1) * (m.owner.player ? 1.12 : 1); if (an > 1e-4) { c.crossVectors(m.dir, b).normalize(); m.dir.applyAxisAngle(c, Math.min(an, mx)).normalize(); }
         }
       }
@@ -108,7 +109,7 @@
       const h = W.ground(m.pos.x, m.pos.z); if (K.kind === 'agm' && m.t > .3 && (m.pos.y < h || (m.pos.y < h + 150 && W.hitAt(m.pos.x, m.pos.y, m.pos.z, 1)))) { m.pos.y = Math.max(h, m.pos.y); burst(m); off(i); continue; }
       if (m.pos.y < h) { m.pos.y = h + 1; fx.boom(m.pos.x, m.pos.y, m.pos.z, .7, 'bomb'); W.blast(m.pos.x, m.pos.y, m.pos.z, 30, 40, m.owner); off(i, 'g'); continue; }
       if (m.t > m.life) { fx.boom(m.pos.x, m.pos.y, m.pos.z, .4, 'flak'); off(i, 't'); continue; }
-      m.obj.position.copy(m.pos); m.obj.quaternion.setFromUnitVectors(FWD, m.dir); const L = m.sam && !m.small ? 4.5 : 2; a.copy(m.pos).addScaledVector(m.dir, -L); const burn = !K.tv && m.t >= 0 && m.t < (m.sam ? 5 : 2.6); if (burn) fx.spot(a.x, a.y, a.z, m.sam && !m.small ? 13 : 6.5, 0xffc27a, 1); m.trail.push(a.x, a.y, a.z, dt, !K.tv && m.t >= 0 && m.t < (m.sam ? 7 : 4.5));
+      m.obj.position.copy(m.pos); m.obj.quaternion.setFromUnitVectors(FWD, m.dir); const L = m.sam && !m.small ? 4.5 : 2; a.copy(m.pos).addScaledVector(m.dir, -L); const burn = !K.tv && m.t >= 0 && (K.cam || m.t < (m.sam ? 5 : 2.6)); if (burn) fx.spot(a.x, a.y, a.z, m.sam && !m.small ? 13 : 6.5, 0xffc27a, 1); m.trail.push(a.x, a.y, a.z, dt, !K.tv && m.t >= 0 && (K.cam || m.t < (m.sam ? 7 : 4.5)));
     }
   };
 

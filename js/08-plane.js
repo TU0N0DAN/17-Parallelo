@@ -101,7 +101,7 @@
       const T = this.T, c = this.ctrl; this.age += dt; if (this.safe > 0) this.safe -= dt;
       this.prev.copy(this.pos); this.basis(); if (this.player) this.burn(dt);
       const h = T.heli, up = h ? .17 : this.rpm < .3 ? .13 : .42, want = this.eng ? (h && this.mayday ? .87 : 1) : 0; this.rpm = U.clamp(this.rpm + U.clamp(want - this.rpm, -dt * (h ? .12 : .4), dt * up), 0, 1); this.brk = U.clamp(this.brk + U.clamp(this.ctrl.brake - this.brk, -dt * 2.4, dt * 2.4), 0, 1); if (this.rpm < .85) this.ab = false; if (this.tko > 0) this.tko -= dt;
-      if (T.bay) { const k = this.weapon && this.weapon.W.kind, open = this.player ? k === 'bomb' || k === 'nuke' || !!this.weapon && !!this.weapon.W.tv : !!this.bayAI, b0 = this.bay; this.bay = U.clamp(this.bay + (open ? dt : -dt) / 1.6, 0, 1); if (this.player && b0 !== this.bay && (b0 === 0 || b0 === 1)) G.audio.servo(1.6); }
+      if (T.bay) { const k = this.weapon && this.weapon.W.kind, open = this.player ? k === 'bomb' || k === 'nuke' || !!this.weapon && !!(this.weapon.W.tv || this.weapon.W.cam) : !!this.bayAI, b0 = this.bay; this.bay = U.clamp(this.bay + (open ? dt : -dt) / 1.6, 0, 1); if (this.player && b0 !== this.bay && (b0 === 0 || b0 === 1)) G.audio.servo(1.6); }
       if (this.mayday) { this.mdT += dt; const lo = T.hp * .08; if (this.hp > lo) this.hp = Math.max(lo, this.hp - T.hp * .0025 * dt); }
       if (this.ground) this.roll(dt); else if (h) { if (this.player && G.opt.volo === 'libero') this.loose(dt); else this.hover(dt); } else this.fly(dt);
       if (!this.alive) return; if (this.hookM) this.hooks(dt); if (!h) this.sonic(dt);
@@ -322,11 +322,12 @@
       if (w.n <= 0) { if (this.player) { G.audio.deny(); G.say(w.W.short + ' esauriti', 'warn'); } return false; }
       if (w.W.kind === 'shell') { if (!this.aimPt) { if (this.player) { G.audio.deny(); G.say('Fuori tiro: i cannoni sparano solo a sinistra', 'warn', 2); } return false; } this.dropMin = 1; return true; }
       if (w.W.kind === 'nuke') { if (T0(this) && this.bay < .95) { if (this.player) G.say('Stiva in apertura', 'info', 1.2); return false; } w.n--; G.dropBomb(this, 'nuke'); return true; }
-      if (T0(this) && w.W.tv && this.bay < .95) { if (this.player) G.say('Stiva in apertura', 'info', 1.2); return false; } if (w.W.gps && this.player && !this.gps) { G.openMap(true); return false; }
+      if (T0(this) && (w.W.tv || w.W.cam) && this.bay < .95) { if (this.player) G.say('Stiva in apertura', 'info', 1.2); return false; } if (w.W.gps && this.player && !this.gps) { G.openMap(true); return false; }
       const s = this.seek; if (w.W.kind === 'radar' && this.player) {      // a Sparrow leaves whenever it is told to, and flies to whatever the radar holds, now or later
         w.n--; G.fireMissile(this, w.k, s.state === 3 ? s.target : null);
       } else if (w.W.kind === 'ir' && this.player) {     // a heat seeker leaves at once; with nothing in its eye it goes straight on and is wasted
         const t = s.state === 3 ? s.target : null; w.n--; G.fireMissile(this, w.k, t); if (!t) G.say(w.W.short + ' sprecato' + (s.why ? ': ' + s.why.toLowerCase().replace('aim', 'AIM').replace('k-13', 'K-13') : ''), 'warn', 2);
+      } else if (w.W.cam) { w.n--; G.fireMissile(this, w.k, this.lz && this.lz.alive ? this.lz : null);      // the Lodestar needs no lock: the turret steers it
       } else if (s.state !== 3 || !s.target) { if (this.player) { G.audio.deny(); G.say(s.why || 'Il missile non sente nulla', 'warn', 1.8); } return false; }
       else { w.n--; G.fireMissile(this, w.k, s.target); } if (w.n <= 0 && this.player) { const i = this.wpn.findIndex(z => z.n > 0); if (i >= 0) this.wi = i; else if (this.T.gun) this.cannon = true; this.resetSeek(); } return true;
     }
@@ -348,6 +349,7 @@
         const L = this.lock; s.target = L; s.t = L ? Math.min(1, this.lockT / G.ACQ) * K.lock : 0; s.state = !L ? 0 : this.lockT >= G.ACQ ? 3 : 2; return;
       }
       if (s.kind === 'agm') {                             // laser spot on whatever the crew is looking at
+        if (K.cam) { s.target = this.lz && this.lz.alive ? this.lz : null; s.why = ''; s.state = 3; return; }
         if (K.gps || K.laser) {                          // coordinates that can be reached from here; or a spot of laser light the bomb can see
           const z = K.gps ? this.gps : this.lz && this.lz.alive ? this.lz : G.glint(this.side, this.pos, this.f, K.cone * 2.2, this, K.max); let go = false; if (!z) s.why = K.gps ? 'Nessuna coordinata: premi GPS/INS' : 'Nessun laser: punta la camera e premi LASER';
           else if (K.gps) { go = G.inZone(this, z.pos); s.why = 'Coordinate fuori portata'; } else { a1.copy(z.pos).sub(this.pos); const d = a1.length(); go = d > K.min && d < K.max && a1.dot(this.f) / d > Math.cos(this.lz ? .8 : K.cone * 2.2); s.why = d > K.max ? 'Bersaglio lontano' : 'Bersaglio fuori asse'; }

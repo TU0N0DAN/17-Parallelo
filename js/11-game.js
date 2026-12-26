@@ -328,20 +328,20 @@
     if (!p.ground || p.T.heli || p.arrest) return; const T = p.T, v = p.speed; if (p.call === 0 && p.eng) { p.call = 1; } else if (p.call === 1 && p.rpm > .97) { p.call = 2; if (G.inp.thr < .7) G.say(T.ab ? 'Motori pronti: manetta tutta avanti' : 'Motori pronti: manetta al massimo', 'info', 3); }
     if (p.call >= 1 && p.call < 3 && v > 41.7) { p.call = 3; G.say('150 km/h', 'radio', 1.6); G.audio.sel(); } else if (p.call === 3 && v > T.vStall * .93) { p.call = 4; G.say('Rotazione: porta su il muso', 'good', 3); G.audio.sel(); } if (v < 20 && p.call > 2) p.call = 2;
   };
+  /* past the edge of the theatre the aircraft is turned round on the spot */
+  const turnBack = p => {
+    p.q.premultiply(cq.setFromAxisAngle(a.set(0, 1, 0), Math.PI)); p.dir.x *= -1; p.dir.z *= -1; p.vel.x *= -1; p.vel.z *= -1; if (p.att) p.att.h += Math.PI; p.basis(); p.sync(); p.prev.copy(p.pos); if (G.auto && G.auto.h !== undefined) G.auto.h = p.heading; camSnap = true;
+  };
   const drive = dt => {
     const p = G.player, i = G.inp, c = p.ctrl, T = p.T; G.saving = false; G.lever(p, i.thr); c.yaw = i.yaw; calls(p); const gy = G.gyro && G.gyro.live ? G.gyro : null;
-    const x = U.clamp((i.x + (gy ? gy.x : 0)) * G.opt.sens, -1, 1), y = U.clamp((i.y + (gy ? gy.y : 0)) * G.opt.sens, -1, 1), busy = Math.abs(x) + Math.abs(y) > .12; const out = W.leaving(p), away = out && W.out(p.pos.x, p.pos.z);
-    G.leaving = out && W.out(p.pos.x, p.pos.z, 700);
-    if (away || (G.turning && W.out(p.pos.x, p.pos.z, 900))) { G.turning = true; c.over = 0; if (T.heli) G.auto = null; const [ix, iz] = W.inward(p.pos.x, p.pos.z); if (T.heli) G.heliTo(p, ix, iz, 120, 0); else G.level2d(p, Math.atan2(ix - p.pos.x, p.pos.z - iz), Math.max(p.pos.y, G.ahead(p, 6) + 400), 1.1); }
-    else {
-      G.turning = false;
+    const x = U.clamp((i.x + (gy ? gy.x : 0)) * G.opt.sens, -1, 1), y = U.clamp((i.y + (gy ? gy.y : 0)) * G.opt.sens, -1, 1), busy = Math.abs(x) + Math.abs(y) > .12;
+    if (!p.ground && W.out(p.pos.x, p.pos.z, 700) && W.leaving(p)) turnBack(p);
       /* the helicopter's autopilot is switched on with the stick still in hand: it lets go only at the next touch of stick or lever */
       if (G.auto && G.auto.heli) { const A = G.auto, m = Math.hypot(i.x, i.fwd); if (m < .1) A.arm = true; if ((A.arm && m > .16) || Math.abs(i.thr - A.thr) > .03 || p.ground) { G.auto = null; G.say('Autopilota disinserito', 'info', 1.6); } }
       else if (G.auto && busy) { G.auto = null; G.say('Autopilota disinserito', 'info', 1.6); }
       if (T.heli) { heliHands(p, i, gy, x, dt); if (G.auto) { c.pitch = 0; c.roll = G.auto.roll; c.over = 0; } } else if (p.ground) { c.pitch = y; c.roll = x; } else if (G.auto) autoFly(p, dt); else if (G.opt.volo === 'assistito') { assist(p, x, y); G.saving = saveMe(p); } else { c.pitch = y; c.roll = x; }
       /* a light hand on the stick when the lead mark is close to the nose */
       if (G.opt.aim && T.gun && !T.heli && !T.broad && !p.ground && !G.auto && p.target && p.target.alive) { G.lead(p, p.target, a); a.sub(p.pos); const d = a.length(); a.divideScalar(d); const z = a.dot(p.f); if (d < 1500 && z > .994) { const k = (1 - Math.abs(x) * .7) * .55; c.yaw = U.clamp(c.yaw + a.dot(p.r) * 26 * k, -1, 1); c.pitch = U.clamp(c.pitch + a.dot(p.u) * 15 * k, -1, 1); } }
-    }
     if (T.broad) gunner(p, dt); else if (!T.heli) { tvEye(p, dt); if (p.weapon && p.weapon.W.kind === 'rocket') G.rktAim(p, p.f, G.rktPt); } p.limp();
     const nm = p.wpn[p.wi] && p.wpn[p.wi].W.kind; p.trigger = i.fire && p.gunSel && (!T.broad || !!p.aimPt); p.dropping = i.drop && !p.cannon && (nm === 'bomb' || nm === 'rocket' || nm === 'shell');
     radarStep(p, dt); laserStep(p, dt); if (p.T.gscope) mapStep(p, dt);

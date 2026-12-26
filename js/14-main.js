@@ -91,9 +91,8 @@
         float g = dot(c, vec3(.34, .5, .16)); g = 1. - exp(-g * k); vec2 q = v - .5; q.x *= .8; g += (h(floor(v * r)) - .5) * .11; g *= 1. - dot(q, q) * 1.1; gl_FragColor = vec4(g * g * .55 + .01, g * 1.02 + .02, g * .34 + .01, 1.); }` })); q.frustumCulled = false; nS.add(q); nS.q = q; }
     gl.copyFramebufferToTexture(new THREE.Vector2(0, 0), nT); const u = nS.q.material.uniforms; u.t.value = nT; u.s.value = Math.random() * 40; u.k.value = G.env.uNight.value > .2 ? 1.7 : 1.2; u.m.value = G.nvOn === 'bn' ? 1 : G.nvOn === 'col' ? 2 : 0; u.r.value.set(WW / 1.6, HH / 1.6); gl.render(nS, nC);
   };
-  G.toggleNight = () => { const p = G.player; if (!p || !p.T.nv || !p.alive) return; G.nv = G.nv === 'ir' ? '' : 'ir'; G.audio.sel(); };
-  /* the FLIR: black and white, blue and orange, off */
-  G.toggleFlir = () => { const p = G.player; if (!p || !p.T.nv || !p.alive) return; G.nv = G.nv === 'bn' ? 'col' : G.nv === 'col' ? '' : 'bn'; G.audio.sel(); };
+  /* one key: IRNV, the FLIR in black and white, then blue and orange, off */
+  G.toggleNight = () => { const p = G.player; if (!p || !p.T.nv || !p.alive) return; G.nv = G.nv === '' ? 'ir' : G.nv === 'ir' ? 'bn' : G.nv === 'bn' ? 'col' : ''; G.audio.sel(); };
 
   G.frame = dt => {
     G.env.uTime.value += dt; G.cockpit.dt = dt; G.zoomShow -= dt; ui.tick(); let inside = false;

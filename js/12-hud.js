@@ -296,8 +296,20 @@
   }
   /* ---------- the all-round set: no aircraft on it, only a line towards every radar, theirs or ours, each time it sweeps over us (rwrStep in 11-game), longer the closer it is, dashed if it stands
      on the ground, blinking and steady in its place when it is aiming. No bases on it ---------- */
+  /* SPO-10 Sirena, the MiG-21's warning receiver: no picture, four lamps round the shape of the aircraft. One front or rear lamp is that quarter, two together are 12, 3, 6 or
+     9 o'clock. It gives no distance. Slow blink: a radar searching (yellow far off, orange close) or holding us (red, with the steady tone). Fast red: a radar missile on its way.
+     Heat seekers it cannot hear */
+  const SPO = [[0, 1], [1], [1, 3], [3], [2, 3], [2], [0, 2], [0]];
+  const spoOn = (X, p, x, y, r) => {
+    const ms = performance.now(), L = [0, 0, 0, 0], lamp = (an, v) => { for (const i of SPO[(Math.round(an / (Math.PI / 4)) % 8 + 8) % 8]) L[i] = Math.max(L[i], v); }, to = o => Math.atan2(o.x - p.pos.x, p.pos.z - o.z) - p.heading;
+    for (const q of G.rwr) lamp(q.lock ? to(q.at.pos || q.at) : q.an, q.lock ? 3 : q.s > .5 ? 2 : 1);
+    for (const m of G.missiles) if (m.target === p && !m.fooled && m.W.kind === 'radar') lamp(to(m.pos), 4);
+    X.beginPath(); X.arc(x, y, r, 0, 7); X.fillStyle = 'rgba(26,13,3,.82)'; X.fill(); X.lineWidth = r * .05; X.strokeStyle = PH(.7); X.stroke();
+    X.beginPath(); [[0, -.62], [.07, -.3], [.44, .2], [.09, .2], [.09, .36], [.24, .52], [-.24, .52], [-.09, .36], [-.09, .2], [-.44, .2], [-.07, -.3]].forEach(([u, v], i) => X[i ? 'lineTo' : 'moveTo'](x + u * r, y + v * r)); X.closePath(); X.fillStyle = PH(.55); X.fill();
+    L.forEach((v, i) => { const u = x + (i % 2 ? .58 : -.58) * r, w = y + (i > 1 ? .5 : -.5) * r, on = v > 0 && (v === 4 ? ms % 180 < 90 : ms % 640 < 420), c = v === 1 ? '#ffe14a' : v === 2 ? '#ff9a1e' : '#ff3b26'; X.beginPath(); X.arc(u, w, r * .19, 0, 7); X.fillStyle = on ? c : 'rgba(255,160,55,.1)'; X.fill(); X.lineWidth = r * .05; X.strokeStyle = on ? '#fff2d0' : PH(.4); X.stroke(); });
+  };
   const warnOn = H.warnOn = (X, p, x, y, r) => {
-    vp = p.side === 'vp'; const h = p.heading, spot = o => { const dx = o.x - p.pos.x, dz = o.z - p.pos.z, an = Math.atan2(dx, -dz) - h; return [Math.sin(an), -Math.cos(an)]; }, ms = performance.now(); X.beginPath(); X.arc(x, y, r, 0, 7); X.fillStyle = vp ? 'rgba(26,13,3,.82)' : 'rgba(4,20,11,.82)'; X.fill(); X.lineWidth = r * .05; X.strokeStyle = PH(.7); X.stroke(); X.beginPath(); for (const q of [.33, .66]) { X.moveTo(x + r * q, y); X.arc(x, y, r * q, 0, 7); } X.lineWidth = Math.max(.7, r * .025); X.strokeStyle = PH(.25); X.stroke();
+    vp = p.side === 'vp'; if (p.type === 'mig21') return spoOn(X, p, x, y, r); const h = p.heading, spot = o => { const dx = o.x - p.pos.x, dz = o.z - p.pos.z, an = Math.atan2(dx, -dz) - h; return [Math.sin(an), -Math.cos(an)]; }, ms = performance.now(); X.beginPath(); X.arc(x, y, r, 0, 7); X.fillStyle = vp ? 'rgba(26,13,3,.82)' : 'rgba(4,20,11,.82)'; X.fill(); X.lineWidth = r * .05; X.strokeStyle = PH(.7); X.stroke(); X.beginPath(); for (const q of [.33, .66]) { X.moveTo(x + r * q, y); X.arc(x, y, r * q, 0, 7); } X.lineWidth = Math.max(.7, r * .025); X.strokeStyle = PH(.25); X.stroke();
     for (const q of G.rwr) { if (q.lock && ms % 260 < 100) continue; const [ix, iy] = q.lock ? spot(q.at.pos || q.at) : [Math.sin(q.an), -Math.cos(q.an)], l = r * (.4 + .54 * U.clamp(q.s, 0, 1)); X.beginPath(); X.moveTo(x + ix * r * .16, y + iy * r * .16); X.lineTo(x + ix * l, y + iy * l); X.lineWidth = r * (q.lock ? .12 : .07); X.strokeStyle = PH(q.lock ? 1 : .85); if (q.sam) X.setLineDash([r * .12, r * .08]); X.stroke(); X.setLineDash([]); }
     for (const l of G.launches) if (l.side !== p.side) { const [ix, iy] = spot(l), d = Math.min(1, Math.hypot(l.x - p.pos.x, l.z - p.pos.z) / 7400) * r * .84; X.beginPath(); X.arc(x + ix * d, y + iy * d, r * .16, 0, 7); X.lineWidth = r * .075; X.strokeStyle = vp ? '#ff8c1e' : '#4dff6e'; X.stroke(); }      // where a missile has left the ground
     if ((ms / 120 | 0) % 2) for (const m of G.missiles) if (m.target === p) { const [ix, iy] = spot(m.pos), l = Math.min(1, m.pos.distanceTo(p.pos) / 7400) * r * .9; X.beginPath(); X.arc(x + ix * l, y + iy * l, r * .09, 0, 7); X.fillStyle = '#fff'; X.fill(); }

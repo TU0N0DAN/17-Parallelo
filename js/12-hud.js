@@ -24,7 +24,7 @@
   const rowY = () => cy - (touch ? 46 : 14) * S;          // the numbers stand clear of the thumbs
   const bare = p => !!p.T.heli;                          // helicopters carry no radar
   /* how high up the picture a mark may stand: lower where buttons, levers and radar hang */
-  const roof = x => I.t + (x < I.l + 218 * I.k || (!bare(G.player) && x > box().x - 90 * I.k) ? (G.player.T.nv && x < I.l + 138 * I.k ? 106 : 66) * I.k : G.warShow > 0 || G.player.mayday ? 42 : 10);
+  const roof = x => I.t + (x < I.l + 218 * I.k || (!bare(G.player) && x > box().x - 90 * I.k) ? (G.player.T.nv && x < I.l + 138 * I.k ? 106 : 66) * I.k : G.warShow > 0 ? 42 : 10);
   const reserve = (p, cam) => {
     used = []; if (p.wi >= 0 || p.T.gun) { proj(p.T.heli && G.aimPt ? w.copy(G.aimPt) : w.copy(p.pos).addScaledVector(p.f, 1400), cam, B); if (B.z > 0) take(B.x - 22 * S, B.y - 22 * S, 44 * S, 44 * S); }      // nothing is written over the sight
     const x = side(), b = G.pipBox, k = I.k, q = box(), no = bare(p), ax = altX(); take(cx - x - 4, rowY() - 38 * S, 74 * S, 122 * S); take(ax - 92 * S, rowY() - 22 * S, 96 * S, 84 * S);
@@ -56,7 +56,6 @@
     if (G.hurtFx > .02) { const g = X.createRadialGradient(cx, h0 / 2, Math.min(w0, h0) * .32, cx, h0 / 2, Math.hypot(w0, h0) * .56); g.addColorStop(0, 'rgba(200,20,10,0)'); g.addColorStop(1, 'rgba(200,20,10,' + G.hurtFx * .75 + ')'); X.fillStyle = g; X.fillRect(0, 0, w0, h0); }
     if (live && p.mayday) {                                // engine hit: the edges of the picture beat red
       const k = still ? .5 : .5 + .5 * Math.sin(performance.now() / 210), g = X.createRadialGradient(cx, h0 / 2, Math.min(w0, h0) * .42, cx, h0 / 2, Math.hypot(w0, h0) * .56); g.addColorStop(0, 'rgba(220,20,10,0)'); g.addColorStop(1, 'rgba(220,20,10,' + (.2 + .4 * k).toFixed(2) + ')'); X.fillStyle = g; X.fillRect(0, 0, w0, h0);
-      if (!(G.warShow > 0) && G.mode !== 'duello' && (still || k > .25)) text('MAYDAY', cx, I.t + 24 * S, RED, 24);
     }
     if (G.flash > .01) { X.fillStyle = 'rgba(255,250,236,' + Math.min(1, G.flash * 1.15) + ')'; X.fillRect(0, 0, w0, h0); }
   };

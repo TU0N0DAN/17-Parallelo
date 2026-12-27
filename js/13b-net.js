@@ -16,7 +16,7 @@
 
   /* ---------- names for things that both sides know ---------- */
   const nid = p => { if (!p.nid) { p.nid = base + p.id; ids.set(p.nid, p); if (ids.size > 400) for (const [k, v] of ids) { if (!v.alive) ids.delete(k); if (ids.size < 300) break; } } return p.nid; };
-  const ref = o => !o ? 0 : o.T ? nid(o) : [o.side === 'us' ? 'us' : 'vp', String(o.name || 'Contraerea').slice(0, 30)], deref = r => !r ? null : Array.isArray(r) ? { side: r[0], name: r[1], alive: true, seek: {} } : ids.get(r) || null;
+  const ref = o => !o ? 0 : o.T ? nid(o) : [o.side === 'us' ? 'us' : 'vp', String(o.name || 'AAA').slice(0, 30)], deref = r => !r ? null : Array.isArray(r) ? { side: r[0], name: r[1], alive: true, seek: {} } : ids.get(r) || null;
   const ours = o => o.T ? !o.mirror : N.host, sIdx = s => { if (s.i === undefined) G.structs.forEach((t, i) => { t.i = i; }); return s.i; };
   /* what has happened since the last parcel. The host keeps one list for each guest, without what came from that guest */
   const emit = (e, from) => { if (N.client) q.push(e); else for (const c of crew.values()) if (c.live && c.i !== from) c.q.push(e); }, to = (i, e) => { if (N.client) q.push(e); else for (const c of crew.values()) if (c.live && c.i === i) c.q.push(e); };
@@ -90,7 +90,7 @@
       const m = { ghost: true, from: i, mid, k, W: K, owner: o, side: o.side, target: g, t: num(t), idle: 0, pos: new V3(num(x), num(y), num(z)), prev: new V3(), at: new V3(num(x), num(y), num(z)), e: new V3(), dir: new V3(num(dx, 1), num(dy, 1), num(dz, 1)), speed: num(sp, 3e3), lost: 0, fooled: false, sam: !!sam, small: k === 'strela' || k === 'chap' }, big = m.sam && !m.small; if (m.dir.lengthSq() < .5) m.dir.set(0, 1, 0);
       m.prev.copy(m.pos); m.obj = new THREE.Mesh(G.store(k), W.matGloss()); m.obj.scale.setScalar(big ? 1 : 1.35); G.scene.add(m.obj); m.trail = fx.missileTrail(m.sam, big); G.missiles.push(m);
       if (m.sam) { G.launches.push({ x: m.pos.x, z: m.pos.z, side: m.side, t: 0, m }); for (let n = 0; n < (m.small ? 4 : 9); n++) fx.puff(m.pos.x + R(-3, 3), m.pos.y - 3, m.pos.z + R(-3, 3), R(-16, 16), R(1, 7), R(-16, 16), 3, R(9, 16), R(1.2, 2.4), 0xcfc4ae, 0xe2dccd, { drag: 1.6 }); } if (m.pos.distanceTo(G.camPos) < 1500) G.audio.launch(true);
-      if (g && g.player) G.say(sam ? 'Lancio di ' + K.short + (K.kind === 'radar' ? '! Rompi e scendi sotto 100 m' : '! Rompi e lancia i flare') : K.kind === 'radar' ? 'Missile radar in arrivo: scendi sotto 100 m' : 'Missile in arrivo!', 'danger'); emitOn(e, i);
+      if (g && g.player) G.say(sam ? 'Lancio SAM ' + K.short + (K.kind === 'radar' ? '! Rompi e scendi sotto 100 m' : '! Rompi e lancia i flare') : K.kind === 'radar' ? 'Missile radar in arrivo: scendi sotto 100 m' : 'Missile in arrivo!', 'danger'); emitOn(e, i);
     },
     z: (e, i) => { const m = G.missiles.find(o => o.ghost && o.mid === e[1]); if (m) { const x = num(e[2]), y = num(e[3]), z = num(e[4]); if (e[5] === 'g') fx.boom(x, y, z, .7, 'bomb'); else if (e[5] === 't') fx.boom(x, y, z, .4, 'flak'); else if (m.W.col) fx.tower(x, y, z, m.W.col, m.owner); else if (m.W.kind === 'agm') fx.boom(x, y, z, m.W.boom || .85, 'bomb'); else fx.boom(x, y, z, m.sam && !m.small ? 1.5 : .9, 'mis'); drop(m); } emitOn(e, i); },
     b: (e, i) => {

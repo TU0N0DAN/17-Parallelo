@@ -56,7 +56,7 @@
     if (K.gps) { const c = W.city, near = !c.dead && Math.hypot(target.pos.x - c.x, target.pos.z - c.z) < 5500; m.target = { pos: target.pos.clone(), vel: new V3(), alive: true }; m.nav = { to: target.pos.clone(), e: new V3(), d: new V3(R(-1, 1), 0, R(-1, 1)).normalize(), at: Math.random() < (near ? .45 : .15) ? R(2, 14) : 1e9, till: 0 }; if (target.L) G.zoneTag(m, target); }      // around the city the enemy jams the satellites
     if (K.tv) { G.audio.release(); if (p.player && !K.gps && !K.laser) G.tvBomb = m; } else if (m.t < 0) { if (p.player) G.audio.release(); } else if (p.player || (p.pos && p.pos.distanceTo(G.camPos) < 1500)) G.audio.launch(!p.player);
     if (p.player) { G.stats.missiles++; G.say(K.call, 'radio'); if (K.cam) G.camHold(p); }
-    if (target && target.player) G.say(at ? 'Lancio di ' + K.short + (K.kind === 'radar' ? '! Rompi e scendi sotto 100 m' : '! Rompi e lancia i flare') : K.kind === 'radar' ? 'Missile radar in arrivo: scendi sotto 100 m' : 'Missile in arrivo!', 'danger');
+    if (target && target.player) G.say(at ? 'Lancio SAM ' + K.short + (K.kind === 'radar' ? '! Rompi e scendi sotto 100 m' : '! Rompi e lancia i flare') : K.kind === 'radar' ? 'Missile radar in arrivo: scendi sotto 100 m' : 'Missile in arrivo!', 'danger');
     if (G.net.on) G.net.fired(m); return m;
   };
   /* the player's own Sparrows and Sidewinders: of those that hit, 65 in 100 bring a fighter down at once and the second always does; a bomber takes three, at most four */
@@ -207,7 +207,7 @@
 
   /* ---------- anti-aircraft: heavy guns with time-fused shells, radar-laid quads, heat-seeking launchers, big missile sites ---------- */
   G.AA = {
-    aaa: { rng: 3700, vp: 'S-60', us: 'M55' }, zsu: { rng: 2500, vp: 'ZSU-23-4', us: 'M163' }, ir: { rng: 4300, vp: 'Strela', us: 'Chaparral' }, sam: { rng: 12500, scan: 25000, hold: 3, vp: 'S-75', us: 'HAWK' }      // searches out to 25 km, locks from 12.5 km in, and fires only after holding the lock for 3 seconds
+    aaa: { rng: 3700, vp: 'S-60', us: 'M55' }, zsu: { rng: 2500, vp: 'ZSU-23-4', us: 'M163' }, ir: { rng: 4300, vp: 'Strela', us: 'Chaparral' }, sam: { rng: 9200, scan: 15000, hold: 3, vp: 'S-75', us: 'HAWK' }      // searches out to 15 km, locks from 9.2 km in, and fires only after holding the lock for 3 seconds
   };
   /* does a radar on the ground see that point? Hills in between hide it: looked at every 400 m or so */
   G.groundSees = (g, p) => { const dx = p.x - g.x, dy = p.y - g.y, dz = p.z - g.z, n = U.clamp(Math.ceil(Math.hypot(dx, dz) / 400), 6, 64); for (let i = 1; i < n; i++) { const t = i / n; if (g.y + dy * t < W.ground(g.x + dx * t, g.z + dz * t) - 4) return false; } return true; };
@@ -221,9 +221,9 @@
     const v = 980, tof = d / v, s = 62 * err; a.copy(t.pos).addScaledVector(t.vel, tof).add(b.set(R(-s, s), R(-s, s) * .7, R(-s, s))).sub(c.set(g.x, g.y, g.z)); const l = a.length(), T = l / v; a.multiplyScalar(1 / T); SH.push({ x: g.x, y: g.y, z: g.z, vx: a.x, vy: a.y, vz: a.z, t: T, side: g.side, c: g.side === 'us' ? 0xffa04a : 0x9dff8a }); fx.glow(g.x + a.x * .008, g.y + a.y * .008, g.z + a.z * .008, 0, 0, 0, 6, 12, .09, 0xffc070, 1); G.audio.aaa(g.x, g.y, g.z);
   };
   const stepShells = dt => {
-    for (let i = SH.length - 1; i >= 0; i--) { const q = SH[i]; q.x += q.vx * dt; q.y += q.vy * dt; q.z += q.vz * dt; q.t -= dt; if (q.t > 0) continue; SH.splice(i, 1); fx.boom(q.x, q.y, q.z, 1, 'flak'); for (const p of G.planes) if (p.alive && p.side !== q.side) { const e = Math.hypot(p.pos.x - q.x, p.pos.y - q.y, p.pos.z - q.z) - p.T.len * .15; if (e < 52) p.hurt(10 * (1 - Math.max(0, e) / 60), { side: q.side, name: 'Contraerea' }, 'contraerea'); } }
+    for (let i = SH.length - 1; i >= 0; i--) { const q = SH[i]; q.x += q.vx * dt; q.y += q.vy * dt; q.z += q.vz * dt; q.t -= dt; if (q.t > 0) continue; SH.splice(i, 1); fx.boom(q.x, q.y, q.z, 1, 'flak'); for (const p of G.planes) if (p.alive && p.side !== q.side) { const e = Math.hypot(p.pos.x - q.x, p.pos.y - q.y, p.pos.z - q.z) - p.T.len * .15; if (e < 52) p.hurt(10 * (1 - Math.max(0, e) / 60), { side: q.side, name: 'AAA' }, 'contraerea'); } }
   };
-  const firer = (g, n) => ({ site: g, side: g.side, name: (g.side === 'vp' ? 'Batteria ' : 'Batteria ') + n, alive: true, seek: {} });
+  const firer = (g, n) => ({ site: g, side: g.side, name: 'SAM ' + n, alive: true, seek: {} });
   G.stepGuns = dt => {
     stepShells(dt); const L = G.level, on = G.groundFire;
     for (const g of W.guns) {

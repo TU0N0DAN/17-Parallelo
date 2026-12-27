@@ -220,8 +220,8 @@
   const ready = () => { const p = G.player; return p && p.alive && (p.T.scope || p.T.gscope) && G.state === 'play' ? p : null; };
   G.BORE = 6 * U.D2R;
   /* RANGE: 25, 15, 5 nm, OFF, and round again */
-  G.cycleRange = () => { const p = ready(); if (!p) return; const l = [25, 15, 5], i = l.indexOf(p.rr); if (!p.radar) { p.rr = 25; p.radar = true; } else if (i === 2) { p.radar = false; unlock(p); ungrab(p); G.contacts.clear(); } else p.rr = l[i + 1]; scanT = gscanT = 0; G.audio.notch(); G.say(p.radar ? 'Radar: ' + p.rr + ' nm' : p.T.gscope ? 'Radar spento' : 'Radar spento: i missili a terra ti vedono più tardi', 'info', 1.8); };
-  G.toggleRadar = () => { const p = ready(); if (!p) return; p.radar = !p.radar; unlock(p); ungrab(p); G.contacts.clear(); gscanT = 0; G.say(p.radar ? 'Radar acceso' : p.T.gscope ? 'Radar spento' : 'Radar spento: i missili a terra ti vedono più tardi', p.radar ? 'good' : 'info', 2.2); G.audio.notch(); };
+  G.cycleRange = () => { const p = ready(); if (!p) return; const l = [25, 15, 5], i = l.indexOf(p.rr); if (!p.radar) { p.rr = 25; p.radar = true; } else if (i === 2) { p.radar = false; unlock(p); ungrab(p); G.contacts.clear(); } else p.rr = l[i + 1]; scanT = gscanT = 0; G.audio.notch(); G.say(p.radar ? 'Radar: ' + p.rr + ' nm' : p.T.gscope ? 'Radar spento' : 'Radar spento: i SAM ti vedono più tardi', 'info', 1.8); };
+  G.toggleRadar = () => { const p = ready(); if (!p) return; p.radar = !p.radar; unlock(p); ungrab(p); G.contacts.clear(); gscanT = 0; G.say(p.radar ? 'Radar acceso' : p.T.gscope ? 'Radar spento' : 'Radar spento: i SAM ti vedono più tardi', p.radar ? 'good' : 'info', 2.2); G.audio.notch(); };
   G.toggleBore = () => { const p = ready(); if (!p || !G.sparrow(p)) return; p.bore = !p.bore; scanT = 0; if (p.bore && !p.radar) p.radar = true; G.audio.notch(); G.say(p.bore ? 'BORE: guarda un contatto e il radar lo prende da solo' : 'SCAN: il radar cerca davanti a te', 'info', 2.4); };
   /* LOCK: the contact picked with Select, otherwise the one nearest the nose; pressed again it lets go and the radar is back in SCAN */
   G.pressLock = () => {
@@ -309,13 +309,13 @@
      down for a while: the weaker it is, the longer it takes to send up new aircraft */
   const drain = (side, v) => { if (G.mode === 'battaglia') G.force[side] = Math.max(15, G.force[side] - v); }, slack = side => 1 + (1 - G.force[side] / 100) * 1.3;
   /* 'F-4 -> MiG-21': who brought down whom. The one line where the type of an enemy is named, once it is down */
-  const tally2 = (v, by) => { const h = v.lastHit, q = by || (h && v.age - h.t < 25 ? h.by : null); return q ? (q.T ? q.T.name : 'Contraerea') + ' -> ' + v.T.name + (v.crit ? ' (MAYDAY)' : '') : null; };
+  const tally2 = (v, by) => { const h = v.lastHit, q = by || (h && v.age - h.t < 25 ? h.by : null); return q ? (q.T ? q.T.name : /^SAM/.test(q.name) ? 'SAM' : 'AAA') + ' -> ' + v.T.name + (v.crit ? ' (MAYDAY)' : '') : null; };
   G.onKill = (v, by, how) => {
     const cost = v.T.big ? 9 : v.player ? 7 : v.T.heli ? 4 : v.wpn[0] && v.wpn[0].W.kind === 'bomb' ? 8 : 6; drain(v.side, cost);
     const vip = v.type === G.vip(); if (vip && v.flown && G.mode === 'battaglia' && !G.over) { const h = v.lastHit, bad = q => q && (q.side !== v.side || q.player || q.human), foe = bad(by) || (h && bad(h.by) && v.age - h.t < 25); if (foe) { G.lost52++; G.warHit('b52'); G.say(v.T.name + ' abbattuto: ' + G.lost52 + ' su ' + G.LOSS, G.side === 'us' ? 'danger' : 'good', 4); if (G.lost52 >= G.LOSS) finish('vp'); } }
     if (by && by.player && by.side === v.side) { if (!(vip && v.flown)) G.say(tally2(v, by) + ', alleato', 'warn', 4); G.hitMark = .5; }
     else if (by && by.player) { G.stats.kills++; if (v.T.big) G.stats.big++; G.stats.score += v.T.big ? 500 : v.T.heli ? 100 : 250; G.say(tally2(v, by), 'good', 4); G.audio.radio(); G.hitMark = .5; }
-    else if (v.player) { G.stats.deaths++; G.diedAt = performance.now(); camSnap = true; G.deadT = v.wreck ? 40 : 3; G.deadPos = v.pos.clone(); G.fellAt = 0; G.deadWhy = how === 'eject' ? 'Ti sei lanciato' : how === 'schianto' ? (v.belly ? 'A terra senza carrello' : 'Ti sei schiantato') : how === 'tornado' ? 'Ti ha preso un tornado' : how === 'atomica' ? 'Sei stato travolto dall’onda d’urto' : by && by.type ? 'Abbattuto da un aereo nemico' : by && by.name === 'Contraerea' ? 'Abbattuto dalla contraerea' : by && by.kind ? 'Abbattuto dalla contraerea' : by && by.name ? 'Abbattuto da un missile da terra' : 'Aereo perduto'; if (how !== 'eject') G.say(G.canEject() ? G.deadWhy + ': EJECT!' : G.deadWhy, 'danger', 4); G.audio.silence(); }
+    else if (v.player) { G.stats.deaths++; G.diedAt = performance.now(); camSnap = true; G.deadT = v.wreck ? 40 : 3; G.deadPos = v.pos.clone(); G.fellAt = 0; G.deadWhy = how === 'eject' ? 'Ti sei lanciato' : how === 'schianto' ? (v.belly ? 'A terra senza carrello' : 'Ti sei schiantato') : how === 'tornado' ? 'Ti ha preso un tornado' : how === 'atomica' ? 'Sei stato travolto dall’onda d’urto' : by && by.type ? 'Abbattuto da un aereo nemico' : by && (by.name === 'AAA' || by.kind) ? 'Abbattuto dall’AAA' : by && by.name ? 'Abbattuto da un SAM' : 'Aereo perduto'; if (how !== 'eject') G.say(G.canEject() ? G.deadWhy + ': EJECT!' : G.deadWhy, 'danger', 4); G.audio.silence(); }
     else if (G.mode === 'battaglia' && !vip) G.say(tally2(v, by) || (v.side === G.side ? 'Perso un nostro ' + v.name : 'Abbattuto un aereo nemico'), v.side === G.side ? 'warn' : 'info');
   };
   G.onObjective = (o, src) => {
@@ -323,7 +323,7 @@
     G.say((o.side === G.side ? 'Abbiamo perso: ' : 'Obiettivo distrutto: ') + o.name, o.side === G.side ? 'danger' : 'good', 4); if (mine) G.audio.radio();
   };
   const AAK = { sam: 1, aaa: 1, zsu: 1, ir: 1 };
-  G.onStructKilled = (s, src) => { if (s.kind === 'pier' || s.side === 'no') return; const mine = src && src.player; if (mine && s.gun) G.say('Distrutta: ' + s.gun.name.toLowerCase(), 'good', 1.8); else if (mine && s.kind === 'truck') G.say('Camion distrutto', 'good', 1.4); drain(s.side, AAK[s.kind] ? .5 : s.kind === 'parked' ? .6 : .045); if (src && src.player) { G.stats.blds++; G.stats.score += AAK[s.kind] || s.kind === 'parked' ? 60 : s.kind === 'truck' ? 40 : 12; } };
+  G.onStructKilled = (s, src) => { if (s.kind === 'pier' || s.side === 'no') return; const mine = src && src.player; if (mine && s.gun) G.say(s.gun.name === 'SAM' ? 'SAM distrutto' : 'AAA distrutta', 'good', 1.8); else if (mine && s.kind === 'truck') G.say('Camion distrutto', 'good', 1.4); drain(s.side, AAK[s.kind] ? .5 : s.kind === 'parked' ? .6 : .045); if (src && src.player) { G.stats.blds++; G.stats.score += AAK[s.kind] || s.kind === 'parked' ? 60 : s.kind === 'truck' ? 40 : 12; } };
   /* a pilot brought home flies again: his side gets some of its strength back */
   G.onSaved = (P, how) => {
     const own = P.player || P.mine; if (G.mode === 'battaglia') G.force[P.side] = Math.min(100, G.force[P.side] + (own ? 6 : 4));

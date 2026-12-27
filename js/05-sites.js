@@ -343,7 +343,7 @@
     const gun = (kind, side, x, z) => {
       const y = gy(x, z), A = AA[kind], k = kind === 'aaa' || kind === 'sam' ? 1.5 : 1.7, yaw = rnd() * 6, tint = side === 'us' ? 0xe9e6cf : 0xffffff, q0 = new Q().setFromAxisAngle(Y, -yaw), P = []; const bit = (I0, h) => { const p = { I: I0, p: new V3(x, y + h * k, z), q: q0.clone(), s: new V3(k, k, k) }; p.i = I0.add(T.m.compose(p.p, p.q, p.s), tint); P.push(p); };
       bit(A.base, 0); bit(A.tur, A.t); bit(A.bar, A.v); if (A.mis) bit(A.mis, A.v);
-      const g = { kind, side, x, y: y + A.v * k, z, k, yaw, el: .5, dir: rnd() < .5 ? -1 : 1, look: rnd(), on: false, t: null, cd: rnd() * 5, burst: 0, reload: 0, name: kind === 'sam' || kind === 'ir' ? 'Batteria missili' : 'Contraerea' }; if (kind === 'sam') g.fired = () => { g.reload = 15; };
+      const g = { kind, side, x, y: y + A.v * k, z, k, yaw, el: .5, dir: rnd() < .5 ? -1 : 1, look: rnd(), on: false, t: null, cd: rnd() * 5, burst: 0, reload: 0, name: kind === 'sam' || kind === 'ir' ? 'SAM' : 'AAA' }; if (kind === 'sam') g.fired = () => { g.reload = 15; };
       g.s = W.add({ x, y: y - 4, z, hx: A.h, hy: 17, hz: A.h, hp: A.hp, kind, side, low: .35, parts: P }); g.s.gun = g; W.guns.push(g); W.aimGun(g);
     };
     /* dig a battery in on the nearest dry, fairly level spot */

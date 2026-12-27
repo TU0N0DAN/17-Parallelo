@@ -34,9 +34,10 @@
   const see = new V3(); G.senses = (p, e) => { const d = e.pos.distanceTo(p.pos); if (p.T.heli) return d < 4200 && a.copy(e.pos).sub(p.pos).dot(G.cam.getWorldDirection(see)) > d * .35 ? 1 : 0; return G.contacts.has(e) || e === p.lock ? 2 : d < G.TAG ? 1 : 0; };
   const unlock = p => { p.lock = null; p.lockT = p.lockOut = 0; p.resetSeek(); }, lockOn = (p, e) => { p.lock = p.target = e; p.lockT = p.lockOut = 0; G.tgtLock = true; p.resetSeek(); };
   let scanT = 0, boreT = 0, boreE = null, rwrN = 0, pingT = 0;
+  const inBore = (p, e) => { const c = b.copy(e.pos).sub(G.gaze ? G.cam.position : p.pos).normalize().dot(G.gaze || p.f); return c > Math.cos(G.BORE) ? c : 0; };
   const radarStep = (p, dt) => {
     if ((scanT -= dt) < 0) {
-      scanT = .15; G.contacts.clear(); for (const e of G.planes) if (e !== p && e.alive && beam(p, e, e === p.lock ? .09 : 0)) G.contacts.add(e);
+      scanT = .15; G.contacts.clear(); for (const e of G.planes) if (e !== p && e.alive && beam(p, e, e === p.lock ? .09 : 0) && (!p.bore || e === p.lock || inBore(p, e) > 0)) G.contacts.add(e);      // in BORE nothing is searched: only what is in the circle
       /* the all-round receiver: every enemy radar whose beam is on us; hot when it is aiming */
       G.rwr = []; if (!p.T.heli && !G.inClutter(p)) {
         for (const e of G.planes) if (e.alive && e.side === p.foe && beam(e, p)) G.rwr.push({ at: e.pos, s: 1 - e.pos.distanceTo(p.pos) / G.RADAR[e.side].rng, lock: e.seek.kind === 'radar' && e.seek.state >= 2 && e.seek.target === p });
@@ -51,8 +52,8 @@
         unlock(p); G.audio.deny(); G.say(G.inClutter(p) ? 'Troppo basso: contatto radar perso' : G.meteo.through(p.pos, L.pos) > .1 ? 'Tempesta: contatto radar perso' : 'Contatto radar perso', 'warn', 2); }
     }
     /* BORE: whatever contact comes into the circle is taken by itself */
-    if (!p.bore || !p.radar) { boreT = 0; return; } const dir = G.gaze || p.f, from = G.gaze ? G.cam.position : p.pos; let best = null, bs = 0; const rim = Math.cos(G.BORE);
-    for (const e of G.contacts) { const c = b.copy(e.pos).sub(from).normalize().dot(dir), k = c + (e.side === p.foe ? .002 : 0); if (c > rim && k > bs) { bs = k; best = e; } }
+    if (!p.bore || !p.radar) { boreT = 0; return; } let best = null, bs = 0;
+    for (const e of G.contacts) { const c = inBore(p, e), k = c + (e.side === p.foe ? .002 : 0); if (c && k > bs) { bs = k; best = e; } }
     if (best && !p.lock) { boreT = best === boreE ? boreT + dt : 0; boreE = best; if (boreT > .12) { boreT = 0; lockOn(p, best); G.audio.sel(); } } else boreT = 0;
   };
   /* ---------- the ground radar (T.gscope: SR-71, F-111 and B-2). It paints a strip of the land ahead, as deep as the range that is set and G.MAPW times as wide to each side;
@@ -206,7 +207,7 @@
   /* RANGE: 25, 15, 5 nm, OFF, and round again */
   G.cycleRange = () => { const p = ready(); if (!p) return; const l = [25, 15, 5], i = l.indexOf(p.rr); if (!p.radar) { p.rr = 25; p.radar = true; } else if (i === 2) { p.radar = false; unlock(p); ungrab(p); G.contacts.clear(); } else p.rr = l[i + 1]; scanT = gscanT = 0; G.audio.notch(); G.say(p.radar ? 'Radar: ' + p.rr + ' nm' : p.T.gscope ? 'Radar spento' : 'Radar spento: i missili a terra ti vedono più tardi', 'info', 1.8); };
   G.toggleRadar = () => { const p = ready(); if (!p) return; p.radar = !p.radar; unlock(p); ungrab(p); G.contacts.clear(); gscanT = 0; G.say(p.radar ? 'Radar acceso' : p.T.gscope ? 'Radar spento' : 'Radar spento: i missili a terra ti vedono più tardi', p.radar ? 'good' : 'info', 2.2); G.audio.notch(); };
-  G.toggleBore = () => { const p = ready(); if (!p || !G.sparrow(p)) return; p.bore = !p.bore; if (p.bore && !p.radar) p.radar = true; G.audio.notch(); G.say(p.bore ? 'BORE: guarda un contatto e il radar lo prende da solo' : 'SCAN: il radar cerca davanti a te', 'info', 2.4); };
+  G.toggleBore = () => { const p = ready(); if (!p || !G.sparrow(p)) return; p.bore = !p.bore; scanT = 0; if (p.bore && !p.radar) p.radar = true; G.audio.notch(); G.say(p.bore ? 'BORE: guarda un contatto e il radar lo prende da solo' : 'SCAN: il radar cerca davanti a te', 'info', 2.4); };
   /* LOCK: the contact picked with Select, otherwise the one nearest the nose; pressed again it lets go and the radar is back in SCAN */
   G.pressLock = () => {
     const p = ready(); if (p && p.T.gscope) return lockGround(p); if (!p || !G.sparrow(p)) return; const no = t => { G.audio.deny(); G.say(t, 'info', 2); }; if (p.lock) { unlock(p); p.bore = false; G.audio.notch(); return; } if (!p.radar) return no('Radar spento: premi Range per accenderlo');

@@ -16,7 +16,8 @@ Gioco di volo 3D (scenari Vietnam e Iraq) in Three.js 0.160, script semplici sen
 - Flare: ogni coppia ha 1 possibilità su 5 di ingannare un missile a calore.
 - Il tempo scorre (`W.daylight(G.time)` in 03-world): 15 minuti di sole e 15 di luna; l'anno scelto dà l'ora di partenza. Luci notturne da `uNight`, sempre lette a ogni fotogramma.
 - Dal menu pausa "Cambia aereo" (13-ui `change`): altro aereo dello stesso schieramento e partenza, la guerra continua.
-- Il riquadro della camera (laser e TV) sta a sinistra del radar a 360 gradi, grande quanto il radar; sotto il radar a 360 gradi LOCK (tondo), SELECT e Range in verticale, poi WEAP e VIEW; MODE accanto a Range. Il valore di MODE si legge solo nel radar.
+- Il riquadro della camera (laser e TV) sta a sinistra del radar a 360 gradi, grande quanto il radar; sotto il radar a 360 gradi LOCK (tondo), SELECT, MODE, Range e WEAP in verticale; VIEW nell'angolo in basso a sinistra, sotto la manetta. Il valore di MODE si legge solo nel radar.
+- BORE: niente scansione, riga verde ferma al centro e nessun contatto sul radar (`inBore` in 11-game, `sweep` in 12-hud); si vede solo il bersaglio preso con LOCK.
 - La visuale resta dove la lascia il giocatore.
 - Scie (`fx.missileTrail`): missili da terra scia bianca continua per tutto il volo; missili da aereo o elicottero scia bianca solo i primi 6 secondi; razzi non guidati fumo nero.
 - Niente frecce per i missili in arrivo (resta solo la scritta con la distanza).

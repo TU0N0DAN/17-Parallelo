@@ -98,7 +98,7 @@
         if (g) m.led = true; else if (m.led) { m.led = false; if (o.alive && m.target && m.target.alive) G.say('AIM-7: guida persa', 'warn'); } m.target = g;
       } else if (g && K.active) { m.lost = G.inClutter(g) ? m.lost + dt : 0; if (m.lost > .7) g = m.target = null; }      // sees for itself; only the ground can hide a target
       else if (g && K.kind === 'radar' && !m.sam && !m.fooled) { const o = m.owner; a.copy(g.pos).sub(o.pos).normalize(); m.lost = o.alive && a.dot(o.f) > Math.cos(K.gimbal) && !(g.f && G.inClutter(g)) ? 0 : m.lost + dt; if (m.lost > .7) { if (m.owner.player) G.say('AIM-7: guida persa', 'warn'); g = m.target = null; } }
-      else if (g && m.sam && K.kind === 'radar' && g.f) { m.lost = G.inClutter(g) ? m.lost + dt : 0; if (m.lost > .7) g = m.target = null; }      // down in the clutter the site loses its picture
+      else if (g && m.sam && K.kind === 'radar' && g.f) { if (m.owner.site && (m.sl = (m.sl || 0) - dt) < 0) { m.sl = .25; m.hid = !G.groundSees(m.owner.site, g.pos); } m.lost = G.inClutter(g) || m.hid ? m.lost + dt : 0; if (m.lost > .7) g = m.target = null; }      // down in the clutter or behind a hill the site loses its picture
       /* the player's Sparrow is as good as his steering: with the dot outside the circle its aim drifts off, back inside it settles again */
       if (m.sa && g) m.err = U.damp(m.err, G.offNose(m.owner, g) > G.ASE ? 320 : 0, m.err && G.offNose(m.owner, g) <= G.ASE ? 2.5 : 1, dt);
       if (g && m.t > .22) {
@@ -207,7 +207,15 @@
 
   /* ---------- anti-aircraft: heavy guns with time-fused shells, radar-laid quads, heat-seeking launchers, big missile sites ---------- */
   G.AA = {
-    aaa: { rng: 3700, vp: 'S-60', us: 'M55' }, zsu: { rng: 2500, vp: 'ZSU-23-4', us: 'M163' }, ir: { rng: 4300, vp: 'Strela', us: 'Chaparral' }, sam: { rng: 9200, vp: 'S-75', us: 'HAWK' }
+    aaa: { rng: 3700, vp: 'S-60', us: 'M55' }, zsu: { rng: 2500, vp: 'ZSU-23-4', us: 'M163' }, ir: { rng: 4300, vp: 'Strela', us: 'Chaparral' }, sam: { rng: 12500, scan: 25000, hold: 3, vp: 'S-75', us: 'HAWK' }      // searches out to 25 km, locks from 12.5 km in, and fires only after holding the lock for 3 seconds
+  };
+  /* does a radar on the ground see that point? Hills in between hide it: looked at every 400 m or so */
+  G.groundSees = (g, p) => { const dx = p.x - g.x, dy = p.y - g.y, dz = p.z - g.z, n = U.clamp(Math.ceil(Math.hypot(dx, dz) / 400), 6, 64); for (let i = 1; i < n; i++) { const t = i / n; if (g.y + dy * t < W.ground(g.x + dx * t, g.z + dz * t) - 4) return false; } return true; };
+  /* a missile site keeps the aircraft it has locked until it goes out of reach, too low or behind a hill; then it starts again with the nearest it can see */
+  const samLook = (g, K) => {
+    g.look = R(.2, .3); const far = p => (p.player || p.human) && p.T.scope && !p.radar ? 6000 : K.rng, dist = p => Math.hypot(p.pos.x - g.x, p.pos.y - g.y, p.pos.z - g.z), ok = p => { if (!p.alive || p.side === g.side || p.ground || (p.ai && p.ai.role === 'rescue') || p.agl <= 420 || G.inClutter(p)) return false; const d = dist(p); return d > 1700 && d < far(p); };
+    if (!G.groundFire) { g.t = null; g.hold = 0; return; } if (g.t && G.planes.includes(g.t) && ok(g.t) && G.groundSees(g, g.t.pos)) return;
+    g.hold = 0; g.t = G.planes.filter(ok).sort((m, n) => dist(m) - dist(n)).find(p => G.groundSees(g, p.pos)) || null;
   };
   const shoot = (g, t, d, err) => {                        // a shell that bursts where the gunner thinks the target will be
     const v = 980, tof = d / v, s = 62 * err; a.copy(t.pos).addScaledVector(t.vel, tof).add(b.set(R(-s, s), R(-s, s) * .7, R(-s, s))).sub(c.set(g.x, g.y, g.z)); const l = a.length(), T = l / v; a.multiplyScalar(1 / T); SH.push({ x: g.x, y: g.y, z: g.z, vx: a.x, vy: a.y, vz: a.z, t: T, side: g.side, c: g.side === 'us' ? 0xffa04a : 0x9dff8a }); fx.glow(g.x + a.x * .008, g.y + a.y * .008, g.z + a.z * .008, 0, 0, 0, 6, 12, .09, 0xffc070, 1); G.audio.aaa(g.x, g.y, g.z);
@@ -215,16 +223,17 @@
   const stepShells = dt => {
     for (let i = SH.length - 1; i >= 0; i--) { const q = SH[i]; q.x += q.vx * dt; q.y += q.vy * dt; q.z += q.vz * dt; q.t -= dt; if (q.t > 0) continue; SH.splice(i, 1); fx.boom(q.x, q.y, q.z, 1, 'flak'); for (const p of G.planes) if (p.alive && p.side !== q.side) { const e = Math.hypot(p.pos.x - q.x, p.pos.y - q.y, p.pos.z - q.z) - p.T.len * .15; if (e < 52) p.hurt(10 * (1 - Math.max(0, e) / 60), { side: q.side, name: 'Contraerea' }, 'contraerea'); } }
   };
-  const firer = (g, n) => ({ side: g.side, name: (g.side === 'vp' ? 'Batteria ' : 'Batteria ') + n, alive: true, seek: {} });
+  const firer = (g, n) => ({ site: g, side: g.side, name: (g.side === 'vp' ? 'Batteria ' : 'Batteria ') + n, alive: true, seek: {} });
   G.stepGuns = dt => {
     stepShells(dt); const L = G.level, on = G.groundFire;
     for (const g of W.guns) {
       if (!g.s.alive) continue; const K = G.AA[g.kind]; g.cd -= dt; g.look -= dt;
-      if (g.look <= 0) {                                   // pick the nearest thing in reach; an aircraft with its radar off is found later
-        g.look = R(.4, .6); let best = 1e9; g.t = null; if (on) for (const p of G.planes) if (p.alive && p.side !== g.side && !p.ground && !(p.ai && p.ai.role === 'rescue')) { const d = Math.hypot(p.pos.x - g.x, p.pos.y - g.y, p.pos.z - g.z), far = g.kind === 'sam' && (p.player || p.human) && p.T.scope && !p.radar ? 6000 : K.rng; if (d < far && d < best && (g.kind !== 'sam' || (d > 1700 && p.agl > 420)) && (g.kind !== 'ir' || (d > 550 && p.agl > 45))) { best = d; g.t = p; } }
+      if (g.kind === 'sam') { if (g.look <= 0) samLook(g, K); if (g.t) g.hold += dt; }
+      else if (g.look <= 0) {                              // pick the nearest thing in reach
+        g.look = R(.4, .6); let best = 1e9; g.t = null; if (on) for (const p of G.planes) if (p.alive && p.side !== g.side && !p.ground && !(p.ai && p.ai.role === 'rescue')) { const d = Math.hypot(p.pos.x - g.x, p.pos.y - g.y, p.pos.z - g.z); if (d < K.rng && d < best && (g.kind !== 'ir' || (d > 550 && p.agl > 45))) { best = d; g.t = p; } }
       }
       const t = g.t && g.t.alive ? g.t : null; if (t) { a.copy(t.pos).sub(b.set(g.x, g.y, g.z)); const yw = Math.atan2(a.x, -a.z), el = Math.atan2(a.y, Math.hypot(a.x, a.z)); g.yaw += U.clamp(U.wrap(yw - g.yaw), -dt * 1.5, dt * 1.5); g.el += U.clamp(U.clamp(el, .05, 1.45) - g.el, -dt, dt); g.on = Math.abs(U.wrap(yw - g.yaw)) < .16; } else { g.yaw = U.wrap(g.yaw + dt * .22 * g.dir); g.el += U.clamp(.5 - g.el, -dt * .3, dt * .3); g.on = false; }
-      if (!t || !g.on || g.cd > 0) continue; const d = a.length(), err = t.player || t.human ? L.flak : 1.5; b.set(g.x, g.y, g.z);
+      if (!t || !g.on || g.cd > 0 || (g.kind === 'sam' && g.hold < K.hold)) continue; const d = a.length(), err = t.player || t.human ? L.flak : 1.5; b.set(g.x, g.y, g.z);
       if (g.kind === 'sam' || g.kind === 'ir') { if (G.net.client) continue;      // a guest is told by the host
         const big = g.kind === 'sam', at = big ? 'samAt' : 'irAt'; g.cd = (big ? (g.side === 'us' ? R(26, 40) : R(17, 28)) : R(13, 22)) / L.sam; if (t.age < (t[at] || (big ? 11 : 6))) { g.cd = R(1, 3); continue; }
         if (W.los(b, t.pos)) { t[at] = t.age + R(11, 17) / L.sam; b.y += big ? 3 : 1; G.fireMissile(firer(g, K[g.side]), big ? (g.side === 'vp' ? 'sam' : 'hawk') : (g.side === 'vp' ? 'strela' : 'chap'), t, b); if (g.fired) g.fired(); } continue;

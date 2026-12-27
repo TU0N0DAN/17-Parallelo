@@ -23,7 +23,7 @@
      it is itself down there. Within G.TAG an enemy can be made out by eye; further off it exists on the radar only.
      Helicopters have none of this: only what the crew can see ---------- */
   G.RADAR = { us: { rng: 46300, half: 55 * U.D2R, unit: 1852, u: 'nm', far: 25, div: 5 }, vp: { rng: 20000, half: 55 * U.D2R, unit: 1000, u: 'km', far: 20, div: 4 } };
-  G.TAG = 18520; G.ACQ = 1.4; G.LOW = 150; G.contacts = new Set(); G.rwr = []; G.gaze = null;
+  G.TAG = 18520; G.ACQ = 1.4; G.LOW = 150; G.contacts = new Set(); G.gaze = null;
   G.inClutter = p => p.ground || p.pos.y < G.LOW;      // metres above the sea, not above the ground below
   /* IRMAX: 5 nm, as far as a heat seeker's motor carries it. ASE: how far off the nose a target may be for a Sparrow to be steered well, the circle on the scope */
   G.IRMAX = 9260; G.ASE = 20 * U.D2R; const nv = new V3(); G.offNose = (p, e) => Math.acos(U.clamp(nv.copy(e.pos).sub(p.pos).normalize().dot(p.f), -1, 1));
@@ -33,18 +33,33 @@
   const beam = (p, e, wide = 0) => { if (!p.T.scope || !p.radar || p.rpm < .3 || p.ground || e.ground) return false; const K = G.radarOf(p); b.copy(e.pos).sub(p.pos); const d = b.length(); return d < K.rng && b.dot(p.f) > d * Math.cos(K.half + wide) && !G.inClutter(e) && !G.inClutter(p) && !G.meteo.jam(p.pos, e.pos, e.id) && W.los(p.pos, e.pos); };
   const see = new V3(); G.senses = (p, e) => { const d = e.pos.distanceTo(p.pos); if (p.T.heli) return d < 4200 && a.copy(e.pos).sub(p.pos).dot(G.cam.getWorldDirection(see)) > d * .35 ? 1 : 0; return G.contacts.has(e) || e === p.lock ? 2 : d < G.TAG ? 1 : 0; };
   const unlock = p => { p.lock = null; p.lockT = p.lockOut = 0; p.resetSeek(); }, lockOn = (p, e) => { p.lock = p.target = e; p.lockT = p.lockOut = 0; G.tgtLock = true; p.resetSeek(); };
-  let scanT = 0, boreT = 0, boreE = null, rwrN = 0, pingT = 0;
+  let scanT = 0, boreT = 0, boreE = null;
+  /* the all-round receiver. A radar that is searching sweeps over us once every PAINT seconds, each with its own timing: its line comes up with the blip, at the angle it had
+     in that moment, and stays for SHOW seconds. One that is aiming stays on us, so its line stays too. Only a radar whose turn has come is looked at again */
+  const PAINT = 3, SHOW = 2, RW = new Map(); let rwOf = null, rwN = 0; G.rwr = [];
+  const rwrStep = (p, dt, tick) => {
+    if (rwOf !== p) { rwOf = p; RW.clear(); } for (const q of RW.values()) q.t += dt;
+    if (tick) {
+      let blip = false; const deaf = p.T.heli || !p.alive || G.inClutter(p), n = ++rwN;
+      const paint = (at, aim, sam, on, near) => {
+        let q = RW.get(at); if (q) q.n = n; else { if (deaf || (!aim && !on())) return; RW.set(at, q = { at, sam, n, t: U.rand(0, PAINT), seen: false, lock: false }); }      // new: its sweep gets here when it gets here
+        if (!aim) { if (q.lock) { q.lock = false; return; } if (q.t < PAINT) return; }
+        if (deaf || !on()) { q.lock = false; if (q.t >= PAINT) RW.delete(at); return; }
+        if (!(q.seen && q.t < SHOW)) blip = true; const o = at.pos || at; q.t = aim || q.t > PAINT + .3 ? 0 : q.t - PAINT; q.seen = true; q.lock = aim; q.s = near(); q.an = Math.atan2(o.x - p.pos.x, p.pos.z - o.z) - p.heading;
+      };
+      for (const e of G.planes) if (e !== p && e.alive && e.T.scope) paint(e, e.side === p.foe && e.seek.kind === 'radar' && e.seek.state >= 2 && e.seek.target === p, false, () => beam(e, p), () => 1 - e.pos.distanceTo(p.pos) / G.radarOf(e).rng);
+      if (G.groundFire) for (const g of W.guns) if (g.s.alive && (g.kind === 'sam' || g.kind === 'zsu')) { const m = G.AA[g.kind].scan || G.AA[g.kind].rng * 1.5, d = () => Math.hypot(g.x - p.pos.x, g.y - p.pos.y, g.z - p.pos.z); paint(g, g.side === p.foe && g.kind === 'sam' && g.t === p, true, () => d() < m && G.groundSees(g, p.pos), () => 1 - d() / m); }
+      for (const [k, q] of RW) if (q.n !== n) { q.lock = false; if (!q.seen || q.t >= SHOW) RW.delete(k); }
+      if (blip) G.audio.scan();
+    }
+    G.rwr.length = 0; for (const q of RW.values()) if (q.seen && (q.lock || q.t < SHOW)) G.rwr.push(q);
+  };
   const inBore = (p, e) => { const c = b.copy(e.pos).sub(G.gaze ? G.cam.position : p.pos).normalize().dot(G.gaze || p.f); return c > Math.cos(G.BORE) ? c : 0; };
   const radarStep = (p, dt) => {
-    if ((scanT -= dt) < 0) {
+    const tick = (scanT -= dt) < 0; if (tick) {
       scanT = .15; G.contacts.clear(); for (const e of G.planes) if (e !== p && e.alive && beam(p, e, e === p.lock ? .09 : 0) && (!p.bore || e === p.lock || inBore(p, e) > 0)) G.contacts.add(e);      // in BORE nothing is searched: only what is in the circle
-      /* the all-round receiver: every enemy radar whose beam is on us; hot when it is aiming */
-      G.rwr = []; if (!p.T.heli && !G.inClutter(p)) {
-        for (const e of G.planes) if (e.alive && e.side === p.foe && beam(e, p)) G.rwr.push({ at: e.pos, s: 1 - e.pos.distanceTo(p.pos) / G.RADAR[e.side].rng, lock: e.seek.kind === 'radar' && e.seek.state >= 2 && e.seek.target === p });
-        if (G.groundFire) for (const g of W.guns) { if (!g.s.alive || g.side === p.side || (g.kind !== 'sam' && g.kind !== 'zsu')) continue; const d = Math.hypot(g.x - p.pos.x, g.y - p.pos.y, g.z - p.pos.z), m = G.AA[g.kind].rng * 1.5; if (d < m) G.rwr.push({ at: g, s: 1 - d / m, sam: true, lock: g.kind === 'sam' && g.t === p }); }
-      }
-      if (G.rwr.length > rwrN && G.env.uTime.value > pingT) { pingT = G.env.uTime.value + 4; G.audio.ping(); } rwrN = G.rwr.length;
     }
+    rwrStep(p, dt, tick);
     const L = p.lock; if (L) {
       if (!L.alive) unlock(p);
       else if (G.contacts.has(L)) { const t = p.lockT; p.lockOut = 0; p.lockT += dt; if (!G.tgtLock || !p.target || !p.target.alive) { p.target = L; G.tgtLock = true; } if (t < G.ACQ && p.lockT >= G.ACQ) { if (L.side === p.foe) G.audio.locked(); else G.audio.sel(); } }

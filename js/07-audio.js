@@ -2,9 +2,9 @@
 {
   const U = G.U, A = G.audio = { ctx: null, vol: U.load('vol', .8), muted: false };
   let C, master, comp, white, brown, stat, voices = 0;
-  /* recordings: heat seeker searching and locked; engine hit; a radar holding us, for non-US aircraft and for US ones; a radar missile on its way to a US one.
+  /* recordings: heat seeker searching and locked; engine hit; a radar holding us, for non-US aircraft and for US ones; a radar missile on its way to a US one; a radar sweeping over us.
      To swap the two American alarms swap the names of the last two files */
-  const FILE = { cerca: 'heatseeker', preso: 'heatseek-lock', mayday: 'mayday', mig: 'miglock', usLock: 'missile-alarm-usa', usMissile: 'lock-alarm-usa' }, REC = {};
+  const FILE = { cerca: 'heatseeker', preso: 'heatseek-lock', mayday: 'mayday', mig: 'miglock', usLock: 'missile-alarm-usa', usMissile: 'lock-alarm-usa', scan: 'radar-360' }, REC = {};
   /* on for as long as v > 0, each time from its beginning */
   const rec = (k, v, fade = .03) => { const r = REC[k]; if (!r || !r.b) return false; if (v > 0) { if (!r.s) { r.g = gain(0, master); r.s = loop(r.b); r.s.connect(r.g); } to(r.g.gain, v, fade); } else if (r.s) { const { s, g } = r; r.s = r.g = null; to(g.gain, 0, .02); s.stop(C.currentTime + .15); s.onended = () => g.disconnect(); } return true; };
   const buf = (s, f) => { const b = C.createBuffer(1, C.sampleRate * s | 0, C.sampleRate), d = b.getChannelData(0); f(d, C.sampleRate); return b; };
@@ -93,9 +93,9 @@
   A.click = () => blip(660, .035, .06, 'square');
   A.deny = () => { blip(196, .09, .09); blip(165, .13, .09, 'square', .1); };
   A.sel = () => { blip(520, .03, .06); blip(780, .04, .06, 'square', .045); };
-  /* the radar holds an enemy: three rising notes, heard over everything. And one short chirp when a new radar finds us */
+  /* the radar holds an enemy: three rising notes, heard over everything. And the blip of a radar sweeping over us, each time its line comes up */
   A.locked = () => [880, 1175, 1568].forEach((f, i) => { blip(f, .09, .13, 'square', i * .1); blip(f * 2, .09, .04, 'sine', i * .1); });
-  A.ping = () => { blip(1900, .035, .045, 'triangle'); blip(1500, .05, .045, 'triangle', .05); };
+  A.scan = () => { if (!C) return; const r = REC.scan; if (!r || !r.b) { blip(1900, .035, .045, 'triangle'); blip(1500, .05, .045, 'triangle', .05); return; } const g = gain(.3, master), s = C.createBufferSource(); s.buffer = r.b; s.connect(g); s.onended = () => g.disconnect(); s.start(); };
   A.notch = () => { blip(240, .025, .09, 'triangle'); burst(white, .03, 2600, 900, .1, 'bandpass', 2); };
   A.servo = (secs = 1.5) => { blip(96, secs, .05, 'sawtooth', 0, 124); burst(white, secs, 700, 1100, .06, 'bandpass', 2); burst(brown, .16, 600, 120, .5, 'lowpass', .5, secs); };
   A.rocket = far => { burst(white, .75, 3400, 420, far ? .1 : .42, 'bandpass', .7); burst(brown, .22, 900, 130, far ? .08 : .5); };

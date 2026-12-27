@@ -12,12 +12,15 @@ Gioco di volo 3D (scenari Vietnam e Iraq) in Three.js 0.160, script semplici sen
 - Niente scritte "aggancio/agganciato".
 - Niente barra né scritte di rotazione al decollo, niente "porta su il muso", "carrello giù" o "guida camera".
 - Dei nemici si mostra solo la distanza, mai il modello. Eccezione: la riga di abbattimento ("F-4 -> MiG-21").
-- Su nemici e obiettivi a terra niente riquadri né sagome: solo la distanza, in giallo gli obiettivi da distruggere e in rosso i nemici in volo e chi spara da terra (quello scelto più grande) e le frecce quando sono fuori vista. Il punto dove va un'arma guidata è una crocetta.
+- Su nemici e obiettivi a terra niente riquadri né sagome: solo la distanza, in giallo gli obiettivi da distruggere e in rosso i nemici in volo e chi spara da terra (quello scelto più grande) e, per gli obiettivi a terra, la freccia quando sono fuori vista. Aerei alleati e nemici: solo la distanza (blu o rossa), mai frecce, nemmeno fuori vista (`pointer` con `bare`). Il punto dove va un'arma guidata è una crocetta.
 - Flare: ogni coppia ha 1 possibilità su 5 di ingannare un missile a calore.
 - Il tempo scorre (`W.daylight(G.time)` in 03-world): 15 minuti di sole e 15 di luna; l'anno scelto dà l'ora di partenza. Luci notturne da `uNight`, sempre lette a ogni fotogramma.
 - Dal menu pausa "Cambia aereo" (13-ui `change`): altro aereo dello stesso schieramento e partenza, la guerra continua.
 - Il riquadro della camera (laser e TV) sta a sinistra del radar a 360 gradi, grande quanto il radar; sotto il radar a 360 gradi LOCK (tondo), SELECT, MODE, Range e WEAP in verticale; VIEW nell'angolo in basso a sinistra, sotto la manetta. Il valore di MODE si legge solo nel radar.
 - BORE: niente scansione, riga verde ferma al centro e nessun contatto sul radar (`inBore` in 11-game, `sweep` in 12-hud); si vede solo il bersaglio preso con LOCK.
+- Radar aereo: la riga di scansione e le linee dei contatti si inclinano quanto l'aereo; le doppie barre (orizzonte artificiale) ruotano del doppio, stesso verso.
+- SAM (S-75 e HAWK, `G.AA.sam`, `samLook` in 09-weapons): scansione da 25 km, LOCK da 12,5 km (6 km se il giocatore ha il radar spento), lancio solo dopo 3 secondi di LOCK. Le montagne interrompono scansione, LOCK e guida del missile in volo (`G.groundSees`).
+- Radar a 360 gradi (`rwrStep` in 11-game): ogni radar che scansiona, nemico o alleato, ha il suo tempo: una linea ogni 3 secondi, visibile 2, angolo fermo, con il blip (`audio/radar-360.wav`). Chi è in LOCK resta fisso e lampeggia. Cerchi e punti dei missili non cambiano.
 - La visuale resta dove la lascia il giocatore.
 - Scie (`fx.missileTrail`): missili da terra scia bianca continua per tutto il volo; missili da aereo o elicottero scia bianca solo i primi 6 secondi; razzi non guidati fumo nero.
 - Niente frecce per i missili in arrivo (resta solo la scritta con la distanza).

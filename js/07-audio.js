@@ -4,7 +4,7 @@
   let C, master, comp, white, brown, stat, voices = 0;
   /* recordings: heat seeker searching and locked; engine hit; a radar holding us, for non-US aircraft and for US ones; a radar missile on its way to a US one; a radar sweeping over us.
      The two American files are named after what they warn of: the names Vincenzo gave the recordings were swapped at his request */
-  const FILE = { cerca: 'heatseeker', preso: 'heatseek-lock', mayday: 'mayday', mig: 'miglock', usLock: 'lock-alarm-usa', usMissile: 'missile-alarm-usa', scan: 'radar-360' }, REC = {};
+  const FILE = { cerca: 'heatseeker', preso: 'heatseek-lock', mayday: 'mayday', mig: 'miglock', usLock: 'rwr-lock-alarm-usa', usMissile: 'rwr-missile-alarm-usa', scan: 'rwr-scan' }, REC = {};
   /* on for as long as v > 0, each time from its beginning */
   const rec = (k, v, fade = .03) => { const r = REC[k]; if (!r || !r.b) return false; if (v > 0) { if (!r.s) { r.g = gain(0, master); r.s = loop(r.b); r.s.connect(r.g); } to(r.g.gain, v, fade); } else if (r.s) { const { s, g } = r; r.s = r.g = null; to(g.gain, 0, .02); s.stop(C.currentTime + .15); s.onended = () => g.disconnect(); } return true; };
   const buf = (s, f) => { const b = C.createBuffer(1, C.sampleRate * s | 0, C.sampleRate), d = b.getChannelData(0); f(d, C.sampleRate); return b; };
@@ -147,8 +147,8 @@
       if (!air || !us) rec('usMissile', 0); else if (shot) once('usMissile', .45); rec('usLock', us && lkT > 0 ? .45 : 0); }      // the other one goes on for as long as a radar holds us, missile or no missile
     if (rad && st === 2 && beep <= 0) { beep = U.lerp(.3, .12, U.clamp(k.t / Math.max(.2, (p.weapon ? p.weapon.W.lock : 1) * (p.lockK || 1)), 0, 1)); blip(980, .05, .05); }
     to(S.tone.gain, rad && st === 3 ? .17 : 0, .015);
-    /* missile inbound: faster as it closes */
-    const m = live ? p.threat : 0; wb -= dt; if (m > 0 && wb <= 0) { wb = U.clamp(m / 4200, .09, .5); blip(1480, wb * .5, .085); }
+    /* MISSILE WARNING: the beep of an incoming missile, from 3 nm, faster as it closes */
+    const m = live ? p.threat : 0; wb -= dt; if (m > 0 && m <= 3 * 1852 && wb <= 0) { wb = U.clamp(m / 4200, .09, .5); blip(1480, wb * .5, .085); }
     /* engine hit: the alarm fills the cabin, loud at first, then it keeps going underneath */
     rec('mayday', live && p.mayday && !p.ground ? (p.mdT < 9 ? .5 : .2) * (inside ? 1.25 : .9) : 0);
     to(S.stall.gain, live && p.stalling && !p.ground ? .05 : 0, .03);

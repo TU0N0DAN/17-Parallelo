@@ -48,7 +48,7 @@
         if (!(q.seen && q.t < SHOW)) blip = true; const o = at.pos || at; q.t = aim || q.t > PAINT + .3 ? 0 : q.t - PAINT; q.seen = true; q.lock = aim; q.s = near(); q.an = Math.atan2(o.x - p.pos.x, p.pos.z - o.z) - p.heading;
       };
       for (const e of G.planes) if (e !== p && e.alive && e.T.scope) paint(e, e.side === p.foe && e.seek.kind === 'radar' && e.seek.state >= 2 && e.seek.target === p, false, () => beam(e, p), () => 1 - e.pos.distanceTo(p.pos) / G.radarOf(e).rng);
-      if (G.groundFire) for (const g of W.guns) if (g.s.alive && (g.kind === 'sam' || g.kind === 'zsu')) { const m = G.AA[g.kind].scan || G.AA[g.kind].rng * 1.5, d = () => Math.hypot(g.x - p.pos.x, g.y - p.pos.y, g.z - p.pos.z); paint(g, g.side === p.foe && g.kind === 'sam' && g.t === p, true, () => d() < m && G.groundSees(g, p.pos), () => 1 - d() / m); }
+      if (G.groundFire) for (const g of W.guns) if (g.s.alive && g.kind === 'gbr') { const m = G.AA.sam.scan, d = () => Math.hypot(g.x - p.pos.x, g.y - p.pos.y, g.z - p.pos.z); paint(g, g.side === p.foe && g.t === p, true, () => d() < m && G.groundSees(g, p.pos), () => 1 - d() / m); }
       for (const [k, q] of RW) if (q.n !== n) { q.lock = false; if (!q.seen || q.t >= SHOW) RW.delete(k); }
       if (blip) G.audio.scan();
     }
@@ -365,8 +365,8 @@
     if (WAR.replay) return; drain(o.side, o.value * 2.2); const mine = src && src.player; if (o.kind === 'città') { if (mine) G.stats.objs++; G.stats.score += mine ? 1500 : 0; G.say(W.CITY.name + ' è distrutta', o.side === G.side ? 'danger' : 'good', 5); if (inWar() && !G.over && !G.net.client) judge(o); return; } if (mine) { G.stats.objs++; G.stats.score += 600; }
     G.say((o.side === G.side ? 'Abbiamo perso: ' : 'Obiettivo distrutto: ') + o.name, o.side === G.side ? 'danger' : 'good', 4); if (mine) G.audio.radio(); if (inWar() && !G.over && !G.net.client) judge(o);
   };
-  const AAK = { sam: 1, aaa: 1, zsu: 1, ir: 1 };
-  G.onStructKilled = (s, src) => { if (s.kind === 'pier' || s.side === 'no') return; const mine = src && src.player; if (mine && s.gun) G.say(s.gun.name === 'SAM' ? 'SAM distrutto' : 'AAA distrutta', 'good', 1.8); else if (mine && s.kind === 'truck') G.say('Camion distrutto', 'good', 1.4); drain(s.side, AAK[s.kind] ? .5 : s.kind === 'parked' ? .6 : .045); if (src && src.player) { G.stats.blds++; G.stats.score += AAK[s.kind] || s.kind === 'parked' ? 60 : s.kind === 'truck' ? 40 : 12; } };
+  const AAK = { gbr: 1, sam: 1, aaa: 1, zsu: 1, ir: 1 };
+  G.onStructKilled = (s, src) => { if (s.kind === 'pier' || s.side === 'no') return; const mine = src && src.player; if (mine && s.gun) G.say(s.gun.name === 'SAM' ? 'SAM distrutto' : s.gun.name === 'GBR' ? 'Radar GBR distrutto' : 'AAA distrutta', 'good', 1.8); else if (mine && s.kind === 'truck') G.say('Camion distrutto', 'good', 1.4); drain(s.side, AAK[s.kind] ? .5 : s.kind === 'parked' ? .6 : .045); if (src && src.player) { G.stats.blds++; G.stats.score += AAK[s.kind] || s.kind === 'parked' ? 60 : s.kind === 'truck' ? 40 : 12; } };
   /* a pilot brought home flies again: his side gets some of its strength back */
   G.onSaved = (P, how) => {
     const own = P.player || P.mine; if (G.mode === 'battaglia') G.force[P.side] = Math.min(100, G.force[P.side] + (own ? 6 : 4));
@@ -483,7 +483,7 @@
   };
   /* helicopters: the stick tilts the rotor; gun, rockets and laser follow the crew's eyes, that is the middle of the screen */
   const eye = new V3(), hit = new V3(), loc = new V3(), qi = new Q(); let gtT = 0, rim = 0; G.aimPt = new V3(); G.rktPt = new V3();
-  const AIMS = { truck: 1, zsu: 1, aaa: 1, ir: 1, sam: 1, tank: 1, ammo: 1, hangar: 1, parked: 1, plant: 1, tower: 1, bunker: 1, wagon: 1, span: 1, ship: 1, well: 1 };
+  const AIMS = { gbr: 1, truck: 1, zsu: 1, aaa: 1, ir: 1, sam: 1, tank: 1, ammo: 1, hangar: 1, parked: 1, plant: 1, tower: 1, bunker: 1, wagon: 1, span: 1, ship: 1, well: 1 };
   const heliHands = (p, i, gy, x, dt) => {
     /* the further the stick goes the more it tilts; over the last fifth it begins to turn it over, faster and faster up to the rim */
     const c = p.ctrl, T = p.T, wild = G.opt.volo === 'libero', full = wild ? .74 : 1, m = Math.hypot(i.x, i.fwd); c.pitch = U.clamp((-i.fwd + (gy ? gy.y * .74 : 0)) * G.opt.sens / full, -1, 1); c.roll = U.clamp((i.x + (gy ? gy.x * .74 : 0)) * G.opt.sens / full, -1, 1);

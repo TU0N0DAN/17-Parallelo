@@ -20,6 +20,7 @@ Gioco di volo 3D (scenari Vietnam e Iraq) in Three.js 0.160, script semplici sen
 - BORE: niente scansione, riga verde ferma al centro e nessun contatto sul radar (`inBore` in 11-game, `sweep` in 12-hud); si vede solo il bersaglio preso con LOCK.
 - Radar aereo: la riga di scansione e le linee dei contatti si inclinano quanto l'aereo; le doppie barre (orizzonte artificiale) ruotano del doppio, stesso verso.
 - Nei testi del gioco: "AAA" per mitragliatrici e cannoni antiaerei, "SAM" per i missili da terra (mai "contraerea" o "batteria").
+- SAM radar in gruppi (3, mai più di 5) intorno a un radar GBR (`kind: 'gbr'`, `sam()` in 05-sites), distruttibile: scansiona e fa LOCK solo lui, i lanciatori usano il suo bersaglio (`g.radar`) e senza di lui non sparano e il missile in volo perde la guida. Sul radar a 360 gradi, di terra compaiono solo i GBR (non ZSU). Gli Strela e Chaparral (a calore) sono indipendenti.
 - SAM (S-75 e HAWK, `G.AA.sam`, `samLook` in 09-weapons): scansione da 15 km, LOCK da 9,2 km (6 km se il giocatore ha il radar spento), lancio solo dopo 3 secondi di LOCK. Le montagne interrompono scansione, LOCK e guida del missile in volo (`G.groundSees`).
 - RWR, il cerchio dei radar che ti vedono (`rwrStep` in 11-game): ogni radar che scansiona, nemico o alleato, ha il suo tempo: una linea ogni 3 secondi, visibile 2, angolo fermo, con il blip RWR SCAN ALARM (`audio/rwr-scan-alarm.wav`). Chi è in LOCK resta fisso e lampeggia. Cerchi e punti dei missili non cambiano. Niente basi alleate sul RWR.
 - La visuale resta dove la lascia il giocatore.

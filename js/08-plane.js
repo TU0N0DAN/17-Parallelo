@@ -63,7 +63,8 @@
       /* model */
       this.livery = T.navy === 2 || !!o.navy; const M = G.model(type, this.livery), mat = W.matGloss(), O = this.obj = new THREE.Group(); this.tint = 0; O.matrixAutoUpdate = true;
       const add = (g, m = mat) => { const e = new THREE.Mesh(g, m); O.add(e); return e; };
-      this.body = add(M.body); this.gearM = add(M.gear); this.gearM.visible = false;
+      this.body = add(M.body); this.gearM = add(M.gear); this.gearM.visible = false; this.gearM.renderOrder = 2; if (T.heli) this.body.renderOrder = 2;      // after the paving, which would be painted over them
+      this.wh = M.wheels.map(w => { const e = new THREE.Mesh(w.g, mat); e.position.set(...w.at); e.renderOrder = 2; this.gearM.add(e); return { e, at: w.at[1], r: w.r, y: 0, v: 0 }; }); this.back0 = Math.max(0, ...M.wheels.map(w => w.at[2])); this.turn = this.rv = this.hop = this.hopV = this.bob = this.vyAir = 0;
       if (M.wingR) { this.wR = add(M.wingR); this.wL = add(M.wingL); this.wR.position.set(...M.pivot); this.wL.position.set(-M.pivot[0], M.pivot[1], M.pivot[2]); }
       if (M.prop) this.props = T.props.map(p => { const e = add(M.prop); e.position.set(...p); return e; });
       if (M.rotor) { const H = T.heli; this.rotor = add(M.rotor); this.rotor.position.set(0, H.main[0], H.main[1]); this.tailR = add(M.tailR); this.tailR.position.set(H.tail[0], H.tail[1], H.tail[2]); this.disc = disc(H.main[2]); this.disc.position.copy(this.rotor.position); this.disc.renderOrder = 6; O.add(this.disc); }
@@ -242,11 +243,11 @@
       if (T.heli) { this.pos.y = h + T.gear; this.vel.set(0, 0, 0); this.speed = 0; const A = this.att; A.p = A.r = A.y = 0; this.q.setFromAxisAngle(Y, -A.h); this.basis(); if (c.coll > .03 && this.rpm > .9) { this.ground = false; this.flown = true; this.vel.y = 1.2; this.pos.y += .06; if (this.safe > 100) this.safe = 5; } return; }
       if (this.player && T.navy && (this.arrest || W.deck(this.pos.x, this.pos.z))) { this.deck(dt); return; }
       const nm = T.nose || .2, vs = v / T.vStall, auth = U.smooth(.6, .95, vs); this.nose = U.clamp(this.nose + (c.pitch > .05 ? Math.min(1, c.pitch) * (T.rot || .14) * auth : -.11) * dt, 0, nm); const L = Math.min(1.25, vs * vs * (.34 + .66 * this.nose / nm)), paved = Math.abs(this.pos.x - (W.nearBase(this.side, this.pos) || {}).x) < 52 || !!W.apron(this.pos.x, this.pos.z);
-      const th = (this.ab ? U.lerp(T.aMil, T.aAB, this.abk) : T.aMil * this.thr) * this.rpm * this.power * (T.gk || (T.big ? .95 : .37)), dr = (paved ? .22 : 1.5) * (1 - Math.min(1, L)) + 4.5e-5 * v * v + (this.thr < .06 && v > 0 ? 2.2 : 0) + this.brk * 5.5 * (1 - Math.min(1, L) * .8);
+      const th = (this.ab ? U.lerp(T.aMil, T.aAB, this.abk) : T.aMil * this.thr) * this.rpm * this.power * (T.gk || (T.big ? .95 : .37)), dr = .22 * (1 - Math.min(1, L)) + 4.5e-5 * v * v + (this.thr < .06 && v > 0 ? 2.2 : 0) + this.brk * 5.5 * (1 - Math.min(1, L) * .8);
       this.speed = Math.max(0, v + (th - dr) * dt); if (this.speed < .25 && th < dr) this.speed = 0; this.lift = L;
       const steer = U.clamp(c.roll + c.yaw, -1, 1) * U.clamp(v / 10, 0, 1) * U.lerp(.6, .045, U.clamp(v / 75, 0, 1)), hd = this.heading + steer * dt; this.q.setFromAxisAngle(Y, -hd).multiply(dq.setFromAxisAngle(a1.set(1, 0, 0), this.nose)); this.basis();
       this.dir.set(Math.sin(hd), 0, -Math.cos(hd)); this.vel.copy(this.dir).multiplyScalar(this.speed); this.pos.addScaledVector(this.vel, dt); this.pos.y = W.ground(this.pos.x, this.pos.z) + T.gear; this.lean = U.damp(this.lean || 0, steer * v * .012, 4, dt);
-      if (this.player) { G.shake = Math.max(G.shake, U.clamp(v / 85, 0, 1) * (paved ? .3 : .8) * (1 - Math.min(1, L) * .7)); }
+      if (this.player) { G.shake = Math.max(G.shake, U.clamp(v / 85, 0, 1) * (paved ? .3 : .5) * (1 - Math.min(1, L) * .7)); }
       if (L >= 1) { this.ground = false; this.flown = true; this.tko = 13; if (this.safe > 100) this.safe = 5; this.dir.y = .015; this.dir.normalize(); this.vel.copy(this.dir).multiplyScalar(this.speed); this.pos.y += .04; if (this.player) G.audio.notch(); return; }
       if (!W.baseAt(this.pos.x, this.pos.z) && this.speed > 25) this.die(null, 'schianto');
       if (this.speed > 18) { this.at([0, 0, -T.len * .45], a1); const s = W.hitAt(a1.x, a1.y, a1.z, .5); if (s) { this.struck = true; this.die(null, 'schianto'); } }
@@ -403,7 +404,7 @@
 
     /* visuals that follow the state */
     look(dt) {
-      const T = this.T, p = this.pos, far = p.distanceToSquared(G.camPos) > 1.4e6; this.sync();
+      const T = this.T, p = this.pos, far = p.distanceToSquared(G.camPos) > 1.4e6; this.wheels(dt); this.sync();
       { const k = this.gearK; this.gearM.visible = k > .04; if (this.gearM.visible) { this.gearM.scale.y = .1 + .9 * k; this.gearM.position.y = (1 - k) * T.gear * -.12; } }
       if (this.rotor) {
         const H = T.heli, k = this.rpm; this.spin += dt * k * H.main[4]; this.rotor.rotation.y = this.spin; this.tailR.rotation.x = this.spin * 4.7; this.disc.visible = k > .45; this.rotor.visible = !far || k < .5;
@@ -425,7 +426,20 @@
       if (this.soot) this.soot.forEach((t, i) => { this.at(T.eng[i], a1); t.push(a1.x + this.f.x * -3, a1.y + this.f.y * -3, a1.z + this.f.z * -3, dt, !this.ab && this.thr * this.rpm > .35); });
       const h = this.mayday ? Math.min(.27, this.hp / T.hp) : this.hp / T.hp; if (h < .55) { this.smokeCd -= dt; if (this.smokeCd < 0) { this.smokeCd = far ? .12 : .05; this.at([0, 0, T.len * .3], a1); fx.puff(a1.x, a1.y, a1.z, this.vel.x * .25, this.vel.y * .25 + 2, this.vel.z * .25, T.big ? 1.6 : .9, T.big ? 7 : 4.2, h < .28 ? 1.7 : 1.1, h < .28 ? 0x24211f : 0x8a8784, h < .28 ? 0x55514d : 0xc2c0bc, { drag: 2 }); if (h < .28) fx.puff(a1.x, a1.y, a1.z, this.vel.x * .6, this.vel.y * .6, this.vel.z * .6, 1.4, .5, .28, 0xffc050, 0xd8441a, { glow: 1 }); } }
     }
-    sync() { this.obj.position.copy(this.pos); this.obj.quaternion.copy(this.q); if (this.ground && !this.T.heli && this.speed > 2) { const s = this.speed, b = Math.min(1, s / 60) * (1 - Math.min(1, this.lift || 0)); this.obj.position.y += Math.sin(this.pos.z * .21 + this.id) * .03 * b + Math.sin(this.pos.z * .083) * .035 * b; } }
+    /* the wheels: they turn with the ground speed (slowed for the eye at high speed, or they would seem to stand still, but always faster the faster she goes), jump on the
+       bumps of the ground and at touchdown the whole aircraft hops. Everything goes up from the ground, never into it */
+    wheels(dt) {
+      if (!this.wh.length) return; const g = this.ground, v = this.speed; if (g) this.rv = v; else this.rv *= Math.exp(-.3 * dt);
+      if (g && this.wasG === false && !this.arrest) this.hopV = U.clamp(-this.vyAir * .5, 1.5, 3.2); this.wasG = g; if (!g) { this.vyAir = this.vel.y; this.hop = this.hopV = 0; }
+      if (this.hop > 0 || this.hopV > 0) { this.hopV -= g0 * dt; this.hop += this.hopV * dt; if (this.hop <= 0) { this.hop = 0; this.hopV = this.hopV < -.6 ? this.hopV * -.45 : 0; } }
+      if (!this.gearM.visible) return; const rough = g ? Math.min(1, v / 55) * (W.skin(this.pos.x, this.pos.z) || W.deck(this.pos.x, this.pos.z) ? 1 : 1.8) : 0, w = this.rv / this.wh[0].r; this.turn = (this.turn - w / (1 + w / 80) * dt) % U.TAU;
+      for (const q of this.wh) { if (g && !q.y && v > 1.5 && Math.random() < dt * Math.min(12, 2 + v / 4)) q.v = R(.5, 1.3) * rough; if (q.y || q.v > 0) { q.v -= 14 * dt; q.y += q.v * dt; if (q.y <= 0) q.y = q.v = 0; } q.e.position.y = q.at + q.y - (g ? this.bob : 0); q.e.rotation.x = this.turn; }
+    }
+    sync() {
+      const o = this.obj; o.position.copy(this.pos); o.quaternion.copy(this.q); if (!this.wh.length) return; const T = this.T, a = this.agl - T.gear;
+      if (a < 6 && this.gearK > .5) o.position.y += this.back0 * Math.max(0, this.f.y) * (1 - Math.max(0, a) / 6);      // nose up she stands on the main wheels: they stay on the ground, the rest rises
+      this.bob = this.ground && this.speed > 2 ? ((Math.sin(this.pos.z * .21 + this.id) + 1) * .03 + (Math.sin(this.pos.z * .083) + 1) * .035) * Math.min(1, this.speed / 60) * (1 - Math.min(1, this.lift || 0)) : 0; o.position.y += this.bob + this.hop;
+    }
   };
 
   /* clear line between two points, over the terrain */

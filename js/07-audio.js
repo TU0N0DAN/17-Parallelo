@@ -1,9 +1,12 @@
-/* Sound. Everything is synthesised but one: the growl of the heat-seeking missiles is a recorded voice, looped.
-   At the pitch it was recorded it means the missile is searching; the same recording pitched up means it has its target. */
+/* Sound. Everything is synthesised but the recordings in FILE, which are looped for as long as they are needed. */
 {
   const U = G.U, A = G.audio = { ctx: null, vol: U.load('vol', .8), muted: false };
   let C, master, comp, white, brown, stat, voices = 0;
-  const LOW = 1, HIGH = 1.62;                            // playback rates of the growl: searching, locked
+  /* recordings: heat seeker searching and locked; engine hit; a radar holding us, for non-US aircraft and for US ones; a radar missile on its way to a US one.
+     To swap the two American alarms swap the names of the last two files */
+  const FILE = { cerca: 'heatseeker', preso: 'heatseek-lock', mayday: 'mayday', mig: 'miglock', usLock: 'missile-alarm-usa', usMissile: 'lock-alarm-usa' }, REC = {};
+  /* on for as long as v > 0, each time from its beginning */
+  const rec = (k, v, fade = .03) => { const r = REC[k]; if (!r || !r.b) return false; if (v > 0) { if (!r.s) { r.g = gain(0, master); r.s = loop(r.b); r.s.connect(r.g); } to(r.g.gain, v, fade); } else if (r.s) { const { s, g } = r; r.s = r.g = null; to(g.gain, 0, .02); s.stop(C.currentTime + .15); s.onended = () => g.disconnect(); } return true; };
   const buf = (s, f) => { const b = C.createBuffer(1, C.sampleRate * s | 0, C.sampleRate), d = b.getChannelData(0); f(d, C.sampleRate); return b; };
   const loop = (b, rate = 1) => { const s = C.createBufferSource(); s.buffer = b; s.loop = true; s.playbackRate.value = rate; s.start(); return s; };
   const gain = (v, to) => { const g = C.createGain(); g.gain.value = v; if (to) g.connect(to); return g; };
@@ -42,8 +45,8 @@
     E.rot = gain(0, master); E.rotF = filt('lowpass', 1500, .5, E.rot); E.rotS = loop(slap); E.rotS.connect(E.rotF);
     /* seeker */
     S.out = gain(0, master); S.f = filt('bandpass', 1100, 1.3, S.out); S.src = loop(stat); S.src.connect(S.f); S.hp = gain(0, S.out); const h2 = filt('highpass', 2600, .5, S.hp); S.src.connect(h2);
-    /* the growl for heat seekers; until it has arrived, or if it never does, the static above stands in */
-    S.hot = gain(0, master); fetch('audio/calore.wav').then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); }).then(b => new Promise((ok, no) => { const q = C.decodeAudioData(b, ok, no); if (q && q.then) q.then(ok, no); })).then(b => { S.growl = loop(b, LOW); S.growl.connect(S.hot); }).catch(() => { /* no file: static instead */ });
+    /* until the recordings have arrived, or if they never do, static stands in for the heat seekers */
+    for (const k in FILE) { const r = REC[k] = {}; fetch('audio/' + FILE[k] + '.wav').then(q => { if (!q.ok) throw 0; return q.arrayBuffer(); }).then(b => new Promise((ok, no) => { const q = C.decodeAudioData(b, ok, no); if (q && q.then) q.then(ok, no); })).then(b => { r.b = b; }).catch(() => { /* no file */ }); }
     /* the radar missile has its target: one steady, clean note and nothing else, for as long as it holds */
     S.tone = gain(0, master); { const l = filt('lowpass', 3600, .5, S.tone); S.to = osc('triangle', 1175, l); }
     /* guns: one loop per calibre, opened and closed with a gain */
@@ -107,7 +110,7 @@
   A.lose = () => [330, 294, 247, 196].forEach((f, i) => blip(f, .28, .1, 'square', i * .2));
 
   /* continuous sounds, called once per frame with the player's aircraft (or null) */
-  let beep = 0, wb = 0, rb = 0, al = 0, aln = 0;
+  let beep = 0, wb = 0, lkT = 0, miT = 0;
   A.update = (p, dt, paused) => {
     if (!C) return;
     const live = p && p.alive && !paused, T = p && p.T, rpm = live ? p.rpm : 0, thr = live ? p.thr * rpm : 0, ab = live && p.ab ? 1 : 0, v = live ? U.clamp(p.speed / 400, 0, 1.2) : 0, inside = live && G.view === 'cabina', me = p && !p.alive && !paused ? G.me : null, fall = p && !p.alive && !paused && !me && p.wreck && !p.wreck.done && !p.wreck.idle ? p.wreck : null, heli = live && T.heli, gr = live && p.ground && !heli ? U.clamp(p.speed / 70, 0, 1) : 0;
@@ -127,23 +130,25 @@
     const k = live && !(p.weapon && p.weapon.W.gps) ? p.seek : null, st = k ? k.state : 0,      // coordinates (JDAM, MOAB) make no sound: only the touch on the map does
        ir = k && k.kind === 'ir', rad = k && (k.kind === 'radar' || k.kind === 'agm');
     let g = 0, f = 1000, hp = 0, rt = 1;
-    /* two sounds and no more: low while it searches, a little closer when it smells something, high once it holds the target */
-    if (S.growl) { to(S.hot.gain, ir ? (st === 3 ? .95 : st ? .62 : .42) : 0, st === 3 ? .02 : .06); S.growl.playbackRate.setTargetAtTime(ir && st === 3 ? HIGH : LOW, C.currentTime, .018); }
-    else if (ir) { if (st === 3) { g = 2.5; f = 1850; hp = .1; rt = 1.3; } else { g = st ? .8 : .3; f = 900; rt = .8; } }
+    /* two sounds and no more: one while it searches, the other once it holds the target */
+    const own = rec('cerca', ir && st !== 3 ? .5 : 0); rec('preso', ir && st === 3 ? .75 : 0);
+    if (!own && ir) { if (st === 3) { g = 2.5; f = 1850; hp = .1; rt = 1.3; } else { g = st ? .8 : .3; f = 900; rt = .8; } }
     if (st === 3) to(E.out.gain, .42, .08);              // the engine steps back so the lock is unmistakable
     to(S.out.gain, g, st === 3 ? .015 : .05); to(S.f.frequency, f, .04); to(S.hp.gain, hp, .03); to(S.src.playbackRate, rt, .04);
     /* radar: short beeps that hurry up while it is taking the target, then the steady note */
     { const L = live && p.lock; beep -= dt; if (L && p.lockT < G.ACQ && !(rad && st === 2) && beep <= 0) { beep = U.lerp(.3, .12, p.lockT / G.ACQ); blip(980, .05, .05); } }
-    rb -= dt; if (live && rb <= 0 && G.rwr.some(q => q.lock)) { rb = .32; blip(1650, .12, .04, 'triangle'); }      // somebody's radar is aiming at us
+    /* somebody's radar holds us, or a radar missile is coming: kept up for half a second, so that it does not stutter when the beam is cut for an instant */
+    { const air = live && !heli && !p.ground, us = p && p.side === 'us'; lkT = !air ? 0 : G.rwr.some(q => q.lock) ? .5 : lkT - dt; miT = !air ? 0 : G.missiles.some(m => m.target === p && !m.fooled && m.W.kind === 'radar') ? .5 : miT - dt;
+      rec('mig', !us && (lkT > 0 || miT > 0) ? .3 : 0); rec('usMissile', us && miT > 0 ? .45 : 0); rec('usLock', us && lkT > 0 && miT <= 0 ? .45 : 0); }
     if (rad && st === 2 && beep <= 0) { beep = U.lerp(.3, .12, U.clamp(k.t / Math.max(.2, (p.weapon ? p.weapon.W.lock : 1) * (p.lockK || 1)), 0, 1)); blip(980, .05, .05); }
     to(S.tone.gain, rad && st === 3 ? .17 : 0, .015);
     /* missile inbound: faster as it closes */
     const m = live ? p.threat : 0; wb -= dt; if (m > 0 && wb <= 0) { wb = U.clamp(m / 4200, .09, .5); blip(1480, wb * .5, .085); }
-    /* engine hit: a two-tone alarm fills the cabin, loud at first, then it keeps going underneath */
-    al -= dt; if (live && p.mayday && !p.ground) { if (al <= 0) { al = .42; aln ^= 1; const lv = (p.mdT < 9 ? .11 : .045) * (inside ? 1.25 : .8); blip(aln ? 930 : 620, .38, lv, 'square'); blip(aln ? 935 : 624, .38, lv * .6, 'sawtooth'); } } else al = 0;
+    /* engine hit: the alarm fills the cabin, loud at first, then it keeps going underneath */
+    rec('mayday', live && p.mayday && !p.ground ? (p.mdT < 9 ? .5 : .2) * (inside ? 1.25 : .9) : 0);
     to(S.stall.gain, live && p.stalling && !p.ground ? .05 : 0, .03);
     /* guns */
     for (const q in N) { let w = 0; for (const a of G.planes) if (a.alive && !paused) { if (a.firing && a.T.gun && a.T.gun.snd === q) w = Math.max(w, a === p ? (q === 'gsh' ? .75 : .62) : ear(a.pos.x, a.pos.y, a.pos.z)[1] * .42); if (a.turretOn && q === 'quad') w = Math.max(w, a === p ? .4 : ear(a.pos.x, a.pos.y, a.pos.z)[1] * .3); } if (w !== N[q].v) { N[q].v = w; to(N[q].g.gain, w, w ? .006 : .035); } }
   };
-  A.silence = () => { if (!C) return; for (const g of [E.out, E.rot, S.out, S.tone, S.stall, S.hp, S.hot]) to(g.gain, 0, .05); for (const q in N) { N[q].v = 0; to(N[q].g.gain, 0, .02); } };
+  A.silence = () => { if (!C) return; for (const g of [E.out, E.rot, S.out, S.tone, S.stall, S.hp]) to(g.gain, 0, .05); for (const k in REC) rec(k, 0); for (const q in N) { N[q].v = 0; to(N[q].g.gain, 0, .02); } };
 }

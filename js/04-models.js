@@ -520,8 +520,14 @@
       g.beam([0, -.8, 2.4 - T.cg], [0, y + .28, 2.2 - T.cg], .13, 'steel'); for (const e of [-1, 1]) { wheel(e * .17, 2.2 - T.cg, .52); g.beam([e * .7, -.7, 7.3 - T.cg], [e * 1.3, y + .42, 7.5 - T.cg], .15, 'steel'); wheel(e * 1.4, 7.5 - T.cg, .8); } return;
     }
     const w = T.big ? 1.15 : .72, y = -T.gear + w / 2, nz = -T.cg * .62, mz = T.len * .06, tr = T.big ? 2.6 : T.span * .2;
-    const leg = (x, z, k = 1) => { g.beam([x * .85, -.2, z], [x, y, z], .16 * k, 'steel'); for (const s of [-1, 1]) g.loft([[z - w / 2, y, .3 * k, .1, 2, x + s * .2 * k], [z - w / 4, y, .3 * k, w, 2, x + s * .2 * k], [z + w / 4, y, .3 * k, w, 2, x + s * .2 * k], [z + w / 2, y, .3 * k, .1, 2, x + s * .2 * k]], 6, 'dark'); };
-    leg(0, nz); leg(tr, mz, T.big ? 1.6 : 1); leg(-tr, mz, T.big ? 1.6 : 1); if (T.big) { leg(tr, mz + 2.4, 1.6); leg(-tr, mz + 2.4, 1.6); }
+    const leg = (x, z, k = 1) => g.beam([x * .85, -.2, z], [x, y, z], .16 * k, 'steel');
+    for (const q of legsOf(T)) leg(q[0], q[1], q[2]);
+  };
+  /* where the wheels are: [x, z, size]. They are separate meshes, because they turn and jump (Plane.wheels) */
+  const legsOf = T => { const nz = -T.cg * .62, mz = T.len * .06, tr = T.big ? 2.6 : T.span * .2, k = T.big ? 1.6 : 1, l = [[0, nz, 1], [tr, mz, k], [-tr, mz, k]]; if (T.big) l.push([tr, mz + 2.4, k], [-tr, mz + 2.4, k]); return l; };
+  const wheelOf = (g, r, k) => {                         // a pair of tyres on one axle, light spokes and ribs in the tread so that the turning shows
+    const n = 16, P = (x, q, i) => [x, Math.cos(i / n * U.TAU) * q, Math.sin(i / n * U.TAU) * q];
+    for (const s of [-1, 1]) { const c = s * .2 * k, x0 = c - .15 * k, x1 = c + .15 * k, o = [c, 0, 0]; for (let i = 0; i < n; i++) { g.quad(P(x0, r, i), P(x1, r, i), P(x1, r, i + 1), P(x0, r, i + 1), i % 4 ? 0x1b1c1d : 0x3a3c3d, o); for (const x of [x0, x1]) { g.quad(P(x, r, i), P(x, r * .6, i), P(x, r * .6, i + 1), P(x, r, i + 1), 0x202122, o); g.tri([x, 0, 0], P(x, r * .6, i), P(x, r * .6, i + 1), i % 4 < 2 ? 0xc9cdce : 0x55595b, o); } } }
   };
   const cache = {};
   /* nv: the same aircraft in the Navy's white */
@@ -530,6 +536,7 @@
     const T = G.TYPES[type], mk = (f, off = true, skip) => { const g = new GB(); g.nv = nv; if (off) g.oz = -T.cg; f(g); const o = g.geo(skip); o.shared = true; return o; };
     /* open: the airframe without its canopy, as the pilot sees it from the seat */
     const m = cache[key] = { body: mk(g => SHAPE[type](g), true, T.bay && ['bay']), get open() { return this._o || (this._o = mk(g => SHAPE[type](g), true, T.bay ? ['glass', 'frame', 'bay'] : ['glass', 'frame'])); }, gear: mk(g => { g.paint = metal(0xaaaaaa); gearOf(g, T); }, false) };
+    { const r = (T.big ? 1.15 : .72) / 2, G1 = {}; m.wheels = T.heli ? [] : legsOf(T).map(([x, z, k]) => ({ at: [x, r - T.gear, z], r, g: G1[k] || (G1[k] = mk(g => { g.paint = metal(0xaaaaaa); wheelOf(g, r, k); }, false)) })); }
     if (T.swing) { m.wingR = mk(SHAPE.f111wing, false); m.wingL = mk(g => { SHAPE.f111wing(g); for (let i = 0; i < g.p.length; i += 9) { for (const k of [0, 3, 6]) g.p[i + k] *= -1; for (let q = 0; q < 3; q++) { const t = g.p[i + 3 + q]; g.p[i + 3 + q] = g.p[i + 6 + q]; g.p[i + 6 + q] = t; } } }, false); m.pivot = [2.05, .55, 12.3 - T.cg]; }
     if (T.hook) m.hook = mk(g => { const L = T.hook[2], n = 6; for (let i = 0; i < n; i++) g.beam([0, 0, L * i / n], [0, 0, L * (i + 1) / n], .11, i & 1 ? 0x15181a : 0xf4f4ee); g.box(0, .02, L, .34, .2, .26, 0x2a2d2f); }, false);      // striped, hinged under the tail
     if (T.props) m.prop = mk(g => { g.paint = metal(0xc6ccce); g.loft([[-1.1, 0, .1, .1], [-.5, 0, .75, .75], [.1, 0, 1.05, 1.05]], 8, 'body'); for (let i = 0; i < 4; i++) { const a = i / 4 * U.TAU, c = Math.cos(a), s = Math.sin(a), n = [-s, c]; const P = (r, w, z) => [c * r + n[0] * w, s * r + n[1] * w, z]; const B = T.pr || 2.75; for (const [q, z] of T.pr ? [[0, -.3]] : [[0, -.35], [.785, .05]]) { const C = Math.cos(a + q), S = Math.sin(a + q), K = (r, w, zz) => [C * r - S * w, S * r + C * w, zz]; g.quad(K(.4, -.13, z), K(B, -.17, z), K(B, .17, z + .12), K(.4, .13, z + .12), 'prop', [0, 0, z - 4]); g.quad(K(.4, -.13, z), K(B, -.17, z), K(B, .17, z + .12), K(.4, .13, z + .12), 'prop', [0, 0, z + 4]); } } }, false);
@@ -544,7 +551,7 @@
       m.hold = mk(g => { const n = [0, top - .6, (z0 + z1) / 2], w = 0x59614f, fl = (a, b, c, d, col) => { g.quad(a, b, c, d, col, [n[0], n[1] + 90, n[2]]); }; const y0 = H[1]; g.quad([-k, top, z0], [k, top, z0], [k, top, z1], [-k, top, z1], 0x474e40, [0, 99, 0]); for (const e of [-1, 1]) { g.quad([e * k, top, z0], [e * k, top, z1], [e * -H[0], y0, z1], [e * -H[0], y0, z0], w, [e * 99, 0, 0]); } g.quad([-k, top, z0], [k, top, z0], [k, y0 - .2, z0], [-k, y0 - .2, z0], w, [0, 0, -99]); g.quad([-k, top, z1], [k, top, z1], [k, y0 - .2, z1], [-k, y0 - .2, z1], w, [0, 0, 99]); for (let i = 1; i < 5; i++) { const z = U.lerp(z0, z1, i / 5); g.beam([-k, top - .06, z], [k, top - .06, z], .1, 0x737c69); } for (const x of [-.31, .31]) g.beam([x * B.w / 3, top - .1, z0 + .2], [x * B.w / 3, top - .1, z1 - .2], .08, 0x8c9382); }, false);
     }
     m.parked = () => {                                   // one merged mesh for the flight line
-      if (m._p) return m._p; const L = [[m.body], [m.gear]]; if (m.wingR) { L.push([m.wingR, m.pivot]); L.push([m.wingL, [-m.pivot[0], m.pivot[1], m.pivot[2]]]); } if (m.prop) for (const p of T.props) L.push([m.prop, p]); if (m.rotor) { L.push([m.rotor, [0, T.heli.main[0], T.heli.main[1]]]); L.push([m.tailR, T.heli.tail]); }
+      if (m._p) return m._p; const L = [[m.body], [m.gear], ...m.wheels.map(w => [w.g, w.at])]; if (m.wingR) { L.push([m.wingR, m.pivot]); L.push([m.wingL, [-m.pivot[0], m.pivot[1], m.pivot[2]]]); } if (m.prop) for (const p of T.props) L.push([m.prop, p]); if (m.rotor) { L.push([m.rotor, [0, T.heli.main[0], T.heli.main[1]]]); L.push([m.tailR, T.heli.tail]); }
       const g = new THREE.BufferGeometry(); let n = 0; for (const q of L) n += q[0].attributes.position.count;
       const P = new Float32Array(n * 3), N = new Float32Array(n * 3), C = new Uint8Array(n * 4); let o = 0;
       for (const [q, off = [0, 0, 0]] of L) { const a = q.attributes, k = a.position.count; for (let i = 0; i < k; i++) for (let e = 0; e < 3; e++) P[(o + i) * 3 + e] = a.position.array[i * 3 + e] + off[e]; N.set(a.normal.array, o * 3); C.set(a.color.array, o * 4); o += k; }

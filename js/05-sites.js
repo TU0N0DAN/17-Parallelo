@@ -248,11 +248,11 @@
       strip(X, Z - 1560, X, Z + 1560, 74, 0x4b4d4c, .8, 200); strip(X + ex * 230, Z - 1480, X + ex * 230, Z + 1480, 32, 0x5a5b57, .7, 200);
       for (const q of [-1450, -500, 500, 1450]) strip(X, Z + q, X + ex * 230, Z + q, 32, 0x5a5b57, .7, 200);
       strip(X + ex * 440, Z - 950, X + ex * 440, Z + 950, 330, 0x7b7a72, .6, 200);
-      for (let k = -17; k <= 17; k++) strip(X, Z + k * 84 - 20, X, Z + k * 84 + 20, 2.6, 0xe9e7dc, 1.1, 200);
-      for (const e of [-1, 1]) for (let k = 0; k < 8; k++) { const q = X - 28 + k * 8; strip(q, Z + e * 1540, q, Z + e * 1490, 4.4, 0xe9e7dc, 1.1, 200); }
-      for (const e of [-1, 1]) strip(X + e * 35, Z - 1540, X + e * 35, Z + 1540, 1.6, 0xe9e7dc, 1.1, 400);
+      for (let k = -17; k <= 17; k++) strip(X, Z + k * 84 - 20, X, Z + k * 84 + 20, 2.6, 0xe9e7dc, .82, 200);
+      for (const e of [-1, 1]) for (let k = 0; k < 8; k++) { const q = X - 28 + k * 8; strip(q, Z + e * 1540, q, Z + e * 1490, 4.4, 0xe9e7dc, .82, 200); }
+      for (const e of [-1, 1]) strip(X + e * 35, Z - 1540, X + e * 35, Z + 1540, 1.6, 0xe9e7dc, .82, 400);
       /* helicopter pads: dark square, white H, yellow edge */
-      b.pads.forEach(([px, pz], i) => { strip(px, pz - 18, px, pz + 18, 36, 0x55574f, .8, 40); for (const e of [-1, 1]) { strip(px + e * 16.4, pz - 17, px + e * 16.4, pz + 17, 1.2, 0xe0b43a, 1.1, 40); strip(px - 17, pz + e * 16.4, px + 17, pz + e * 16.4, 1.2, 0xe0b43a, 1.1, 40); strip(px + e * 4, pz - 7, px + e * 4, pz + 7, 2, 0xf0ede2, 1.1, 40); } strip(px - 4, pz, px + 4, pz, 2, 0xf0ede2, 1.1, 40); strip(px + ex * 18, pz, X + ex * 214, pz, 14, 0x5a5b57, .7, 60); });
+      b.pads.forEach(([px, pz], i) => { strip(px, pz - 18, px, pz + 18, 36, 0x55574f, .8, 40); for (const e of [-1, 1]) { strip(px + e * 16.4, pz - 17, px + e * 16.4, pz + 17, 1.2, 0xe0b43a, .82, 40); strip(px - 17, pz + e * 16.4, px + 17, pz + e * 16.4, 1.2, 0xe0b43a, .82, 40); strip(px + e * 4, pz - 7, px + e * 4, pz + 7, 2, 0xf0ede2, .82, 40); } strip(px - 4, pz, px + 4, pz, 2, 0xf0ede2, .82, 40); strip(px + ex * 18, pz, X + ex * 214, pz, 14, 0x5a5b57, .7, 60); });
       const H = [];
       for (let k = 0; k < 5; k++) H.push(block('hang', X + ex * 660, Z - 620 + k * 230, 96, 34, 118, hc, { hp: 200, kind: 'hangar', side, ang: ex > 0 ? Math.PI / 2 * 3 : Math.PI / 2 }));
       const nm = 'Hangar di ' + b.name, mid = gl ? null : W.objective(nm, side, 'hangar', X + ex * 660, Z - 160, H, .6, 8); if (mid) mid.y = 60;
@@ -261,7 +261,7 @@
       if (us) W.objective('Torre e radar', side, 'radar', X + ex * 460, Z + 740, [tw, rd, op], .75, 7).y = 60;
       for (let k = 0; k < 10; k++) block('bld', X + ex * (800 + (k % 2) * 90), Z - 700 + (k >> 1) * 150 + 30, 60, 9, 26, 0xb8b196, { hp: 40, side });
       /* parked aircraft */
-      const park = (type, x, z, a) => { const m = new THREE.Mesh(G.model(type).parked(), W.matGloss()); m.position.set(x, y + G.TYPES[type].gear + .6, z); m.rotation.y = a; scene.add(m); const T0 = G.TYPES[type]; W.add({ x, y: y - 3, z, hx: T0.span / 2, hy: 12, hz: T0.len / 2, ang: a, hp: 45, kind: 'parked', side, parts: [{ mesh: m }] }); };
+      const park = (type, x, z, a) => { const m = new THREE.Mesh(G.model(type).parked(), W.matGloss()); m.position.set(x, y + G.TYPES[type].gear + W.skin(x, z), z); m.rotation.y = a; scene.add(m); const T0 = G.TYPES[type]; W.add({ x, y: y - 3, z, hx: T0.span / 2, hy: 12, hz: T0.len / 2, ang: a, hp: 45, kind: 'parked', side, parts: [{ mesh: m }] }); };
       for (let k = 0; k < (us ? 6 : gl ? 5 : 8); k++) park(dry ? (us ? ['f16', 'f15', 'f18'][k % 3] : k % 3 === 1 ? 'mig29k' : k % 3 ? 'su57' : 'mig21') : us ? (k % 3 === 2 ? 'f105' : 'f4') : k % 3 === 1 ? 'mig17' : 'mig21', X + ex * 330, Z - 560 + k * (us ? 74 : 60), -ex * Math.PI / 2);
       for (const [i, t] of us ? [[0, 'ah1'], [3, 'huey']] : [[0, 'mi24'], [3, 'mi4']]) park(t, b.pads[i][0], b.pads[i][1], us ? 0 : Math.PI);
       for (let k = 0; k < (gl ? 0 : 2); k++) park(us ? G.vip() : G.YEARS[W.year].tu, X + ex * 480, Z + 180 + k * 150, -ex * Math.PI / 2);
@@ -269,11 +269,11 @@
     base('us'); base('vp'); base('gl');
 
     /* ---- southern depots and the fire base ---- */
-    const stand = (type, x, y, z, a) => { const m = new THREE.Mesh(G.model(type).parked(), W.matGloss()), T0 = G.TYPES[type]; m.position.set(x, y + T0.gear + .6, z); m.rotation.y = a; scene.add(m); return W.add({ x, y: y - 3, z, hx: T0.span / 2, hy: 7, hz: T0.len / 2, ang: a, hp: 45, kind: 'parked', side: 'us', parts: [{ mesh: m }] }); };
+    const stand = (type, x, y, z, a) => { const m = new THREE.Mesh(G.model(type).parked(), W.matGloss()), T0 = G.TYPES[type]; m.position.set(x, y + T0.gear + W.skin(x, z), z); m.rotation.y = a; scene.add(m); return W.add({ x, y: y - 3, z, hx: T0.span / 2, hy: 7, hz: T0.len / 2, ang: a, hp: 45, kind: 'parked', side: 'us', parts: [{ mesh: m }] }); };
     /* landing zones: beaten earth, four pads, sandbags all round, tents and crates. pads[0] stays free for whoever flies from here */
     gen.lz.forEach((L, n) => {
       const { x, z } = L, y = L.y = gy(x, z), P = [], dirt = dry ? 0xb4935f : 0x9b6a46; strip(x - 118, z, x + 118, z, 216, dirt, .45, 40); strip(x, z - 108, x, z - 330, 9, dirt, .5, 45);
-      for (const [px, pz] of L.pads) { strip(px, pz - 14, px, pz + 14, 28, 0x5b5d52, .8, 28); for (const e of [-1, 1]) { strip(px + e * 13, pz - 13.5, px + e * 13, pz + 13.5, 1, 0xe0b43a, 1.1, 28); strip(px - 13.5, pz + e * 13, px + 13.5, pz + e * 13, 1, 0xe0b43a, 1.1, 28); strip(px + e * 3.4, pz - 6, px + e * 3.4, pz + 6, 1.7, 0xf0ede2, 1.1, 28); } strip(px - 3.4, pz, px + 3.4, pz, 1.7, 0xf0ede2, 1.1, 28); }
+      for (const [px, pz] of L.pads) { strip(px, pz - 14, px, pz + 14, 28, 0x5b5d52, .8, 28); for (const e of [-1, 1]) { strip(px + e * 13, pz - 13.5, px + e * 13, pz + 13.5, 1, 0xe0b43a, .82, 28); strip(px - 13.5, pz + e * 13, px + 13.5, pz + e * 13, 1, 0xe0b43a, .82, 28); strip(px + e * 3.4, pz - 6, px + e * 3.4, pz + 6, 1.7, 0xf0ede2, .82, 28); } strip(px - 3.4, pz, px + 3.4, pz, 1.7, 0xf0ede2, .82, 28); }
       for (let i = 0; i < 14; i++) { const a = i / 14 * U.TAU; P.push(block('box', x + Math.cos(a) * 158, z + Math.sin(a) * 142, 30, 8, 18, i % 2 ? 0x9a8a62 : dry ? 0xb09a6c : 0x7f8763, { hp: 48, kind: 'bunker', side: 'us', ang: -a })); }
       for (let i = 0; i < 4; i++) P.push(block('hang', x - 102 + (i % 2) * 16, z - 60 + (i >> 1) * 74 + (i % 2) * 34, 15, 8, 24, dry ? 0xb8a273 : 0x646e48, { hp: 40, kind: 'bunker', side: 'us', ang: Math.PI / 2 }));
       for (let i = 0; i < 5; i++) P.push(block('box', x + 98, z - 66 + i * 32, 18, 6, 12, i % 2 ? 0x7f8763 : 0x8a8f6c, { hp: 55, kind: 'ammo', side: 'us' }));

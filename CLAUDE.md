@@ -48,6 +48,9 @@ Gioco di volo 3D (scenari Vietnam e Iraq) in Three.js 0.160, script semplici sen
 - WEAP via da un LGM lascia la camera (`G.camDrop`). Niente popup per le armi su OFF, per i 150 km/h, per il carrello lasciato fuori sugli aerei o il consiglio sull'aereo durante il decollo.
 - Maniglie EJECT attaccate al bordo alto (`--e`): i fili si vedono solo tirandole.
 - JDAM e MOAB: nessun suono di aggancio né della mappa; suona solo la scelta del punto.
+- Suoni registrati da Vincenzo (`FILE` in 07-audio, file in `audio/`): HEATSEEKER cerca, HEATSEEK LOCK preso, MAYDAY motore colpito, MIGLOCK aerei non USA presi da un radar, MISSILE ALARM USA aereo USA preso da un radar, LOCK ALARM USA missile radar in volo verso un aereo USA. Il bip che accelera con il missile vicino resta.
+- Ruote: mai dentro il terreno né l'asfalto (`W.skin` in 03-world: spessore delle superfici asfaltate, compreso in `W.ground`), rimbalzano e girano con la velocità (`wheels` in 08-plane); nessun attrito in più sull'erba.
+- All'apertura del sito: "Game updated at new version" o "Game already at latest version" (offline.js).
 - La barra della guerra appare solo quando un B-52, un AC-130 o la città (Gia Lâm, Baghdad) vengono danneggiati.
 
 ## Dove sta cosa (js/, tutto appeso a `G`; `G.U` matematica, `G.W` mondo, `G.fx` effetti)

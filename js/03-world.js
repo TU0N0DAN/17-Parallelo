@@ -155,7 +155,17 @@
   /* the second ship, a flat deck without catapult: helicopters only */
   const LDECK = 15; W.lhaDeck = (x, z) => { const s = W.lha; if (!s || !s.alive) return 0; const dx = x - s.x, dz = z - s.z; return dx > -19 && dx < 19 && dz > -126 && dz < 126 ? LDECK : 0; }; W.LSPOTS = [-88, -44, 0, 44, 88]; W.lhaPad = i => W.lha && W.lha.alive ? { x: W.lha.x - 5, y: LDECK, z: W.lha.z + W.LSPOTS[i] } : null;
   W.cat = () => W.carrier && W.carrier.alive ? { x: W.carrier.x - 5, y: DECK, z: W.carrier.z - 48 } : null;
-  W.ground = (x, z) => Math.max(0, W.height(x, z), W.deck(x, z), W.lhaDeck(x, z));    // land, water surface or deck
+  /* the paved surfaces lie a little above the land (strip in 05-sites): how much, here. The wheels stand on them, not in them */
+  const slab = (dx, dz, w, l, h) => { const d = Math.max(Math.abs(dx) - w, Math.abs(dz) - l); return d <= 0 ? h : d < 2.5 ? h * (1 - d / 2.5) : 0; };
+  W.skin = (x, z) => {
+    for (const s of BK) {
+      const b = BASE[s], e = s === 'us' ? 1 : -1, dx = (x - b.x) * e, dz = z - b.z; if (dx < -40 || dx > 610 || Math.abs(dz) > 1565) continue;
+      let h = Math.max(slab(dx, dz, 37, 1560, .8), slab(dx - 230, dz, 16, 1480, .7), slab(dx - 440, dz, 165, 950, .6)); for (const q of [-1450, -500, 500, 1450]) h = Math.max(h, slab(dx - 115, dz - q, 115, 16, .7));
+      if (dx > 90 && dx < 220) for (const p of b.pads) h = Math.max(h, slab(x - p[0], z - p[1], 18, 18, .8), slab(dx - 173, z - p[1], 41, 7, .7)); return h;
+    }
+    const L = gen && gen.lz && W.lzAt(x, z); if (!L) return 0; let h = slab(x - L.x, z - L.z, 118, 108, .45); if (L.pads) for (const p of L.pads) h = Math.max(h, slab(x - p[0], z - p[1], 14, 14, .8)); return h;
+  };
+  W.ground = (x, z) => Math.max(0, W.height(x, z) + W.skin(x, z), W.deck(x, z), W.lhaDeck(x, z));    // land, paving, water surface or deck
   W.isWater = (x, z) => W.height(x, z) < 0 && !W.deck(x, z) && !W.lhaDeck(x, z);
   /* where an aircraft belongs: the ship for those who fly from her, as long as she is afloat, otherwise the airfield */
   W.homeOf = p => { if (p.T.heli) return W.heliHome(p.side, p.pos); const s = W.carrier; return p.naval && s && s.alive ? { x: s.x, z: s.z, y: DECK, name: 'Yankee Station', out: 0, ship: true } : W.nearBase(p.side, p.pos); };

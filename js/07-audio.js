@@ -144,7 +144,7 @@
       rec('mig', !us && (lkT > 0 || miT > 0) ? .3 : 0); 
       /* LOCK ALARM: once for each missile, when its circle comes up on the all-round set or when an aircraft sends a radar missile at us */
       let shot = false; for (const l of G.launches) if (!l.rung) { l.rung = true; if (p && l.side !== p.side) shot = true; } for (const m of G.missiles) if (!m.rung && !m.sam && m.target === p && m.W.kind === 'radar') m.rung = shot = true;
-      if (!air || !us) rec('usMissile', 0); else if (shot) once('usMissile', .45); rec('usLock', us && lkT > 0 && miT <= 0 && !REC.usMissile.s ? .45 : 0); }
+      if (!air || !us) rec('usMissile', 0); else if (shot) once('usMissile', .45); rec('usLock', us && lkT > 0 ? .45 : 0); }      // the other one goes on for as long as a radar holds us, missile or no missile
     if (rad && st === 2 && beep <= 0) { beep = U.lerp(.3, .12, U.clamp(k.t / Math.max(.2, (p.weapon ? p.weapon.W.lock : 1) * (p.lockK || 1)), 0, 1)); blip(980, .05, .05); }
     to(S.tone.gain, rad && st === 3 ? .17 : 0, .015);
     /* missile inbound: faster as it closes */

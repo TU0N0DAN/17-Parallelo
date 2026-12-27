@@ -279,7 +279,7 @@
       if (!this.mayday && Math.random() < Math.min(.35, f * (gun ? .8 : 1.4))) { this.critical(); return; }
       if (Math.random() > Math.min(.65, f * 3.6)) return; const l = ['el', 'ai', 'ru'].filter(k => D[k] < 1); if (!l.length) return; this.jam(U.pick(l));
     }
-    critical() { this.mayday = true; this.mdT = 0; this.ab = false; G.auto = null; if (this.ground) G.say('Motore colpito', 'danger', 6);      // in the air no banner: the alarm and the red lights of the cockpit say it
+    critical() { this.mayday = true; this.mdT = 0; this.ab = false; G.auto = null; if (this.ground) G.say('ENGINE', 'danger', 6);      // in the air no banner: the alarm and the red lights of the cockpit say it
       G.shake = Math.min(1.6, G.shake + .9); G.audio.radio(); }
     jam(k) {
       const D = this.dmg, h = !!this.T.heli, s = Math.random() < .5 ? -1 : 1, more = D[k] > 0; D[k] = Math.min(1, D[k] + .5); if (k === 'ai' && !more) D.sa = s; if (k === 'ru' && !more) D.sr = s;

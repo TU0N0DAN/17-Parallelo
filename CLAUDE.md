@@ -43,7 +43,7 @@ Gioco di volo 3D (scenari Vietnam e Iraq) in Three.js 0.160, script semplici sen
 - Sui missili in volo: LGM solo il puntino verde, senza scritta; bombe con la sigla (LGB, JDAM, MOAB).
 - Motore colpito in volo: nessuna scritta MAYDAY, solo allarme sonoro e luci rosse in cabina.
 - Mappa GPS: obiettivi in giallo solo entro 5 km (in pianta), la città sempre; in blu gli aeroporti alleati e, per gli aerei di marina, la Yankee Station.
-- WEAP via da un LGM lascia la camera (`G.camDrop`). Niente popup per le armi su OFF, per i 150 km/h o il consiglio sull'aereo durante il decollo.
+- WEAP via da un LGM lascia la camera (`G.camDrop`). Niente popup per le armi su OFF, per i 150 km/h, per il carrello lasciato fuori sugli aerei o il consiglio sull'aereo durante il decollo.
 - Maniglie EJECT attaccate al bordo alto (`--e`): i fili si vedono solo tirandole.
 - JDAM e MOAB: nessun suono di aggancio né della mappa; suona solo la scelta del punto.
 - La barra della guerra appare solo quando un B-52, un AC-130 o la città (Gia Lâm, Baghdad) vengono danneggiati.

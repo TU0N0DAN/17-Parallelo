@@ -18,6 +18,7 @@ Gioco di volo 3D (scenari Vietnam e Iraq) in Three.js 0.160, script semplici sen
 - Dal menu pausa "Cambia aereo" (13-ui `change`): altro aereo dello stesso schieramento e partenza, la guerra continua.
 - Il riquadro della camera (laser e TV) sta a sinistra del radar a 360 gradi, grande quanto il radar; sotto il radar a 360 gradi LOCK (tondo), SELECT e Range in verticale, poi WEAP e VIEW; MODE accanto a Range. Il valore di MODE si legge solo nel radar.
 - La visuale resta dove la lascia il giocatore.
+- Scie (`fx.missileTrail`): missili da terra scia bianca continua per tutto il volo; missili da aereo o elicottero scia bianca solo i primi 6 secondi; razzi non guidati fumo nero.
 - Niente frecce per i missili in arrivo (resta solo la scritta con la distanza).
 - Il mondo non finisce: oltre il limite il terreno continua senza obiettivi; il limite fa solo tornare indietro gli aerei.
 - Rifornimento solo atterrando.

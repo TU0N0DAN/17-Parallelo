@@ -49,17 +49,19 @@
   fx.tracer = (x, y, z, dx, dy, dz, c, w) => { if (tn >= TC) return; const A = tGeo.attributes, h = hex(c); A.aA.setXYZ(tn, x, y, z); A.aB.setXYZ(tn, x - dx, y - dy, z - dz); A.aC.setXYZW(tn, h[0], h[1], h[2], w); tn++; };
 
   /* ---------- ribbons ---------- */
-  const RV = 6400, trails = []; let rGeo, rn = 0, ri = 0;
+  const RV = 24000, trails = []; let rGeo, rn = 0, ri = 0;
   class Trail {
-    constructor(o) { Object.assign(this, { w0: 1, w1: 4, life: 3, col: 0xffffff, a: .6, gap: .09 }, o); this.p = []; this.cd = 0; this.off = false; this.rgb = hex(this.col); trails.push(this); }
+    constructor(o) { Object.assign(this, { w0: 1, w1: 4, life: 3, col: 0xffffff, a: .6, gap: .09, n: 46 }, o); this.p = []; this.cd = 0; this.off = false; this.rgb = hex(this.col); trails.push(this); }
     push(x, y, z, dt, on = true) {
       this.cd -= dt; const p = this.p;
-      if (this.cd <= 0) { this.cd = this.gap; p.push([x, y, z, 0, on ? 1 : 0]); if (p.length > 46) p.shift(); }
+      if (this.cd <= 0) { this.cd = this.gap; p.push([x, y, z, 0, on ? 1 : 0]); if (p.length > this.n) p.shift(); }
       else if (p.length) { const q = p[p.length - 1]; q[0] = x; q[1] = y; q[2] = z; }
     }
     end() { this.off = true; }
   }
   fx.trail = o => new Trail(o);
+  /* missiles: from the ground a white trail as long as the whole flight, from the air only the first 6 seconds of smoke */
+  fx.missileTrail = (sam, big) => fx.trail({ w0: big ? 2.4 : 1.1, w1: big ? 11 : 5.5, life: sam ? 26 : 10, n: sam ? 200 : 62, col: 0xf2efe8, a: .75, gap: .1 });
 
   /* ---------- ground rings and scorch marks ---------- */
   const NC = 90, SC = 420; let nGeo, sMesh, nn = 0, sN = 0; const N = [];

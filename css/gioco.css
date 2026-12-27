@@ -120,7 +120,7 @@ body:not(.fly) :is(#pad,#thr,#b-pause,#look,#b-gyro,#eject,#b-radar,#b-gear),bod
 body:not(.tilt) #b-gyro{display:none}
 /* two handles, far apart, both have to come down: a yellow plate, PULL EJECT between two arrows, black and yellow stripes under them */
 #eject{position:absolute;inset:0;z-index:6;pointer-events:none}
-.ej{position:absolute;top:var(--t);width:calc(72*var(--u));height:calc(36*var(--u));touch-action:none;pointer-events:auto}.ej::after{content:'';position:absolute;inset:0 0 calc(-8*var(--u))}
+.ej{position:absolute;top:var(--e,0px);clip-path:inset(0 calc(-12*var(--u)) calc(-40*var(--u)));width:calc(72*var(--u));height:calc(36*var(--u));touch-action:none;pointer-events:auto}.ej::after{content:'';position:absolute;inset:0 0 calc(-8*var(--u))}
 #ej-l{left:calc(142*var(--u) + var(--l))}#ej-r{right:calc(126*var(--u) + var(--r))}.nogear #ej-l{left:calc(64*var(--u) + var(--l))}
 .ej svg{position:absolute;left:0;top:0;width:100%;height:100%;overflow:visible;stroke:none;filter:drop-shadow(0 1px 1px rgba(0,0,0,.6))}
 .ej text{font-family:var(--text);font-weight:900;fill:#14140f;text-anchor:middle;text-shadow:none}

@@ -124,7 +124,8 @@
     }
     { let w = 0, hz = 10.7; if (!paused) for (const a of G.planes) if (a.alive && a.T.heli) { const g = (a === p ? (inside ? .6 : .72) : ear(a.pos.x, a.pos.y, a.pos.z)[1] * .9) * U.smooth(.08, .7, a.rpm); if (g > w) { w = g; hz = a.T.heli.main[4] * a.T.heli.main[3] / U.TAU * Math.max(.25, a.rpm); } } to(E.rot.gain, w, .1); to(E.rotS.playbackRate, hz / 10, .05); to(E.rotF.frequency, heli ? (inside ? 800 : 1500) : 1100); }
     /* seeker */
-    const k = live ? p.seek : null, st = k ? k.state : 0, ir = k && k.kind === 'ir', rad = k && (k.kind === 'radar' || k.kind === 'agm');
+    const k = live && !(p.weapon && p.weapon.W.gps) ? p.seek : null, st = k ? k.state : 0,      // coordinates (JDAM, MOAB) make no sound: only the touch on the map does
+       ir = k && k.kind === 'ir', rad = k && (k.kind === 'radar' || k.kind === 'agm');
     let g = 0, f = 1000, hp = 0, rt = 1;
     /* two sounds and no more: low while it searches, a little closer when it smells something, high once it holds the target */
     if (S.growl) { to(S.hot.gain, ir ? (st === 3 ? .95 : st ? .62 : .42) : 0, st === 3 ? .02 : .06); S.growl.playbackRate.setTargetAtTime(ir && st === 3 ? HIGH : LOW, C.currentTime, .018); }

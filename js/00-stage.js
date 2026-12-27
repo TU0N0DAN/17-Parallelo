@@ -20,15 +20,15 @@ window.STAGE = (() => {
   const t0 = performance.now(), note = m => { was = m.join(); const at = S.log[S.log.length - 1]; if (at && at.m.join() === was) return; S.log.push({ at: Math.round((performance.now() - t0) / 1000), m, full: !!document.fullscreenElement }); if (S.log.length > 40) S.log.splice(1, 1); };
   S.fit = () => {
     const m = look(), [W, H, T, R, B, L] = m, tall = H > W; if (was !== m.join()) note(m);
-    let w = W, h = H, x = 0, y = 0, rot = 0, l, r, t, b;
+    let w = W, h = H, x = 0, y = 0, rot = 0, l, r, t, b, e = T;      // e: the very edge at the top of the picture, where the EJECT handles hang
     /* along the page's own sides: a finger's breadth, more where rounded corners and the home bar are */
     let mt = Math.max(T, tall ? 10 : 8), mb = tall ? Math.max(B * .8, notch ? 26 : 10) : Math.max(B * .6, notch ? 14 : 10), sd = tall ? 12 : phone && notch && W >= GL - 2 ? 44 : 12, ml = Math.max(L, sd), mr = Math.max(R, sd);
     /* a page that reaches under the app's bar: the picture goes there, the controls do not */
-    if (S.app && (tall ? H >= GL - 2 : H >= GS - 2)) mt = Math.max(mt, tall ? 116 : 78);
-    if (tall && S.touch) { rot = S.flip ? -90 : 90; w = H; h = W; if (rot > 0) { x = W; l = mt; t = mr; r = mb; b = ml; } else { y = H; l = mb; t = ml; r = mt; b = mr; } }
-    else { l = ml; r = mr; t = mt; b = mb; if (W / H < 1.3) { h = Math.round(W / 1.3); y = (H - h) >> 1; t = Math.max(8, T - y); b = Math.max(10, B - y); } }
-    const uw = w - l - r, uh = h - t - b, low = S.touch && GS < 560 ? Math.min(uh, GS - 100) : uh, k = fit(Math.min(low / 342, uw / 790), .66, 1.35), id = [w, h, rot, l, r, t, b].join(), same = id === S.id; Object.assign(S, { w, h, x, y, rot, l, r, t, b, uw, uh, k, id }); if (!same) S.v++;
-    const s = el.style; s.width = w + 'px'; s.height = h + 'px'; s.transform = rot || x || y ? `translate(${x}px,${y}px) rotate(${rot}deg)` : 'none'; s.setProperty('--k', k.toFixed(3)); s.setProperty('--m', fit(Math.min(uh / 384, uw / 640), .62, 1.35).toFixed(3)); for (const [n, v] of [['--l', l], ['--r', r], ['--t', t], ['--b', b]]) s.setProperty(n, v.toFixed(1) + 'px');
+    if (S.app && (tall ? H >= GL - 2 : H >= GS - 2)) { mt = Math.max(mt, tall ? 116 : 78); e = mt; }
+    if (tall && S.touch) { rot = S.flip ? -90 : 90; w = H; h = W; if (rot > 0) { x = W; l = mt; t = mr; r = mb; b = ml; e = R; } else { y = H; l = mb; t = ml; r = mt; b = mr; e = L; } }
+    else { l = ml; r = mr; t = mt; b = mb; if (W / H < 1.3) { h = Math.round(W / 1.3); y = (H - h) >> 1; t = Math.max(8, T - y); b = Math.max(10, B - y); e = Math.max(0, e - y); } }
+    const uw = w - l - r, uh = h - t - b, low = S.touch && GS < 560 ? Math.min(uh, GS - 100) : uh, k = fit(Math.min(low / 342, uw / 790), .66, 1.35), id = [w, h, rot, l, r, t, b, e].join(), same = id === S.id; Object.assign(S, { w, h, x, y, rot, l, r, t, b, e, uw, uh, k, id }); if (!same) S.v++;
+    const s = el.style; s.width = w + 'px'; s.height = h + 'px'; s.transform = rot || x || y ? `translate(${x}px,${y}px) rotate(${rot}deg)` : 'none'; s.setProperty('--k', k.toFixed(3)); s.setProperty('--m', fit(Math.min(uh / 384, uw / 640), .62, 1.35).toFixed(3)); for (const [n, v] of [['--l', l], ['--r', r], ['--t', t], ['--b', b], ['--e', e]]) s.setProperty(n, v.toFixed(1) + 'px');
     if (window.scrollX || window.scrollY) scrollTo(0, 0); return !same;
   };
   /* the viewer may show or hide its bar, or turn the screen, without telling the page: ask now and then */

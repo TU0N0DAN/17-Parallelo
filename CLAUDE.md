@@ -36,10 +36,16 @@ Gioco di volo 3D (scenari Vietnam e Iraq) in Three.js 0.160, script semplici sen
 - AC-130 (`T.broad`): cannoni a sinistra, vista "Cannoni" fissa sul punto a terra, Auto gli gira intorno (`gunner`, `G.orbit`, `G.fireShell`).
 - JDAM e AGM-62 esplodono a 3/10 dell'atomica, le LGB e gli LGM a 2/10 (stessa potenza), la MOAB a 6/10, senza fungo: colonna di fumo (`col` in `G.WPN`, `fx.tower`). Il danno arriva con l'onda d'urto, dopo l'impatto.
 - LGB (ex GBU-27, chiave `gbu27`; `laser: 1`, F-117 e B-2, `T.laser`): segue solo un punto illuminato, dal tasto LASER (`#b-des`, `G.designate`, `p.lz`) o dal LOCK a terra di un SR-71 alleato (`G.spots`, `G.glint`); se la luce si spegne cade come una Mk 82.
-- Laser Guided Missile, LGM (chiave `lodestar`, `cam: 1`; F-117, B-2 e SR-71, 30 colpi): missile a motore guidato dalla camera (`G.camAim`): al LOCK del LASER se c’è (sull'SR-71 anche al LOCK del radar GND, `G.gndLock`), altrimenti al punto della camera, seguito in tempo reale. Con un LGM selezionato o in volo la camera resta dove lasciata (`G.pod.held`), anche nel riquadro piccolo.
+- Laser Guided Missile, LGM (chiave `lodestar`, `cam: 1`; F-117, B-2 e SR-71, 30 colpi): missile a motore guidato dalla camera (`G.camAim`): al LOCK del LASER se c’è (sull'SR-71 anche al LOCK del radar GND, `G.gndLock`), altrimenti al punto della camera. La camera si segue in tempo reale solo a tutto schermo; usciti, il missile va all'ultimo punto puntato (`m.aim`). Con un LGM selezionato o in volo la camera resta dove lasciata (`G.pod.held`), anche nel riquadro piccolo.
 - Camera laser (F-117, B-2 e SR-71, `G.pod`, `G.podView`, `podStep`, vista `laser`): si apre toccando il riquadro, si chiude toccandolo ancora o con VIEW. Gira a 360 gradi, mai oltre 75 gradi dalla verticale della pancia (assi dell'aereo). Oltre i 75 gradi o con un ostacolo in mezzo (`podWhy`) il laser si spegne subito.
 - Bombe TV (AGM-62, A-4): nessuna scelta automatica del bersaglio. Camera fissa in avanti lungo il muso; toccando il riquadro (o lo schermo sul pannello in cabina) prende tutto lo schermo (vista `tv`, `G.tvView`) e il punto toccato (`G.tap`, `G.tvTap`, `p.tvp`) è dove va la bomba; senza un punto toccato va al centro della camera al momento dello sgancio (`G.tvAim`).
 - JDAM (chiave `gbu31`) e MOAB (`gps: 1`; F-117 e B-2, sull'F/A-18 solo JDAM): coordinate dalla mappa (tasto GPS/INS, `G.openMap`, `G.setGps`, `H.gmap`), dentro la zona verde (`G.reach`: velocità, direzione, quota). GPS disturbato e deriva inerziale in `m.nav`. Non inseguono mai chi si muove.
+- Sui missili in volo: LGM solo il puntino verde, senza scritta; bombe con la sigla (LGB, JDAM, MOAB).
+- Motore colpito in volo: nessuna scritta MAYDAY, solo allarme sonoro e luci rosse in cabina.
+- Mappa GPS: obiettivi in giallo solo entro 5 km (in pianta), la città sempre; in blu gli aeroporti alleati e, per gli aerei di marina, la Yankee Station.
+- WEAP via da un LGM lascia la camera (`G.camDrop`). Niente popup per le armi su OFF, per i 150 km/h o il consiglio sull'aereo durante il decollo.
+- Maniglie EJECT attaccate al bordo alto (`--e`): i fili si vedono solo tirandole.
+- JDAM e MOAB: nessun suono di aggancio né della mappa; suona solo la scelta del punto.
 - La barra della guerra appare solo quando un B-52, un AC-130 o la città (Gia Lâm, Baghdad) vengono danneggiati.
 
 ## Dove sta cosa (js/, tutto appeso a `G`; `G.U` matematica, `G.W` mondo, `G.fx` effetti)

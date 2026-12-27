@@ -107,7 +107,7 @@
   G.reach = (p, th) => { th = Math.abs(th); return th > 1.9 || p.ground ? 0 : Math.min(16000, (Math.max(0, p.agl) + p.speed * p.speed / 19.6 * .5) * 2.5) * Math.max(.22, .35 + .65 * Math.cos(th)); };
   G.reach0 = p => 250 + p.speed * Math.sqrt(Math.max(0, p.agl) / 4.9) * .3;
   G.inZone = (p, m) => { const dx = m.x - p.pos.x, dz = m.z - p.pos.z, d = Math.hypot(dx, dz), r = G.reach(p, U.wrap(Math.atan2(dx, -dz) - p.heading)); return d < r && d > Math.min(G.reach0(p), r * .8); };
-  G.mapUp = false; G.openMap = on => { const p = G.player; on = !!on && !!p && p.alive && !!p.weapon && !!p.weapon.W.gps && p.weapon.n > 0; if (on && p.ground) { G.audio.deny(); G.say('Coordinate: solo in volo', 'info', 2); on = false; } if (G.mapUp === on) return; G.mapUp = on; G.mapT = 0; G.audio.click(); };
+  G.mapUp = false; G.openMap = on => { const p = G.player; on = !!on && !!p && p.alive && !!p.weapon && !!p.weapon.W.gps && p.weapon.n > 0; if (on && p.ground) { G.audio.deny(); G.say('Coordinate: solo in volo', 'info', 2); on = false; } if (G.mapUp === on) return; G.mapUp = on; G.mapT = 0; };
   G.setGps = (x, z) => {      // from the map: the place touched, or the building next to it. It stays what it is: a point on the ground, it follows nothing
     const p = G.player; let y = W.ground(x, z), s = null, m = 170; if (!p) return false; for (const o of W.objectives) if (!o.dead && o.side !== p.side && o !== W.city) { const d = Math.hypot(o.x - x, o.z - z) * .4; if (d < m) { m = d; s = o; } } if (s) { x = s.x; z = s.z; } else W.near(x, z, 60, q => { if (!q.alive || q.of || q.kind === 'pier') return; const d = Math.hypot(q.x - x, q.z - z); if (d < m) { m = d; s = q; } }); if (s && !s.parts) { x = s.x; z = s.z; } y = W.ground(x, z);
     const g = { pos: new V3(x, y, z), vel: new V3(), alive: true }; if (!G.inZone(p, g.pos)) { G.audio.deny(); G.say('Fuori portata: scegli un punto nella zona verde', 'warn', 2.2); return false; }
@@ -133,23 +133,27 @@
   };
   /* the LGM. With one in hand or in the air the turret stays where the player left it (PD.held), in the small picture too */
   const camFly = p => G.missiles.some(m => m.owner === p && m.W.cam), camUse = p => !!(p.weapon && p.weapon.W.cam) || camFly(p);
+  G.camDrop = () => { if (G.podFull()) G.podView(false); PD.held = false; PD.at = null; };      // another weapon chosen: the turret lets go of the spot
   G.camHold = p => { if (!PD.at) { G.podEye(p, pe); if (ray(pe, PD.dir, PD.pt)) PD.at = PD.pt; } PD.held = true; };
-  /* where a LGM is going: the laser lock, or what an SR-71 holds on its ground radar (kept to the end, m.gl), otherwise the spot the turret is laid on; with the turret on the sky, the way it looks. Its aircraft gone, the last place */
+  /* where a LGM is going: the laser lock, or what an SR-71 holds on its ground radar (kept to the end, m.gl). Otherwise the spot the turret is laid on, followed only while its picture
+     is on the whole screen: out of it, the missile goes on to the last point that was shown (m.aim), whatever the aircraft does. Never shown the ground, it goes straight on. Its aircraft gone, the last place */
   G.camAim = m => {
-    const p = m.owner; if (p.alive && p.lz && p.lz.alive) return p.lz; const L = p.alive && G.gndLock(p); if (L) m.gl = L; if (m.gl && m.gl.alive) return m.gl; if (!p.alive || !p.player || !PD.live) return m.target;
-    const z = m.aim || (m.aim = { pos: new V3(), vel: new V3(), alive: true, sky: false }); z.sky = !PD.at; if (PD.at) z.pos.copy(PD.at); else z.pos.copy(m.pos).addScaledVector(PD.dir, 3000); return z;
+    const p = m.owner; let held = p.alive && p.lz && p.lz.alive ? p.lz : null; if (!held) { const L = p.alive && G.gndLock(p); if (L) m.gl = L; if (m.gl && m.gl.alive) held = m.gl; } if (!p.alive || !p.player || !PD.live) return held || m.target;
+    const z = m.aim || (m.aim = { pos: new V3(), dir: new V3(), vel: new V3(), alive: true, sky: false, set: false }); if (held) { z.pos.copy(held.pos); z.sky = false; z.set = true; return held; }
+    if (!z.set || (G.podFull() && !PD.drift)) { z.set = true; if (PD.at) z.pos.copy(PD.at); z.sky = !PD.at && (G.podFull() || (G.podEye(p, pe), !ray(pe, PD.dir, z.pos))); if (z.sky) z.dir.copy(PD.dir); }
+    if (z.sky) z.pos.copy(m.pos).addScaledVector(z.dir, 3000); return z;
   };
   const podStep = (p, dt) => {
     const on = podOn(p), lk = G.look; if (G.podFull()) { if (on) PD.off = 0; else if ((PD.off += dt) > 1.6 || p.ground) G.podView(false); }
-    const full = G.podFull(); PD.live = !!p.T.laser && (on || full); if (!PD.live) { PD.at = null; PD.edge = PD.held = false; return; } if (!camUse(p)) PD.held = false; else if (full || p.lz) PD.held = true; G.podEye(p, pe); const z = p.lz && p.lz.alive ? p.lz : null, d = PD.dir;
+    const full = G.podFull(); PD.live = !!p.T.laser && (on || full); PD.drift = false; if (!PD.live) { PD.at = null; PD.edge = PD.held = false; return; } if (!camUse(p)) PD.held = false; else if (full || p.lz) PD.held = true; G.podEye(p, pe); const z = p.lz && p.lz.alive ? p.lz : null, d = PD.dir;
     if (z) {      // on the target, and it stays there
       if (full && (lk.x || lk.y)) { PD.tug += Math.abs(lk.x) + Math.abs(lk.y); lk.x = lk.y = 0; if (PD.tug > .3) { PD.tug = -4; G.say('Laser acceso: premi LASER per spegnerlo e muovere la camera', 'info', 2.4); } }
       if (PD.at) PD.at.lerp(z.pos, 1 - Math.exp(-12 * dt)); else PD.at = PD.pt.copy(z.pos); d.copy(PD.at).sub(pe).normalize(); PD.edge = false; return;
     }
     if (full) {
-      PD.tug = 0; if (PD.at) d.copy(PD.at).sub(pe).normalize(); let moved = !PD.at;
+      PD.tug = 0; if (PD.at) d.copy(PD.at).sub(pe).normalize(); let moved = !PD.at; const drag = !!(lk.x || lk.y);
       if (lk.x || lk.y) { const k = G.PODFOV / 62, az = Math.atan2(d.x, -d.z) + lk.x * k, el = U.clamp(Math.asin(U.clamp(d.y, -1, 1)) + lk.y * k, -1.55, 1.3); lk.x = lk.y = 0; d.set(Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el)); moved = true; }
-      PD.edge = keepIn(p, d); if (moved || PD.edge) PD.at = ray(pe, d, PD.pt) ? PD.pt : null;
+      PD.edge = keepIn(p, d); PD.drift = PD.edge && !drag; if (moved || PD.edge) PD.at = ray(pe, d, PD.pt) ? PD.pt : null;
     } else if (PD.held && PD.at) {      // left there by the player: it goes back ahead only when the spot slips past the 75 degrees with nothing in the air
       d.copy(PD.at).sub(pe).normalize(); PD.edge = keepIn(p, d); if (PD.edge) { if (camFly(p)) PD.at = ray(pe, d, PD.pt) ? PD.pt : null; else { PD.held = false; PD.at = null; } }
     } else { podHome(p, d); PD.at = null; PD.edge = false; }
@@ -159,7 +163,7 @@
   const eyeIn = v => { PD.back = { view: G.view, x: G.look.x, y: G.look.y, zoom: G.zoom, nv: G.nv }; G.view = v; G.look.x = G.look.y = 0; G.zoom = 1; camSnap = true; }, eyeOut = () => { const o = PD.back || { view: G.opt.vista, x: 0, y: 0, zoom: 1, nv: G.nv }; G.view = o.view; G.look.x = o.x; G.look.y = o.y; G.zoom = o.zoom; G.nv = o.nv; PD.back = null; camSnap = true; };
   G.podView = on => {
     const p = G.player; if (on === G.podFull()) return; if (on) {
-      if (!podOn(p)) return; G.podEye(p, pe); const z = p.lz && p.lz.alive ? p.lz : p.gt && p.gt.alive ? G.markOf(p.gt) : null; if (p.lz && p.lz.alive) PD.at = PD.pt.copy(p.lz.pos); else if (PD.held && PD.at) PD.dir.copy(PD.at).sub(pe).normalize(); else if (z) PD.at = PD.pt.copy(z.pos); else { podHome(p, PD.dir); PD.at = ray(pe, PD.dir, PD.pt) ? PD.pt : null; }
+      if (!podOn(p)) return; G.podEye(p, pe); const z = p.lz && p.lz.alive ? p.lz : p.gt && p.gt.alive ? G.markOf(p.gt) : null; const fly = G.missiles.find(m => m.owner === p && m.W.cam && m.aim && m.aim.set && !m.aim.sky); if (p.lz && p.lz.alive) PD.at = PD.pt.copy(p.lz.pos); else if (fly) PD.at = PD.pt.copy(fly.aim.pos); else if (PD.held && PD.at) PD.dir.copy(PD.at).sub(pe).normalize(); else if (z) PD.at = PD.pt.copy(z.pos); else { podHome(p, PD.dir); PD.at = ray(pe, PD.dir, PD.pt) ? PD.pt : null; }
       PD.off = PD.tug = 0; eyeIn('laser'); if (!PD.told) { PD.told = true; G.say('Trascina per muovere la camera, tocca il riquadro per uscire', 'info', 3.2); }
     } else { eyeOut(); if (!G.nv && p && p.lz) G.nv = 'bn'; if (!PD.held) PD.at = null; }
   };
@@ -415,7 +419,6 @@
   /* spoken steps of the take-off */
   const calls = p => {
     if (!p.ground || p.T.heli || p.arrest) return; const T = p.T, v = p.speed; if (p.call === 0 && p.eng) { p.call = 1; } else if (p.call === 1 && p.rpm > .97) { p.call = 2; if (G.inp.thr < .7) G.say(T.ab ? 'Motori pronti: manetta tutta avanti' : 'Motori pronti: manetta al massimo', 'info', 3); }
-    if (p.call >= 1 && p.call < 3 && v > 41.7) { p.call = 3; G.say('150 km/h', 'radio', 1.6); G.audio.sel(); } if (v < 20 && p.call > 2) p.call = 2;
   };
   /* past the edge of the theatre the aircraft is turned round on the spot */
   const turnBack = p => {

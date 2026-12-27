@@ -114,7 +114,7 @@
           this.cc = .25; const nk = p.type === 'b52' ? p.wpn.findIndex(q => q.k === 'nuke' && q.n > 0) : -1;
           if (nk >= 0) {                                   // a B-52 lets its one atomic bomb go first, then comes round for a run with everything else
             p.wi = nk; const h = G.ccip(p, 'nuke', this.hit = this.hit || { pos: new V3() }), run = Math.hypot(h.pos.x - p.pos.x, h.pos.z - p.pos.z), al = dx * p.f.x + dz * p.f.z;
-            if (al - run < 60 && al - run > -700 && Math.abs(dx * p.f.z - dz * p.f.x) < 1500) { if (p.launch()) { this.coast = 30; const q = G.player; if (q && q.alive && q.pos.distanceTo(p.pos) < 14000) G.say('Un B-52 ha sganciato l’atomica: allontanati!', 'danger', 5); } } else if (al < -200) this.obj = null; return;
+            if (al - run < 60 && al - run > -700 && Math.abs(dx * p.f.z - dz * p.f.x) < 1500) { if (p.launch()) { this.coast = 30; const q = G.player; if (q && q.alive && q.pos.distanceTo(p.pos) < 14000) G.say('Un B-52 ha sganciato una NUKE: allontanati!', 'danger', 5); } } else if (al < -200) this.obj = null; return;
           }
           const w = p.wpn[0]; p.wi = 0; if (w.n > 0 && w.W.kind === 'bomb') { const h = G.ccip(p, w.k, this.hit = this.hit || { pos: new V3() }), run = Math.hypot(h.pos.x - p.pos.x, h.pos.z - p.pos.z), stick = w.n / w.W.rate * p.speed, al = (dx * p.f.x + dz * p.f.z); if (!p.dropping && al - run < stick * .5 && al - run > -stick && d > 50 && Math.abs(U.wrap(Math.atan2(dx, -dz) - p.heading)) < .35) p.dropping = true; else if (al < -200) { this.phase = 'out'; p.dropping = false; } }
           if (w.n <= 0) { this.phase = 'out'; p.dropping = false; }

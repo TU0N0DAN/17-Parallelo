@@ -39,7 +39,7 @@
     /* the AC-130's guns. A shell flies to the point in the gunner's sight (G.fireShell); off: where the barrel is, rate: rounds per second. col, above: how big the explosion is against the atomic bomb's (fx.tower) */
     m102: { name: 'Obice da 105 mm', short: 'OBICE 105', kind: 'shell', r: 100, dmg: 700, boom: 1.7, rate: .3, v: 560, life: 16, off: [-3.6, -1.1, 6.4] },
     l60: { name: 'Bofors da 40 mm', short: 'BOFORS 40', kind: 'shell', r: 30, dmg: 150, boom: .6, rate: 2, v: 850, life: 11, off: [-3.4, -1, 4.4] },
-    nuke: { name: 'Bomba atomica', short: 'ATOMICA', kind: 'nuke', r: 1300, rate: .5 }
+    nuke: { name: 'NUKE', short: 'NUKE', kind: 'nuke', r: 1300, rate: .5 }
   };
 
   /* ---------- aircraft ----------
@@ -84,7 +84,7 @@
   /* ceil: service ceiling, m, as Wikipedia gives it. STRATO: where the stratosphere begins over the tropics; from up there an SR-71 lights up what is on the ground */
   const CEIL = { f4: 18000, f105: 14800, f111: 20000, a4: 12880, f5: 15800, b52: 15000, mig21: 17500, mig17: 16600, tu16: 12800, tu95: 13716, tu22: 13300, sr71: 26000, ac130: 12000, f16: 18000, f15: 20000, f18: 15000, f35: 15000, f22: 20000, f117: 14000, b2: 15200, mig29k: 17500, su57: 18800, huey: 3800, ah1: 3500, mi24: 5750, mi4: 5500 }; G.STRATO = 17000;
   for (const k in TOP) { const T = G.TYPES[k], [t, l] = TOP[k]; T.top = t; T.vTop = t / 3.6; T.vLow = Math.min(T.vTop, l ? l / 3.6 : T.ab ? T.vMil * Math.sqrt(T.aAB / T.aMil) : T.vTop); }
-  for (const k in G.TYPES) { const T = G.TYPES[k]; T.scope = !T.heli && (/^f(4|15|16|18|22|35)$/.test(k) || T.side === 'vp'); T.gscope = k === 'sr71' || k === 'f111'; T.laser = k === 'f117' || k === 'b2' || k === 'sr71'; T.ceil = CEIL[k]; T.vGear = Math.round(T.vStall * .648) * 10 / 3.6; }
+  for (const k in G.TYPES) { const T = G.TYPES[k]; T.scope = !T.heli && (/^f(4|15|16|18|22|35)$/.test(k) || T.side === 'vp'); T.gscope = k === 'sr71' || k === 'f111' || k === 'b2'; T.laser = k === 'f117' || k === 'b2' || k === 'sr71'; T.ceil = CEIL[k]; T.vGear = Math.round(T.vStall * .648) * 10 / 3.6; }
   G.FLEET = { us: ['f4', 'f5', 'a4', 'f105', 'f111', 'b52', 'sr71', 'huey', 'ah1'], vp: ['mig21', 'mig17', 'mi24', 'tu'] };
   G.GULF = { us: ['f16', 'f15', 'f18', 'f22', 'f35', 'f117', 'b2', 'ac130', 'sr71', 'huey', 'ah1'], vp: ['mig29k', 'su57', 'mig21', 'mi24', 'tu'] }; G.fleetOf = (side, iraq = G.W.iraq) => (iraq ? G.GULF : G.FLEET)[side];
   /* the aircraft the Americans cannot afford to lose: five B-52s over Vietnam, three AC-130s over Iraq */

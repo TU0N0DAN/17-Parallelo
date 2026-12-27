@@ -352,7 +352,7 @@
         const L = this.lock; s.target = L; s.t = L ? Math.min(1, this.lockT / G.ACQ) * K.lock : 0; s.state = !L ? 0 : this.lockT >= G.ACQ ? 3 : 2; return;
       }
       if (s.kind === 'agm') {                             // laser spot on whatever the crew is looking at
-        if (K.cam) { s.target = this.lz && this.lz.alive ? this.lz : G.gndLock(this); s.why = ''; s.state = 3; return; }
+        if (K.cam) { s.target = this.lz && this.lz.alive ? this.lz : G.gndLock(this); s.why = ''; s.state = s.target ? 3 : 0; return; }      // no lock, no tone: the missile leaves all the same
         if (K.gps || K.laser) {                          // coordinates that can be reached from here; or a spot of laser light the bomb can see
           const z = K.gps ? this.gps : this.lz && this.lz.alive ? this.lz : G.glint(this.side, this.pos, this.f, K.cone * 2.2, this, K.max); let go = false; if (!z) s.why = K.gps ? 'Nessuna coordinata: premi GPS/INS' : 'Nessun laser: punta la camera e premi LASER';
           else if (K.gps) { go = G.inZone(this, z.pos); s.why = 'Coordinate fuori portata'; } else { a1.copy(z.pos).sub(this.pos); const d = a1.length(); go = d > K.min && d < K.max && a1.dot(this.f) / d > Math.cos(this.lz ? .8 : K.cone * 2.2); s.why = d > K.max ? 'Bersaglio lontano' : 'Bersaglio fuori asse'; }

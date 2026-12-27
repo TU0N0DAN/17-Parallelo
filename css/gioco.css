@@ -84,19 +84,18 @@ body:not(.fly) :is(#pad,#thr,#b-pause,#look,#b-gyro,#eject,#b-radar,#b-gear),bod
 /* small plates; the finger may land a little outside them */
 #pad .pl{position:absolute;width:calc(60*var(--u));height:calc(29*var(--u));border:1.5px solid rgba(8,12,14,.85);border-radius:calc(8*var(--u));background:rgba(62,70,74,.72);color:#eef2ee;font-size:calc(14*var(--u));line-height:1;font-weight:700}
 #pad .pl::after,#pad #b-lock::after{content:'';position:absolute;inset:calc(-5*var(--u)) calc(-4*var(--u))}
-#pad .row{right:calc(162*var(--u));bottom:calc(3*var(--u));display:flex;gap:calc(8*var(--u))}#pad .row .pl{position:relative}
+#pad .row{right:calc(200*var(--u));bottom:calc(3*var(--u));display:flex;gap:calc(8*var(--u))}#pad .row .pl{position:relative}
 #pad #b-view{right:0;bottom:calc(3*var(--u))}#pad #b-wpn{right:0;bottom:calc(36*var(--u))}
-#pad #b-bore{right:0;bottom:calc(69*var(--u))}
-/* Range, Select and LOCK stand one column in, a little lower: the camera picture hangs under the all-round set, over the other keys */
-#pad #b-rng{right:calc(118*var(--u));bottom:calc(94*var(--u))}#pad #b-tgt{right:calc(118*var(--u));bottom:calc(127*var(--u));background:rgba(58,62,150,.72)}
+/* the radar's keys: under the all-round set and the camera picture, as wide as they are, together with WEAP and VIEW */
+#pad :is(#b-lock,#b-rng,#b-bore){right:calc(64*var(--u));width:calc(48*var(--u))}#pad #b-rng{bottom:calc(36*var(--u))}#pad #b-bore{bottom:calc(3*var(--u))}#pad #b-tgt{right:0;bottom:calc(69*var(--u));background:rgba(58,62,150,.72)}
 #pad #b-auto{background:rgba(26,96,58,.74)}#pad #b-flare{background:rgba(146,104,20,.76);width:calc(66*var(--u))}
-#pad #b-lock{right:calc(129*var(--u));bottom:calc(162*var(--u));width:calc(38*var(--u));height:calc(38*var(--u));border:1.5px solid rgba(8,12,14,.7);background:rgba(206,30,20,.86);color:#fff}#pad #b-lock b{font:700 calc(12.5*var(--u))/1 var(--text)}
+#pad #b-lock{position:absolute;bottom:calc(69*var(--u));height:calc(29*var(--u));border:1.5px solid rgba(8,12,14,.85);border-radius:calc(8*var(--u));background:rgba(206,30,20,.86);color:#fff}#pad #b-lock b{font:700 calc(12.5*var(--u))/1 var(--text)}
 #pad #b-lock:is(.on,.held){background:#ff3a26;border-color:#fff}
 #pad .pl.on{background:var(--hud);color:#10201a;text-shadow:none}
 /* red figures over the keys: what the radar is doing, what the trigger will fire */
 .rd{color:#ff5b45;font:700 calc(14*var(--u))/1 var(--text);letter-spacing:.03em;text-shadow:0 1px 2px #000,0 0 3px rgba(0,0,0,.75);white-space:nowrap;pointer-events:none}
-#n-mode{right:calc(172*var(--u));width:calc(48*var(--u));bottom:calc(175*var(--u));text-align:right}.nobore #n-mode{display:none}#n-wpn{right:calc(80*var(--u));width:calc(70*var(--u));display:flex;justify-content:center;bottom:calc(77*var(--u))}
-#pad #b-fire{right:calc(80*var(--u));bottom:calc(2*var(--u));border-width:3px;width:calc(70*var(--u));height:calc(70*var(--u));border-color:#ff5b45;color:#fff}
+#n-wpn{right:calc(118*var(--u));width:calc(70*var(--u));display:flex;justify-content:center;bottom:calc(77*var(--u))}
+#pad #b-fire{right:calc(118*var(--u));bottom:calc(2*var(--u));border-width:3px;width:calc(70*var(--u));height:calc(70*var(--u));border-color:#ff5b45;color:#fff}
 #pad #b-fire svg{width:calc(30*var(--u));height:calc(30*var(--u))}#pad #b-fire.on{color:#10201a}
 #pad path.fill{fill:currentColor;stroke:none}
 #pad #b-fire.lock{background:#c0271c;color:#fff}
@@ -130,7 +129,7 @@ body:not(.tilt) #b-gyro{display:none}
 #pad #b-gear{width:calc(66*var(--u))}
 #pad #b-gear[data-g=on]{background:rgba(24,132,52,.84)}#pad #b-gear[data-g=mv]{background:rgba(196,130,16,.86)}
 #b-radar{position:absolute;z-index:6;touch-action:none;border-radius:6px}
-#gmap{position:absolute;z-index:3;display:none;touch-action:none;border-radius:4px;cursor:crosshair}body.fly.gmap:not(.down) #gmap{display:block}#pad #b-des{display:none;right:calc(156*var(--u));bottom:calc(50*var(--u));width:calc(88*var(--u))}.des:not(.down) #pad #b-des{display:block}.gmap #log{top:auto;bottom:calc(var(--b) + 86*var(--u))}#pad #b-des[data-m=laser]{background:rgba(150,30,24,.8)}#pad #b-des[data-m=laser][aria-pressed=true]{background:#ff3a26;color:#fff}#pad #b-des[data-m=gps]{background:rgba(20,104,96,.82)}#pad #b-des[data-m=gps][aria-pressed=true]{background:rgba(24,150,84,.95)}
+#gmap{position:absolute;z-index:3;display:none;touch-action:none;border-radius:4px;cursor:crosshair}body.fly.gmap:not(.down) #gmap{display:block}#pad #b-des{display:none;right:calc(194*var(--u));bottom:calc(50*var(--u));width:calc(88*var(--u))}.des:not(.down) #pad #b-des{display:block}.gmap #log{top:auto;bottom:calc(var(--b) + 86*var(--u))}#pad #b-des[data-m=laser]{background:rgba(150,30,24,.8)}#pad #b-des[data-m=laser][aria-pressed=true]{background:#ff3a26;color:#fff}#pad #b-des[data-m=gps]{background:rgba(20,104,96,.82)}#pad #b-des[data-m=gps][aria-pressed=true]{background:rgba(24,150,84,.95)}
 #pip{position:absolute;z-index:3;display:none;border:2px solid var(--hud)}
 body.fly.haspip:not(.down) #pip{display:block}
 #skip{position:absolute;z-index:3;left:0;right:0;bottom:calc(20*var(--u) + var(--b));text-align:center;font-weight:700;text-shadow:0 1px 3px #000;pointer-events:none;display:none}

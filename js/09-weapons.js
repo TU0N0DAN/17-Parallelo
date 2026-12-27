@@ -149,7 +149,7 @@
   G.dropBomb = (p, k) => {
     const K = G.WPN[k], T = p.T, w = T.bay ? T.bay.w * .2 : 1.4, o = { k, W: K, owner: p, t: 0, pos: new V3(), vel: new V3() };
     p.at(T.bay ? [R(-w, w), T.bay.y - T.bay.h / 2 - .6, (T.bay.z0 + T.bay.z1) / 2 - T.cg + R(-.32, .32) * (T.bay.z1 - T.bay.z0)] : [R(-w, w), -T.len * .06 - 1, R(-T.len, T.len) * .08], o.pos); o.vel.copy(p.vel).addScaledVector(p.r, R(-1, 1) * (T.big ? 9 : 4)); o.vel.y -= 6; G.bombs.push(o); if (G.net.on) G.net.dropped(o);
-    if (p.player) { G.stats.bombs++; if (k === 'nuke') { G.audio.release(); G.say('Atomica sganciata: allontanati!', 'danger'); G.bombCam = o; } else if (G.stats.bombs % 2) G.audio.release(); }
+    if (p.player) { G.stats.bombs++; if (k === 'nuke') { G.audio.release(); G.say('NUKE sganciata: allontanati!', 'danger'); G.bombCam = o; } else if (G.stats.bombs % 2) G.audio.release(); }
   };
   G.fireRocket = (p, w) => {
     const K = w.W, s = w.n & 1 ? 1 : -1, d = new V3().copy(p.f), o = { k: 'rkt', W: K, owner: p, t: 0, pos: new V3(), vel: new V3(), dir: d, rocket: true }, z = p.T.heli ? .002 : .007; d.x += R(-z, z); d.y += R(-z, z); d.z += R(-z, z); d.normalize();

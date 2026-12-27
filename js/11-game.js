@@ -55,7 +55,7 @@
     for (const e of G.contacts) { const c = b.copy(e.pos).sub(from).normalize().dot(dir), k = c + (e.side === p.foe ? .002 : 0); if (c > rim && k > bs) { bs = k; best = e; } }
     if (best && !p.lock) { boreT = best === boreE ? boreT + dt : 0; boreE = best; if (boreT > .12) { boreT = 0; lockOn(p, best); G.audio.sel(); } } else boreT = 0;
   };
-  /* ---------- the ground radar (T.gscope: SR-71 and F-111). It paints a strip of the land ahead, as deep as the range that is set and G.MAPW times as wide to each side;
+  /* ---------- the ground radar (T.gscope: SR-71, F-111 and B-2). It paints a strip of the land ahead, as deep as the range that is set and G.MAPW times as wide to each side;
      hills hide what lies behind them. SELECT picks one of the things it sees, LOCK holds it: then the sight shows how to steer and when to let go ---------- */
   G.MAPW = .62; G.mapped = new Set(); let gscanT = 0; const seenG = new Set(); let gAt = 0;
   const cellOf = (o, s) => o.gc || (o.gc = { o, s, gun: !!s, pos: new V3(o.x, s ? o.y + 4 : o.y, o.z), vel: new V3(), get alive() { return s ? s.alive : !o.dead; } });
@@ -317,7 +317,7 @@
   G.onLand = (p, base) => {
     if (!p.player) return; p.gearDn = true; if (base !== p.side) { G.say(base ? 'Questa è una base nemica: riparti' : 'A terra. Il rifornimento è alla tua base', 'info', 2.6); return; }
     const T = p.T, used = p.hp < T.hp * .995 || p.fuel < .97 || p.ammo < (T.gun ? T.gun.n : 0) || p.flares < T.flares || p.wpn.some(w => w.n < w.max); if (!used) { G.say('Atterrato', 'good', 2); return; }
-    p.load(); p.resetSeek(); for (const [i, w] of p.wpn.entries()) if (p.wi < 0 && !T.big && i === 0 && w.n) p.wi = 0; const nk = p.wpn.find(w => w.k === 'nuke'); G.say(nk ? 'Rifornito di tutto, con ' + nk.n + (nk.n > 1 ? ' bombe atomiche' : ' bomba atomica') : 'Rifornito: carburante, armi e riparazioni', 'good', 4); G.audio.sel(); G.audio.servo(.7);
+    p.load(); p.resetSeek(); for (const [i, w] of p.wpn.entries()) if (p.wi < 0 && !T.big && i === 0 && w.n) p.wi = 0; const nk = p.wpn.find(w => w.k === 'nuke'); G.say(nk ? 'Rifornito di tutto, con ' + nk.n + ' NUKE' : 'Rifornito: carburante, armi e riparazioni', 'good', 4); G.audio.sel(); G.audio.servo(.7);
   };
   /* the undercarriage lever */
   G.toggleGear = () => {

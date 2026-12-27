@@ -88,7 +88,7 @@
   G.FLEET = { us: ['f4', 'f5', 'a4', 'f105', 'f111', 'b52', 'sr71', 'huey', 'ah1'], vp: ['mig21', 'mig17', 'mi24', 'tu'] };
   G.GULF = { us: ['f16', 'f15', 'f18', 'f22', 'f35', 'f117', 'b2', 'ac130', 'sr71', 'huey', 'ah1'], vp: ['mig29k', 'su57', 'mig21', 'mi24', 'tu'] }; G.fleetOf = (side, iraq = G.W.iraq) => (iraq ? G.GULF : G.FLEET)[side];
   /* the aircraft the Americans cannot afford to lose: five B-52s over Vietnam, three AC-130s over Iraq */
-  G.vip = () => G.W.iraq ? 'ac130' : 'b52'; G.vipName = () => G.TYPES[G.vip()].name; Object.defineProperty(G, 'LOSS', { get: () => G.W.iraq ? 3 : 5 });
+  G.vip = () => G.W.iraq ? 'ac130' : 'b52'; G.vipName = () => G.TYPES[G.vip()].name;
   G.wpnOf = (T, fit) => (T.loads && T.loads[fit] || T).wpn;
   G.RESCUE = { us: 'huey', vp: 'mi4' };
 

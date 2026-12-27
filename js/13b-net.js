@@ -7,7 +7,7 @@
   const N = G.net, U = G.U, W = G.W, fx = G.fx, ui = G.ui, V3 = THREE.Vector3, Q = THREE.Quaternion, R = U.rand, $ = id => document.getElementById(id), body = document.body, esc = ui.esc, FWD = new V3(0, 0, -1), a = new V3(), dq = new Q();
   const MAX = 4, RATE = 1 / 15, SITE = 'https://tu0n0dan.github.io/17-Parallelo/', APP = 'tu0n0dan.github.io/17-parallelo', now = () => performance.now() / 1000;
   /* the same version on both sides, or the two games would not mean the same things */
-  const VER = (() => { let h = 2; for (const c of JSON.stringify([Object.keys(G.TYPES), Object.keys(G.WPN), G.YEARS])) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0; return 'a' + h.toString(36); })();
+  const VER = (() => { let h = 2; for (const c of JSON.stringify([Object.keys(G.TYPES), Object.keys(G.WPN), G.YEARS, 'battaglie'])) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0; return 'a' + h.toString(36); })();
   /* on: a game with others is being played. host, client: which of the two we are. me: 0 the host, 1 to 3 the others */
   Object.assign(N, { on: false, host: false, client: false, joined: null, me: 0 });
   let link = null, seq = 0, base = 0, sendT = 0, off = 0, best = 1e9, pingT = 0, pings = 0, rx = 0, quiet = 0, beat = 0, ticks = 0, hit = null, raw = false, ids = new Map(), q = [], hurtS = new Map(), peers = new Map(), crew = new Map(), srv = null, known = new Set();
@@ -37,7 +37,7 @@
   N.dropped = o => { if (o.owner && !o.owner.mirror) emit(['b', o.k, nid(o.owner), r1(o.pos.x), r1(o.pos.y), r1(o.pos.z), r1(o.vel.x), r1(o.vel.y), r1(o.vel.z), o.rocket ? [r4(o.dir.x), r4(o.dir.y), r4(o.dir.z), o.line ? 1 : 0] : 0]); };
   N.man = P => { if (P.remote) return; P.pid = base + ++seq; emit(manE(P)); }; const manE = P => ['p', P.pid, P.side, r1(P.pos.x), r1(P.pos.y), r1(P.pos.z), r1(P.vel.x), r1(P.vel.y), r1(P.vel.z), P.player ? 1 : 0, P.ph];
   N.boarded = (P, h) => { if (P.pid) emit(['r', P.pid, nid(h)]); }; N.released = P => { if (P.pid) emit(['l', P.pid]); };
-  N.finished = win => { if (N.host) emit(['o', win]); }; N.renewed = () => { if (N.host) emit(['n']); };
+  N.finished = win => { if (N.host) emit(['o', win, G.war.pack()]); }; N.renewed = rebuild => { if (N.host) emit(['n', G.war.pack(rebuild)]); };
 
   /* ---------- somebody else's aircraft: carried on along its path between one parcel and the next ---------- */
   const fly = function (dt) {
@@ -100,8 +100,8 @@
     p: (e, i) => { const P = G.addPilot(e[2] === 'us' ? 'us' : 'vp', new V3(num(e[3]), num(e[4]), num(e[5])), new V3(num(e[6], 900), num(e[7], 900) + (e[10] === 'seat' ? 30 : 0), num(e[8], 900))); if (P) { P.pid = e[1]; if (e[9]) P.taken = { p: { alive: true }, st: 'go' }; } emitOn(e, i); },
     r: (e, i) => { const l = G.pilots, n = l.findIndex(P => P.pid === e[1]); if (n >= 0) { const P = l[n], h = ids.get(e[2]); if (P.player) { P.saved = true; P.ph = 'bordo'; P.h = h || null; P.o.visible = false; G.onSaved(P, 'soccorso'); } else { if (P.mine) G.say('Il tuo pilota è stato recuperato', 'info'); G.dropPilot(n); } } emitOn(e, i); },
     l: (e, i) => { const P = G.pilots.find(o => o.pid === e[1]); if (P && P.remote) P.taken = null; emitOn(e, i); },
-    o: e => { if (N.client) { raw = true; try { G.finish(e[1] === 'us' ? 'us' : 'vp'); } finally { raw = false; } } },
-    n: () => { if (N.client) { raw = true; try { G.renew(); } finally { raw = false; } } },
+    o: e => { if (N.client) { G.war.unpack(e[2]); raw = true; try { G.finish(e[1] === 'us' ? 'us' : 'vp'); } finally { raw = false; } } },
+    n: e => { if (N.client) { G.war.next = e[1]; raw = true; try { G.renew(); } finally { raw = false; } } },
     u: e => { G.say(String(e[1]).slice(0, 14) + ' è uscito dalla partita', 'info', 3); }
   }, emitOn = (e, i) => { if (N.host) emit(e, i); };
   const parcel = (m, i) => {
@@ -110,7 +110,7 @@
     for (const l of m.p) if (Array.isArray(l) && !ids.has(l[0])) take(l, t, i); for (const e of m.e) if (Array.isArray(e) && EV[e[0]]) try { EV[e[0]](e, i); } catch (x) { console.warn('net', e[0], x); }
     const here = new Set(); for (const l of m.p) if (Array.isArray(l)) { here.add(l[0]); take(l, t, i); } for (const p of G.planes) if (p.mirror && p.alive && p.own === i && !here.has(p.nid)) vanish(p);
     if (Array.isArray(m.m)) for (const l of m.m) { const g = G.missiles.find(o => o.ghost && o.mid === l[0]); if (!g) continue; g.idle = 0; g.at.set(num(l[1]), num(l[2]), num(l[3])); g.dir.set(num(l[4], 1), num(l[5], 1), num(l[6], 1)); if (g.dir.lengthSq() < .5) g.dir.set(0, 1, 0); g.dir.normalize(); g.speed = num(l[7], 3e3); g.target = l[8] ? ids.get(l[8]) || null : null; g.at.addScaledVector(g.dir, g.speed * U.clamp(clock() - t, 0, .5)); g.e.copy(g.pos).sub(g.at); if (g.e.lengthSq() > 4e4) g.e.set(0, 0, 0); }
-    if (N.client && Array.isArray(m.w)) { G.lost52 = m.w[0] | 0; if (typeof m.w[1] === 'number') G.time = m.w[1]; }
+    if (N.client && Array.isArray(m.w)) { G.war.unpack(m.w[0]); if (typeof m.w[1] === 'number') G.time = m.w[1]; }
   };
 
   /* ---------- what leaves, fifteen times a second ---------- */
@@ -126,7 +126,7 @@
     if ((sendT -= dt) > 0) return; sendT = RATE; const rest = ++ticks % 3 === 0, hold = id => link.busy(id) > 6 || rest && link.far(id);      // through a broker 10 a second are enough
     if (N.client) {
       for (const [k, m] of hurtS) q.push(['d', [...m].map(([i, d]) => [i, r1(d)]), k]); hurtS.clear(); if (best > 1e8 || hold(srv)) return; const e = q; q = []; send(srv, { k: 's', t: r4(clock()), p: planes(), e, m: missiles() });
-    } else for (const [id, c] of crew) if (c.live && !hold(id)) { const e = c.q; c.q = []; send(id, { k: 's', t: r4(clock()), p: planes(c.i), e, m: missiles(c.i), w: [G.lost52, r1(G.time)] }); }
+    } else for (const [id, c] of crew) if (c.live && !hold(id)) { const e = c.q; c.q = []; send(id, { k: 's', t: r4(clock()), p: planes(c.i), e, m: missiles(c.i), w: [G.war.pack(), r1(G.time)] }); }
   };
 
   /* ---------- the wire ---------- */
@@ -215,7 +215,7 @@
       const was = crew.get(id); let name = String(m.name || 'Pilota').slice(0, 14); const names = [nick(), ...[...crew].filter(c => c[0] !== id).map(c => c[1].name)]; for (let n = 2; names.includes(name); n++) name = String(m.name || 'Pilota').slice(0, 12) + ' ' + n;
       if (was) for (const p of G.planes) if (p.mirror && p.own === was.i) vanish(p); if (was) i = was.i; crew.set(id, { i, name, q: [], live: false, rx: now() }); send(id, { k: 'ok', i, name, seed: W.gen.seed, year: W.year, level: G.levelKey }); shout();
     }
-    else if (m.k === 'in' && N.host) { const c = crew.get(id); if (!c) return; if (m.s !== sites()) { send(id, { k: 'no', t: 'Le due mappe non coincidono: chiudete e riaprite il gioco con la rete.' }); lose(id); return; } c.rx = now(); c.q = []; c.live = true; G.structs.forEach((s, i) => { s.i = i; }); send(id, { k: 'world', dead: G.structs.filter(s => !s.alive).map(s => s.i), over: G.over || 0, overT: G.overT || 0, men: G.pilots.filter(P => P.pid && P.ph !== 'bordo').map(manE) }); }
+    else if (m.k === 'in' && N.host) { const c = crew.get(id); if (!c) return; if (m.s !== sites()) { send(id, { k: 'no', t: 'Le due mappe non coincidono: chiudete e riaprite il gioco con la rete.' }); lose(id); return; } c.rx = now(); c.q = []; c.live = true; G.structs.forEach((s, i) => { s.i = i; }); send(id, { k: 'world', war: G.war.pack(), dead: G.structs.filter(s => !s.alive).map(s => s.i), over: G.over || 0, overT: G.overT || 0, men: G.pilots.filter(P => P.pid && P.ph !== 'bordo').map(manE) }); }
     else if (m.k === 'ping' && N.host) send(id, { k: 'pong', t: m.t, h: now() });
     else if (id !== srv) return;
     else if (m.k === 'pong') { const rt = now() - m.t; rx = now(); if (rt < best + .004) { best = rt; off = m.h + rt / 2 - now(); } else best += .002; }
@@ -224,7 +224,7 @@
       if (!G.YEARS[m.year] || !G.LEVELS[m.level]) return; N.me = U.clamp(m.i | 0, 1, MAX - 1); const s = peers.get(id); N.joined = { name: s ? s.name : 'server', nick: String(m.name).slice(0, 14) }; if (N.joined.nick !== nick()) who = N.joined.nick; const c = ui.cfg; N.kept = Object.assign({}, c);
       sheetOn = false; ui.shut(); ui.theatre(+m.year); c.level = m.level; c.mode = 'battaglia'; G.newMap(num(m.seed) | 0); ui.paint();
     }
-    else if (m.k === 'world' && N.on) { rx = now(); raw = true; try { for (const i of m.dead) { const s = G.structs[i]; if (s && s.alive) W.kill(s, null, true); } } finally { raw = false; } for (const e of m.men || []) EV.p(e, 0); if (m.over && !G.over) { EV.o(['o', m.over]); G.overT = num(m.overT, 20); } }
+    else if (m.k === 'world' && N.on) { rx = now(); raw = true; try { for (const i of m.dead) { const s = G.structs[i]; if (s && s.alive) W.kill(s, null, true); } } finally { raw = false; } for (const e of m.men || []) EV.p(e, 0); G.war.unpack(m.war); if (m.over && !G.over) { EV.o(['o', m.over, m.war]); G.overT = num(m.overT, 20); } if (G.mode === 'battaglia' && G.orders) G.orders(6); }
   };
 
   /* what the game does when it starts: before the first aircraft is on the runway, and once everything is there */

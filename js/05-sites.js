@@ -34,19 +34,22 @@
   W.blast = (x, y, z, r, dmg, src) => W.near(x, z, r, s => {
     if (!s.alive || s.of) return; const d = dist3(s, x, y, z); if (d < r) W.hurt(s, dmg * (1 - (d / r) ** 1.4), src);
   });
-  W.hurt = (s, d, src) => { if (!s.alive) return; if (s.of) { W.hurt(s.of, d, src); return; } if (G.net.on && G.net.struct(s, d, src)) return; if (s.obj === W.city && src && !src.player && !src.human) d *= G.raze || 1; s.hp -= d; if (s.hp <= 0) W.kill(s, src); else if (s.obj === W.city && G.warHit) G.warHit('città'); };
+  W.hurt = (s, d, src) => { if (!s.alive) return; if (s.of) { W.hurt(s.of, d, src); return; } if (shut(s, src)) return; if (G.net.on && G.net.struct(s, d, src)) return; if (s.obj === W.city && src && !src.player && !src.human) d *= G.raze || 1; s.hp -= d; if (s.hp <= 0) W.kill(s, src); else hit(s); };
+  /* the city and the American base cannot be touched until the war lets them (G.locked, 11-game); a guest does as the host says */
+  const shut = (s, src) => { if (!s.obj || !G.locked || !G.locked(s.obj)) return false; if (src && src.player) G.warLocked(s.obj); return true; };
+  const hit = s => { if (!s.obj || !G.warHit) return; if (s.obj === W.city) G.warHit('città'); else if (s.obj.side === 'us' && (s.obj.kind === 'hangar' || s.obj.kind === 'radar') && G.mode === 'battaglia') G.warHit('base'); };
   /* quiet: true = already a heap, 'soft' = collapses without smoke */
   W.kill = (s, src, quiet) => {
-    if (!s.alive || (G.net.client && G.net.wait())) return; s.alive = false; s.hp = 0; if (G.net.on) G.net.razed(s, src, quiet);
+    if (!s.alive || (G.net.client && G.net.wait()) || (quiet !== true && !G.net.client && shut(s, src))) return; s.alive = false; s.hp = 0; if (G.net.on) G.net.razed(s, src, quiet);
     if (s.parts) wreck(s, quiet);
-    if (s.onKill) s.onKill(s, src);
+    if (s.onKill) s.onKill(s, src, quiet);
     if (!quiet) {
       const h = s.y + s.hy * .4, big = Math.max(s.hx, s.hz);
       if (s.kind === 'tank' || s.kind === 'ammo' || s.kind === 'well') G.fx.boom(s.x, h, s.z, s.kind === 'ammo' ? 2.6 : 2.1, 'fuel');
       else if (s.kind !== 'span') { G.fx.dust(s.x, s.y + 12, s.z, big); }
       if (s.kind !== 'span' && s.kind !== 'pier') G.fx.fire(s.x, Math.max(W.ground(s.x, s.z), s.y) + 3, s.z, U.clamp(big / 16, .6, 2.2), s.kind === 'tank' ? 90 : 45);
     }
-    if (s.obj) { s.obj.now -= s.max; if (s.obj === W.city && G.warHit) G.warHit('città'); checkObj(s.obj, src); }
+    if (s.obj) { s.obj.now -= s.max; hit(s); checkObj(s.obj, src); }
     if (G.onStructKilled) G.onStructKilled(s, src);
   };
   /* parts are instances {I,i,p,q,s} or plain meshes; the whole thing slumps about its base into a dark heap */
@@ -307,7 +310,7 @@
       g.box(-5, 12.6, -106, .9, .2, 112, 0x23282a); for (const w of W.WIRES) for (const e of [-21, 15]) g.box(e, 12.8, w, 1.3, .7, 2, 0xd9b43c);      // catapult track, the drums of the arresting wires
       const m = new THREE.Mesh(g.geo(), W.matFlat); m.position.set(x, 0, z); scene.add(m); for (let k = 0; k < 6; k++) { const q = new THREE.Mesh(G.model(dry ? 'f18' : k < 2 ? 'f4' : 'a4', true).parked(), W.matGloss()); q.position.set(k < 2 ? 13 : 15.5, 12.5 + G.TYPES[dry ? 'f18' : k < 2 ? 'f4' : 'a4'].gear, -138 + k * 17); q.rotation.y = Math.PI / 2; m.add(q); }
       const s = W.add({ x, y: -10, z, hx: 32, hy: 21, hz: 160, hp: 950, kind: 'ship', side: 'us', mesh: m });
-      s.onKill = () => { isl.alive = false; let t = 0; for (let k = 0; k < 5; k++) G.fx.boom(x + U.rand(-20, 20), 20, z + U.rand(-130, 130), 2.4, 'fuel'); anims.push(dt => { t += dt; m.rotation.z = Math.min(.32, t * .02); m.rotation.x = Math.min(.12, t * .006); m.position.y = -Math.min(26, t * .8); return t < 40; }); };
+      s.onKill = (q, by, quiet) => { isl.alive = false; if (quiet === true) { m.rotation.z = .32; m.rotation.x = .12; m.position.y = -26; return; } let t = 0; for (let k = 0; k < 5; k++) G.fx.boom(x + U.rand(-20, 20), 20, z + U.rand(-130, 130), 2.4, 'fuel'); anims.push(dt => { t += dt; m.rotation.z = Math.min(.32, t * .02); m.rotation.x = Math.min(.12, t * .006); m.position.y = -Math.min(26, t * .8); return t < 40; }); };
       W.objective('Yankee Station', 'us', 'nave', x, z, [s], 1, 12).y = 60; W.carrier = s; const isl = W.add({ x: x + 25, y: 10, z: z + 22, hx: 6, hy: 38, hz: 19, hp: 950, kind: 'ship', side: 'us', of: s });      // the island: a wall to run into, its damage is the ship's
       /* arresting wires: straight across the deck; the one the hook has taken is drawn out into a V, then springs back and quivers */
       const wg = new GB(); wg.box(0, 0, 0, 1, .17, .17, 0x101314); const wgeo = wg.geo(), ws = W.WIRES.map(w => ({ w, x: -3, z: 0, vx: 0, vz: 0, l: [-21, 15].map(e => { const q = new THREE.Mesh(wgeo, W.matFlat); q.e = e; q.frustumCulled = false; m.add(q); return q; }) }));
@@ -321,7 +324,7 @@
         for (const e of [-15.5, 7.5]) g.box(e, D0 + .08, 0, .6, .2, 246, 0xe8e6da); for (const q of W.LSPOTS) { for (let i = 0; i < 12; i++) { const a = i / 12 * U.TAU, b = (i + 1) / 12 * U.TAU; g.beam([-5 + Math.cos(a) * 8.4, D0 + .1, q + Math.sin(a) * 8.4], [-5 + Math.cos(b) * 8.4, D0 + .1, q + Math.sin(b) * 8.4], .2, 0xe0b43a, .7); } g.box(-5, D0 + .1, q, 10, .2, .7, 0xe8e6da); }
         const m = new THREE.Mesh(g.geo(), W.matFlat); m.position.set(x, 0, z); scene.add(m); for (const [t, i] of [['huey', 0], ['huey', 1], ['ah1', 4]]) { const q = new THREE.Mesh(G.model(t).parked(), W.matGloss()); q.position.set(-5, D0 + G.TYPES[t].gear, W.LSPOTS[i]); m.add(q); }
         const s = W.add({ x, y: -10, z, hx: 18, hy: 23, hz: 125, hp: 800, kind: 'ship', side: 'us', mesh: m }), isl2 = W.add({ x: x + 13.6, y: 10, z: z + 10, hx: 4, hy: 36, hz: 33, hp: 800, kind: 'ship', side: 'us', of: s });
-        s.onKill = () => { isl2.alive = false; let t = 0; for (let k = 0; k < 4; k++) G.fx.boom(x + U.rand(-14, 14), 20, z + U.rand(-100, 100), 2.2, 'fuel'); anims.push(dt => { t += dt; m.rotation.z = -Math.min(.34, t * .02); m.rotation.x = -Math.min(.12, t * .006); m.position.y = -Math.min(27, t * .8); return t < 40; }); }; W.objective('LHA Carrier', 'us', 'nave', x, z, [s], 1, 10).y = 55; W.lha = s; }
+        s.onKill = (q, by, quiet) => { isl2.alive = false; if (quiet === true) { m.rotation.z = -.34; m.rotation.x = -.12; m.position.y = -27; return; } let t = 0; for (let k = 0; k < 4; k++) G.fx.boom(x + U.rand(-14, 14), 20, z + U.rand(-100, 100), 2.2, 'fuel'); anims.push(dt => { t += dt; m.rotation.z = -Math.min(.34, t * .02); m.rotation.x = -Math.min(.12, t * .006); m.position.y = -Math.min(27, t * .8); return t < 40; }); }; W.objective('LHA Carrier', 'us', 'nave', x, z, [s], 1, 10).y = 55; W.lha = s; }
       const bg2 = new GB(); bg2.box(0, .6, 0, 3, 2, 13, 0x6d5238, .9, 1.15); bg2.box(0, 2.6, 2, 2.4, 2, 4, 0x9d8a66); bg2.tri([0, 2, -4], [0, 12, -1], [0, 3, 4], 0xc99a5a);
       const boats = new G.Inst(bg2.geo(), mats.dbl, 70, scene);
       for (let i = 0; i < 110 && boats.mesh.count < 62; i++) { const bx = i < 39 ? R(-9000, 8000) : R(9500, 14500), bz = i < 39 ? 0 : W.MID + R(-30000, 30000); let zz = bz; if (i < 39) { const p = W.rivers[i % 3].p; zz = p.reduce((a, q) => Math.abs(q[0] - bx) < Math.abs(a[0] - bx) ? q : a)[1] + R(-60, 60); } if (W.height(bx, zz) > -6) continue; boats.add(T.m.compose(new V3(bx, 0, zz), new Q().setFromAxisAngle(Y, R(0, 6)), new V3(1.5, 1.5, 1.5))); }

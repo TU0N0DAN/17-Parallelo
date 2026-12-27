@@ -165,7 +165,7 @@
   const chart = (x, y, w, p) => {
     const R = w * .47, k = R / 7000, h = p.heading; P.save(); rrect(x - w / 2, y - w * .42, w, w * .84, 12); P.clip(); P.fillStyle = '#d9cfa8'; P.fillRect(x - w, y - w, 2 * w, 2 * w); P.strokeStyle = 'rgba(90,80,50,.45)'; P.lineWidth = 1.2; for (const q of [.5, 1]) { P.beginPath(); P.arc(x, y, R * q, 0, 7); P.stroke(); }
     const put = (wx, wz, f) => { const ex = wx - p.pos.x, ez = wz - p.pos.z, a = Math.atan2(ex, -ez) - h, d = Math.min(R * .94, Math.hypot(ex, ez) * k); f(x + Math.sin(a) * d, y - Math.cos(a) * d); };
-    for (const o of W.objectives) if (!o.dead && o.side !== p.side && Math.hypot(o.x - p.pos.x, o.z - p.pos.z) < 7500) put(o.x, o.z, (q, r) => { P.fillStyle = '#b3261c'; P.fillRect(q - 5, r - 5, 10, 10); }); for (const m of G.pilots) if (m.ph === 'terra' && m.side === p.side) put(m.pos.x, m.pos.z, (q, r) => { P.fillStyle = '#1f7a3c'; P.fillRect(q - 6, r - 2, 12, 4); P.fillRect(q - 2, r - 6, 4, 12); });
+    for (const o of W.objectives) if (!o.dead && o.side !== p.side && !G.locked(o) && Math.hypot(o.x - p.pos.x, o.z - p.pos.z) < 7500) put(o.x, o.z, (q, r) => { P.fillStyle = '#b3261c'; P.fillRect(q - 5, r - 5, 10, 10); }); for (const m of G.pilots) if (m.ph === 'terra' && m.side === p.side) put(m.pos.x, m.pos.z, (q, r) => { P.fillStyle = '#1f7a3c'; P.fillRect(q - 6, r - 2, 12, 4); P.fillRect(q - 2, r - 6, 4, 12); });
     { const b = W.homeOf(p); put(b.x, b.z, (q, r) => { P.strokeStyle = '#1d4f91'; P.lineWidth = 3; P.beginPath(); P.arc(q, r, 6, 0, 7); P.stroke(); }); } P.fillStyle = '#15181a'; P.beginPath(); P.moveTo(x, y - 10); P.lineTo(x + 7, y + 8); P.lineTo(x - 7, y + 8); P.fill(); txt('N', x + Math.sin(-h) * R * .86, y - Math.cos(-h) * R * .86 + 6, '#4a3f22', 17); P.restore();
   };
 

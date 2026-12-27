@@ -84,7 +84,7 @@
   const ungrab = p => { p.glock = null; p.glockT = p.glockOut = 0; };
   const mapStep = (p, dt) => {
     if ((gscanT -= dt) < 0) {
-      gscanT = .15; G.mapped.clear(); if (p.T.gscope && p.radar && !p.ground) { for (const o of W.objectives) if (!o.dead && o.side !== p.side && G.mapSees(p, o.x, o.y, o.z)) G.mapped.add(cellOf(o, null)); for (const g of W.guns) if (g.s.alive && g.side !== p.side && G.mapSees(p, g.x, g.y, g.z)) G.mapped.add(cellOf(g, g.s)); }
+      gscanT = .15; G.mapped.clear(); if (p.T.gscope && p.radar && !p.ground) { for (const o of W.objectives) if (!o.dead && o.side !== p.side && !G.locked(o) && G.mapSees(p, o.x, o.y, o.z)) G.mapped.add(cellOf(o, null)); for (const g of W.guns) if (g.s.alive && g.side !== p.side && G.mapSees(p, g.x, g.y, g.z)) G.mapped.add(cellOf(g, g.s)); }
       if (p.glock) aimAt(p.glock); if (p.gpick && p.gpick !== p.glock && !G.mapped.has(p.gpick)) p.gpick = null;
     }
     const L = p.glock; if (!L) return; if (!L.alive) { ungrab(p); p.gpick = null; return; }
@@ -253,18 +253,23 @@
   };
   /* bombers aim at a block of the city, not always at the same square */
   const block = o => { if (o.kind !== 'città') return o; const a1 = R(0, 6.28), r1 = Math.sqrt(Math.random()) * .8; return { name: o.name, kind: o.kind, side: o.side, y: o.y, x: o.x + Math.cos(a1) * W.CITY.rx * r1, z: o.z + Math.sin(a1) * W.CITY.rz * r1, get dead() { return o.dead; } }; };
-  G.pickObjective = (side, city = .5) => { const l = W.objectives.filter(o => o.side === side && !o.dead); if (!l.length) return null; const c = l.find(o => o.kind === 'città'); return c && Math.random() < city ? block(c) : block(U.pick(l)); };
+  /* in the war only the B-52 (the AC-130) and the people go for the battle's objective; the computer's other American bombers hunt the guns and missile sites, so that the objectives are not all used up by the second battle */
+  const gunMark = g => ({ name: g.name, kind: 'gun', side: g.side, x: g.x, y: g.y, z: g.z, get dead() { return !g.s.alive; } });
+  G.pickObjective = (side, city = .5, vip) => {
+    if (G.mode === 'battaglia' && side === 'vp') { if (vip) { const g = WAR.goal; return g && !g.dead ? block(g) : null; } const l = W.guns.filter(q => q.side === 'vp' && q.s.alive); return l.length ? gunMark(U.pick(l)) : null; }
+    const l = W.objectives.filter(o => o.side === side && !o.dead && !G.locked(o)); if (!l.length) return null; const base = l.filter(isBase); if (G.mode === 'battaglia' && base.length && Math.random() < .6) return U.pick(base); const c = l.find(o => o.kind === 'città'); return c && Math.random() < city ? block(c) : block(U.pick(l)); };
   const bomber = (side, near, slot = 0, big, hold = 0) => {
-    const us = side === 'us', B = W.BASE[side], type = us ? big ? G.vip() : U.pick(W.iraq ? ['f111', 'b2'] : ['f105', 'f111']) : theTu(), T = G.TYPES[type]; let o = G.pickObjective(us ? 'vp' : 'us', big ? .7 : .2); if (!o) return null; for (let i = 0; i < 6 && Math.hypot(o.x - B.x, o.z - B.z) < 9000; i++) o = G.pickObjective(us ? 'vp' : 'us', big ? .7 : .2);
+    const us = side === 'us', B = W.BASE[side], type = us ? big ? G.vip() : U.pick(W.iraq ? ['f111', 'b2'] : ['f105', 'f111']) : theTu(), T = G.TYPES[type]; let o = G.pickObjective(us ? 'vp' : 'us', big ? .7 : .2, big); if (!o) return null; for (let i = 0; i < 6 && Math.hypot(o.x - B.x, o.z - B.z) < 9000; i++) o = G.pickObjective(us ? 'vp' : 'us', big ? .7 : .2, big);
     const ai = { role: 'bomber', alt: T.tfr ? 200 : T.big ? R(2300, 3100) : R(1300, 1900), obj: o, hold }, p = near ? spawn(type, side, [near.x, over(near.x, near.z, near.y + (near.up === undefined ? 400 : near.up)), near.z], near.h, T.vMil * .85, ai) : lineUp(type, side, slot, ai), w = p.wpn[0]; if (!big) w.n = Math.min(w.n, T.big ? 36 : type === 'f105' ? 18 : 12); return p;
   };
-  /* one B-52 in the air at a time, whoever flies it: the first is already on its way when the war begins, the next takes off from Nakhon Phanom when it is gone */
-  const up52 = () => G.planes.some(p => p.type === G.vip() && p.alive && !p.gone), first52 = () => { if (!up52()) bomber('us', W.iraq ? { x: -4500, z: -8000, y: 2500, h: .23, up: 0 } : { x: -6200, z: 12500, y: 2500, h: .18, up: 0 }, 0, true); };
+  /* one B-52 (over Iraq one AC-130) in the air at a time, whoever flies it. It never takes off from the ground: it is already flying over the American base, heading for the objective */
+  const over52 = () => { const B = W.BASE.us, g = WAR.goal || W.city; return { x: B.x, z: B.z, y: 2600, h: Math.atan2(g.x - B.x, B.z - g.z), up: 0, near: Math.hypot(g.x - B.x, g.z - B.z) < 9000 }; };
+  const up52 = () => G.planes.some(p => p.type === G.vip() && p.alive && !p.gone), first52 = () => { if (up52()) return false; const at = over52(), p = bomber('us', at, 0, true); if (p && at.near) p.ai.round = true; return !!p; };      // too close for a run: it goes out first and comes back
   /* mid-air starting points, facing the other side */
   const AIR = { us: { x: -4300, y: 2600, z: 10800, h: .16 }, vp: { x: 3600, y: 2300, z: -300, h: -1.75 } };
   G.spawnPlayer = (type, start) => {
     G.releaseMe(); type = G.resolveType(type); if (type === G.vip()) for (const e of G.planes) if (e.type === type && e.ai && e.ai.role !== 'drone') e.gone = true;      // the player takes over from the one in the air
-    const T = G.TYPES[type], side = T.side, p = G.player = new G.Plane(type, { player: true, safe: 5, fit: G.cfg && G.cfg.fit, navy: start === 'nave' && !!T.navy && !!W.cat() }), q = T.broad ? { x: -4500, y: 2500, z: -8000, h: .23 } : AIR[side], seat = G.net.on ? G.net.me : 0;      // seat: in a game with others nobody starts on top of somebody else
+    const T = G.TYPES[type], side = T.side, vip = type === G.vip() && G.mode === 'battaglia'; if (vip) start = 'volo'; const p = G.player = new G.Plane(type, { player: true, safe: 5, fit: G.cfg && G.cfg.fit, navy: start === 'nave' && !!T.navy && !!W.cat() }), q = vip ? over52() : T.broad ? { x: -4500, y: 2500, z: -8000, h: .23 } : AIR[side], seat = G.net.on ? G.net.me : 0;      // seat: in a game with others nobody starts on top of somebody else
     const home = start === 'gialam' && side === 'vp' ? 'gl' : side, B = W.BASE[home]; if (start === 'gialam') start = 'pista';
     if (T.heli) {                                         // from a pad, a landing zone, the LHA Carrier, or already on the way to the trail
       const L = side === 'us' && W.gen.lz.find(o => o.name.slice(3).toLowerCase() === start), k = start === 'lha' && side === 'us' && W.lhaPad(2);
@@ -282,20 +287,26 @@
     p.eng = v > .004 && p.fuel > 0; if (p.T.heli) { p.ctrl.coll = !p.eng ? -1 : v < .42 ? (v - .42) / .42 : v > .58 ? (v - .58) / .42 : 0; p.ctrl.brake = 0; p.ab = false; p.thr = U.clamp(.55 + .45 * p.ctrl.coll, 0, 1); return; }
     p.ctrl.brake = v <= .1 ? 1 : 0; p.thr = U.clamp((v - .1) / .8, 0, 1); p.ab = !!p.T.ab && !p.mayday && v >= .9 && p.rpm > .85; p.abk = .45 + .55 * U.clamp((v - .9) / .1, 0, 1); };
 
-  const orders = secs => { const T = G.player.T, us = G.side === 'us', w = G.player.wpn[0], strike = w && (w.W.kind === 'bomb' || w.W.kind === 'shell' || w.W.tv), V = G.vipName(), them = W.iraq ? 'gli ' : 'i ', LOSS = G.LOSS; G.say(T.heli ? (us ? (W.iraq ? 'Colpisci la colonna nel deserto' : 'Colpisci i camion sul sentiero') : 'Colpisci la colonna americana') + ' e recupera i piloti abbattuti' : us ? (!G.player.wpn.length && !T.gun ? 'Ricognizione: finché sei in volo i nemici si accendono di rosso' : strike ? 'Distruggi ' + W.CITY.name + ' prima di perdere ' + LOSS + ' ' + V : 'Proteggi ' + them + V + ': se ne cadono ' + LOSS + ' la guerra è persa') : 'Abbatti ' + LOSS + ' ' + V + ' prima che distruggano ' + W.CITY.name, 'radio', secs); };
+  const orders = secs => {
+    const T = G.player.T, us = G.side === 'us', g = WAR.goal, V = G.vipName(), il = W.iraq ? 'l’' : 'il '; if (!g) return;
+    let t = us ? 'Distruggi ' + g.name + ' senza perdere ' + il + V : 'Abbatti ' + il + V + ' prima che distrugga ' + g.name;
+    if (T.heli) t += ' e recupera i piloti abbattuti';
+    G.say('Battaglia ' + WAR.battle + ': ' + t, 'radio', secs); if (G.open('vp')) G.say(us ? 'Difendi la base di ' + W.BASE.us.name : 'Ora puoi distruggere la base di ' + W.BASE.us.name, us ? 'warn' : 'good', secs);
+  };
+  G.orders = orders;
   const tally = () => ({ kills: 0, big: 0, objs: 0, blds: 0, hits: 0, missiles: 0, bombs: 0, deaths: 0, score: 0, rounds: 0, saved: 0 }), clocks = () => ({ us: { f: 12, b: R(30, 40), k: 0, h: 6 }, vp: { f: 12, b: R(24, 40), k: 0 } });
   G.start = o => {
     G.warShow = 0;
     const T = G.TYPES[G.resolveType(o.type, o.year)]; if (o.mode === 'duello' && (T.big || T.heli)) o.mode = 'battaglia';
     G.clear(); G.cfg = o; G.side = o.side; G.mode = o.mode; G.level = G.LEVELS[o.level]; G.levelKey = o.level; W.reset(o.year);
     G.force = { us: 100, vp: 100 }; G.time = 0; G.over = null; G.wave = 0; G.waveT = 2; G.stats = tally();
-    G.sp = clocks(); G.lost52 = 0; G.raze = o.side === 'us' ? { recluta: 1.95, veterano: 1.8, asso: 1.5 }[o.level] : { recluta: 1.15, veterano: 1.45, asso: 1.7 }[o.level]; G.groundFire = o.mode === 'battaglia'; G.state = 'play'; if (G.net.begin) G.net.begin();
+    G.sp = clocks(); G.raze = o.side === 'us' ? { recluta: 1.95, veterano: 1.8, asso: 1.5 }[o.level] : { recluta: 1.15, veterano: 1.45, asso: 1.7 }[o.level]; G.groundFire = o.mode === 'battaglia'; G.state = 'play'; if (G.net.begin) G.net.begin(); WAR.start(o);
     G.spawnPlayer(o.type, o.start);
-    if (G.net.client) orders(6.5);      // a guest: the war is already there, on the host's phone
+    if (G.net.client) { /* a guest: the war is already there, on the host's phone, and its orders come with it (13b-net) */ }
     else if (o.mode === 'battaglia') {
       const foe = o.side === 'us' ? 'vp' : 'us', air = o.start === 'volo';
       for (let i = 0; i < 2; i++) fighter(o.side, i + 1, 2.2 - i * 1.6, air && AIR[o.side]); for (let i = 0; i < 3; i++) fighter(foe, i, 3 - i * 1.3, air && AIR[foe]); if (air) bomber('vp', AIR.vp); first52();
-      const strike = G.player.wpn[0] && G.player.wpn[0].W.kind === 'bomb'; orders(6.5);
+      orders(6.5);
     } else if (o.mode === 'libero') { drones(); G.say('Volo libero: munizioni infinite, nessuno spara', 'radio', 5); }
     else G.say('Duello: ondate sempre più numerose', 'radio', 5);
     if (G.net.on) G.net.begun();
@@ -304,23 +315,55 @@
   const drones = () => { const us = G.side === 'us', H = AIR[G.side], D = [[us ? theTu() : G.vip(), 2600], [us ? W.iraq ? 'mig29k' : 'mig21' : W.iraq ? 'f16' : 'f4', 2100], [us ? W.iraq ? 'su57' : 'mig21' : W.iraq ? 'f15' : 'f4', 1700]]; D.forEach(([t, y], i) => { const x = H.x - 2600 + i * 2600, z = H.z - 3700 + i * 700, p = spawn(t, G.TYPES[t].side, [x, Math.max(y, W.ground(x, z) + 600), z], i * 2, G.TYPES[t].broad ? 120 : 210, { role: 'drone' }); p.ai.update = function () { G.level2d(this.p, this.p.heading + .32, Math.max(y, G.ahead(this.p, 9) + 400), .5); this.p.thr = .62; }; }); };
   G.clear = () => { for (const p of G.planes) p.dispose(); G.planes.length = 0; G.resetWeapons(); fx.reset(); G.player = null; G.pip = null; G.stick = null; G.flash = 0; G.shake = 0; };
 
+  /* ---------- the war, battle by battle ----------
+     A battle has one objective on the ground, drawn by lot among those still standing on the other side of the line (never the city). The Americans win it by destroying it, the others by
+     shooting down one B-52 (over Iraq one AC-130). What is destroyed stays destroyed. With n battles won (3, 5 or 10) the Americans may destroy the city, the others the American air base
+     (hangars, tower and radar): whoever does it has won the war. Until then those two cannot be touched */
+  const WAR = G.war = { n: 3, us: 0, vp: 0, battle: 1, goal: null, done: false, why: '', next: null }, LENGTHS = [3, 5, 10];
+  const isBase = o => o.side === 'us' && (o.kind === 'hangar' || o.kind === 'radar'), baseParts = () => W.objectives.filter(isBase);
+  const inWar = () => G.mode === 'battaglia';
+  G.open = side => inWar() && WAR[side] >= WAR.n;      // that side may now end the war
+  G.locked = o => !!o && inWar() && (o === W.city ? !G.open('us') || !!G.over && !WAR.done : isBase(o) && (!G.open('vp') || !!G.over && !WAR.done));
+  /* the objective worth a yellow mark at any distance: the battle's one, and whichever of the two last ones can be destroyed. In free flight the city */
+  G.prime = o => inWar() ? o === WAR.goal || (o === W.city || isBase(o)) && !G.locked(o) : o === W.city;
+  G.baseLeft = () => { const l = baseParts(); return l.length ? l.reduce((s, o) => s + o.left, 0) / l.length : 0; };
+  let warnedAt = -9; G.warLocked = o => { const t = performance.now() / 1000; if (G.over || t - warnedAt < 8) return; warnedAt = t; G.say((o === W.city ? W.CITY.name : 'La base di ' + W.BASE.us.name) + ': si può distruggere solo dopo ' + WAR.n + ' battaglie vinte', 'warn', 3); };
+  /* the lot: indices in W.objectives, which come out the same on every phone. Not the column beside the American base: it would be gone before anybody could come */
+  const lot = fresh => { if (WAR.us >= WAR.n) return { i: W.objectives.indexOf(W.city), rebuild: false }; const all = W.objectives.filter(o => o.side === 'vp' && o !== W.city && Math.hypot(o.x - W.BASE.us.x, o.z - W.BASE.us.z) > 10000), up = all.filter(o => !o.dead), pool = up.length && !fresh ? up : all, l = pool.length > 1 ? pool.filter(o => fresh || o !== WAR.goal) : pool; return { i: W.objectives.indexOf(U.pick(l)), rebuild: !fresh && !up.length }; };
+  WAR.start = o => { WAR.n = LENGTHS.includes(o.war) ? o.war : 3; WAR.us = WAR.vp = 0; WAR.battle = 1; WAR.done = false; WAR.why = ''; WAR.next = null; WAR.goal = o.mode === 'battaglia' && !G.net.client ? W.objectives[lot().i] : null; };
+  /* between phones */
+  WAR.pack = rebuild => [WAR.n, WAR.us, WAR.vp, WAR.battle, W.objectives.indexOf(WAR.goal), WAR.done ? 1 : 0, WAR.why, rebuild ? 1 : 0];
+  WAR.unpack = a => { if (!Array.isArray(a)) return; WAR.n = LENGTHS.includes(a[0]) ? a[0] : 3; WAR.us = a[1] | 0; WAR.vp = a[2] | 0; WAR.battle = a[3] | 0; WAR.goal = W.objectives[a[4]] || WAR.goal; WAR.done = !!a[5]; WAR.why = String(a[6] || '').slice(0, 90); };
+  /* the city, the bases and the batteries stand again. keep: the ships that have been sunk stay on the bottom (the war goes on) */
+  const rebuild = keep => {
+    const down = []; if (keep) G.structs.forEach((s, i) => { if (!s.alive && (s.kind === 'ship' || s.obj && isBase(s.obj))) down.push(i); }); W.reset(W.year); if (G.markReset) G.markReset();
+    if (down.length) { WAR.replay = true; try { for (const i of down) W.kill(G.structs[i], null, true); } finally { WAR.replay = false; } }
+  };
+  const battleWon = (side, why) => { WAR[side]++; WAR.why = why; finish(side); };
+  const warWon = (side, why) => { WAR.done = true; WAR.why = why; finish(side); };
+  const judge = o => {
+    if (o === W.city) { if (G.open('us')) warWon('us', W.CITY.name + ' è distrutta'); }
+    else if (isBase(o)) { if (G.open('vp') && baseParts().every(q => q.dead)) warWon('vp', 'La base di ' + W.BASE.us.name + ' è distrutta'); }
+    else if (o === WAR.goal) battleWon('us', 'Obiettivo distrutto: ' + o.name);
+  };
+
   /* ---------- what happens when things die ---------- */
-  /* the war ends in one of two ways only: the city in ruins, or five B-52s (over Iraq three AC-130s: G.vip, G.LOSS) shot down in flight. Everything else wears a side
+  /* a side wears
      down for a while: the weaker it is, the longer it takes to send up new aircraft */
   const drain = (side, v) => { if (G.mode === 'battaglia') G.force[side] = Math.max(15, G.force[side] - v); }, slack = side => 1 + (1 - G.force[side] / 100) * 1.3;
   /* 'F-4 -> MiG-21': who brought down whom. The one line where the type of an enemy is named, once it is down */
   const tally2 = (v, by) => { const h = v.lastHit, q = by || (h && v.age - h.t < 25 ? h.by : null); return q ? (q.T ? q.T.name : /^SAM/.test(q.name) ? 'SAM' : 'AAA') + ' -> ' + v.T.name + (v.crit ? ' (MAYDAY)' : '') : null; };
   G.onKill = (v, by, how) => {
     const cost = v.T.big ? 9 : v.player ? 7 : v.T.heli ? 4 : v.wpn[0] && v.wpn[0].W.kind === 'bomb' ? 8 : 6; drain(v.side, cost);
-    const vip = v.type === G.vip(); if (vip && v.flown && G.mode === 'battaglia' && !G.over) { const h = v.lastHit, bad = q => q && (q.side !== v.side || q.player || q.human), foe = bad(by) || (h && bad(h.by) && v.age - h.t < 25); if (foe) { G.lost52++; G.warHit('b52'); G.say(v.T.name + ' abbattuto: ' + G.lost52 + ' su ' + G.LOSS, G.side === 'us' ? 'danger' : 'good', 4); if (G.lost52 >= G.LOSS) finish('vp'); } }
+    const vip = v.type === G.vip(); if (vip && v.flown && inWar() && !G.over) { const h = v.lastHit, bad = q => q && (q.side !== v.side || q.player || q.human), foe = bad(by) || (h && bad(h.by) && v.age - h.t < 25); if (foe) { G.warHit('b52'); G.say(v.T.name + ' abbattuto', G.side === 'us' ? 'danger' : 'good', 4); if (!G.net.client) battleWon('vp', v.T.name + ' abbattuto'); } }
     if (by && by.player && by.side === v.side) { if (!(vip && v.flown)) G.say(tally2(v, by) + ', alleato', 'warn', 4); G.hitMark = .5; }
     else if (by && by.player) { G.stats.kills++; if (v.T.big) G.stats.big++; G.stats.score += v.T.big ? 500 : v.T.heli ? 100 : 250; G.say(tally2(v, by), 'good', 4); G.audio.radio(); G.hitMark = .5; }
     else if (v.player) { G.stats.deaths++; G.diedAt = performance.now(); camSnap = true; G.deadT = v.wreck ? 40 : 3; G.deadPos = v.pos.clone(); G.fellAt = 0; G.deadWhy = how === 'eject' ? 'Ti sei lanciato' : how === 'schianto' ? (v.belly ? 'A terra senza carrello' : 'Ti sei schiantato') : how === 'tornado' ? 'Ti ha preso un tornado' : how === 'atomica' ? 'Sei stato travolto dall’onda d’urto' : by && by.type ? 'Abbattuto da un aereo nemico' : by && (by.name === 'AAA' || by.kind) ? 'Abbattuto dall’AAA' : by && by.name ? 'Abbattuto da un SAM' : 'Aereo perduto'; if (how !== 'eject') G.say(G.canEject() ? G.deadWhy + ': EJECT!' : G.deadWhy, 'danger', 4); G.audio.silence(); }
     else if (G.mode === 'battaglia' && !vip) G.say(tally2(v, by) || (v.side === G.side ? 'Perso un nostro ' + v.name : 'Abbattuto un aereo nemico'), v.side === G.side ? 'warn' : 'info');
   };
   G.onObjective = (o, src) => {
-    drain(o.side, o.value * 2.2); const mine = src && src.player; if (o.kind === 'città') { if (mine) G.stats.objs++; G.stats.score += mine ? 1500 : 0; G.say(W.CITY.name + ' è distrutta', o.side === G.side ? 'danger' : 'good', 5); if (G.mode === 'battaglia' && !G.over) finish('us'); return; } if (mine) { G.stats.objs++; G.stats.score += 600; }
-    G.say((o.side === G.side ? 'Abbiamo perso: ' : 'Obiettivo distrutto: ') + o.name, o.side === G.side ? 'danger' : 'good', 4); if (mine) G.audio.radio();
+    if (WAR.replay) return; drain(o.side, o.value * 2.2); const mine = src && src.player; if (o.kind === 'città') { if (mine) G.stats.objs++; G.stats.score += mine ? 1500 : 0; G.say(W.CITY.name + ' è distrutta', o.side === G.side ? 'danger' : 'good', 5); if (inWar() && !G.over && !G.net.client) judge(o); return; } if (mine) { G.stats.objs++; G.stats.score += 600; }
+    G.say((o.side === G.side ? 'Abbiamo perso: ' : 'Obiettivo distrutto: ') + o.name, o.side === G.side ? 'danger' : 'good', 4); if (mine) G.audio.radio(); if (inWar() && !G.over && !G.net.client) judge(o);
   };
   const AAK = { sam: 1, aaa: 1, zsu: 1, ir: 1 };
   G.onStructKilled = (s, src) => { if (s.kind === 'pier' || s.side === 'no') return; const mine = src && src.player; if (mine && s.gun) G.say(s.gun.name === 'SAM' ? 'SAM distrutto' : 'AAA distrutta', 'good', 1.8); else if (mine && s.kind === 'truck') G.say('Camion distrutto', 'good', 1.4); drain(s.side, AAK[s.kind] ? .5 : s.kind === 'parked' ? .6 : .045); if (src && src.player) { G.stats.blds++; G.stats.score += AAK[s.kind] || s.kind === 'parked' ? 60 : s.kind === 'truck' ? 40 : 12; } };
@@ -332,7 +375,7 @@
     else if (P.side === G.side) G.say(P.mine ? 'Il tuo pilota è stato recuperato' : 'Pilota recuperato', 'info');
   };
   /* a B-52 or Gia Lam has been hit: the plate with the state of the war comes up for a few seconds */
-  G.warShow = G.warB = G.warC = 0; G.warHit = (what, at) => { if (G.mode !== 'battaglia' || G.state !== 'play' || G.over) return; G.warShow = 4.5; if (at) G.warAt = at; if (what === 'b52') G.warB = 1.6; else G.warC = 1.6; };
+  G.warShow = G.warB = G.warC = 0; G.warHit = (what, at) => { if (G.mode !== 'battaglia' || G.state !== 'play' || G.over) return; G.warShow = 4.5; if (at) G.warAt = at; if (what === 'b52' || what === 'base') G.warB = 1.6; else G.warC = 1.6; };      // the right half of the plate is the defenders' doing, the left one the Americans'
   G.onPlayerHit = d => { G.hurtFx = Math.min(1, G.hurtFx + .25 + d / 60); G.shake = Math.min(1.4, G.shake + d / 40); G.audio.hit(); if (navigator.vibrate) try { navigator.vibrate(25); } catch (e) { /* not allowed here */ } };
   /* the moment the wheels touch down at home the aircraft has everything again: fuel, ammunition, repairs, and for a B-52 one atomic bomb */
   G.onLand = (p, base) => {
@@ -361,23 +404,29 @@
     if (G.over || G.net.client) return; if (G.mode !== 'duello') G.directRescue(dt);
     if (G.mode === 'battaglia') {
       for (const s of ['us', 'vp']) {
-        const S = G.sp[s], mine = s === G.side, n = mine ? 2 : 2 + (G.levelKey === 'recluta' ? 0 : 1), k = slack(s); S.f -= dt / k; S.b -= dt / k; let next = false;
-        if (s === 'us') { if (up52()) S.h = 6; else { S.h -= dt; if ((next = S.h <= 0) && !blocked(s) && bomber(s, null, queue(s), true)) { S.h = 6; next = false; if (G.side === s) G.say('Un nuovo ' + G.vipName() + ' decolla da ' + W.BASE.us.name, 'info', 3); } } } G.force[s] = Math.min(100, G.force[s] + dt * .11);
-        if (S.f <= 0 && !next) { S.f = 2; if (count(s, false) < n && !blocked(s)) { fighter(s, queue(s) + (Math.random() * 2 | 0)); S.f = R(6, 13); } }
-        if (S.b <= 0 && !next) { S.b = 3; if (count(s, true) < (s === 'us' ? 3 : 1) && !blocked(s)) { bomber(s, null, queue(s)); S.b = R(45, 70); } }
+        const S = G.sp[s], mine = s === G.side, n = mine ? 2 : 2 + (G.levelKey === 'recluta' ? 0 : 1), k = slack(s); S.f -= dt / k; S.b -= dt / k;
+        if (s === 'us') { if (up52()) S.h = 6; else if ((S.h -= dt) <= 0) { S.h = 6; if (first52() && G.side === s) G.say('Un nuovo ' + G.vipName() + ' è in volo sopra ' + W.BASE.us.name, 'info', 3); } } G.force[s] = Math.min(100, G.force[s] + dt * .11);
+        if (S.f <= 0) { S.f = 2; if (count(s, false) < n && !blocked(s)) { fighter(s, queue(s) + (Math.random() * 2 | 0)); S.f = R(6, 13); } }
+        if (S.b <= 0) { S.b = 3; if (count(s, true) < (s === 'us' ? 3 : 1) && !blocked(s)) { bomber(s, null, queue(s)); S.b = R(45, 70); } }
       }
     } else if (G.mode === 'duello' && G.player && G.player.alive && G.player.flown && G.player.agl > 200) {
       if (!G.planes.some(p => p.alive && p.side !== G.side)) { G.waveT -= dt; if (G.waveT <= 0) { G.wave++; G.waveT = 5; const n = Math.min(4, 1 + (G.wave / 2 | 0)), p = G.player, us = G.side === 'us'; if (G.wave > 1) { p.load(); G.stats.score += 150 * (G.wave - 1); G.say('Ondata superata: riarmato e riparato', 'good'); } for (let i = 0; i < n; i++) { const an = p.heading + R(-.5, .5), D = 5200 + i * 500, x = U.clamp(p.pos.x + Math.sin(an) * D, 3000 - W.BX, W.BX - 3000), z = U.clamp(p.pos.z - Math.cos(an) * D, W.MID - W.BZ + 3000, W.MID + W.BZ - 3000); const t = W.iraq ? (us ? aMig() : aFox()) : us ? (i % 2 ? aMig() : 'mig21') : (i % 3 === 2 ? 'f105' : 'f4'), e = spawn(t, us ? 'vp' : 'us', [x, over(x, z, 1900) + R(0, 700), z], an + Math.PI, 260, { role: 'fighter' }); if (t === 'f105') e.wi = 1; } G.say('Ondata ' + G.wave + ': ' + n + (n > 1 ? ' nemici' : ' nemico'), 'radio'); } }
     } else if (G.mode === 'libero' && G.player && G.player.alive) { const p = G.player; for (const w of p.wpn) if (w.n <= 0) { w.t = (w.t || 0) + dt; if (w.t > 2.5) { w.n = w.max; w.t = 0; } } if (p.ammo <= 0 && p.T.gun) p.ammo = p.T.gun.n; if (p.flares <= 0) p.flares = p.T.flares; if (!G.planes.some(e => e.alive && e.side !== G.side)) { G.waveT -= dt; if (G.waveT <= 0) { G.waveT = 8; drones(); } } }
   };
-  /* it is decided: say so, count to five and begin again, while whoever is flying goes on flying. After an atomic bomb there is a moment to look at it first */
-  const finish = G.finish = win => { if (G.over || (G.net.client && G.net.wait())) return; if (G.net.on) G.net.finished(win); G.over = win; G.overT = fx.nukes.some(n => n.t < 12) ? 10 : 5.4; G.overN = 0; if (win === G.side) { G.stats.score += 1500; G.audio.win(); } else if (win !== 'fine') G.audio.lose(); if (G.onEnd) G.onEnd(); };
-  /* a new war on the same map: city, bases and batteries stand again, the count starts from nothing, nobody in the air notices */
+  /* a battle (or the war, WAR.done) is decided: say so, count to five and go on, while whoever is flying goes on flying. After an atomic bomb there is a moment to look at it first */
+  const finish = G.finish = win => { if (G.over || (G.net.client && G.net.wait())) return; G.over = win; if (G.net.on) G.net.finished(win); G.overT = fx.nukes.some(n => n.t < 12) ? 10 : 5.4; G.overN = 0; if (win === G.side) { G.stats.score += WAR.done ? 1500 : 500; G.audio.win(); } else if (win !== 'fine') G.audio.lose(); if (G.onEnd) G.onEnd(); };
+  /* the next battle on the same ground: what is destroyed stays destroyed, whoever is in the air notices nothing, except the B-52, which is back over its base. After the war has been won, everything stands again */
   const renew = G.renew = () => {
-    if (G.net.client && G.net.wait()) return; if (G.net.on) G.net.renewed();
-    if (G.mode === 'duello') { if (G.onRenew) G.onRenew(); G.start(G.cfg); return; } const p = G.player; G.flash = Math.max(G.flash, .8); fx.nukes.length = fx.towers.length = 0; G.env.uBlast.value.w = 0; W.reset(W.year); if (G.markReset) G.markReset();
-    G.over = null; G.force = { us: 100, vp: 100 }; G.lost52 = 0; G.time = 0; G.stats = tally(); G.sp = clocks(); G.nearObj = null; G.pip = null; G.bombCam = null; if (p) { p.gt = p.lz = p.gps = p.tvp = null; p.seek.target = null; p.resetSeek(); }
-    for (const e of G.planes) { if (!e.alive || !e.ai) continue; e.gt = null; if (e.ai.role === 'bomber') { e.ai.obj = null; e.dropping = false; } } if (!G.net.client) first52(); if (G.onRenew) G.onRenew(); if (p && p.alive) orders(5); G.audio.radio();
+    if (G.net.client && G.net.wait()) return;
+    if (G.mode === 'duello') { if (G.onRenew) G.onRenew(); G.start(G.cfg); return; } const p = G.player, over = WAR.done; G.flash = Math.max(G.flash, over ? .8 : .35); fx.nukes.length = fx.towers.length = 0; G.env.uBlast.value.w = 0;
+    let goal, again;
+    if (G.net.client) { const n = WAR.next; WAR.next = null; if (!n) return; WAR.unpack(n); goal = n[4]; again = !!n[7]; }      // a guest is told
+    else { if (over) { WAR.us = WAR.vp = 0; WAR.battle = 1; } else WAR.battle++; const l = lot(over); goal = l.i; again = l.rebuild; WAR.done = false; WAR.why = ''; WAR.goal = W.objectives[goal]; if (G.net.on) G.net.renewed(over || again); }
+    if (over || again) rebuild(!over); WAR.done = false; WAR.goal = W.objectives[goal]; G.over = null; G.force = { us: 100, vp: 100 }; G.sp = clocks(); if (over) { G.time = 0; G.stats = tally(); }
+    G.nearObj = null; G.pip = null; G.bombCam = null; if (p) { p.gt = p.lz = p.gps = p.tvp = null; p.seek.target = null; p.resetSeek(); }
+    for (const e of G.planes) { if (!e.alive || !e.ai) continue; e.gt = null; if (e.ai.role === 'bomber') { e.ai.obj = null; e.dropping = false; e.ai.round = false; if (e.type === G.vip()) e.gone = true; } }
+    if (p && p.alive && p.type === G.vip()) { const view = G.view, zoom = G.zoom, x = G.look.x, y = G.look.y, at = G.planes.indexOf(p); p.alive = false; p.gone = true; p.dispose(); if (at >= 0) G.planes.splice(at, 1); G.spawnPlayer(p.type, 'volo'); G.view = view; G.zoom = zoom; G.look.x = x; G.look.y = y; }
+    if (!G.net.client) first52(); if (G.onRenew) G.onRenew(); if (G.player && G.player.alive) orders(6); G.audio.radio();
   };
 
   /* a little reward for flying under a bridge */

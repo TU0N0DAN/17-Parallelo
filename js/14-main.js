@@ -71,8 +71,8 @@
   let mapN = 0; const high = p => p.T.recon && p.alive && !p.ground && !p.gone && (p.strato = p.pos.y > G.STRATO - (p.strato ? 500 : 0)), recon = () => {
     const me = G.player, by = me && G.state !== 'menu' && G.planes.some(p => p.side === me.side && high(p)); if (by && !G.recon) G.say('SR-71 nella stratosfera: obiettivi a terra in giallo, AAA e SAM in rosso', 'good', 3); G.recon = !!by;
     if (!dots) dotsUp(); nd = 0;
-    if (--mapN < 0) { mapN = 8; const eyes = by ? G.planes.filter(p => p.side === me.side && high(p)) : [], s = (o, live) => { o.seen = live && by && o.side !== me.side && eyes.some(p => G.mapSees(p, o.x, o.y, o.z)); }; for (const g of W.guns) s(g, g.s.alive); for (const o of W.objectives) s(o, !o.dead); }
-    for (const o of W.objectives) if (by && o.seen && !o.dead) dot(o.x, o.y + 10, o.z, 1);
+    if (--mapN < 0) { mapN = 8; const eyes = by ? G.planes.filter(p => p.side === me.side && high(p)) : [], s = (o, live) => { o.seen = live && by && o.side !== me.side && eyes.some(p => G.mapSees(p, o.x, o.y, o.z)); }; for (const g of W.guns) s(g, g.s.alive); for (const o of W.objectives) s(o, !o.dead && !G.locked(o)); }
+    for (const o of W.objectives) if (by && o.seen && !o.dead && !G.locked(o)) dot(o.x, o.y + 10, o.z, 1);
     for (const g of W.guns) {
       const on = by && g.seen && g.side !== me.side && g.s.alive; if (!!g.lit !== !!on) { g.lit = on; if (g.s.alive) for (const q of g.s.parts) { q.I.color(q.i, on ? 0xffffff : g.side === 'us' ? 0xe9e6cf : 0xffffff); if (on) { q.I.mesh.instanceColor.setXYZ(q.i, 3.4, .42, .34); } } }
       if (on) dot(g.x, g.y + 6, g.z);

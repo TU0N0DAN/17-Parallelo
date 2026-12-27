@@ -89,9 +89,9 @@
     const px = Math.max(1.6, 30 * s); X.fillStyle = 'rgba(20,20,18,.75)'; for (const o of W.city.parts) if (o.alive && !o.of) { const [u, v] = at(o.x, o.z); if (u > 0 && v > 0 && u < wd && v < ht) X.fillRect(u - px / 2, v - px / 2, px, px); }
     X.beginPath(); for (let i = -40; i <= 40; i++) { const a = i / 40 * 1.9, r = G.reach(p, a) * s; X[i > -40 ? 'lineTo' : 'moveTo'](ox + Math.sin(a) * r, oy - Math.cos(a) * r); } for (let i = 40; i >= -40; i--) { const a = i / 40 * 1.9, r = Math.min(G.reach0(p), G.reach(p, a) * .8) * s; X.lineTo(ox + Math.sin(a) * r, oy - Math.cos(a) * r); } X.closePath(); X.fillStyle = 'rgba(90,255,130,.2)'; X.fill(); X.lineWidth = 2; X.strokeStyle = '#7dffa0'; X.stroke();
     const z = 12 * S, tx = (t, u, v, c = '#fff', al = 'center') => { X.font = '700 ' + Math.round(z) + 'px ' + FONT; X.textAlign = al; X.lineWidth = 3.2; X.strokeStyle = 'rgba(6,10,8,.85)'; X.strokeText(t, u, v); X.fillStyle = c; X.fillText(t, u, v); };
-    /* objectives in yellow only from 5 km in (along the ground), the city always; in blue the places of ours to come down on and take off from */
+    /* objectives in yellow only from 5 km in (along the ground), the war's one (or in free flight the city) always; in blue the places of ours to come down on and take off from */
     const mark = (x, z0, name, c, sq) => { const [u, v] = at(x, z0); if (u < 4 || v < 4 || u > wd - 4 || v > ht - 4) return; const r = (sq ? 4.5 : 6) * S; X.beginPath(); if (sq) X.rect(u - r, v - r, 2 * r, 2 * r); else { X.moveTo(u, v - r); X.lineTo(u + r, v); X.lineTo(u, v + r); X.lineTo(u - r, v); X.closePath(); } X.lineWidth = 3.4; X.strokeStyle = 'rgba(6,10,8,.85)'; X.stroke(); X.lineWidth = 1.8; X.strokeStyle = c; X.stroke(); if (v > z * 3.4 && v < ht - z * 3) tx(name, U.clamp(u, z * name.length * .32 + 4, wd - z * name.length * .32 - 4), v - 9 * S, c); };
-    for (const o of W.objectives) if (!o.dead && o.side !== p.side && (o === W.city || Math.hypot(o.x - p.pos.x, o.z - p.pos.z) < 5000)) mark(o.x, o.z, o.name, AMB);
+    for (const o of W.objectives) if (!o.dead && o.side !== p.side && !G.locked(o) && (G.prime(o) || Math.hypot(o.x - p.pos.x, o.z - p.pos.z) < 5000)) mark(o.x, o.z, o.name, AMB);
     for (const b of p.side === 'vp' ? [W.BASE.vp, W.BASE.gl] : [W.BASE.us]) mark(b.x, b.z, b.name, BLUE, true); if (p.T.navy && W.cat()) mark(W.carrier.x, W.carrier.z, 'Yankee Station', BLUE, true);
     for (const q0 of G.zones(p)) { const [u, v] = at(q0.pos.x, q0.pos.z), r = 11 * S, c = GRN; if (u < 0 || v < 0 || u > wd || v > ht) continue; for (const [q, e] of [['rgba(6,10,8,.85)', 5], [c, 2.2]]) { X.beginPath(); X.moveTo(u + r, v); X.arc(u, v, r, 0, 7); for (const [i, j] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { X.moveTo(u + i * r * .5, v + j * r * .5); X.lineTo(u + i * r * 1.6, v + j * r * 1.6); } X.lineWidth = e; X.strokeStyle = q; X.stroke(); } tx(q0.name, U.clamp(u, z * 3, wd - z * 3), v + r * 1.6 + z, c); }
     X.beginPath(); X.moveTo(ox, oy - 11 * S); X.lineTo(ox + 7 * S, oy + 7 * S); X.lineTo(ox, oy + 3 * S); X.lineTo(ox - 7 * S, oy + 7 * S); X.closePath(); X.lineWidth = 3; X.strokeStyle = 'rgba(6,10,8,.85)'; X.stroke(); X.fillStyle = col.ink; X.fill();
@@ -117,15 +117,15 @@
   }
   /* ---------- objectives on the ground ---------- */
   function ground(p, cam) {
-    const l = []; for (const o of W.objectives) { if (o.dead || o.side === p.side) continue; v.set(o.x, o.y, o.z); const d = v.distanceTo(p.pos); proj(w.set(o.x, o.y + 25, o.z), cam, A); l.push({ o, d, x: A.x, y: A.y, z: A.z }); }
+    const l = []; for (const o of W.objectives) { if (o.dead || o.side === p.side || G.locked(o)) continue; v.set(o.x, o.y, o.z); const d = v.distanceTo(p.pos); proj(w.set(o.x, o.y + 25, o.z), cam, A); l.push({ o, d, x: A.x, y: A.y, z: A.z }); }
     l.sort((a, b) => a.d - b.d); const bomb = p.weapon && (p.weapon.W.kind === 'bomb' || p.weapon.W.kind === 'nuke' || p.weapon.W.kind === 'shell' || p.weapon.W.tv || p.weapon.W.cam); let shown = 0;
     G.nearObj = l[0] || null;
     for (const t of l) {
-      if (t.z < 0 || t.x < 0 || t.x > w0 || t.y < roof(t.x) + 2 || t.y > (G.viewNow === 'cabina' ? cy + h0 * .24 : h0) || (t.d > 15000 && t.o !== W.city && !(G.recon && t.o.seen))) continue; if (shown >= 6 && t.o !== W.city) continue;
-      if (!label(km(t.d), U.clamp(t.x, 40, w0 - 40), t.y + 4 * S, AMB, 13)) continue; shown++; if (t.o.left < .98) { X.fillStyle = AMB; X.fillRect(t.x - 14, t.y + 8 * S, 28 * t.o.left, 3); }      // only how far it is; the bar is what is left of it
+      if (t.z < 0 || t.x < 0 || t.x > w0 || t.y < roof(t.x) + 2 || t.y > (G.viewNow === 'cabina' ? cy + h0 * .24 : h0) || (t.d > 15000 && !G.prime(t.o) && !(G.recon && t.o.seen))) continue; if (shown >= 6 && !G.prime(t.o)) continue;
+      if (!label(km(t.d), U.clamp(t.x, 40, w0 - 40), t.y + 4 * S, AMB, G.mode === 'battaglia' && t.o === G.war.goal ? 16 : 13)) continue; shown++; if (t.o.left < .98) { X.fillStyle = AMB; X.fillRect(t.x - 14, t.y + 8 * S, 28 * t.o.left, 3); }      // only how far it is; the bar is what is left of it
     }
-    /* with bombs ready and nothing worth them in sight, an arrow: to whatever is close by, otherwise to the city */
-    const go = !bomb || !l[0] ? null : !p.T.big && l[0].d < 9000 ? l[0] : l.find(t => t.o === W.city) || l[0]; if (go && !(go.z > 0 && go.x > 10 && go.x < w0 - 10 && go.y > roof(go.x) + 4 && go.y < h0 - 10) && G.viewNow !== 'mirino') pointer(w.set(go.o.x, go.o.y, go.o.z), cam, AMB, km(go.d));
+    /* with bombs ready and nothing worth them in sight, an arrow: to whatever is close by, otherwise to the war's objective (the city in free flight) */
+    const go = !bomb || !l[0] ? null : !p.T.big && l[0].d < 9000 ? l[0] : l.find(t => G.prime(t.o)) || l[0]; if (go && !(go.z > 0 && go.x > 10 && go.x < w0 - 10 && go.y > roof(go.x) + 4 && go.y < h0 - 10) && G.viewNow !== 'mirino') pointer(w.set(go.o.x, go.o.y, go.o.z), cam, AMB, km(go.d));
   }
   /* ---------- gun, seeker, radar lock, bomb mark ---------- */
   function sights(p, cam) {
@@ -233,8 +233,8 @@
   }
   /* the way home, more insistent when there is a reason to go */
   function home(p, cam) {
-    /* for the defenders, the city they have to save */
-    if (p.side === 'vp' && !W.city.dead) { const c = W.city, d = Math.hypot(c.x - p.pos.x, c.z - p.pos.z); if (d > 2600) { proj(w.set(c.x, c.y + 40, c.z), cam, A); if (A.z > 0 && A.x > 40 && A.x < w0 - 40 && A.y > roof(A.x) + 4 && A.y < h0 - 30) { path(() => { X.rect(A.x - 5, A.y - 5, 10, 10); }, BLUE, 1.8); label(c.name + ' ' + km(d), A.x, A.y - 11 * S, BLUE, 12); } } }
+    /* for the defenders, what they have to save: the battle's objective, and the city once the Americans may destroy it */
+    if (p.side === 'vp') for (const c of G.mode === 'battaglia' ? [G.war.goal, W.city !== G.war.goal && G.open('us') ? W.city : null] : [W.city]) { if (!c || c.dead) continue; const d = Math.hypot(c.x - p.pos.x, c.z - p.pos.z); if (d > 2600) { proj(w.set(c.x, c.y + 40, c.z), cam, A); if (A.z > 0 && A.x > 40 && A.x < w0 - 40 && A.y > roof(A.x) + 4 && A.y < h0 - 30) { path(() => { X.rect(A.x - 5, A.y - 5, 10, 10); }, BLUE, 1.8); label(c.name + ' ' + km(d), A.x, A.y - 11 * S, BLUE, 12); } } }
     const b = W.homeOf(p), d = Math.hypot(b.x - p.pos.x, b.z - p.pos.z), empty = p.wpn.length ? p.wpn.every(q => !q.n) : p.ammo <= 0, need = !p.ground && (p.mayday || p.hp < p.T.hp * .4 || empty || p.fuel < .2 || p.crew > 0); if (p.ground || (d < 900 && !need)) return; proj(w.set(b.x, b.y + 12, b.z), cam, A);
     if (A.z > 0 && A.x > 60 && A.x < w0 - 60 && A.y > roof(A.x) + 4 && A.y < h0 - 30) { path(() => { X.moveTo(A.x - 9, A.y); X.lineTo(A.x + 9, A.y); X.moveTo(A.x, A.y - 6); X.lineTo(A.x, A.y + 6); }, BLUE, 2.2); if (d < 9000 || need) label(b.name + ' ' + km(d), A.x, A.y - 12 * S, BLUE, 12, need); }
     else if (need) pointer(w, cam, BLUE, (b.ship || b.pads && !b.name.indexOf('LZ') ? b.name + ' ' : 'Base ') + km(d));
@@ -246,13 +246,15 @@
     (b.ship ? [[-20, -160], [14, -160], [14, 156], [-20, 156]] : [[-37, -1560], [37, -1560], [37, 1560], [-37, 1560]]).forEach(([x, z], i) => proj(cn[i].set(b.x + x, b.y + .5, b.z + z), cam, sc[i])); X.lineWidth = 1.8; X.strokeStyle = BLUE;
     X.beginPath(); for (let i = 0; i < 4; i++) { const m = sc[i], n = sc[(i + 1) % 4]; if (m.z > 4 && n.z > 4) { X.moveTo(m.x, m.y); X.lineTo(n.x, n.y); } } X.stroke();
   }
-  /* how the war stands: the B-52s the Americans can still lose, the part of the city still standing. It comes up when a B-52
-     or Gia Lam has just been hit, stays a few seconds after the last blow and goes away again; the half that changed blinks */
+  /* how the war stands: the battles each side has won, and once a side may end it, what is left standing of what it has to destroy. It comes up when a B-52, the city
+     or the American base has just been hit, stays a few seconds after the last blow and goes away again; the half that changed blinks */
   function bars(p) {
     if (G.mode !== 'battaglia') { if (G.mode === 'duello') text('Ondata ' + G.wave + '   Abbattuti ' + G.stats.kills, cx, I.t + 20 * S, col.ink, 14); return; }
     const T = G.warShow; if (!(T > 0) || G.over) return; X.globalAlpha = Math.min(1, T / .45);
-    const k = I.k, no = bare(p), l = I.l + (no && !p.T.rgear ? 64 : 196) * k, r = no ? w0 - I.r : box().x - 70 * k, y = I.t + 2, c0 = Math.min(cx - l, r - cx) - 6, m = c0 < 96 ? (l + r) / 2 : cx, bw = Math.min(c0 < 96 ? (r - l) / 2 - 6 : c0, 176 * S), left = Math.max(0, G.LOSS - G.lost52), city = W.city.left, dark = performance.now() % 300 < 110;
-    for (let [f, d, c, t, hit] of [[left / G.LOSS, -1, '#5b9bff', G.vipName() + ' persi ' + G.lost52 + '/' + G.LOSS, G.warB], [city, 1, '#ff4e3f', W.CITY.name + ' ' + Math.ceil(city * 100) + '%', G.warC]]) { const x = d < 0 ? m - 4 - bw : m + 4; X.fillStyle = K; X.fillRect(x - 1, y, bw + 2, 9); X.fillStyle = hit > 0 && dark ? '#fff' : c; X.fillRect(d < 0 ? x + bw * (1 - f) : x, y + 1, bw * f, 7); if (d < 0) { X.fillStyle = 'rgba(8,14,18,.8)'; for (let i = 1; i < G.LOSS; i++) X.fillRect(x + bw * i / G.LOSS - .7, y + 1, 1.4, 7); } X.font = '700 ' + Math.round(13 * S) + 'px ' + FONT; if (d < 0 && X.measureText(t).width > bw + 8) t = G.vipName() + ' ' + G.lost52 + '/' + G.LOSS; text(t, d < 0 ? m - 6 : m + 6, y + 25 * S, c, 13, d < 0 ? 'right' : 'left'); }
+    const k = I.k, no = bare(p), l = I.l + (no && !p.T.rgear ? 64 : 196) * k, r = no ? w0 - I.r : box().x - 70 * k, y = I.t + 2, c0 = Math.min(cx - l, r - cx) - 6, m = c0 < 96 ? (l + r) / 2 : cx, bw = Math.min(c0 < 96 ? (r - l) / 2 - 6 : c0, 176 * S), WR = G.war, dark = performance.now() % 300 < 110;
+    const half = (side, name, left, what) => G.open(side) ? [left, 0, what + ' ' + Math.ceil(left * 100) + '%'] : [WR[side] / WR.n, WR.n, name + ' ' + WR[side] + '/' + WR.n];
+    const us = half('us', 'USAF', W.city.left, W.CITY.name), vp = half('vp', W.iraq ? 'IRAQ' : 'VPAF', G.baseLeft(), 'Base');
+    for (const [[f, n, t], d, c, hit] of [[us, -1, '#5b9bff', G.warC], [vp, 1, '#ff4e3f', G.warB]]) { const x = d < 0 ? m - 4 - bw : m + 4; X.fillStyle = K; X.fillRect(x - 1, y, bw + 2, 9); X.fillStyle = hit > 0 && dark ? '#fff' : c; X.fillRect(d < 0 ? x + bw * (1 - f) : x, y + 1, bw * f, 7); X.fillStyle = 'rgba(8,14,18,.8)'; for (let i = 1; i < n; i++) X.fillRect(x + bw * i / n - .7, y + 1, 1.4, 7); text(t, d < 0 ? m - 6 : m + 6, y + 25 * S, c, 13, d < 0 ? 'right' : 'left'); }
     X.globalAlpha = 1;
   }
   /* ---------- the radar scope, as in the back of a Phantom: bearing across, range upwards, a line of light going from side to side. Every contact,

@@ -86,7 +86,7 @@
       if (this.rest > 0) this.rest -= dt; else if (T.gun && p.ammo > 0 && an < .032 + (t.T.big ? .03 : 0) + 9 / d && d < (t.T.big ? 1000 : 820)) { p.trigger = true; this.gun += dt; if (this.gun > .45 + this.skill * .5) { this.gun = 0; this.rest = (man ? R(.8, 2.1) / L.fire : R(.7, 1.6)); } }
     }
     next() {                                                 // another target; a B-52 turns too wide to take one that is beside it or behind
-      if (!G.pickObjective) return null; const p = this.p; if (p.type !== 'b52') return G.pickObjective(p.foe, p.T.broad ? .75 : .5);
+      if (!G.pickObjective) return null; const p = this.p, vip = G.mode === 'battaglia' && p.type === G.vip(); if (vip || p.type !== 'b52') return G.pickObjective(p.foe, p.T.broad ? .75 : .5, vip);      // in the war there is one objective: it comes round for it
       for (let i = 0; i < 12; i++) { const o = G.pickObjective(p.foe); if (!o) return null; const dx = o.x - p.pos.x, dz = o.z - p.pos.z, d = Math.hypot(dx, dz); if (d > 5000 && Math.abs(U.wrap(Math.atan2(dx, -dz) - p.heading)) < Math.min(1.2, d / 40000)) return o; }
       return null;
     }
@@ -105,18 +105,18 @@
       /* a B-2 whose side has an SR-71 lighting up a target goes there and lets its laser-guided bombs follow that light */
       if (T.laser && (this.lz = (this.lz || 0) - dt) < 0) { this.lz = .5; const w = p.wpn.find(q => q.W.laser), z = w && w.n > 0 && !(this.coast > 0) && G.spots(p.side, p)[0]; if (z && z.pos.distanceTo(p.pos) < 32000 && (z.pos.x - p.pos.x) * p.f.x + (z.pos.z - p.pos.z) * p.f.z > 0) { if (!this.obj || this.obj.z0 !== z) { this.obj = { z0: z, x: z.pos.x, y: z.pos.y, z: z.pos.z, get dead() { return !z.alive || !G.spots(p.side).includes(z); } }; this.phase = 'in'; } if (G.glint(p.side, p.pos, p.f, .6, p, w.W.max)) { this.lz = 7; w.n--; G.fireMissile(p, 'gbu27', z); if (G.player && G.player.glock === z) G.say('B-2: LGB sganciata sul tuo laser', 'radio', 3); } } }
       const o = this.obj, low = this.alt < 700, need = G.ahead(p, T.big ? 16 : 8) + (low ? 110 : 420), alt = Math.max(low ? need : this.alt, need);
-      if (this.coast > 0) { this.coast -= dt; p.wi = 0; p.bayAI = true; p.dropping = this.coast < 28.8 && p.wpn[0].n > 0; G.level2d(p, p.heading, alt, .2); if (this.coast <= 0 || (p.wpn[0].n <= 0 && this.coast < 12)) { this.coast = 0; this.phase = 'out'; } return; }      // the atomic bomb is on its way down: straight on, all the Mk 82s follow it out
+      if (this.coast > 0) { this.coast -= dt; p.wi = 0; p.bayAI = true; p.dropping = this.coast < 28.8 && p.wpn[0].n > 0; G.level2d(p, p.heading, alt, .2); if (this.coast <= 0 || (p.wpn[0].n <= 0 && this.coast < 12)) { this.coast = 0; if (G.mode === 'battaglia' && p.type === G.vip() && p.wpn[0].n > 0 && o && !o.dead) this.round = true; else this.phase = 'out'; } return; }      // the atomic bomb is on its way down: straight on, all the Mk 82s follow it out
       if (this.phase === 'in' && (!o || o.dead) && !p.dropping) { this.obj = this.next(); if (!this.obj) this.phase = 'out'; }
       if (this.phase === 'in' && o) {
-        const dx = o.x - p.pos.x, dz = o.z - p.pos.z, d = Math.hypot(dx, dz), side = this.off * G.level.aiErr; G.level2d(p, Math.atan2(dx - dz / d * side, -(dz + dx / d * side)), alt, T.big ? .5 : .9);
+        const dx = o.x - p.pos.x, dz = o.z - p.pos.z, d = Math.hypot(dx, dz), side = this.off * G.level.aiErr; if (this.round && d > 9000) this.round = false; if (this.round) { p.dropping = false; G.level2d(p, Math.atan2(-dx, dz), alt, .5); return; } G.level2d(p, Math.atan2(dx - dz / d * side, -(dz + dx / d * side)), alt, T.big ? .5 : .9);
         p.bayAI = !!T.bay && (d < 6500 || p.dropping);
         if (d < 11000 && (this.cc = (this.cc || 0) - dt) < 0) {
           this.cc = .25; const nk = p.type === 'b52' ? p.wpn.findIndex(q => q.k === 'nuke' && q.n > 0) : -1;
           if (nk >= 0) {                                   // a B-52 lets its one atomic bomb go first, then comes round for a run with everything else
             p.wi = nk; const h = G.ccip(p, 'nuke', this.hit = this.hit || { pos: new V3() }), run = Math.hypot(h.pos.x - p.pos.x, h.pos.z - p.pos.z), al = dx * p.f.x + dz * p.f.z;
-            if (al - run < 60 && al - run > -700 && Math.abs(dx * p.f.z - dz * p.f.x) < 1500) { if (p.launch()) { this.coast = 30; const q = G.player; if (q && q.alive && q.pos.distanceTo(p.pos) < 14000) G.say('Un B-52 ha sganciato una NUKE: allontanati!', 'danger', 5); } } else if (al < -200) this.obj = null; return;
+            if (al - run < 60 && al - run > -700 && Math.abs(dx * p.f.z - dz * p.f.x) < 1500) { if (p.launch()) { this.coast = 30; const q = G.player; if (q && q.alive && q.pos.distanceTo(p.pos) < 14000) G.say('Un B-52 ha sganciato una NUKE: allontanati!', 'danger', 5); } } else if (al < -200) { if (G.mode === 'battaglia') this.round = true; else this.obj = null; } return;
           }
-          const w = p.wpn[0]; p.wi = 0; if (w.n > 0 && w.W.kind === 'bomb') { const h = G.ccip(p, w.k, this.hit = this.hit || { pos: new V3() }), run = Math.hypot(h.pos.x - p.pos.x, h.pos.z - p.pos.z), stick = w.n / w.W.rate * p.speed, al = (dx * p.f.x + dz * p.f.z); if (!p.dropping && al - run < stick * .5 && al - run > -stick && d > 50 && Math.abs(U.wrap(Math.atan2(dx, -dz) - p.heading)) < .35) p.dropping = true; else if (al < -200) { this.phase = 'out'; p.dropping = false; } }
+          const w = p.wpn[0]; p.wi = 0; if (w.n > 0 && w.W.kind === 'bomb') { const h = G.ccip(p, w.k, this.hit = this.hit || { pos: new V3() }), run = Math.hypot(h.pos.x - p.pos.x, h.pos.z - p.pos.z), stick = w.n / w.W.rate * p.speed, al = (dx * p.f.x + dz * p.f.z); if (!p.dropping && al - run < stick * .5 && al - run > -stick && d > 50 && Math.abs(U.wrap(Math.atan2(dx, -dz) - p.heading)) < .35) p.dropping = true; else if (al < -200) { if (G.mode === 'battaglia' && p.type === G.vip()) this.round = true; else this.phase = 'out'; p.dropping = false; } }
           if (w.n <= 0) { this.phase = 'out'; p.dropping = false; }
         }
       } else {                                              // bombs gone: turn west, over the mountains and out of the picture

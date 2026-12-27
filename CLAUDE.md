@@ -38,7 +38,10 @@ Gioco di volo 3D (scenari Vietnam e Iraq) in Three.js 0.160, script semplici sen
 - Tempeste: disturbano radar, radar GND e laser (`G.meteo.through`, `G.meteo.jam`).
 - Gittata (`run` in `G.WPN`): 25 nm AIM-7, AIM-120 e R-77; 5 nm AIM-9, K-13, AIM-9X e R-73. Poi il motore si spegne e cadono. AIM-120 e R-77 senza bersaglio ne cercano uno da soli; quelli del giocatore prendono anche gli alleati.
 - IRNV (visione notturna verde), FLIR (bianco e nero) e HEAT (blu e arancio) su F-117, B-2, AC-130 e SR-71 (`nv` in 04-models, `tube` e `uHot` in 14-main).
-- Vietnam: si perde con 5 B-52 abbattuti. Iraq: niente B-52, si perde con 3 AC-130, uno alla volta (`G.vip`, `G.LOSS`).
+- Guerra a battaglie (`G.war`, `WAR`/`judge`/`renew` in 11-game). Ogni battaglia ha un obiettivo a terra estratto tra quelli in piedi oltre la linea (mai la città, mai la colonna accanto alla base USAF, entro 10 km; diverso dal precedente). L'USAF la vince distruggendolo, VPAF/Iraq abbattendo un solo B-52 (Iraq: AC-130, `G.vip`). Poi "New Battle in 5 sec". Ciò che è distrutto resta distrutto, anche AAA e SAM; se gli obiettivi finiscono si ricostruisce tutto (tranne le navi affondate).
+- Fine della guerra: con 3, 5 o 10 battaglie vinte (scelta toccando ancora "Guerra" nel menu, `cfg.war`) l'USAF può distruggere Gia Lâm/Baghdad, gli altri la base aerea USAF (hangar e torre-radar). Prima sono indistruttibili (`G.locked`); obiettivi segnati a ogni distanza: `G.prime`.
+- B-52 e AC-130 in Guerra non decollano mai da terra: partono in volo sopra la base USAF (`over52`), anche quello del giocatore, a ogni battaglia. Se non c'è, ne arriva uno nuovo lì. I caccia-bombardieri USA del computer colpiscono solo AAA e SAM.
+- Portaerei e LHA affondate restano tali fino a fine guerra: spariscono dalle partenze.
 - AC-130 (`T.broad`): cannoni a sinistra, vista "Cannoni" fissa sul punto a terra, Auto gli gira intorno (`gunner`, `G.orbit`, `G.fireShell`).
 - JDAM e AGM-62 esplodono a 3/10 dell'atomica, le LGB e gli LGM a 2/10 (stessa potenza), la MOAB a 6/10, senza fungo: colonna di fumo (`col` in `G.WPN`, `fx.tower`). Il danno arriva con l'onda d'urto, dopo l'impatto.
 - LGB (ex GBU-27, chiave `gbu27`; `laser: 1`, F-117 e B-2, `T.laser`): segue solo un punto illuminato, dal tasto LASER (`#b-des`, `G.designate`, `p.lz`) o dal LOCK a terra di un SR-71 alleato (`G.spots`, `G.glint`); se la luce si spegne cade come una Mk 82.
@@ -50,7 +53,7 @@ Gioco di volo 3D (scenari Vietnam e Iraq) in Three.js 0.160, script semplici sen
 - JDAM e MOAB: il punto scelto è verde e si chiama ZONE A (`G.ZONE`, `G.setGps`); la lettera avanza solo se ci sono bombe in volo, altrimenti riparte da A. Le bombe prendono la lettera: JDAM A, A2, A3 (`G.zoneTag`, `m.tag`, `m.zone`). Se il punto esce dalla portata nessun avviso; premendo fuoco si riapre la mappa.
 - Auto con la camera laser a tutto schermo: l'aereo gira intorno al punto guardato in quel momento (`circle` e `G.auto.ring` in 11-game), con poca inclinazione e timone per restare nei 75 gradi.
 - Motore colpito in volo: nessuna scritta MAYDAY in alto (resta solo quella in cabina), allarme sonoro e luci rosse. Gli aerei non si controllano più: rollio al massimo a destra o a sinistra, 50% e 50% (`mdRoll`, `limp` in 08-plane).
-- Mappa GPS: obiettivi in giallo solo entro 5 km (in pianta), la città sempre; in blu gli aeroporti alleati e, per gli aerei di marina, la Yankee Station.
+- Mappa GPS: obiettivi in giallo solo entro 5 km (in pianta), l'obiettivo della battaglia sempre (la città quando si può distruggere); in blu gli aeroporti alleati e, per gli aerei di marina, la Yankee Station.
 - WEAP via da un LGM lascia la camera (`G.camDrop`). Niente popup per le armi su OFF, per i 150 km/h, per il carrello lasciato fuori sugli aerei o il consiglio sull'aereo durante il decollo.
 - Maniglie EJECT attaccate al bordo alto (`--e`): i fili si vedono solo tirandole.
 - JDAM e MOAB: nessun suono di aggancio né della mappa; suona solo la scelta del punto.
@@ -59,7 +62,7 @@ Gioco di volo 3D (scenari Vietnam e Iraq) in Three.js 0.160, script semplici sen
 - All'apertura del sito: "Game updated at new version" o "Game already at latest version" (offline.js).
 - Il radar perde il contatto sotto 150 m dal livello del mare, non dal suolo (`G.LOW`, `G.inClutter`).
 - Bomba TV in volo: nessun riquadro sul punto, né a tutto schermo né nel riquadro piccolo.
-- La barra della guerra appare solo quando un B-52, un AC-130 o la città (Gia Lâm, Baghdad) vengono danneggiati.
+- La barra della guerra appare solo quando un B-52, un AC-130, la città (Gia Lâm, Baghdad) o la base aerea USAF vengono danneggiati: mostra le battaglie vinte, o quanto resta di città e base quando si possono distruggere.
 
 ## Dove sta cosa (js/, tutto appeso a `G`; `G.U` matematica, `G.W` mondo, `G.fx` effetti)
 | File | Contenuto |

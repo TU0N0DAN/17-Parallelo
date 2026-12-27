@@ -394,8 +394,8 @@
       { const hubs = [[C.x, C.z + C.rz * .9], so('Fauci del Drago', 1), so('Fauci del Drago', -1), [V0.x - 700, V0.z - 1900], so(south, 1), so(south, -1), [U0.x + 60, U0.z - 1950]]; gen.villages.forEach((v, i) => { if (i % 2) route([v.x, v.z], hubs.reduce((a, q) => Math.hypot(q[0] - v.x, q[1] - v.z) < Math.hypot(a[0] - v.x, a[1] - v.z) ? q : a), 7, dirt); }); }
     }
 
-    /* searchlights over the city at night */
-    if (G.env.uNight.value > .6) {
+    /* searchlights over the city, lit when night falls */
+    {
       const cg = new THREE.CylinderGeometry(150, 5, 2900, 12, 1, true); cg.translate(0, 1450, 0); const cm = W.matBeam = W.matBeam || new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, vertexShader: 'varying float v;varying float f;void main(){v=position.y/2900.;vec4 w=modelViewMatrix*vec4(position,1.);f=abs(normalize(normalMatrix*normal).z);gl_Position=projectionMatrix*w;}', fragmentShader: 'varying float v;varying float f;void main(){float a=pow(1.-v,1.4)*f*.62;gl_FragColor=vec4(vec3(.62,.74,.95)*a,1.);}' });
       W.guns.filter(q => q.kind === 'aaa' && q.side === 'vp').slice(0, 6).forEach((q, i) => { const m = new THREE.Mesh(cg, cm); m.position.set(q.x + 26, q.y - 4, q.z); m.renderOrder = 6; scene.add(m); W.beams.push({ m, q, i }); });
     }
@@ -412,7 +412,7 @@
     if (G.env.uNight.value > .2 && W.carrier && W.carrier.alive) { const c = W.carrier, d = Math.hypot(G.camPos.x - c.x, G.camPos.z - c.z); if (d < 7000) for (let i = -5; i <= 5; i++) for (const e of [-1, 1]) G.fx.spot(c.x - 5 + e * 14, 13.4, c.z + i * 30, 1 + d / 900, i === -5 ? 0xff5a48 : i === 5 ? 0x57ff9a : 0xffe2a8, .85); }
     if (G.env.uNight.value > .2) { const c = W.lha; if (c && c.alive && Math.hypot(G.camPos.x - c.x, G.camPos.z - c.z) < 7000) { const s = 1 + Math.hypot(G.camPos.x - c.x, G.camPos.z - c.z) / 900; for (const q of W.LSPOTS) for (const [i, j] of [[-9, 0], [9, 0], [0, -9], [0, 9]]) G.fx.spot(c.x - 5 + i, 15.6, c.z + q + j, s, 0x7fb8ff, .85); } for (const L of W.gen.lz) { const d = Math.hypot(G.camPos.x - L.x, G.camPos.z - L.z); if (d < 6000) for (const p of L.pads) for (const e of [-1, 1]) for (const f of [-1, 1]) G.fx.spot(p[0] + e * 13, L.y + 1.4, p[1] + f * 13, 1.4 + d / 900, 0x7fb8ff, .85); } }
     for (const g of W.guns) { if (g.reload > 0) g.reload -= dt; if (g.s.alive && Math.abs(g.x - G.camPos.x) < 6000 && Math.abs(g.z - G.camPos.z) < 6000) W.aimGun(g); }
-    for (const b of W.beams) { const t = G.env.uTime.value * .16 + b.i * 2.1; b.m.visible = b.q.s.alive; b.m.rotation.set(Math.sin(t * 1.3) * .5, 0, Math.cos(t) * .55); }
+    for (const b of W.beams) { const t = G.env.uTime.value * .16 + b.i * 2.1; b.m.visible = b.q.s.alive && G.env.uNight.value > .6; b.m.rotation.set(Math.sin(t * 1.3) * .5, 0, Math.cos(t) * .55); }
     for (let i = anims.length - 1; i >= 0; i--) if (!anims[i](dt)) anims.splice(i, 1);
     sm -= dt; if (sm < 0) { sm = .34; for (const s of W.smokes) if (s.s.alive === !s.burn && G.camPos.distanceToSquared(T.p.set(s.x, s.y, s.z)) < 9e7) { if (s.burn) { G.fx.glow(s.x, s.y + 6, s.z, 0, 24, 0, 12, 5, .9, 0xff8a30, .95); G.fx.puff(s.x, s.y + 14, s.z, U.rand(6, 11), U.rand(13, 18), U.rand(-2, 2), 10, 46, 9, 0x17140f, 0x3a352e, { drag: .06 }); } else if (s.flame) G.fx.glow(s.x, s.y + 5, s.z, 0, 9, 0, 9, 3, .8, 0xffa040, .9); else G.fx.puff(s.x, s.y, s.z, U.rand(3, 8), U.rand(7, 11), U.rand(-2, 2), 7, 27, 7.5, 0x8d8a86, 0xb9b8b4, { drag: .1 }); } }
   };

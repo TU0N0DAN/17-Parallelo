@@ -250,7 +250,7 @@
     else if (start === 'nave' && W.cat()) { const k = W.cat(); p.place(k.x, k.y + T.gear, k.z, 0, 0); p.ground = true; p.flown = false; p.naval = true; p.arrest = 'pronto'; p.gearK = 1; p.safe = 1e9; p.eng = false; p.rpm = 0; G.inp.thr = 0; }
     else if (start !== 'volo' && T.navy !== 2) { const g = gate(home); p.place(g.B.x, g.B.y + T.gear, g.z + g.d * seat * 92, g.B.out, 0); p.ground = true; p.flown = false; p.gearK = 1; p.safe = 1e9; p.eng = false; p.rpm = 0; G.inp.thr = 0; }
     else { const s = T.navy === 2 && W.cat(); if (s) { p.naval = true; p.place(s.x, 2300, s.z + 2500, -1.35, 240); } else p.place(q.x + seat * 160, over(q.x + seat * 160, q.z, T.big ? 2900 : T.tfr ? 900 : q.y), q.z, q.h, T.broad ? 125 : T.big ? 230 : 255); p.flown = true; p.gearDn = false; p.gearK = 0; G.inp.thr = .8; }
-    if (T.big && !T.broad) p.wi = -1; p.call = 0; G.lever(p, G.inp.thr); G.playerType = type; G.auto = null; G.nv = ''; G.gunAt = null; G.mapUp = false; G.gearCall = false; gearT = 0; rim = 0; camSnap = true; G.view = G.opt.vista; G.zoom = 1; G.deadT = 0; G.pip = null; G.stick = null; G.bombCam = null; G.look.x = G.look.y = 0; PD.at = PD.back = null; PD.live = false; if (G.gyro) G.gyro.centre(); if (G.onSpawn) G.onSpawn(p); return p;
+    if (T.big && !T.broad) p.wi = -1; p.call = 0; G.lever(p, G.inp.thr); G.playerType = type; G.auto = null; G.nv = ''; G.gunAt = null; G.mapUp = false; gearT = 0; rim = 0; camSnap = true; G.view = G.opt.vista; G.zoom = 1; G.deadT = 0; G.pip = null; G.stick = null; G.bombCam = null; G.look.x = G.look.y = 0; PD.at = PD.back = null; PD.live = false; if (G.gyro) G.gyro.centre(); if (G.onSpawn) G.onSpawn(p); return p;
   };
   /* the throttle lever, 0 to 1. At zero the engine is cut; up to 10% the air brakes are out; from 90% the afterburner lights */
   G.lever = (p, v) => {
@@ -319,7 +319,7 @@
   G.toggleGear = () => {
     const p = G.player; if (!p || !p.alive || G.state !== 'play' || (p.T.heli && !p.T.rgear)) return; if (p.ground) { G.audio.deny(); G.say('Carrello bloccato: sei a terra', 'info', 1.8); return; }
     if (!p.gearDn && !p.T.heli && p.speed > p.T.vGear) { G.audio.deny(); G.say('Troppo veloce per il carrello: scendi sotto ' + Math.round(p.T.vGear * 3.6) + ' km/h', 'warn', 2.4); return; }
-    p.gearDn = !p.gearDn; gearT = 0; G.say(p.gearDn ? 'Carrello giù' : 'Carrello su', 'info', 1.6); G.audio.servo(1.7); if (navigator.vibrate) try { navigator.vibrate(20); } catch (e) { /* not allowed here */ }
+    p.gearDn = !p.gearDn; gearT = 0; if (!p.gearDn) G.say('Carrello su', 'info', 1.6); G.audio.servo(1.7); if (navigator.vibrate) try { navigator.vibrate(20); } catch (e) { /* not allowed here */ }
   };
   G.shakeAt = (x, y, z, s) => { const d = Math.hypot(x - G.camPos.x, y - G.camPos.y, z - G.camPos.z); if (d < 700 * s) G.shake = Math.min(1.6, G.shake + s * .5 * (1 - d / (700 * s))); };
   G.onNuke = n => { const d = Math.hypot(n.x - G.camPos.x, n.y - G.camPos.y, n.z - G.camPos.z); const own = n.src === G.player; G.flash = Math.max(G.flash, U.clamp(1.25 - d / 26000, own ? .5 : 0, 1)); if (own) G.bombCam = null; if (G.opt.pip && n.src === G.player) G.pip = { k: 'nuke', n, t: 0, ang: Math.atan2(G.camPos.x - n.x, G.camPos.z - n.z) + .5 }; };
@@ -363,10 +363,10 @@
 
   /* ---------- the undercarriage: a word when it is forgotten, up or down ---------- */
   let gearT = 0; const gears = dt => {
-    const p = G.player; G.gearCall = false; if (!p || !p.alive || p.ground || (p.T.heli && !p.T.rgear)) return; const T = p.T;
+    const p = G.player; if (!p || !p.alive || p.ground || (p.T.heli && !p.T.rgear)) return; const T = p.T;
     if (p.gearDn) { gearT += dt; if (p.speed > (T.heli ? 30 : T.vGear * .85) && gearT > (T.heli ? 14 : 8) && p.agl > 160) { gearT = -22; G.say(T.heli ? 'Carrello ancora fuori: premi GEAR per chiuderlo' : 'Carrello fuori: non superi ' + Math.round(T.vGear * 3.6) + ' km/h. Premi GEAR', 'warn', 3); } return; }
     if (T.heli) { if (p.agl - T.gear < 4.5 && p.ctrl.coll < 0 && (gearT -= dt) < 0) { gearT = 5; G.say('Carrello su: premi GEAR per atterrare', 'warn', 2.6); G.audio.deny(); } return; }
-    const B = W.homeOf(p), d = Math.hypot(p.pos.x - B.x, p.pos.z - B.z); G.gearCall = d < 3600 && p.agl < 330 && p.vel.y < 2 && p.speed < T.vStall * 2.1 && p.tko <= 0; if (G.gearCall && (gearT -= dt) < 0) { gearT = 1.6; G.audio.deny(); }
+
   };
 
   /* ---------- the player's hands ---------- */
@@ -415,7 +415,7 @@
   /* spoken steps of the take-off */
   const calls = p => {
     if (!p.ground || p.T.heli || p.arrest) return; const T = p.T, v = p.speed; if (p.call === 0 && p.eng) { p.call = 1; } else if (p.call === 1 && p.rpm > .97) { p.call = 2; if (G.inp.thr < .7) G.say(T.ab ? 'Motori pronti: manetta tutta avanti' : 'Motori pronti: manetta al massimo', 'info', 3); }
-    if (p.call >= 1 && p.call < 3 && v > 41.7) { p.call = 3; G.say('150 km/h', 'radio', 1.6); G.audio.sel(); } else if (p.call === 3 && v > T.vStall * .93) { p.call = 4; G.say('Rotazione: porta su il muso', 'good', 3); G.audio.sel(); } if (v < 20 && p.call > 2) p.call = 2;
+    if (p.call >= 1 && p.call < 3 && v > 41.7) { p.call = 3; G.say('150 km/h', 'radio', 1.6); G.audio.sel(); } if (v < 20 && p.call > 2) p.call = 2;
   };
   /* past the edge of the theatre the aircraft is turned round on the spot */
   const turnBack = p => {

@@ -343,15 +343,18 @@
       const m = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 16), new THREE.ShaderMaterial({
         uniforms: env, side: THREE.BackSide, depthWrite: false, depthTest: false,
         vertexShader: `varying vec3 vD;void main(){vD=position;vec4 p=projectionMatrix*mat4(mat3(viewMatrix))*vec4(position*100.,1.);gl_Position=p.xyww;}`,
-        fragmentShader: `uniform vec3 uSun,uSunCol,uFogCol,uFogSun,uZen;uniform float uNight,uHot;varying vec3 vD;
+        fragmentShader: `uniform vec3 uSun,uSunCol,uFogCol,uFogSun,uZen,uOrb;uniform float uNight,uHot;varying vec3 vD;
         float h(vec3 p){return fract(sin(dot(p,vec3(12.9,78.2,37.7)))*43758.5);}
         ${G.GLSL_STORM}
         void main(){vec3 d=normalize(vD);float s=max(dot(d,uSun),0.);
           vec3 hz=mix(uFogCol,uFogSun,s*s*s*.75);
           float y=max(d.y,0.);vec3 c=mix(hz,uZen,1.-pow(1.-min(1.,y*1.25),2.6));
-          float day=1.-step(.6,uNight);
-          c+=mix(vec3(.55,.62,.75),vec3(1.,.86,.6),day)*(smoothstep(.99935,.9996,s)*1.2+pow(s,420.)*.35+pow(s,28.)*.12*day);
-          if(uNight>.6){vec3 q=floor(d*330.);float st=step(.9982,h(q))*smoothstep(.04,.3,d.y);c+=st*vec3(.8,.87,1.)*(.35+.65*h(q+3.));}
+          float so=dot(d,uOrb),mo=max(-so,0.);so=max(so,0.);
+          c+=mix(vec3(1.,.5,.18),vec3(1.,.92,.68),smoothstep(0.,.35,uOrb.y))*(smoothstep(.99935,.9996,so)*1.2+pow(so,420.)*.35+pow(so,28.)*.12)*smoothstep(-.1,-.02,uOrb.y);
+          float up=smoothstep(-.02,.06,-uOrb.y),md=smoothstep(.99958,.99972,mo)*up;
+          c+=vec3(.55,.62,.75)*(pow(mo,500.)*.3+pow(mo,40.)*.05)*up*uNight;
+          if(md>0.){float cr=h(floor(d*260.))*.5+h(floor(d*130.))*.5;c=mix(c,vec3(.93,.94,.9)*(.72+.34*cr),md*(.45+.55*uNight));}
+          if(uNight>.45){vec3 q=floor(d*330.);float st=step(.9982,h(q))*smoothstep(.04,.3,d.y)*smoothstep(.45,.9,uNight);c+=st*vec3(.8,.87,1.)*(.35+.65*h(q+3.));}
           if(uStorm0.w>0.){float sa=stormA(cameraPosition,d,9e4);c=mix(c,uStormCol*(.93+.1*sin(d.x*23.+d.y*61.)*sin(d.z*19.+d.y*37.)),sa);}
           c+=(h(vec3(gl_FragCoord.xy,1.))-.5)/160.;
           gl_FragColor=vec4(c*(1.-.75*uHot),1.);}`
@@ -440,12 +443,22 @@
     vertexShader: 'uniform vec3 uSun,uP,uN;void main(){vec3 w=(modelMatrix*vec4(position,1.)).xyz;w-=uSun*dot(w-uP,uN)/max(dot(uSun,uN),.12);gl_Position=projectionMatrix*viewMatrix*vec4(w+uN*.5,1.);}', fragmentShader: 'uniform float uA;void main(){gl_FragColor=vec4(.02,.04,.05,uA);}' }));
   let shadowMat = null;
 
-  /* ---------- light and colours for a year ---------- */
-  W.setYear = y => {
-    const c = G.YEARS[y], e = G.env, az = c.az * U.D2R, el = c.el * U.D2R; W.year = y;
-    e.uSun.value.set(Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el));
-    e.uSunCol.value.setRGB(...c.sun); e.uSky.value.setRGB(...c.sky); e.uGnd.value.setRGB(...c.gnd);
-    W.cloudU.value.setHex(c.cloud); e.uFogCol.value.setHex(c.hor); e.uFogSun.value.setHex(c.fogSun); e.uZen.value.setHex(c.zen); e.uFog.value = c.fog; e.uNight.value = c.night;
-    W.uSea.value.setHex(c.sea); W.uRiv.value.setHex(c.riv);
+  /* ---------- the sun, the moon and the hours. Time runs with G.time: the sun is up for a quarter of an hour, then the moon for a quarter of an hour. The year chosen says
+     at what hour the war begins (day, sunset, night); colours go from one to the next with the height of the sun ---------- */
+  const DAY = 1800, BEGIN = { giorno: .11, tramonto: .462, notte: .6 }, HOURS = [[1967, 1968, 1972], [2003, 1998, 1991]], TRI = ['sun', 'sky', 'gnd'], HEX = ['cloud', 'hor', 'fogSun', 'zen', 'sea', 'riv'];
+  let looks = null; const lk = y => { const c = G.YEARS[y], o = { fog: c.fog, night: c.night }; for (const k of TRI) o[k] = c[k]; for (const k of HEX) o[k] = new THREE.Color(c[k]); return o; };
+  const mixC = new THREE.Color();
+  W.daylight = t => {
+    if (!looks) looks = HOURS.map(l => l.map(lk));
+    const e = G.env, [day, set, night] = looks[W.iraq ? 1 : 0], p = (BEGIN[G.YEARS[W.year].light] + t / DAY) % 1, az = (90 + 360 * p) * U.D2R, el = 55 * Math.sin(p * U.TAU), h = el * U.D2R;
+    e.uOrb.value.set(Math.sin(az) * Math.cos(h), Math.sin(h), -Math.cos(az) * Math.cos(h));
+    const [a, b, k] = el >= 13 ? [set, day, U.clamp((el - 13) / 17, 0, 1)] : el >= -1 ? [set, set, 0] : [night, set, U.clamp((el + 9) / 8, 0, 1)];
+    /* the light comes from the sun, and once it has gone down from the moon; at the change it is at its weakest, so nothing jumps */
+    const sun = el > -3, l = e.uSun.value.copy(e.uOrb.value); if (!sun) l.negate(); l.y = Math.max(l.y, .09); l.normalize();
+    const f = .25 + .75 * U.smooth(0, .17, Math.abs(Math.sin((el + 3) * U.D2R)));
+    for (const [n, q] of [['uSunCol', 'sun'], ['uSky', 'sky'], ['uGnd', 'gnd']]) { const x = a[q], y = b[q], g = q === 'sun' ? f : 1; e[n].value.setRGB(U.lerp(x[0], y[0], k) * g, U.lerp(x[1], y[1], k) * g, U.lerp(x[2], y[2], k) * g); }
+    for (const [u, q] of [[W.cloudU, 'cloud'], [e.uFogCol, 'hor'], [e.uFogSun, 'fogSun'], [e.uZen, 'zen'], [W.uSea, 'sea'], [W.uRiv, 'riv']]) u.value.copy(mixC.copy(a[q]).lerp(b[q], k));
+    e.uFog.value = U.lerp(a.fog, b.fog, k); e.uNight.value = U.lerp(a.night, b.night, k);
   };
+  W.setYear = y => { W.year = y; W.daylight(0); };
 }

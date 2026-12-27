@@ -87,14 +87,15 @@ body:not(.fly) :is(#pad,#thr,#b-pause,#look,#b-gyro,#eject,#b-radar,#b-gear),bod
 #pad .row{right:calc(162*var(--u));bottom:calc(3*var(--u));display:flex;gap:calc(8*var(--u))}#pad .row .pl{position:relative}
 #pad #b-view{right:0;bottom:calc(3*var(--u))}#pad #b-wpn{right:0;bottom:calc(36*var(--u))}
 #pad #b-bore{right:0;bottom:calc(69*var(--u))}
-#pad #b-rng{right:0;bottom:calc(102*var(--u));width:calc(76*var(--u))}#pad #b-tgt{right:0;bottom:calc(135*var(--u));background:rgba(58,62,150,.72)}
+/* Range, Select and LOCK stand one column in, a little lower: the camera picture hangs under the all-round set, over the other keys */
+#pad #b-rng{right:calc(118*var(--u));bottom:calc(94*var(--u))}#pad #b-tgt{right:calc(118*var(--u));bottom:calc(127*var(--u));background:rgba(58,62,150,.72)}
 #pad #b-auto{background:rgba(26,96,58,.74)}#pad #b-flare{background:rgba(146,104,20,.76);width:calc(66*var(--u))}
-#pad #b-lock{right:calc(11*var(--u));bottom:calc(172*var(--u));width:calc(38*var(--u));height:calc(38*var(--u));border:1.5px solid rgba(8,12,14,.7);background:rgba(206,30,20,.86);color:#fff}#pad #b-lock b{font:700 calc(12.5*var(--u))/1 var(--text)}
+#pad #b-lock{right:calc(129*var(--u));bottom:calc(162*var(--u));width:calc(38*var(--u));height:calc(38*var(--u));border:1.5px solid rgba(8,12,14,.7);background:rgba(206,30,20,.86);color:#fff}#pad #b-lock b{font:700 calc(12.5*var(--u))/1 var(--text)}
 #pad #b-lock:is(.on,.held){background:#ff3a26;border-color:#fff}
 #pad .pl.on{background:var(--hud);color:#10201a;text-shadow:none}
 /* red figures over the keys: what the radar is doing, what the trigger will fire */
 .rd{color:#ff5b45;font:700 calc(14*var(--u))/1 var(--text);letter-spacing:.03em;text-shadow:0 1px 2px #000,0 0 3px rgba(0,0,0,.75);white-space:nowrap;pointer-events:none}
-#n-mode{right:calc(64*var(--u));width:calc(56*var(--u));bottom:calc(142*var(--u));text-align:center}.nobore #n-mode{display:none}#n-wpn{right:calc(80*var(--u));width:calc(70*var(--u));display:flex;justify-content:center;bottom:calc(77*var(--u))}
+#n-mode{right:calc(172*var(--u));width:calc(48*var(--u));bottom:calc(175*var(--u));text-align:right}.nobore #n-mode{display:none}#n-wpn{right:calc(80*var(--u));width:calc(70*var(--u));display:flex;justify-content:center;bottom:calc(77*var(--u))}
 #pad #b-fire{right:calc(80*var(--u));bottom:calc(2*var(--u));border-width:3px;width:calc(70*var(--u));height:calc(70*var(--u));border-color:#ff5b45;color:#fff}
 #pad #b-fire svg{width:calc(30*var(--u));height:calc(30*var(--u))}#pad #b-fire.on{color:#10201a}
 #pad path.fill{fill:currentColor;stroke:none}
@@ -117,14 +118,12 @@ body:not(.fly) :is(#pad,#thr,#b-pause,#look,#b-gyro,#eject,#b-radar,#b-gear),bod
 #b-pause{left:calc(5*var(--u) + var(--l));border-radius:50%;background:rgba(8,16,20,.5);display:grid;place-items:center}#b-pause svg{width:calc(20*var(--u));stroke-width:3.4}#b-pause::after{content:'';position:absolute;inset:calc(-5*var(--u))}
 #b-gyro{left:calc(5*var(--u) + var(--l));top:calc(var(--t) + 50*var(--u));touch-action:none}.tilt #thr{height:calc(var(--b) + min(264*var(--u),100% - var(--t) - var(--b) - 138*var(--u)))}#b-gyro svg{width:calc(17*var(--u))}#b-gyro span{font-size:calc(11*var(--u))}
 body:not(.tilt) #b-gyro{display:none}
-/* two striped loops hanging from the canopy frame, far apart: both have to come down */
+/* two handles, far apart, both have to come down: a yellow plate, PULL EJECT between two arrows, black and yellow stripes under them */
 #eject{position:absolute;inset:0;z-index:6;pointer-events:none}
-.ej{position:absolute;top:var(--t);width:calc(50*var(--u));height:calc(42*var(--u));touch-action:none;pointer-events:auto}.ej::after{content:'';position:absolute;inset:0 0 calc(-6*var(--u))}
+.ej{position:absolute;top:var(--t);width:calc(72*var(--u));height:calc(36*var(--u));touch-action:none;pointer-events:auto}.ej::after{content:'';position:absolute;inset:0 0 calc(-8*var(--u))}
 #ej-l{left:calc(142*var(--u) + var(--l))}#ej-r{right:calc(126*var(--u) + var(--r))}.nogear #ej-l{left:calc(64*var(--u) + var(--l))}
-.ej::before{content:'';position:absolute;left:50%;bottom:100%;width:calc(9*var(--u));height:min(var(--t),16px);margin-left:calc(-4.5*var(--u));background:repeating-linear-gradient(#f2c62c 0 calc(6*var(--u)),#15150f 0 calc(12*var(--u)))}
-.ej b{position:absolute;inset:0 0 auto;height:calc(17*var(--u));display:grid;place-items:center;background:#f2c62c;color:#14140f;font:400 calc(14*var(--u))/1 var(--head);border-radius:0 0 calc(3*var(--u)) calc(3*var(--u));box-shadow:0 1px 0 rgba(0,0,0,.5)}
-.ej svg{position:absolute;left:0;top:calc(14*var(--u));width:100%;overflow:visible;filter:drop-shadow(0 1px 1px rgba(0,0,0,.6))}
-.ej .hy{stroke:#f2c62c;stroke-width:8.500;stroke-linecap:butt}.ej .hk{stroke:#15150f;stroke-width:8.500;stroke-linecap:butt;stroke-dasharray:5.200 5.200}
+.ej svg{position:absolute;left:0;top:0;width:100%;height:100%;overflow:visible;stroke:none;filter:drop-shadow(0 1px 1px rgba(0,0,0,.6))}
+.ej text{font-family:var(--text);font-weight:900;fill:#14140f;text-anchor:middle;text-shadow:none}
 /* undercarriage: green when it is down and locked, amber on the way */
 #b-nv{display:none;position:absolute;z-index:6;top:var(--t);left:calc(56*var(--u) + var(--l));width:calc(74*var(--u));height:calc(29*var(--u));margin-top:calc(3.5*var(--u));touch-action:none;place-content:center;border-radius:calc(8*var(--u));border:1.5px solid rgba(8,12,14,.85);background:rgba(62,70,74,.72);color:#fff;font-size:calc(13.5*var(--u));line-height:1;font-weight:700;text-shadow:0 1px 2px rgba(0,0,0,.6)}
 .fly.nv:not(.down) #b-nv{display:grid}#b-nv[data-m=ir]{background:rgba(24,132,52,.84)}#b-nv[data-m=bn]{background:rgba(214,220,222,.9);color:#101416;text-shadow:none}#b-nv[data-m=col]{background:linear-gradient(90deg,rgba(24,84,196,.92),rgba(236,104,24,.92))}#b-nv::after{content:'';position:absolute;inset:calc(-5*var(--u))}

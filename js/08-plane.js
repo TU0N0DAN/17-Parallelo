@@ -317,7 +317,7 @@
       if (this.flCd > 0) this.flCd -= dt;
     }
     launch() {                                            // missile or special store; true if something left the rails
-      const w = this.weapon; if (this.wi < 0) { if (this.player) { G.audio.deny(); G.say('Armi off: premi Arma per riattivarle', 'warn', 1.8); } return false; } if (!w || this.ground) return false;
+      const w = this.weapon; if (this.wi < 0) { if (this.player) { G.audio.deny(); G.say('Armi off: premi WEAP per riattivarle', 'warn', 1.8); } return false; } if (!w || this.ground) return false;
       if (w.W.kind === 'bomb' || w.W.kind === 'rocket') { this.dropMin = Math.max(this.dropMin || 0, 2); return w.n > 0; }
       if (w.n <= 0) { if (this.player) { G.audio.deny(); G.say(w.W.short + ' esauriti', 'warn'); } return false; }
       if (w.W.kind === 'shell') { if (!this.aimPt) { if (this.player) { G.audio.deny(); G.say('Fuori tiro: i cannoni sparano solo a sinistra', 'warn', 2); } return false; } this.dropMin = 1; return true; }
@@ -339,8 +339,8 @@
     flare() {
       if (this.flCd > 0 || this.flares <= 0 || this.ground) return false; this.flares--; this.flCd = .45;
       for (const s of [-1, 1]) { const v = this.vel.clone().multiplyScalar(.72).addScaledVector(this.r, s * R(14, 24)).addScaledVector(this.u, -R(12, 20)); G.flares.push({ pos: this.at([s * .6, -.6, this.T.len * .35], new V3()), vel: v, t: 0, life: R(2.6, 3.4), alive: true }); }
-      if (G.net.on) G.net.flared(this); for (const m of G.missiles) if (m.target === this && !m.ghost && m.W.kind === 'ir' && m.pos.distanceTo(this.pos) < 2600) { const p = this.ab ? .5 : .68;      // heat only: a radar does not see them
-        if (Math.random() < p) { m.target = G.flares[G.flares.length - 1]; m.fooled = true; } }
+      if (G.net.on) G.net.flared(this); for (const m of G.missiles) if (m.target === this && !m.ghost && m.W.kind === 'ir' && m.pos.distanceTo(this.pos) < 2600) {      // heat only: a radar does not see them; one chance in five for each pair of flares
+        if (Math.random() < .2) { m.target = G.flares[G.flares.length - 1]; m.fooled = true; } }
       if (this.player) G.audio.flare(); return true;
     }
 

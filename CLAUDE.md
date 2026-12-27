@@ -10,7 +10,13 @@ Gioco di volo 3D (scenari Vietnam e Iraq) in Three.js 0.160, script semplici sen
 
 ## Regole fisse del gioco
 - Niente scritte "aggancio/agganciato".
+- Niente barra né scritte di rotazione al decollo, niente "porta su il muso", "carrello giù" o "guida camera".
 - Dei nemici si mostra solo la distanza, mai il modello. Eccezione: la riga di abbattimento ("F-4 -> MiG-21").
+- Su nemici e obiettivi a terra niente riquadri né sagome: solo la distanza in rosso (quello scelto più grande) e le frecce quando sono fuori vista. Il punto dove va un'arma guidata è una crocetta.
+- Flare: ogni coppia ha 1 possibilità su 5 di ingannare un missile a calore.
+- Il tempo scorre (`W.daylight(G.time)` in 03-world): 15 minuti di sole e 15 di luna; l'anno scelto dà l'ora di partenza. Luci notturne da `uNight`, sempre lette a ogni fotogramma.
+- Dal menu pausa "Cambia aereo" (13-ui `change`): altro aereo dello stesso schieramento e partenza, la guerra continua.
+- Il riquadro della camera sta sotto il radar a 360 gradi, grande quanto il radar; SELECT, LOCK e Range stanno alla sua sinistra.
 - La visuale resta dove la lascia il giocatore.
 - Niente frecce per i missili in arrivo (resta solo la scritta con la distanza).
 - Il mondo non finisce: oltre il limite il terreno continua senza obiettivi; il limite fa solo tornare indietro gli aerei.
@@ -25,10 +31,10 @@ Gioco di volo 3D (scenari Vietnam e Iraq) in Three.js 0.160, script semplici sen
 - Autopilota degli aerei: l'imbardata comanda il rollio (`A.rb` in `autoFly`), al massimo 45 gradi, senza staccarlo; lasciata, le ali tornano dritte piano.
 - Tempeste: disturbano radar, radar GND e laser (`G.meteo.through`, `G.meteo.jam`).
 - Gittata (`run` in `G.WPN`): 25 nm AIM-7, AIM-120 e R-77; 5 nm AIM-9, K-13, AIM-9X e R-73. Poi il motore si spegne e cadono. AIM-120 e R-77 senza bersaglio ne cercano uno da soli; quelli del giocatore prendono anche gli alleati.
-- IRNV (visione notturna verde) e FLIR (bianco e nero, poi blu e arancio) su F-117, B-2, AC-130 e SR-71 (`nv` in 04-models, `tube` e `uHot` in 14-main).
+- IRNV (visione notturna verde), FLIR (bianco e nero) e HEAT (blu e arancio) su F-117, B-2, AC-130 e SR-71 (`nv` in 04-models, `tube` e `uHot` in 14-main).
 - Vietnam: si perde con 5 B-52 abbattuti. Iraq: niente B-52, si perde con 3 AC-130, uno alla volta (`G.vip`, `G.LOSS`).
 - AC-130 (`T.broad`): cannoni a sinistra, vista "Cannoni" fissa sul punto a terra, Auto gli gira intorno (`gunner`, `G.orbit`, `G.fireShell`).
-- JDAM e AGM-62 esplodono a 3/10 dell'atomica, le LGB a 2/10, la MOAB a 6/10, senza fungo: colonna di fumo (`col` in `G.WPN`, `fx.tower`). Il danno arriva con l'onda d'urto, dopo l'impatto.
+- JDAM e AGM-62 esplodono a 3/10 dell'atomica, le LGB e gli LGM a 2/10 (stessa potenza), la MOAB a 6/10, senza fungo: colonna di fumo (`col` in `G.WPN`, `fx.tower`). Il danno arriva con l'onda d'urto, dopo l'impatto.
 - LGB (ex GBU-27, chiave `gbu27`; `laser: 1`, F-117 e B-2, `T.laser`): segue solo un punto illuminato, dal tasto LASER (`#b-des`, `G.designate`, `p.lz`) o dal LOCK a terra di un SR-71 alleato (`G.spots`, `G.glint`); se la luce si spegne cade come una Mk 82.
 - Laser Guided Missile, LGM (chiave `lodestar`, `cam: 1`; F-117, B-2 e SR-71, 30 colpi): missile a motore guidato dalla camera (`G.camAim`): al LOCK del LASER se c’è (sull'SR-71 anche al LOCK del radar GND, `G.gndLock`), altrimenti al punto della camera, seguito in tempo reale. Con un LGM selezionato o in volo la camera resta dove lasciata (`G.pod.held`), anche nel riquadro piccolo.
 - Camera laser (F-117, B-2 e SR-71, `G.pod`, `G.podView`, `podStep`, vista `laser`): si apre toccando il riquadro, si chiude toccandolo ancora o con VIEW. Gira a 360 gradi, mai oltre 75 gradi dalla verticale della pancia (assi dell'aereo). Oltre i 75 gradi o con un ostacolo in mezzo (`podWhy`) il laser si spegne subito.

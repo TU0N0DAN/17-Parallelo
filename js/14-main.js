@@ -35,9 +35,9 @@
   /* ---------- picture in picture ---------- */
   const pbox = { x: 0, y: 0, w: 0, h: 0 }; let pk = '';
   const pipShow = kind => {
-    if (pk !== kind) { pk = kind; G.pipKind = kind; body.classList.toggle('haspip', !!kind); $('pip').classList.toggle('tv', kind === 'tv'); $('log').style.right = ''; } if (!kind) return;
-    const q = G.hud.box(), k = S.k, ej = q.x - 64 * k, big = kind === 'nuke' || kind === 'volo' || kind === 'stick' || kind === 'tv', w = big ? U.clamp(S.uw * .23, 130, Math.min(300, ej - 8 - WW / 2 - 26 * k)) : U.clamp(Math.min(S.uh * .29, S.uh - 240 * k), 70, 190), h = big ? w * .7 : w, x = (big ? ej - 8 : q.x - 12 * k) - w, y = S.t + (big ? 38 : 70) * k, s = $('pip').style;
-    if (pbox.w !== w || pbox.y !== y || pbox.x !== x || pbox.h !== h) { Object.assign(pbox, { x, y, w, h }); s.left = x + 'px'; s.top = y + 'px'; s.width = w + 'px'; s.height = h + 'px'; } if (big) $('log').style.right = WW - x + 6 + 'px';      // messages make room for the big picture
+    if (pk !== kind) { pk = kind; G.pipKind = kind; body.classList.toggle('haspip', !!kind); $('pip').classList.toggle('tv', kind === 'tv'); } if (!kind) return;
+    const q = G.hud.box(), k = S.k, w = q.W, h = 86 * k, x = q.x, y = q.y + q.h + 8 * k + 2 * q.q + 4 * k, s = $('pip').style;      // under the all-round set, as big as the radar
+    if (pbox.w !== w || pbox.y !== y || pbox.x !== x || pbox.h !== h) { Object.assign(pbox, { x, y, w, h }); s.left = x + 'px'; s.top = y + 'px'; s.width = w + 'px'; s.height = h + 'px'; }
   };
   const sightCam = (c, p) => { p.at([0, -p.T.len * .08, -p.T.len * .2], c.position); const s = G.sight.pos, d = c.position.distanceTo(s); mv.copy(p.vel).setY(0).normalize(); c.up.copy(mv); c.lookAt(s); c.up.set(0, 1, 0); c.fov = U.clamp(2 * Math.atan(620 / d) / U.D2R, 14, 60); };
   /* the eye of the bomb still under the wing: on its target if it has one, otherwise straight ahead */
@@ -81,9 +81,9 @@
   };
 
   /* ---------- night vision: more light on the world after dark, then the finished picture is read back and shown in green, with its grain ---------- */
-  let nT = null, nS = null, nC = null, lifted = ''; const setYear = W.setYear; W.setYear = y => { lifted = ''; setYear(y); };
-  /* on: '' nothing, 'ir' the green tube (IRNV), 'heat' the FLIR, which also sees further through the haze */
-  const lift = on => { if (lifted === on) return; W.setYear(W.year); lifted = on; if (on === 'heat') G.env.uFog.value *= .55; if (!on || G.env.uNight.value < .2) return; const e = G.env; for (const [k, m, a] of [['uSunCol', 2, .04], ['uSky', 2.4, .06], ['uGnd', 2.3, .04], ['uFogCol', 1.8, .03], ['uFogSun', 1.8, .03], ['uZen', 2, .03]]) { const c = e[k].value; c.setRGB(c.r * m + a, c.g * m + a, c.b * m + a); } };
+  let nT = null, nS = null, nC = null;
+  /* on: '' nothing, 'ir' the green tube (IRNV), 'heat' the FLIR, which also sees further through the haze. The hour's light is set afresh every frame, then raised here */
+  const lift = on => { W.daylight(G.state === 'menu' ? 0 : G.time || 0); const e = G.env; if (on === 'heat') e.uFog.value *= .55; const s = on ? U.smooth(.2, .7, e.uNight.value) : 0; if (!s) return; for (const [k, m, a] of [['uSunCol', 2, .04], ['uSky', 2.4, .06], ['uGnd', 2.3, .04], ['uFogCol', 1.8, .03], ['uFogSun', 1.8, .03], ['uZen', 2, .03]]) { const c = e[k].value, g = 1 + (m - 1) * s, d = a * s; c.setRGB(c.r * g + d, c.g * g + d, c.b * g + d); } };
   const tube = () => {
     const w = gl.domElement.width, h = gl.domElement.height; if (!nT || nT.image.width !== w || nT.image.height !== h) { if (nT) nT.dispose(); nT = new THREE.FramebufferTexture(w, h); nT.minFilter = nT.magFilter = THREE.LinearFilter; }
     if (!nS) { nC = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1); nS = new THREE.Scene(); const q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, uniforms: { t: { value: null }, s: { value: 0 }, k: { value: 1 }, m: { value: 0 }, r: { value: new THREE.Vector2() } }, vertexShader: 'varying vec2 v; void main() { v = uv; gl_Position = vec4(position.xy, 0., 1.); }',

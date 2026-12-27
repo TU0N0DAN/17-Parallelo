@@ -6,6 +6,7 @@
 
   const u = v => ({ value: v });
   const env = G.env = {
+    uOrb: u(new V3(0, 1, 0)),                                                 // where the sun is; the moon is straight opposite
     uSun: u(new V3(.4, .7, .3).normalize()), uSunCol: u(new Color()), uSky: u(new Color()), uGnd: u(new Color()),
     uFogCol: u(new Color()), uFogSun: u(new Color()), uZen: u(new Color()), uFog: u(6e-5),
     uBlast: u(new V4(0, 0, 0, 0)), uBlastCol: u(new Color(1, .8, .5)), uTime: u(0), uNight: u(0), uHot: u(0),     // uHot: 1 while the picture is taken for the FLIR: warm things come out in a colour nothing else has, 14-main turns it into heat

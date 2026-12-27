@@ -76,11 +76,11 @@ body{padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(saf
   <div id="keys-r">
     <button type="button" id="b-lock"><b>LOCK</b></button>
     <button type="button" class="pl" id="b-tgt"><span>Select</span></button>
-    <button type="button" class="pl" id="b-rng"><span>Range <b id="n-rng">25</b></span></button>
+    <button type="button" class="pl" id="b-rng"><span>Range</span></button>
     <span class="rd" id="n-mode">SCAN</span>
     <button type="button" class="pl" id="b-bore" aria-pressed="false"><span>Mode</span></button>
     <span class="rd" id="n-wpn"></span>
-    <button type="button" class="pl" id="b-wpn"><span>Arma</span></button>
+    <button type="button" class="pl" id="b-wpn"><span>WEAP</span></button>
     <button type="button" id="b-fire" aria-label="Fuoco"><svg viewBox="0 0 32 32"><path id="i-fire" d=""/></svg></button>
     <button type="button" class="pl" id="b-view"><span>VIEW</span></button>
     <div class="row">
@@ -97,8 +97,8 @@ body{padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(saf
 <button type="button" id="b-gyro"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7h10v10H7zM4 12a8 8 0 0 1 3-6.200M20 12a8 8 0 0 1-3 6.200M12 10.500v3M10.500 12h3"/></svg><span>Centra</span></button>
 <!-- one handle on the left, one on the right: both have to come down -->
 <div id="eject">
-  <button type="button" class="ej" id="ej-l" aria-label="Leva EJECT sinistra"><svg viewBox="0 0 42 22" aria-hidden="true"><path class="hy" d="M9 -6V5a12 12 0 0 0 24 0V-6"/><path class="hk" d="M9 -6V5a12 12 0 0 0 24 0V-6"/></svg><b>EJECT</b></button>
-  <button type="button" class="ej" id="ej-r" aria-label="Leva EJECT destra"><svg viewBox="0 0 42 22" aria-hidden="true"><path class="hy" d="M9 -6V5a12 12 0 0 0 24 0V-6"/><path class="hk" d="M9 -6V5a12 12 0 0 0 24 0V-6"/></svg><b>EJECT</b></button>
+  <button type="button" class="ej" id="ej-l" aria-label="Leva EJECT sinistra"><svg viewBox="0 0 96 48" aria-hidden="true"><path fill="#f2c62c" d="M44 -40h8V2h-8z"/><path fill="#15150f" d="M44 -34h8v6h-8zM44 -22h8v6h-8zM44 -10h8v6h-8z"/><rect x="1.500" y="1.500" width="93" height="45" rx="4" fill="#f2c62c" stroke="#15150f" stroke-width="3"/><text x="48" y="15" font-size="13" textLength="38" lengthAdjust="spacingAndGlyphs">PULL</text><text x="48" y="31" font-size="17" textLength="52" lengthAdjust="spacingAndGlyphs">EJECT</text><path fill="#14140f" d="M8 18h9v6h3.500L12.500 32 4.500 24H8zM79 18h9v6h3.500L83.500 32 75.500 24H79z"/><path fill="#15150f" d="M4 44.500l8-10h7l-8 10zM18 44.500l8-10h7l-8 10zM32 44.500l8-10h7l-8 10zM46 44.500l8-10h7l-8 10zM60 44.500l8-10h7l-8 10zM74 44.500l8-10h7l-8 10z"/></svg></button>
+  <button type="button" class="ej" id="ej-r" aria-label="Leva EJECT destra"><svg viewBox="0 0 96 48" aria-hidden="true"><path fill="#f2c62c" d="M44 -40h8V2h-8z"/><path fill="#15150f" d="M44 -34h8v6h-8zM44 -22h8v6h-8zM44 -10h8v6h-8z"/><rect x="1.500" y="1.500" width="93" height="45" rx="4" fill="#f2c62c" stroke="#15150f" stroke-width="3"/><text x="48" y="15" font-size="13" textLength="38" lengthAdjust="spacingAndGlyphs">PULL</text><text x="48" y="31" font-size="17" textLength="52" lengthAdjust="spacingAndGlyphs">EJECT</text><path fill="#14140f" d="M8 18h9v6h3.500L12.500 32 4.500 24H8zM79 18h9v6h3.500L83.500 32 75.500 24H79z"/><path fill="#15150f" d="M4 44.500l8-10h7l-8 10zM18 44.500l8-10h7l-8 10zM32 44.500l8-10h7l-8 10zM46 44.500l8-10h7l-8 10zM60 44.500l8-10h7l-8 10zM74 44.500l8-10h7l-8 10z"/></svg></button>
 </div>
 <button type="button" id="b-radar" aria-label="Radar, acceso o spento" aria-pressed="true"></button>
 <button type="button" id="pip" aria-label="Ingrandisci il mirino"></button>

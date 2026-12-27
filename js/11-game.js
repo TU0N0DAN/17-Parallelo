@@ -108,10 +108,14 @@
   G.reach0 = p => 250 + p.speed * Math.sqrt(Math.max(0, p.agl) / 4.9) * .3;
   G.inZone = (p, m) => { const dx = m.x - p.pos.x, dz = m.z - p.pos.z, d = Math.hypot(dx, dz), r = G.reach(p, U.wrap(Math.atan2(dx, -dz) - p.heading)); return d < r && d > Math.min(G.reach0(p), r * .8); };
   G.mapUp = false; G.openMap = on => { const p = G.player; on = !!on && !!p && p.alive && !!p.weapon && !!p.weapon.W.gps && p.weapon.n > 0; if (on && p.ground) { G.audio.deny(); G.say('Coordinate: solo in volo', 'info', 2); on = false; } if (G.mapUp === on) return; G.mapUp = on; G.mapT = 0; };
+  /* the points given to the JDAMs have names: ZONE A, then B while a bomb is still on its way to A, and so on; with none in the air it starts again from A. The bombs take the letter of their zone: JDAM A, JDAM A2 */
+  G.ZONE = 'ZONE'; G.zones = p => { const l = p.gps ? [p.gps] : []; for (const m of G.missiles) if (m.owner === p && m.zone && !l.includes(m.zone)) l.push(m.zone); return l; };
+  G.zoneTag = (m, z) => { const n = z.n[m.k] = (z.n[m.k] || 0) + 1; m.zone = z; m.tag = m.W.short + ' ' + z.L + (n > 1 ? n : ''); };
   G.setGps = (x, z) => {      // from the map: the place touched, or the building next to it. It stays what it is: a point on the ground, it follows nothing
     const p = G.player; let y = W.ground(x, z), s = null, m = 170; if (!p) return false; for (const o of W.objectives) if (!o.dead && o.side !== p.side && o !== W.city) { const d = Math.hypot(o.x - x, o.z - z) * .4; if (d < m) { m = d; s = o; } } if (s) { x = s.x; z = s.z; } else W.near(x, z, 60, q => { if (!q.alive || q.of || q.kind === 'pier') return; const d = Math.hypot(q.x - x, q.z - z); if (d < m) { m = d; s = q; } }); if (s && !s.parts) { x = s.x; z = s.z; } y = W.ground(x, z);
     const g = { pos: new V3(x, y, z), vel: new V3(), alive: true }; if (!G.inZone(p, g.pos)) { G.audio.deny(); G.say('Fuori portata: scegli un punto nella zona verde', 'warn', 2.2); return false; }
-    p.gps = g; G.mapT = .9; G.audio.sel(); G.say('Coordinate assegnate', 'good', 1.8); return true;
+    if (!p.gps || p.gps.pos.distanceTo(g.pos) > 1) { let i = -1; for (const m of G.missiles) if (m.owner === p && m.zone) i = Math.max(i, m.zone.i); g.i = i + 1; g.L = String.fromCharCode(65 + g.i % 26); g.n = {}; g.name = G.ZONE + ' ' + g.L; p.gps = g; }
+    G.mapT = .9; G.audio.sel(); G.say(p.gps.name, 'good', 1.8); return true;
   };
   /* ---------- the laser turret of an F-117 and a B-2. It hangs under the belly and turns all the way round, so it can look behind; upwards it stops 75 degrees from
      straight down, measured on the aircraft and not on the horizon: any higher and it would see the wing. PD.at: the piece of ground it is laid on, which it keeps
@@ -146,6 +150,7 @@
   const podStep = (p, dt) => {
     const on = podOn(p), lk = G.look; if (G.podFull()) { if (on) PD.off = 0; else if ((PD.off += dt) > 1.6 || p.ground) G.podView(false); }
     const full = G.podFull(); PD.live = !!p.T.laser && (on || full); PD.drift = false; if (!PD.live) { PD.at = null; PD.edge = PD.held = false; return; } if (!camUse(p)) PD.held = false; else if (full || p.lz) PD.held = true; G.podEye(p, pe); const z = p.lz && p.lz.alive ? p.lz : null, d = PD.dir;
+    const eye = G.auto && G.auto.ring && G.auto.eye; if (eye) { if (full && (lk.x || lk.y) && !z) G.auto.eye = false; else if (!z && (full || PD.held)) PD.at = PD.pt.copy(G.auto.ring); }      // the autopilot circles this point: the turret comes back to it until a finger moves it
     if (z) {      // on the target, and it stays there
       if (full && (lk.x || lk.y)) { PD.tug += Math.abs(lk.x) + Math.abs(lk.y); lk.x = lk.y = 0; if (PD.tug > .3) { PD.tug = -4; G.say('Laser acceso: premi LASER per spegnerlo e muovere la camera', 'info', 2.4); } }
       if (PD.at) PD.at.lerp(z.pos, 1 - Math.exp(-12 * dt)); else PD.at = PD.pt.copy(z.pos); d.copy(PD.at).sub(pe).normalize(); PD.edge = false; return;
@@ -155,7 +160,7 @@
       if (lk.x || lk.y) { const k = G.PODFOV / 62, az = Math.atan2(d.x, -d.z) + lk.x * k, el = U.clamp(Math.asin(U.clamp(d.y, -1, 1)) + lk.y * k, -1.55, 1.3); lk.x = lk.y = 0; d.set(Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el)); moved = true; }
       PD.edge = keepIn(p, d); PD.drift = PD.edge && !drag; if (moved || PD.edge) PD.at = ray(pe, d, PD.pt) ? PD.pt : null;
     } else if (PD.held && PD.at) {      // left there by the player: it goes back ahead only when the spot slips past the 75 degrees with nothing in the air
-      d.copy(PD.at).sub(pe).normalize(); PD.edge = keepIn(p, d); if (PD.edge) { if (camFly(p)) PD.at = ray(pe, d, PD.pt) ? PD.pt : null; else { PD.held = false; PD.at = null; } }
+      d.copy(PD.at).sub(pe).normalize(); PD.edge = keepIn(p, d); if (PD.edge) { if (eye || camFly(p)) PD.at = ray(pe, d, PD.pt) ? PD.pt : null; else { PD.held = false; PD.at = null; } }
     } else { podHome(p, d); PD.at = null; PD.edge = false; }
     if ((PD.gt -= dt) < 0 || (p.gt && !p.gt.alive)) { PD.gt = .15; const t = full ? PD.at : ray(pe, d, a) ? a.clone() : null; if (t) podPick(p, full, t); else p.gt = null; }
   };
@@ -374,6 +379,15 @@
   };
 
   /* ---------- the player's hands ---------- */
+  /* round the point the laser turret was looking at. The bank stays small enough for the point not to slip past the turret's 75 degrees (lo, hi); the rudder does the rest of the turn */
+  const circle = (p, A) => {
+    const o = A.ring, x = p.pos.x - o.x, z = p.pos.z - o.z, d = Math.hypot(x, z), h = Math.max(300, p.pos.y - o.y), v = Math.max(60, p.speed), R = Math.max(h * .8, v / .12), k = d / R, c = p.ctrl, g = g0 * G.GK / v;
+    if (!A.s) A.s = Math.sin(U.wrap(Math.atan2(-x, z) - p.heading)) > 0 ? -1 : 1;      // 1: the point on the left, -1: on the right
+    const H = Math.atan2(z, x) + (A.s < 0 ? Math.PI : 0) - A.s * U.clamp((k - 1) * 1.3, -.7, 1.45), wr = U.clamp(U.wrap(H - p.heading) * .7 - A.s * v / R * (1 - U.smooth(1.3, 2.4, k)), -.14, .14);
+    const l = Math.hypot(d, h), rt = (-x * Math.cos(p.heading) - z * Math.sin(p.heading)) / l, dn = h / l, m = Math.hypot(rt, dn), e = Math.acos(Math.min(1, .33 / m)), f = Math.atan2(rt, dn), lo = Math.min(0, -e - f), hi = Math.max(0, e - f);
+    const b = U.clamp(U.clamp(Math.atan(wr / g), -.42, .42), lo, hi); G.level2d(p, p.heading + b / 1.5, Math.max(A.alt, G.ahead(p, p.T.big ? 14 : 7) + 200), .45);
+    c.yaw = U.clamp((wr - g * Math.tan(p.bank)) / (p.T.yaw * U.clamp(v / p.T.vCorner, .2, 1)), -1, 1);
+  };
   const autoFly = (p, dt) => {
     const A = G.auto, T = p.T, q = T.gscope ? G.assist(p) : null, yw = G.inp.yaw;
     /* the yaw slider banks the aircraft, 45 degrees at most, and the autopilot stays on and keeps the height. Let go and the wings come back level, slowly; then it carries on from the new heading (or goes back to its target, or to its circle) */
@@ -384,6 +398,7 @@
     }
     /* the bombing run: with a target held on the ground radar and bombs in hand it steers to it by itself, level, at the height it has now; the last stretch is flown straight. Letting go is the player's business */
     if (q && q.bomb && q.al > 0) { if (!A.raid) { A.raid = true; A.ry = Math.max(p.pos.y, W.ground(p.pos.x, p.pos.z) + 300); G.say('Autopilota: rotta sul bersaglio', 'good', 2.4); } if (q.d > q.run * .5 + 300) A.h = Math.atan2(NV.r.x, -NV.r.z); G.level2d(p, p.heading + U.clamp((q.d > q.run * .5 + 300 ? q.err : U.wrap(A.h - p.heading)) * 8, -1.5, 1.5), Math.max(A.ry, G.ahead(p, 8) + 250), 1.22); return; } A.raid = false;
+    if (A.ring) { circle(p, A); return; }
     if (A.orbit) { if (G.viewNow === 'mirino' && G.gunAt) { A.x = G.gunAt.x; A.z = G.gunAt.z; } G.orbit(p, A.x, A.z, 2300, Math.max(A.alt, G.ahead(p, 14) + 300)); } else if (T.tfr) { G.level2d(p, A.h, G.ahead(p, 6.5) + 95, .5); } else G.level2d(p, A.h, Math.max(A.alt, G.ahead(p, T.big ? 14 : 7) + 200), .45);
   };
   const assist = (p, x, y) => {
@@ -422,7 +437,7 @@
   };
   /* past the edge of the theatre the aircraft is turned round on the spot */
   const turnBack = p => {
-    p.q.premultiply(cq.setFromAxisAngle(a.set(0, 1, 0), Math.PI)); p.dir.x *= -1; p.dir.z *= -1; p.vel.x *= -1; p.vel.z *= -1; if (p.att) p.att.h += Math.PI; p.basis(); p.sync(); p.prev.copy(p.pos); if (G.auto && G.auto.h !== undefined) G.auto.h = p.heading; camSnap = true;
+    p.q.premultiply(cq.setFromAxisAngle(a.set(0, 1, 0), Math.PI)); p.dir.x *= -1; p.dir.z *= -1; p.vel.x *= -1; p.vel.z *= -1; if (p.att) p.att.h += Math.PI; p.basis(); p.sync(); p.prev.copy(p.pos); if (G.auto && G.auto.h !== undefined) G.auto.h = p.heading; if (G.auto) G.auto.s = 0; camSnap = true;
   };
   const drive = dt => {
     const p = G.player, i = G.inp, c = p.ctrl, T = p.T; G.saving = false; G.lever(p, i.thr); c.yaw = i.yaw; calls(p); const gy = G.gyro && G.gyro.live ? G.gyro : null;
@@ -465,7 +480,7 @@
     if (!l.length) { G.audio.deny(); G.say(!p.T.scope ? 'Nessun aereo in vista' : p.radar ? 'Nessun contatto sul radar' : 'Radar spento: accendilo per scegliere un bersaglio', 'info', 2); return; } if (now - selAt > 7000) seenT.clear(); selAt = now; if (p.target) seenT.add(p.target); let t = l.find(e => !seenT.has(e)); if (!t) { seenT.clear(); t = l.find(e => e !== p.target) || l[0]; }
     seenT.add(t); p.target = t; G.tgtLock = true; p.resetSeek(); G.audio.sel();
   };
-  G.toggleAuto = () => { const p = G.player; if (!p || !p.alive || p.ground) return; if (G.auto) { G.auto = null; G.say('Autopilota disinserito', 'info', 1.6); } else if (p.T.heli) { G.auto = { heli: true, up: new V3(0, 1, 0).applyQuaternion(p.q.clone().conjugate()), p: p.att.p, r: p.att.r, roll: p.ctrl.roll, thr: G.inp.thr, arm: false }; G.say('Autopilota: inclinazione e manetta mantenute', 'good', 2.4); } else if (p.T.broad) { const m = G.gunAt || p.aimPt || (p.gt && G.markOf(p.gt).pos) || a.copy(p.pos).addScaledVector(p.r, -2300); G.auto = { orbit: true, x: m.x, z: m.z, alt: Math.max(p.pos.y, W.ground(p.pos.x, p.pos.z) + 900) }; G.say('Autopilota: gira a sinistra intorno al bersaglio', 'good', 2.6); } else { G.auto = { h: p.heading, alt: Math.max(p.pos.y, W.ground(p.pos.x, p.pos.z) + 300) }; G.say(p.T.tfr ? 'Radar di profilo: volo radente automatico' : 'Autopilota: rotta e quota mantenute', 'good', 2.4); } G.audio.sel(); };
+  G.toggleAuto = () => { const p = G.player; if (!p || !p.alive || p.ground) return; if (G.auto) { G.auto = null; G.say('Autopilota disinserito', 'info', 1.6); } else if (p.T.heli) { G.auto = { heli: true, up: new V3(0, 1, 0).applyQuaternion(p.q.clone().conjugate()), p: p.att.p, r: p.att.r, roll: p.ctrl.roll, thr: G.inp.thr, arm: false }; G.say('Autopilota: inclinazione e manetta mantenute', 'good', 2.4); } else if (p.T.broad) { const m = G.gunAt || p.aimPt || (p.gt && G.markOf(p.gt).pos) || a.copy(p.pos).addScaledVector(p.r, -2300); G.auto = { orbit: true, x: m.x, z: m.z, alt: Math.max(p.pos.y, W.ground(p.pos.x, p.pos.z) + 900) }; G.say('Autopilota: gira a sinistra intorno al bersaglio', 'good', 2.6); } else if (G.podFull() && PD.at) { G.auto = { h: p.heading, ring: PD.at.clone(), eye: true, alt: Math.max(p.pos.y, W.ground(p.pos.x, p.pos.z) + 300) }; G.say('Autopilota: gira intorno al punto della camera', 'good', 2.4); } else { G.auto = { h: p.heading, alt: Math.max(p.pos.y, W.ground(p.pos.x, p.pos.z) + 300) }; G.say(p.T.tfr ? 'Radar di profilo: volo radente automatico' : 'Autopilota: rotta e quota mantenute', 'good', 2.4); } G.audio.sel(); };
   G.fireSpecial = () => { const p = G.player; if (p && p.alive && G.state === 'play') p.launch(); };
   G.views = () => { const p = G.player, l = ['insegui', 'cabina']; if (p && p.wpn.some(w => w.W.kind === 'bomb' || w.W.kind === 'nuke' || w.W.kind === 'shell')) l.push('mirino'); return l; };
   G.recentre = () => { const p = G.player; G.look.x = G.look.y = 0; G.gunAt = null; G.setZoom(1); if (G.podFull() && p && p.alive && !p.lz) { podHome(p, PD.dir); PD.at = null; PD.held = false; } };

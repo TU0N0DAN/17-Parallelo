@@ -12,18 +12,18 @@ Gioco di volo 3D (scenari Vietnam e Iraq) in Three.js 0.160, script semplici sen
 - Niente scritte "aggancio/agganciato".
 - Niente barra né scritte di rotazione al decollo, niente "porta su il muso", "carrello giù" o "guida camera".
 - Dei nemici si mostra solo la distanza, mai il modello. Eccezione: la riga di abbattimento ("F-4 -> MiG-21").
-- Su nemici e obiettivi a terra niente riquadri né sagome: solo la distanza in rosso (quello scelto più grande) e le frecce quando sono fuori vista. Il punto dove va un'arma guidata è una crocetta.
+- Su nemici e obiettivi a terra niente riquadri né sagome: solo la distanza, in giallo gli obiettivi da distruggere e in rosso i nemici in volo e chi spara da terra (quello scelto più grande) e le frecce quando sono fuori vista. Il punto dove va un'arma guidata è una crocetta.
 - Flare: ogni coppia ha 1 possibilità su 5 di ingannare un missile a calore.
 - Il tempo scorre (`W.daylight(G.time)` in 03-world): 15 minuti di sole e 15 di luna; l'anno scelto dà l'ora di partenza. Luci notturne da `uNight`, sempre lette a ogni fotogramma.
 - Dal menu pausa "Cambia aereo" (13-ui `change`): altro aereo dello stesso schieramento e partenza, la guerra continua.
-- Il riquadro della camera sta sotto il radar a 360 gradi, grande quanto il radar; LOCK, SELECT, Range e MODE stanno sotto, in un blocco a due colonne con WEAP e VIEW. Il valore di MODE si legge solo nel radar.
+- Il riquadro della camera (laser e TV) sta a sinistra del radar a 360 gradi, grande quanto il radar; sotto il radar a 360 gradi LOCK (tondo), SELECT e Range in verticale, poi WEAP e VIEW; MODE accanto a Range. Il valore di MODE si legge solo nel radar.
 - La visuale resta dove la lascia il giocatore.
 - Niente frecce per i missili in arrivo (resta solo la scritta con la distanza).
 - Il mondo non finisce: oltre il limite il terreno continua senza obiettivi; il limite fa solo tornare indietro gli aerei.
 - Rifornimento solo atterrando.
 - Gli elicotteri non hanno radar. Il loro autopilota tiene inclinazione e manetta; i razzi vanno dritti lungo l'asse.
 - Portaerei "Yankee Station" per gli aerei, "LHA Carrier" e le LZ Alpha, Bravo e Charlie solo per gli elicotteri.
-- SR-71: in rosso solo i bersagli a terra (obiettivi e contraerea), mai gli aerei, solo con l'SR-71 nella stratosfera (`G.STRATO`, 17.000 m) e dentro il suo ground radar (`recon` in 14-main). Ha 30 LGM.
+- SR-71: segna solo i bersagli a terra (obiettivi in giallo, contraerea in rosso), mai gli aerei, solo con l'SR-71 nella stratosfera (`G.STRATO`, 17.000 m) e dentro il suo ground radar (`recon` in 14-main). Ha 30 LGM.
 - Quota massima di ogni aereo da Wikipedia (`CEIL` in 04-models, `T.ceil`).
 - Ground radar (`T.gscope`) solo su SR-71, F-111 e B-2: SELECT e LOCK sugli obiettivi a terra. Con LOCK e bombe non guidate (F-111 e B-2): mirino a due cerchi sempre rosso (`raid` in 12-hud), linea verde verticale e triangolini. Con l'autopilota l'aereo va da solo sul bersaglio (`autoFly`) e compare la linea verde orizzontale. Sgancia sempre il giocatore, quando i triangolini si toccano. Misure prese dagli screenshot di riferimento: verticale sulla x del bersaglio, orizzontale a `.17 * sqrt(1 + t / 9)` del raggio (t = secondi allo sgancio), triangolini dello stesso colore; il mirino resta fino a 7 secondi dopo lo sgancio (`past`).
 - F-111: il mirino rosso a due cerchi c'è sempre, con qualsiasi arma scelta e anche senza LOCK (al posto della croce del cannone); con le armi su OFF nessun mirino. Linee e triangolini solo come sopra.
@@ -40,7 +40,9 @@ Gioco di volo 3D (scenari Vietnam e Iraq) in Three.js 0.160, script semplici sen
 - Camera laser (F-117, B-2 e SR-71, `G.pod`, `G.podView`, `podStep`, vista `laser`): si apre toccando il riquadro, si chiude toccandolo ancora o con VIEW. Gira a 360 gradi, mai oltre 75 gradi dalla verticale della pancia (assi dell'aereo). Oltre i 75 gradi o con un ostacolo in mezzo (`podWhy`) il laser si spegne subito.
 - Bombe TV (AGM-62, A-4): nessuna scelta automatica del bersaglio. Camera fissa in avanti lungo il muso; toccando il riquadro (o lo schermo sul pannello in cabina) prende tutto lo schermo (vista `tv`, `G.tvView`) e il punto toccato (`G.tap`, `G.tvTap`, `p.tvp`) è dove va la bomba; senza un punto toccato va al centro della camera al momento dello sgancio (`G.tvAim`).
 - JDAM (chiave `gbu31`) e MOAB (`gps: 1`; F-117 e B-2, sull'F/A-18 solo JDAM): coordinate dalla mappa (tasto GPS/INS, `G.openMap`, `G.setGps`, `H.gmap`), dentro la zona verde (`G.reach`: velocità, direzione, quota). GPS disturbato e deriva inerziale in `m.nav`. Non inseguono mai chi si muove.
-- Sui missili in volo: LGM solo il puntino verde, senza scritta; bombe con la sigla (LGB, JDAM, MOAB).
+- Sulle armi in volo solo il nome (LGM, LGB, JDAM A), mai il pallino né altre scritte.
+- JDAM e MOAB: il punto scelto è verde e si chiama ZONE A (`G.ZONE`, `G.setGps`); la lettera avanza solo se ci sono bombe in volo, altrimenti riparte da A. Le bombe prendono la lettera: JDAM A, A2, A3 (`G.zoneTag`, `m.tag`, `m.zone`). Se il punto esce dalla portata nessun avviso; premendo fuoco si riapre la mappa.
+- Auto con la camera laser a tutto schermo: l'aereo gira intorno al punto guardato in quel momento (`circle` e `G.auto.ring` in 11-game), con poca inclinazione e timone per restare nei 75 gradi.
 - Motore colpito in volo: nessuna scritta MAYDAY, solo allarme sonoro e luci rosse in cabina.
 - Mappa GPS: obiettivi in giallo solo entro 5 km (in pianta), la città sempre; in blu gli aeroporti alleati e, per gli aerei di marina, la Yankee Station.
 - WEAP via da un LGM lascia la camera (`G.camDrop`). Niente popup per le armi su OFF, per i 150 km/h, per il carrello lasciato fuori sugli aerei o il consiglio sull'aereo durante il decollo.
@@ -65,7 +67,7 @@ Gioco di volo 3D (scenari Vietnam e Iraq) in Three.js 0.160, script semplici sen
 | 12-hud, 12a-cockpit, 12b-gyro | HUD, radar, ground radar (`mapOn`, `raid`); cabina (F-111, SR-71 e MiG-21 disegnate da foto in `ART`); giroscopio |
 | 13-ui | menu, stick e pulsanti, tastiera, messaggi, testi di aiuto |
 | 13b-net | **multiplayer online** (`G.net`): elenco dei server, ingresso, pacchetti 15 volte al secondo. Chi crea il server fa girare la guerra; ognuno decide cosa colpisce, il proprietario calcola il danno. Aerei degli altri: `p.mirror`, persone `p.human`. Elenco e ingresso passano da broker MQTT pubblici (`BROKERS`, funzionano anche con VPN); poi collegamento diretto con `lib/trystero.min.js` (0.27.0) se le reti lo permettono, se no la partita resta sul broker. Solo sul sito: nell'artifact il tasto Online rimanda al sito |
-| 14-main | ciclo principale, aereo nel menu, bersagli a terra in rosso con l'SR-71, visione notturna |
+| 14-main | ciclo principale, aereo nel menu, bersagli a terra segnati con l'SR-71, visione notturna |
 
 Avanti è -z, nord è -z. Se cambia un comando, aggiorna anche i testi di aiuto in 13-ui.
 

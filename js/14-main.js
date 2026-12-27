@@ -36,7 +36,7 @@
   const pbox = { x: 0, y: 0, w: 0, h: 0 }; let pk = '';
   const pipShow = kind => {
     if (pk !== kind) { pk = kind; G.pipKind = kind; body.classList.toggle('haspip', !!kind); $('pip').classList.toggle('tv', kind === 'tv'); } if (!kind) return;
-    const q = G.hud.box(), k = S.k, w = q.W, h = 86 * k, x = q.x, y = q.y + q.h + 8 * k + 2 * q.q + 4 * k, s = $('pip').style;      // under the all-round set, as big as the radar
+    const q = G.hud.box(), k = S.k, w = q.W, h = 86 * k, x = q.x1 - 2 * q.q - 8 * k - w, y = Math.max(q.y + q.h + 8 * k, S.e + 44 * k), s = $('pip').style;      // to the left of the all-round set, as big as the radar, clear of the EJECT handle
     if (pbox.w !== w || pbox.y !== y || pbox.x !== x || pbox.h !== h) { Object.assign(pbox, { x, y, w, h }); s.left = x + 'px'; s.top = y + 'px'; s.width = w + 'px'; s.height = h + 'px'; }
   };
   const sightCam = (c, p) => { p.at([0, -p.T.len * .08, -p.T.len * .2], c.position); const s = G.sight.pos, d = c.position.distanceTo(s); mv.copy(p.vel).setY(0).normalize(); c.up.copy(mv); c.lookAt(s); c.up.set(0, 1, 0); c.fov = U.clamp(2 * Math.atan(620 / d) / U.D2R, 14, 60); };
@@ -63,21 +63,21 @@
 
   /* ---------- loop ---------- */
   let last = 0, slow = 0, acc = 0, frames = 0, tq = 0, tc = 0; 
-  /* ---------- reconnaissance: while an SR-71 is up in the stratosphere (G.STRATO) its side sees lit up in red what stands on the ground, as far as its ground radar covers it at that moment. Never aircraft ---------- */
-  /* from afar a target is a speck: a red point takes its place, a few pixels wide whatever the distance */
-  let dots = null, nd = 0; const DOT = 240, dot = (x, y, z) => { if (nd < DOT) dots.geometry.attributes.position.setXYZ(nd++, x, y, z); }, dotsUp = () => {
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(DOT * 3), 3)); dots = new THREE.Points(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { px: { value: 1 }, uHot: G.env.uHot }, vertexShader: 'uniform float px; varying float a; void main() { vec4 v = modelViewMatrix * vec4(position, 1.); float d = length(v.xyz); a = smoothstep(500., 1500., d); v.xyz *= 1. - max(25., d * .025) / max(d, 60.); gl_Position = projectionMatrix * v; gl_PointSize = px * mix(11., 6.5, smoothstep(1500., 20000., d)); }', fragmentShader: 'uniform float uHot; varying float a; void main() { float d = length(gl_PointCoord - .5) * 2.; gl_FragColor = vec4(1., mix(.09 + .3 * smoothstep(.45, 0., d), 0., uHot), max(.05, uHot), a * smoothstep(1., .55, d)); }' })); dots.frustumCulled = false; dots.renderOrder = 7; scene.add(dots);
+  /* ---------- reconnaissance: while an SR-71 is up in the stratosphere (G.STRATO) its side sees lit up what stands on the ground (objectives yellow, what shoots red), as far as its ground radar covers it at that moment. Never aircraft ---------- */
+  /* from afar a target is a speck: a point takes its place, a few pixels wide whatever the distance */
+  let dots = null, nd = 0; const DOT = 240, dot = (x, y, z, k = 0) => { if (nd < DOT) { dots.geometry.attributes.k.setX(nd, k); dots.geometry.attributes.position.setXYZ(nd++, x, y, z); } }, dotsUp = () => {
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(DOT * 3), 3)); g.setAttribute('k', new THREE.BufferAttribute(new Float32Array(DOT), 1)); dots = new THREE.Points(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { px: { value: 1 }, uHot: G.env.uHot }, vertexShader: 'attribute float k; uniform float px; varying float a, y; void main() { y = k; vec4 v = modelViewMatrix * vec4(position, 1.); float d = length(v.xyz); a = smoothstep(500., 1500., d); v.xyz *= 1. - max(25., d * .025) / max(d, 60.); gl_Position = projectionMatrix * v; gl_PointSize = px * mix(11., 6.5, smoothstep(1500., 20000., d)); }', fragmentShader: 'uniform float uHot; varying float a, y; void main() { float d = length(gl_PointCoord - .5) * 2.; gl_FragColor = vec4(1., mix(mix(.09, .66, y) + .3 * smoothstep(.45, 0., d), 0., uHot), max(.05, uHot), a * smoothstep(1., .55, d)); }' })); dots.frustumCulled = false; dots.renderOrder = 7; scene.add(dots);
   };
   let mapN = 0; const high = p => p.T.recon && p.alive && !p.ground && !p.gone && (p.strato = p.pos.y > G.STRATO - (p.strato ? 500 : 0)), recon = () => {
-    const me = G.player, by = me && G.state !== 'menu' && G.planes.some(p => p.side === me.side && high(p)); if (by && !G.recon) G.say('SR-71 nella stratosfera: bersagli a terra in rosso', 'good', 3); G.recon = !!by;
+    const me = G.player, by = me && G.state !== 'menu' && G.planes.some(p => p.side === me.side && high(p)); if (by && !G.recon) G.say('SR-71 nella stratosfera: obiettivi a terra in giallo, contraerea in rosso', 'good', 3); G.recon = !!by;
     if (!dots) dotsUp(); nd = 0;
     if (--mapN < 0) { mapN = 8; const eyes = by ? G.planes.filter(p => p.side === me.side && high(p)) : [], s = (o, live) => { o.seen = live && by && o.side !== me.side && eyes.some(p => G.mapSees(p, o.x, o.y, o.z)); }; for (const g of W.guns) s(g, g.s.alive); for (const o of W.objectives) s(o, !o.dead); }
-    for (const o of W.objectives) if (by && o.seen && !o.dead) dot(o.x, o.y + 10, o.z);
+    for (const o of W.objectives) if (by && o.seen && !o.dead) dot(o.x, o.y + 10, o.z, 1);
     for (const g of W.guns) {
       const on = by && g.seen && g.side !== me.side && g.s.alive; if (!!g.lit !== !!on) { g.lit = on; if (g.s.alive) for (const q of g.s.parts) { q.I.color(q.i, on ? 0xffffff : g.side === 'us' ? 0xe9e6cf : 0xffffff); if (on) { q.I.mesh.instanceColor.setXYZ(q.i, 3.4, .42, .34); } } }
       if (on) dot(g.x, g.y + 6, g.z);
     }
-    dots.geometry.setDrawRange(0, nd); dots.geometry.attributes.position.needsUpdate = nd > 0; dots.material.uniforms.px.value = G.pr;
+    dots.geometry.setDrawRange(0, nd); dots.geometry.attributes.position.needsUpdate = dots.geometry.attributes.k.needsUpdate = nd > 0; dots.material.uniforms.px.value = G.pr;
   };
 
   /* ---------- night vision: more light on the world after dark, then the finished picture is read back and shown in green, with its grain ---------- */

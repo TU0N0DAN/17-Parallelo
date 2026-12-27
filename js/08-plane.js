@@ -323,7 +323,7 @@
       if (w.n <= 0) { if (this.player) { G.audio.deny(); G.say(w.W.short + ' esauriti', 'warn'); } return false; }
       if (w.W.kind === 'shell') { if (!this.aimPt) { if (this.player) { G.audio.deny(); G.say('Fuori tiro: i cannoni sparano solo a sinistra', 'warn', 2); } return false; } this.dropMin = 1; return true; }
       if (w.W.kind === 'nuke') { if (T0(this) && this.bay < .95) { if (this.player) G.say('Stiva in apertura', 'info', 1.2); return false; } w.n--; G.dropBomb(this, 'nuke'); return true; }
-      if (T0(this) && (w.W.tv || w.W.cam) && this.bay < .95) { if (this.player) G.say('Stiva in apertura', 'info', 1.2); return false; } if (w.W.gps && this.player && !this.gps) { G.openMap(true); return false; }
+      if (T0(this) && (w.W.tv || w.W.cam) && this.bay < .95) { if (this.player) G.say('Stiva in apertura', 'info', 1.2); return false; } if (w.W.gps && this.player && !(this.gps && G.inZone(this, this.gps.pos))) { G.audio.deny(); G.openMap(true); return false; }      // nowhere to go from here: the map says it by itself
       const s = this.seek; if (w.W.kind === 'radar' && this.player) {      // a Sparrow leaves whenever it is told to, and flies to whatever the radar holds, now or later
         w.n--; G.fireMissile(this, w.k, s.state === 3 ? s.target : null);
       } else if (w.W.kind === 'ir' && this.player) {     // a heat seeker leaves at once; with nothing in its eye it goes straight on and is wasted
@@ -331,6 +331,7 @@
       } else if (w.W.cam) { w.n--; G.fireMissile(this, w.k, this.lz && this.lz.alive ? this.lz : null);      // the LGM needs no lock: the turret steers it
       } else if (w.W.tv && !w.W.laser && !w.W.gps && this.player && !this.tvp) {      // a television bomb with no point chosen goes to the middle of its picture
         w.n--; G.fireMissile(this, w.k, G.tvAim(this));
+      } else if (w.W.gps && this.player) { w.n--; G.fireMissile(this, w.k, this.gps);
       } else if (s.state !== 3 || !s.target) { if (this.player) { G.audio.deny(); G.say(s.why || 'Il missile non sente nulla', 'warn', 1.8); } return false; }
       else { w.n--; G.fireMissile(this, w.k, s.target); } if (w.n <= 0 && this.player) { const i = this.wpn.findIndex(z => z.n > 0); if (i >= 0) this.wi = i; else if (this.T.gun) this.cannon = true; this.resetSeek(); } return true;
     }
@@ -355,7 +356,7 @@
         if (K.cam) { s.target = this.lz && this.lz.alive ? this.lz : G.gndLock(this); s.why = ''; s.state = s.target ? 3 : 0; return; }      // no lock, no tone: the missile leaves all the same
         if (K.gps || K.laser) {                          // coordinates that can be reached from here; or a spot of laser light the bomb can see
           const z = K.gps ? this.gps : this.lz && this.lz.alive ? this.lz : G.glint(this.side, this.pos, this.f, K.cone * 2.2, this, K.max); let go = false; if (!z) s.why = K.gps ? 'Nessuna coordinata: premi GPS/INS' : 'Nessun laser: punta la camera e premi LASER';
-          else if (K.gps) { go = G.inZone(this, z.pos); s.why = 'Coordinate fuori portata'; } else { a1.copy(z.pos).sub(this.pos); const d = a1.length(); go = d > K.min && d < K.max && a1.dot(this.f) / d > Math.cos(this.lz ? .8 : K.cone * 2.2); s.why = d > K.max ? 'Bersaglio lontano' : 'Bersaglio fuori asse'; }
+          else if (K.gps) { go = G.inZone(this, z.pos); s.why = ''; } else { a1.copy(z.pos).sub(this.pos); const d = a1.length(); go = d > K.min && d < K.max && a1.dot(this.f) / d > Math.cos(this.lz ? .8 : K.cone * 2.2); s.why = d > K.max ? 'Bersaglio lontano' : 'Bersaglio fuori asse'; }
           if (s.target !== z) { s.target = z; s.t = 0; } if (go) { s.t += dt; s.state = s.t >= K.lock ? 3 : 2; } else { s.t = 0; s.state = z ? 1 : 0; } return;
         }
         const t = K.tv ? this.tvp || null : this.gt && this.gt.alive ? G.markOf(this.gt) : null; let ok = false; s.why = K.tv ? 'Nessun punto scelto: va al centro della camera' : 'Nessun bersaglio a terra davanti'; if (t) { a1.copy(t.pos).sub(this.pos); const d = a1.length(); ok = d > K.min && d < K.max && a1.dot(this.f) / d > Math.cos(K.cone * 1.5) && W.los(this.pos, t.pos); if (!ok) s.why = d > K.max ? 'Bersaglio lontano' : 'Bersaglio coperto o fuori asse'; }

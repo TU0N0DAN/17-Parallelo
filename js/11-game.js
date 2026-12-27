@@ -23,8 +23,8 @@
      it is itself down there. Within G.TAG an enemy can be made out by eye; further off it exists on the radar only.
      Helicopters have none of this: only what the crew can see ---------- */
   G.RADAR = { us: { rng: 46300, half: 55 * U.D2R, unit: 1852, u: 'nm', far: 25, div: 5 }, vp: { rng: 20000, half: 55 * U.D2R, unit: 1000, u: 'km', far: 20, div: 4 } };
-  G.TAG = 18520; G.ACQ = 1.4; G.LOW = 100; G.contacts = new Set(); G.rwr = []; G.gaze = null;
-  G.inClutter = p => p.agl < G.LOW;
+  G.TAG = 18520; G.ACQ = 1.4; G.LOW = 150; G.contacts = new Set(); G.rwr = []; G.gaze = null;
+  G.inClutter = p => p.ground || p.pos.y < G.LOW;      // metres above the sea, not above the ground below
   /* IRMAX: 5 nm, as far as a heat seeker's motor carries it. ASE: how far off the nose a target may be for a Sparrow to be steered well, the circle on the scope */
   G.IRMAX = 9260; G.ASE = 20 * U.D2R; const nv = new V3(); G.offNose = (p, e) => Math.acos(U.clamp(nv.copy(e.pos).sub(p.pos).normalize().dot(p.f), -1, 1));
   G.sparrow = p => p.wpn.some(w => w.W.kind === 'radar');

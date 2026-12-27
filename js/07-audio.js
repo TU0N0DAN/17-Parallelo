@@ -8,6 +8,8 @@
   /* on for as long as v > 0, each time from its beginning */
   const rec = (k, v, fade = .03) => { const r = REC[k]; if (!r || !r.b) return false; if (v > 0) { if (!r.s) { r.g = gain(0, master); r.s = loop(r.b); r.s.connect(r.g); } to(r.g.gain, v, fade); } else if (r.s) { const { s, g } = r; r.s = r.g = null; to(g.gain, 0, .02); s.stop(C.currentTime + .15); s.onended = () => g.disconnect(); } return true; };
   const buf = (s, f) => { const b = C.createBuffer(1, C.sampleRate * s | 0, C.sampleRate), d = b.getChannelData(0); f(d, C.sampleRate); return b; };
+  /* a recording played through once; asked for again while it still sounds, it is left alone */
+  const once = (k, v) => { const r = REC[k]; if (!r || !r.b || r.s) return; const g = r.g = gain(v, master), s = r.s = C.createBufferSource(); s.buffer = r.b; s.connect(g); s.onended = () => { g.disconnect(); if (r.s === s) r.s = r.g = null; }; s.start(); };
   const loop = (b, rate = 1) => { const s = C.createBufferSource(); s.buffer = b; s.loop = true; s.playbackRate.value = rate; s.start(); return s; };
   const gain = (v, to) => { const g = C.createGain(); g.gain.value = v; if (to) g.connect(to); return g; };
   const filt = (t, f, q, to) => { const b = C.createBiquadFilter(); b.type = t; b.frequency.value = f; b.Q.value = q; if (to) b.connect(to); return b; };
@@ -139,7 +141,10 @@
     { const L = live && p.lock; beep -= dt; if (L && p.lockT < G.ACQ && !(rad && st === 2) && beep <= 0) { beep = U.lerp(.3, .12, p.lockT / G.ACQ); blip(980, .05, .05); } }
     /* somebody's radar holds us, or a radar missile is coming: kept up for half a second, so that it does not stutter when the beam is cut for an instant */
     { const air = live && !heli && !p.ground, us = p && p.side === 'us'; lkT = !air ? 0 : G.rwr.some(q => q.lock) ? .5 : lkT - dt; miT = !air ? 0 : G.missiles.some(m => m.target === p && !m.fooled && m.W.kind === 'radar') ? .5 : miT - dt;
-      rec('mig', !us && (lkT > 0 || miT > 0) ? .3 : 0); rec('usMissile', us && miT > 0 ? .45 : 0); rec('usLock', us && lkT > 0 && miT <= 0 ? .45 : 0); }
+      rec('mig', !us && (lkT > 0 || miT > 0) ? .3 : 0); 
+      /* LOCK ALARM: once for each missile, when its circle comes up on the all-round set or when an aircraft sends a radar missile at us */
+      let shot = false; for (const l of G.launches) if (!l.rung) { l.rung = true; if (p && l.side !== p.side) shot = true; } for (const m of G.missiles) if (!m.rung && !m.sam && m.target === p && m.W.kind === 'radar') m.rung = shot = true;
+      if (!air || !us) rec('usMissile', 0); else if (shot) once('usMissile', .45); rec('usLock', us && lkT > 0 && miT <= 0 && !REC.usMissile.s ? .45 : 0); }
     if (rad && st === 2 && beep <= 0) { beep = U.lerp(.3, .12, U.clamp(k.t / Math.max(.2, (p.weapon ? p.weapon.W.lock : 1) * (p.lockK || 1)), 0, 1)); blip(980, .05, .05); }
     to(S.tone.gain, rad && st === 3 ? .17 : 0, .015);
     /* missile inbound: faster as it closes */

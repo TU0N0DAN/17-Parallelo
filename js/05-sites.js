@@ -153,7 +153,7 @@
         const o = (i + .5) * L - len / 2, px = cx + ux * o, pz = cz + uz * o, m = new THREE.Mesh(geo, W.matFlat);
         m.position.set(px, dy, pz); m.rotation.y = ang; scene.add(m);
         const s = W.add({ x: px, y: dy - 3, z: pz, hx: L / 2, hy: style === 'gir' ? 7 : 19, hz: 8, ang, hp: 150, kind: 'span', side, mesh: m, idx: i });
-        s.onKill = (q, src) => drop(s, col, src); parts.push(s); col.push(s);
+        s.onKill = (q, src, quiet) => drop(s, col, quiet === true); parts.push(s); col.push(s);
         if (i) { const o2 = i * L - len / 2, qx = cx + ux * o2, qz = cz + uz * o2, g0 = Math.min(0, gy(qx, qz)) - 2; put('box', qx, g0, qz, 6, dy - 1 - g0, 17, 0x9c9484, ang); }
       }
       for (const e of [-1, 1]) {                        // ramps and abutments
@@ -166,8 +166,9 @@
     };
     const ends = W.bridgeEnds = {};
     /* a span lets go at one end, swings down and sinks; neighbours may follow */
-    function drop(s, all) {
+    function drop(s, all, quiet) {
       const m = s.mesh, e = rndSign(), q0 = m.quaternion.clone(), y0 = m.position.y, ax = new V3(0, 0, 1); let t = 0, wet = false;
+      if (quiet) { m.quaternion.multiply(T.q.setFromAxisAngle(ax, e * .75)); m.position.y = y0 - 34; return; }
       G.fx.dust(s.x, s.y + 4, s.z, 26);
       anims.push(dt => {
         t += dt; const f = Math.min(1.9, t * t * .75);

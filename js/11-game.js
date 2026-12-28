@@ -288,7 +288,7 @@
     p.ctrl.brake = v <= .1 ? 1 : 0; p.thr = U.clamp((v - .1) / .8, 0, 1); p.ab = !!p.T.ab && !p.mayday && v >= .9 && p.rpm > .85; p.abk = .45 + .55 * U.clamp((v - .9) / .1, 0, 1); };
 
   const orders = secs => {
-    const T = G.player.T, us = G.side === 'us', g = WAR.goal, V = G.vipName(), il = W.iraq ? 'l’' : 'il '; if (!g) return;
+    const T = G.player.T, us = G.side === 'us', g = WAR.goal, V = G.vipName(), il = W.iraq ? 'l’' : 'il '; if (!g) return; if (G.onBrief) G.onBrief();
     let t = us ? 'Distruggi ' + g.name + ' senza perdere ' + il + V : 'Abbatti ' + il + V + ' prima che distrugga ' + g.name;
     if (T.heli) t += ' e recupera i piloti abbattuti';
     G.say('Battaglia ' + WAR.battle + ': ' + t, 'radio', secs); if (G.open('vp')) G.say(us ? 'Difendi la base di ' + W.BASE.us.name : 'Ora puoi distruggere la base di ' + W.BASE.us.name, us ? 'warn' : 'good', secs);
@@ -330,13 +330,13 @@
   let warnedAt = -9; G.warLocked = o => { const t = performance.now() / 1000; if (G.over || t - warnedAt < 8) return; warnedAt = t; G.say((o === W.city ? W.CITY.name : 'La base di ' + W.BASE.us.name) + ': si può distruggere solo dopo ' + WAR.n + ' battaglie vinte', 'warn', 3); };
   /* the lot: indices in W.objectives, which come out the same on every phone. Not the column beside the American base: it would be gone before anybody could come */
   const lot = fresh => { if (WAR.us >= WAR.n) return { i: W.objectives.indexOf(W.city), rebuild: false }; const all = W.objectives.filter(o => o.side === 'vp' && o !== W.city && Math.hypot(o.x - W.BASE.us.x, o.z - W.BASE.us.z) > 10000), up = all.filter(o => !o.dead), pool = up.length && !fresh ? up : all, l = pool.length > 1 ? pool.filter(o => fresh || o !== WAR.goal) : pool; return { i: W.objectives.indexOf(U.pick(l)), rebuild: !fresh && !up.length }; };
-  WAR.start = o => { WAR.n = LENGTHS.includes(o.war) ? o.war : 3; WAR.us = WAR.vp = 0; WAR.battle = 1; WAR.done = false; WAR.why = ''; WAR.next = null; WAR.goal = o.mode === 'battaglia' && !G.net.client ? W.objectives[lot().i] : null; };
+  WAR.start = o => { WAR.n = LENGTHS.includes(o.war) ? o.war : 3; WAR.us = WAR.vp = 0; WAR.battle = 1; WAR.done = false; WAR.why = ''; WAR.next = null; WAR.last = null; WAR.goal = o.mode === 'battaglia' && !G.net.client ? W.objectives[lot().i] : null; };
   /* between phones */
   WAR.pack = rebuild => [WAR.n, WAR.us, WAR.vp, WAR.battle, W.objectives.indexOf(WAR.goal), WAR.done ? 1 : 0, WAR.why, rebuild ? 1 : 0];
   WAR.unpack = a => { if (!Array.isArray(a)) return; WAR.n = LENGTHS.includes(a[0]) ? a[0] : 3; WAR.us = a[1] | 0; WAR.vp = a[2] | 0; WAR.battle = a[3] | 0; WAR.goal = W.objectives[a[4]] || WAR.goal; WAR.done = !!a[5]; WAR.why = String(a[6] || '').slice(0, 90); };
-  /* the city, the bases and the batteries stand again. keep: the ships that have been sunk stay on the bottom (the war goes on) */
-  const rebuild = keep => {
-    const down = []; if (keep) G.structs.forEach((s, i) => { if (!s.alive && (s.kind === 'ship' || s.obj && isBase(s.obj))) down.push(i); }); W.reset(W.year); if (G.markReset) G.markReset();
+  /* everything stands again. back (an index in W.objectives): the war goes on and only that objective has been rebuilt, the rest stays as it was */
+  const rebuild = back => {
+    const o = W.objectives[back], down = []; if (o) G.structs.forEach((s, i) => { if (!s.alive && s.obj !== o) down.push(i); }); W.reset(W.year); if (G.markReset) G.markReset();
     if (down.length) { WAR.replay = true; try { for (const i of down) W.kill(G.structs[i], null, true); } finally { WAR.replay = false; } }
   };
   const battleWon = (side, why) => { WAR[side]++; WAR.why = why; finish(side); };
@@ -418,15 +418,15 @@
   /* the next battle on the same ground: what is destroyed stays destroyed, whoever is in the air notices nothing, except the B-52, which is back over its base. After the war has been won, everything stands again */
   const renew = G.renew = () => {
     if (G.net.client && G.net.wait()) return;
-    if (G.mode === 'duello') { if (G.onRenew) G.onRenew(); G.start(G.cfg); return; } const p = G.player, over = WAR.done; G.flash = Math.max(G.flash, over ? .8 : .35); fx.nukes.length = fx.towers.length = 0; G.env.uBlast.value.w = 0;
+    if (G.mode === 'duello') { if (G.onRenew) G.onRenew(); G.start(G.cfg); return; } const p = G.player, over = WAR.done, last = !over && WAR.goal ? { side: G.over, name: WAR.goal.name } : null; G.flash = Math.max(G.flash, over ? .8 : .35); fx.nukes.length = fx.towers.length = 0; G.env.uBlast.value.w = 0;
     let goal, again;
     if (G.net.client) { const n = WAR.next; WAR.next = null; if (!n) return; WAR.unpack(n); goal = n[4]; again = !!n[7]; }      // a guest is told
     else { if (over) { WAR.us = WAR.vp = 0; WAR.battle = 1; } else WAR.battle++; const l = lot(over); goal = l.i; again = l.rebuild; WAR.done = false; WAR.why = ''; WAR.goal = W.objectives[goal]; if (G.net.on) G.net.renewed(over || again); }
-    if (over || again) rebuild(!over); WAR.done = false; WAR.goal = W.objectives[goal]; G.over = null; G.force = { us: 100, vp: 100 }; G.sp = clocks(); if (over) { G.time = 0; G.stats = tally(); }
+    WAR.last = last; if (over || again) rebuild(over ? -1 : goal); WAR.done = false; WAR.goal = W.objectives[goal]; G.over = null; G.force = { us: 100, vp: 100 }; G.sp = clocks(); if (over) { G.time = 0; G.stats = tally(); }
     G.nearObj = null; G.pip = null; G.bombCam = null; if (p) { p.gt = p.lz = p.gps = p.tvp = null; p.seek.target = null; p.resetSeek(); }
     for (const e of G.planes) { if (!e.alive || !e.ai) continue; e.gt = null; if (e.ai.role === 'bomber') { e.ai.obj = null; e.dropping = false; e.ai.round = false; if (e.type === G.vip()) e.gone = true; } }
     if (p && p.alive && p.type === G.vip()) { const view = G.view, zoom = G.zoom, x = G.look.x, y = G.look.y, at = G.planes.indexOf(p); p.alive = false; p.gone = true; p.dispose(); if (at >= 0) G.planes.splice(at, 1); G.spawnPlayer(p.type, 'volo'); G.view = view; G.zoom = zoom; G.look.x = x; G.look.y = y; }
-    if (!G.net.client) first52(); if (G.onRenew) G.onRenew(); if (G.player && G.player.alive) orders(6); G.audio.radio();
+    if (!G.net.client) first52(); if (G.onRenew) G.onRenew(); if (G.player) orders(6); G.audio.radio();
   };
 
   /* a little reward for flying under a bridge */

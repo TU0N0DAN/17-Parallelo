@@ -14,6 +14,8 @@
   const play = (k, v) => { const r = REC[k]; if (!r || !r.b) return false; const g = gain(v, master), s = C.createBufferSource(); s.buffer = r.b; s.connect(g); s.onended = () => g.disconnect(); s.start(); return true; };
   /* on for as long as v > 0, each time from its beginning */
   const rec = (k, v, fade = .03) => { const r = REC[k]; if (!r || !r.b) return false; if (v > 0) { if (!r.s) { r.g = gain(0, master); r.s = loop(r.b); r.s.connect(r.g); } to(r.g.gain, v, fade); } else if (r.s) { const { s, g } = r; r.s = r.g = null; to(g.gain, 0, .02); s.stop(C.currentTime + .15); s.onended = () => g.disconnect(); } return true; };
+  /* over and over while on; when it ends only the repetition stops: the words being said are said to the end */
+  const say = (k, on, v) => { const r = REC[k]; if (on) { if (r.s) r.s.loop = true; rec(k, v); } else if (r.s && r.s.loop) { const { s, g } = r; s.loop = false; s.onended = () => { g.disconnect(); if (r.s === s) r.s = r.g = null; }; } }, saying = k => !!REC[k].s;
   const buf = (s, f) => { const b = C.createBuffer(1, C.sampleRate * s | 0, C.sampleRate), d = b.getChannelData(0); f(d, C.sampleRate); return b; };
   /* a recording played through once; asked for again while it still sounds, it is left alone */
   const once = (k, v) => { const r = REC[k]; if (!r || !r.b) return false; if (r.s) return true; const g = r.g = gain(v, master), s = r.s = C.createBufferSource(); s.buffer = r.b; s.connect(g); s.onended = () => { g.disconnect(); if (r.s === s) r.s = r.g = null; }; s.start(); return true; };
@@ -198,8 +200,8 @@
     /* PULL UP: over and over for as long as the warning is up (kept half a second, so that it does not start again at every flicker); one voice for the USAF, another for VPAF and Iraq */
     const air = live && !p.ground, us = p && p.side === 'us'; puT = air && G.pullUp(p) ? .5 : air ? puT - dt : 0;
     /* BANK ANGLE in its place while those words are up: its own voice for the USAF, AOA for VPAF and Iraq, said again until the wings come back */
-    bkT = air && G.bankAngle(p) ? .5 : air ? bkT - dt : 0; if (bkT > 0) once(us ? 'bankUs' : 'aoaMig', .75); else if (puT > 0 || !air) { rec('bankUs', 0); rec('aoaMig', 0); }
-    rec('pullUs', puT > 0 && bkT <= 0 && us ? .75 : 0); rec('pullMig', puT > 0 && bkT <= 0 && !us ? .75 : 0);
+    bkT = air && G.bankAngle(p) ? .5 : air ? bkT - dt : 0; const pull = us ? 'pullUs' : 'pullMig', tilt = us ? 'bankUs' : 'aoaMig'; if (bkT > 0 && !saying(pull)) once(tilt, .75);      // neither is ever cut short: the other one waits for the end of the words
+    for (const k of ['pullUs', 'pullMig']) say(k, k === pull && puT > 0 && bkT <= 0 && !saying(tilt), .75);
     /* STALL: over and over until the stall is over */
     stT = air && p.stalling ? .25 : air ? stT - dt : 0; rec('stallUs', stT > 0 && us ? .7 : 0); rec('stallMig', stT > 0 && !us ? .7 : 0);
     if (p !== who || !p || !p.alive) { who = p; high = 0; close.clear(); }

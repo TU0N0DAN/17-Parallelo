@@ -3,7 +3,7 @@
   const U = G.U, W = G.W, V3 = THREE.Vector3, D = U.D2R, H = G.hud = {}, v = new V3(), w = new V3();
   const FONT = '"B612 Mono", ui-monospace, Menlo, Consolas, monospace';
   const TH = { us: { ink: '#c9ffd9', dim: 'rgba(201,255,217,.7)', faint: 'rgba(201,255,217,.38)' }, vp: { ink: '#fff0b8', dim: 'rgba(255,240,184,.75)', faint: 'rgba(255,240,184,.4)' } };
-  const RED = '#ff5b45', FOE = '#f4270f', PALE = '#ff9d92', BLUE = '#2257f0', AMB = '#ffbe3d', GRN = '#7dffa0', K = 'rgba(8,14,18,.62)';
+  const RED = '#ff5b45', FOE = '#f4270f', PALE = '#ff9d92', BLUE = '#2257f0', AMB = '#ffbe3d', GRN = '#7dffa0', VIO = '#c25bff', K = 'rgba(8,14,18,.62)';
   const thrEl = document.getElementById('thr-r');
   const I = G.stage, side = () => U.clamp(I.uw * .3, 158, 340);                    // how far the numbers stand from the centre line
   let C, X, w0 = 0, h0 = 0, dpr = 1, cx, cy, naut = false, S = 1, col, touch = false;
@@ -24,18 +24,18 @@
   const rowY = () => cy - (touch ? 46 : 14) * S;          // the numbers stand clear of the thumbs
   const bare = p => !!p.T.heli;                          // helicopters carry no radar
   /* how high up the picture a mark may stand: lower where buttons, levers and radar hang */
-  const roof = x => I.t + (x < I.l + 218 * I.k || (!bare(G.player) && x > box().x - 90 * I.k) ? (G.player.T.nv && x < I.l + 138 * I.k ? 106 : 66) * I.k : G.warShow > 0 ? 42 : 10);
+  const roof = x => I.t + (x < I.l + 218 * I.k || (!bare(G.player) && x > box().x - 90 * I.k) ? (G.player.T.nv && x < I.l + 138 * I.k ? 106 : 66) * I.k : G.warShow > 0 ? 46 : 22);
   const reserve = (p, cam) => {
     used = []; if (p.wi >= 0 || p.T.gun) { proj(p.T.heli && G.aimPt ? w.copy(G.aimPt) : w.copy(p.pos).addScaledVector(p.f, 1400), cam, B); if (B.z > 0) take(B.x - 22 * S, B.y - 22 * S, 44 * S, 44 * S); }      // nothing is written over the sight
     const x = side(), b = G.pipBox, k = I.k, q = box(), no = bare(p), ax = altX(); take(cx - x - 4, rowY() - 38 * S, 74 * S, 122 * S); take(ax - 92 * S, rowY() - 22 * S, 96 * S, 84 * S);
     if (!no) { take(q.x - 4, 0, w0, q.y + q.h + 4); take(q.x1 - 6 - 2 * q.q, 0, w0, q.y + q.all + 4); take(q.x - 90 * k, 0, 90 * k, I.t + 64 * k); }
-    take(0, 0, I.l + (no ? 130 : 218) * k, I.t + 64 * k); take(0, 0, I.l + 66 * k, h0); if (p.T.broad && G.viewNow === 'mirino') take(cx - 80 * S, cy + 26 * S, 160 * S, Math.min(h0 * .24, w0 * .2, x - 74 * S) + 16 * S); if (p.T.nv) take(0, 0, I.l + 136 * k, I.t + 104 * k); if (G.warShow > 0) take(cx - 200 * S, 0, 400 * S, I.t + 40 * S); if (G.viewNow === 'laser' || G.viewNow === 'tv') take(cx - 90 * S, cy - 80 * S, 180 * S, 180 * S);
-    if (G.pipKind) take(b.x, b.y, b.w, b.h); if (G.lines) take(cx - 160 * k, I.t + 38 * k, 320 * k, G.logH || 0); if (touch) { const bx = w0 - I.r, by = h0 - I.b; take(bx - 390 * k, by - 38 * k, 390 * k + I.r, 38 * k + I.b); take(bx - 196 * k, by - 78 * k, 196 * k + I.r, 78 * k); if (!no) { take(bx - 114 * k, by - 100 * k, 114 * k + I.r, 30 * k); take(bx - 62 * k, by - 176 * k, 62 * k + I.r, 76 * k); } take(I.l + 72 * k, by - 144 * k, 146 * k, 144 * k + I.b); take(I.l + 232 * k, by - 50 * k, 146 * k, 50 * k + I.b); }
+    take(0, 0, I.l + (no ? 130 : 218) * k, I.t + 64 * k); take(0, 0, I.l + 66 * k, h0); if (p.T.broad && G.viewNow === 'mirino') take(cx - 80 * S, cy + 26 * S, 160 * S, Math.min(h0 * .24, w0 * .2, x - 74 * S) + 16 * S); if (p.T.nv) take(0, 0, I.l + 136 * k, I.t + 104 * k); take(cx - 118 * S, 0, 236 * S, I.t + 20 * S); if (G.warShow > 0) take(cx - 200 * S, 0, 400 * S, I.t + 46 * S); if (G.viewNow === 'laser' || G.viewNow === 'tv') take(cx - 90 * S, cy - 80 * S, 180 * S, 180 * S);
+    if (G.pipKind) take(b.x, b.y, b.w, b.h); if (G.lines) take(cx - 160 * k, I.t + 42 * k, 320 * k, G.logH || 0); if (touch) { const bx = w0 - I.r, by = h0 - I.b; take(bx - 390 * k, by - 38 * k, 390 * k + I.r, 38 * k + I.b); take(bx - 196 * k, by - 78 * k, 196 * k + I.r, 78 * k); if (!no) { take(bx - 114 * k, by - 100 * k, 114 * k + I.r, 30 * k); take(bx - 62 * k, q.y + q.all, 62 * k + I.r, 106 * k); take(bx - 62 * k, by - 176 * k, 62 * k + I.r, 46 * k); } take(I.l + 72 * k, by - 144 * k, 146 * k, 144 * k + I.b); take(I.l + 232 * k, by - 50 * k, 146 * k, 50 * k + I.b); }
   };
   const path = (f, c = col.ink, lw = 1.6) => { X.beginPath(); f(); if (c !== col.faint) { X.strokeStyle = K; X.lineWidth = lw + 2; X.stroke(); } X.strokeStyle = c; X.lineWidth = lw; X.stroke(); };
   /* world point to screen; z>0 when in front */
   const proj = (p, cam, o) => { v.copy(p).applyMatrix4(cam.matrixWorldInverse); const z = -v.z; v.applyMatrix4(cam.projectionMatrix); o.x = (v.x * .5 + .5) * w0; o.y = (-v.y * .5 + .5) * h0; o.z = z; return o; };
-  const A = {}, B = {}, km = d => naut && d > 180 ? (d / 1852).toFixed(1).replace('.', ',') + ' nm' : d < 1000 ? Math.round(d / 10) * 10 + ' m' : (d / 1000).toFixed(1).replace('.', ',') + ' km';
+  const A = {}, B = {}, km = d => { const v = d / (naut ? 1852 : 1000); return v.toFixed(v < .995 ? 2 : 1).replace('.', ',') + (naut ? ' nm' : ' km'); };      // the game reckons in metres and nothing else; only here, on being written, a distance becomes nautical miles for the USAF and kilometres for the others
   const bracket = (x, y, r, c, lw = 1.8) => path(() => { for (const [i, j] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { X.moveTo(x + i * r, y + j * r * .45); X.lineTo(x + i * r, y + j * r); X.lineTo(x + i * r * .45, y + j * r); } }, c, lw);
   const cross = (x, y, r, c) => path(() => { X.moveTo(x - r, y); X.lineTo(x + r, y); X.moveTo(x, y - r); X.lineTo(x, y + r); }, c, 1.8);
   const dia = (x, y, r, c, fill) => { X.beginPath(); X.moveTo(x, y - r); X.lineTo(x + r, y); X.lineTo(x, y + r); X.lineTo(x - r, y); X.closePath(); X.lineWidth = 3.6; X.strokeStyle = K; X.stroke(); if (fill) { X.fillStyle = c; X.fill(); } else { X.lineWidth = 1.7; X.strokeStyle = c; X.stroke(); } };
@@ -67,7 +67,7 @@
     let done = false; const who = e => (e.human && e.nick ? e.nick + ' ' : '') + km(e.pos.distanceTo(p.pos));      // ours show the distance and nothing else; a real player his nickname too. Nobody, friend or foe, is marked out of view
     for (const e of p.target ? [p.target].concat(G.planes) : G.planes) {
       if (!e.alive || e === p || (e === p.target && done)) continue; if (e === p.target) done = true; const d = e.pos.distanceTo(p.pos), foe = e.side !== p.side; if (foe ? (p.T.heli ? !G.senses(p, e) : d > G.TAG) : !e.flown && d > 7000) continue; proj(e.pos, cam, A); if (!seen(A)) continue; const r = U.clamp(e.T.span * 460 / Math.max(A.z, 60), 7, 60);
-      if (e === p.target) { const q = Math.max(r, 13); const c = foe ? FOE : BLUE, sz = 13, t = foe ? km(d) : who(e), lk = p.seek.state === 3 && p.seek.target === e ? Math.max(27 * S, 16 + r) - q : 0, up = A.y - q - lk - 8; if (!label(t, A.x, up, c, sz) && !label(t, A.x, A.y + q + lk + 27 * S, c, sz)) label(t, A.x, up, c, sz, true); }      // an enemy shows its distance and nothing else; the chosen one in bigger figures
+      if (e === p.target) { const q = Math.max(r, 13); const c = foe ? FOE : BLUE, sz = 13, t = foe ? km(d) : who(e), up = A.y - q - 8; if (!label(t, A.x, up, c, sz) && !label(t, A.x, A.y + q + 27 * S, c, sz)) label(t, A.x, up, c, sz, true); }      // an enemy shows its distance and nothing else; the chosen one in bigger figures
       else if (foe) label(km(d), A.x, A.y - r - 8, FOE, 11);
       else label(who(e), A.x, A.y - r - 13, BLUE, 12);
     }
@@ -94,7 +94,7 @@
     const z = 12 * S, tx = (t, u, v, c = '#fff', al = 'center') => { X.font = '700 ' + Math.round(z) + 'px ' + FONT; X.textAlign = al; X.lineWidth = 3.2; X.strokeStyle = 'rgba(6,10,8,.85)'; X.strokeText(t, u, v); X.fillStyle = c; X.fillText(t, u, v); };
     /* objectives in yellow only from 5 km in (along the ground), the war's one (or in free flight the city) always; in green the places of ours to come down on and take off from */
     const mark = (x, z0, name, c, sq) => { const [u, v] = at(x, z0); if (u < 4 || v < 4 || u > wd - 4 || v > ht - 4) return; const r = (sq ? 4.5 : 6) * S; X.beginPath(); if (sq) X.rect(u - r, v - r, 2 * r, 2 * r); else { X.moveTo(u, v - r); X.lineTo(u + r, v); X.lineTo(u, v + r); X.lineTo(u - r, v); X.closePath(); } X.lineWidth = 3.4; X.strokeStyle = 'rgba(6,10,8,.85)'; X.stroke(); X.lineWidth = 1.8; X.strokeStyle = c; X.stroke(); if (v > z * 3.4 && v < ht - z * 3) tx(name, U.clamp(u, z * name.length * .32 + 4, wd - z * name.length * .32 - 4), v - 9 * S, c); };
-    for (const o of W.objectives) if (!o.dead && o.side !== p.side && !G.locked(o) && (G.prime(o) || Math.hypot(o.x - p.pos.x, o.z - p.pos.z) < 5000)) mark(o.x, o.z, o.name, AMB);
+    for (const o of W.objectives) if (!o.dead && o.side !== p.side && !G.locked(o) && (G.prime(o) || Math.hypot(o.x - p.pos.x, o.z - p.pos.z) < 5000)) mark(o.x, o.z, o.name, AMB); else if (!o.dead && o.side === p.side && !G.locked(o) && Math.hypot(o.x - p.pos.x, o.z - p.pos.z) < 5000) mark(o.x, o.z, o.name, GRN);
     for (const b of p.side === 'vp' ? [W.BASE.vp, W.BASE.gl] : [W.BASE.us]) mark(b.x, b.z, b.name, GRN, true); if (p.T.navy && W.cat()) mark(W.carrier.x, W.carrier.z, 'Yankee Station', GRN, true);
     for (const q0 of G.zones(p)) { const [u, v] = at(q0.pos.x, q0.pos.z), r = 11 * S, c = GRN; if (u < 0 || v < 0 || u > wd || v > ht) continue; for (const [q, e] of [['rgba(6,10,8,.85)', 5], [c, 2.2]]) { X.beginPath(); X.moveTo(u + r, v); X.arc(u, v, r, 0, 7); for (const [i, j] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { X.moveTo(u + i * r * .5, v + j * r * .5); X.lineTo(u + i * r * 1.6, v + j * r * 1.6); } X.lineWidth = e; X.strokeStyle = q; X.stroke(); } tx(q0.name, U.clamp(u, z * 3, wd - z * 3), v + r * 1.6 + z, c); }
     X.beginPath(); X.moveTo(ox, oy - 11 * S); X.lineTo(ox + 7 * S, oy + 7 * S); X.lineTo(ox, oy + 3 * S); X.lineTo(ox - 7 * S, oy + 7 * S); X.closePath(); X.lineWidth = 3; X.strokeStyle = 'rgba(6,10,8,.85)'; X.stroke(); X.fillStyle = col.ink; X.fill();
@@ -104,10 +104,10 @@
   };
   /* where a finger on that map points */
   H.gpick = (u, v) => { const p = G.player, a = (u - GV.x) / GV.k, b = (v - GV.y) / GV.k, sh = Math.sin(GV.h), ch = Math.cos(GV.h); return [p.pos.x + a * ch - b * sh, p.pos.z + a * sh + b * ch]; };
-  /* our own men on the ground or under a canopy */
+  /* our own men on the ground or under a canopy: the distance in violet and nothing else; from a helicopter, when they are out of view, it stands on the side they are */
   function crews(p, cam) {
     const l = G.pilots.filter(q => q.side === p.side && (q.ph === 'terra' || q.ph === 'chute')).map(q => ({ q, d: q.pos.distanceTo(p.pos) })).sort((a, b) => a.d - b.d); let n = 0;
-    for (const { q, d } of l) { if (d > (p.T.heli ? 30000 : 4000)) break; proj(w.copy(q.pos).setY(q.pos.y + 5), cam, A); const on = seen(A) && A.y > roof(A.x); if (on) { path(() => { X.moveTo(A.x - 8 * S, A.y - 4 * S); X.quadraticCurveTo(A.x, A.y - 17 * S, A.x + 8 * S, A.y - 4 * S); X.lineTo(A.x, A.y + 5 * S); X.closePath(); }, GRN, 2); label(km(d), A.x, A.y - 15 * S, GRN, 13); } else if (!n && p.T.heli && p.crew < p.T.seats) pointer(w, cam, GRN, 'Pilot ' + km(d)); if (++n >= (p.T.heli ? 4 : 2)) break; }
+    for (const { q, d } of l) { if (d > (p.T.heli ? 30000 : 4000)) break; proj(w.copy(q.pos).setY(q.pos.y + 5), cam, A); const on = seen(A) && A.y > roof(A.x); if (on) label(km(d), A.x, A.y + 4 * S, VIO, 13); else if (!n && p.T.heli && p.crew < p.T.seats) pointer(w, cam, VIO, km(d), true); if (++n >= (p.T.heli ? 4 : 2)) break; }
     if (G.pickup > 0) { ring(cx, cy + 74 * S, Math.min(1, G.pickup), 'Pickup', GRN); }
   }
   const ring = (x, y, q, t, c = col.ink) => { X.beginPath(); X.arc(x, y, 17, -1.57, -1.57 + U.TAU * q); X.lineWidth = 8; X.strokeStyle = K; X.stroke(); X.lineWidth = 5; X.strokeStyle = c; X.stroke(); text(t, x, y + 36 * S, c, 13); };
@@ -118,10 +118,10 @@
     else { const H1 = G.planes.filter(q => q.alive && q.side === P.side && q.T.heli && q.ai && q.ai.P === P)[0]; if (H1) { const d = H1.pos.distanceTo(P.pos); t = 'Helicopter inbound: ' + km(d); c = GRN; proj(w.copy(H1.pos), cam, A); if (seen(A) && A.y > roof(A.x)) { path(() => { X.moveTo(A.x - 6, A.y - 22); X.lineTo(A.x, A.y - 15); X.lineTo(A.x + 6, A.y - 22); }, GRN, 2); } else pointer(w, cam, GRN); } else t = 'Waiting for rescue'; }
     text(t, cx, y, c, 16);
   }
-  /* ---------- objectives on the ground: name and distance, only within 5 nm. The battle's one (the star) shows star and distance from any distance, the name too within 5 nm; what a SR-71 sees from the stratosphere, the distance ---------- */
+  /* ---------- objectives on the ground: name and distance, only within 5 nm. The battle's one (the star) shows star and distance from any distance, the name too within 5 nm; what a SR-71 sees from the stratosphere, the distance. Theirs in yellow, ours in green ---------- */
   const NEAR = 5 * 1852;
   function ground(p, cam) {
-    const l = []; for (const o of W.objectives) { if (o.dead || o.side === p.side || G.locked(o)) continue; v.set(o.x, o.y, o.z); const d = v.distanceTo(p.pos); proj(w.set(o.x, o.y + 25, o.z), cam, A); l.push({ o, d, x: A.x, y: A.y, z: A.z }); }
+    const l = [], own = []; for (const o of W.objectives) { if (o.dead || G.locked(o)) continue; const us = o.side === p.side, d = Math.hypot(o.x - p.pos.x, o.y - p.pos.y, o.z - p.pos.z); if (us && d > NEAR) continue; proj(w.set(o.x, o.y + 25, o.z), cam, A); (us ? own : l).push({ o, d, x: A.x, y: A.y, z: A.z }); }
     l.sort((a, b) => a.d - b.d); let shown = 0;
     G.nearObj = l[0] || null;
     const aim = G.mode === 'battaglia' && p.side === 'us' ? l.find(t => t.o === G.war.goal) : null, low = G.viewNow === 'cabina' ? cy + h0 * .24 : h0, xs = G.viewNow === 'mirino' || G.viewNow === 'tv' ? [] : spots(p).map(q => { proj(q, cam, A); return { x: A.x, y: A.z > 0 ? A.y : -1e6 }; });      // aim: the Americans' objective in this battle, marked with the star
@@ -131,22 +131,26 @@
       if (!label(km(t.d), U.clamp(t.x, 40, w0 - 40), y0 + 4 * S, AMB, G.mode === 'battaglia' && t.o === G.war.goal ? 16 : 13, t === aim)) continue; if (t === aim) { const x = U.clamp(t.x, 40, w0 - 40), y = y0 - 23 * S < roof(x) ? y1 + ((t.o.left < .98 ? 28 : 19) + (t.d < NEAR ? 15 : 0)) * S : y0 - 23 * S; star(x, y, 12 * S); take(x - 13 * S, y - 13 * S, 26 * S, 26 * S); } shown++; let y = y1 + (t === aim ? 12 : 8) * S;
       if (t.d < NEAR) { X.font = '700 ' + Math.round(11 * S) + 'px ' + FONT; const e = X.measureText(t.o.name).width / 2 + 6; const x = U.clamp(t.x, I.l + e, w0 - I.r - e); if (label(t.o.name, x, y1 + 19 * S, AMB, 11, t === aim)) y = y1 + 23 * S; else label(t.o.name, x, y0 - 12 * S, AMB, 11); } if (t.o.left < .98) { X.fillStyle = AMB; X.fillRect(t.x - 14, y, 28 * t.o.left, 3); }      // the bar is what is left of it
     }
+    own.sort((a, b) => a.d - b.d); shown = 0;
+    for (const t of own) {
+      if (t.z < 0 || t.x < 0 || t.x > w0 || t.y < roof(t.x) + 2 || t.y > low || !label(km(t.d), U.clamp(t.x, 40, w0 - 40), t.y + 4 * S, GRN, 13)) continue; let y = t.y + 8 * S; X.font = '700 ' + Math.round(11 * S) + 'px ' + FONT; const e = X.measureText(t.o.name).width / 2 + 6; if (label(t.o.name, U.clamp(t.x, I.l + e, w0 - I.r - e), t.y + 19 * S, GRN, 11)) y = t.y + 23 * S;
+      if (t.o.left < .98) { X.fillStyle = GRN; X.fillRect(t.x - 14, y, 28 * t.o.left, 3); } if (++shown > 4) break;
+    }
   }
   /* ---------- gun, seeker, radar lock, bomb mark ---------- */
   function sights(p, cam) {
     const T = p.T, wp = p.weapon, k = wp && wp.W, s = p.seek, f = h0 / 2 / Math.tan(cam.fov * D / 2); w.copy(p.pos).addScaledVector(p.f, 1400); proj(w, cam, B); const bx = B.x, by = B.y; if (B.z < 0) return;
     /* gun cross; on a bombing run the big sight takes its place (raid). The F-111 has that sight all the time instead of the cross, and with the weapons off nothing at all */
-    const f111 = p.type === 'f111', run = T.gscope && G.assist(p); if (f111 && p.wi < 0 || past && past.p === p || run && run.bomb && run.al >= 0) { /* see raid */ } else if (T.gun) { const hot = p.target && p.target.alive ? G.lead(p, p.target, w) && w.distanceTo(p.pos) : 1e9, near = hot < 1500; let on = false;
+    const f111 = p.type === 'f111', run = T.gscope && G.assist(p); if (f111 && p.wi < 0 || past && past.p === p || run && run.bomb && run.al >= 0) { /* see raid */ } else if (k && (k.kind === 'ir' || k.kind === 'radar')) {      // heat seekers and radar missiles: a large circle, a small one inside it, a dot. Yellow while the missile is taking the target, red when it can go
+      const c = G.hitMark > 0 || s.state === 3 ? RED : s.state === 2 ? AMB : col.ink; path(() => { for (const r of [44 * S, 17 * S]) { X.moveTo(bx + r, by); X.arc(bx, by, r, 0, 7); } }, c, 1.8); X.beginPath(); X.arc(bx, by, 2.4 * S, 0, 7); X.fillStyle = c; X.fill();
+    } else if (T.gun) { const hot = p.target && p.target.alive ? G.lead(p, p.target, w) && w.distanceTo(p.pos) : 1e9, near = hot < 1500; let on = false;
       if (near) { proj(w, cam, A); if (A.z > 0) { const d = Math.hypot(A.x - bx, A.y - by); on = d < 15 && hot < 1000 && p.gunSel; path(() => { X.moveTo(A.x + 7 * S, A.y); X.arc(A.x, A.y, 7 * S, 0, 7); }, on ? RED : AMB, 2); X.fillStyle = on ? RED : AMB; X.fillRect(A.x - 1.5, A.y - 1.5, 3, 3); if (d < 130 && d > 8) { X.setLineDash([3, 4]); path(() => { X.moveTo(bx, by); X.lineTo(A.x, A.y); }, 'rgba(255,190,61,.6)', 1); X.setLineDash([]); } } }
       const c = G.hitMark > 0 ? RED : on ? RED : col.ink; if (!f111) path(() => { X.moveTo(bx + 13 * S, by); X.arc(bx, by, 13 * S, 0, 7); for (const [i, j] of [[1, 0], [-1, 0], [0, 1]]) { X.moveTo(bx + i * 13 * S, by + j * 13 * S); X.lineTo(bx + i * 21 * S, by + j * 21 * S); } }, c, 1.7); X.fillStyle = c; if (!f111) X.fillRect(bx - 1.2, by - 1.2, 2.4, 2.4); if (on) text('FIRE', bx + 30 * S, by + 34 * S, RED, 14, 'left');
       if (G.hitMark > 0) path(() => { for (const [i, j] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) { X.moveTo(bx + i * 6, by + j * 6); X.lineTo(bx + i * 12, by + j * 12); } }, '#fff', 2.2);
     } else path(() => { X.moveTo(bx - 16, by); X.lineTo(bx - 6, by); X.moveTo(bx + 6, by); X.lineTo(bx + 16, by); X.moveTo(bx, by - 10); X.lineTo(bx, by - 4); }, col.ink, 1.8);
     if (p.bore && p.radar && !p.ground && G.gaze) { proj(w.copy(cam.position).addScaledVector(G.gaze, 1000), cam, A); if (A.z > 0) { const r = Math.tan(G.BORE) * f; X.setLineDash([5 * S, 4 * S]); path(() => { X.moveTo(A.x + r, A.y); X.arc(A.x, A.y, r, 0, 7); }, p.lock ? GRN : col.dim, 1.5); X.setLineDash([]); } }      // where the radar is looking
     if (!k || p.ground) return;
-    if (k.kind === 'ir' && wp.n > 0) {                   // the heat seeker: a ring of static that calms into a tight circle
-      const R0 = Math.min(Math.tan(k.cone) * f, w0 * .43);
-      if (s.state === 3 && s.target) { proj(s.target.pos, cam, A); const r = Math.max(27 * S, 16 + s.target.T.span * 460 / Math.max(A.z, 60)) + Math.sin(performance.now() / 60) * 1.5; path(() => { X.moveTo(A.x + r, A.y); X.arc(A.x, A.y, r, 0, 7); }, s.target.side === p.side ? BLUE : RED, 2.4); }
-      else { const n = 46, am = s.state === 2 ? 7 : s.state === 1 ? 4 : 0; path(() => { for (let i = 0; i < n; i++) { const a = i / n * U.TAU, r = R0 + (am ? U.rand(-am, am) : 0); if (am && Math.random() < .2) continue; X.moveTo(bx + Math.cos(a) * r, by + Math.sin(a) * r); X.lineTo(bx + Math.cos(a + .07) * (r + (am ? U.rand(-am, am) : 0)), by + Math.sin(a + .07) * r); } }, s.state ? AMB : col.faint, s.state ? 1.8 : 1.1); }
+    if (k.kind === 'ir') { /* the sight above says it all: no circle on the target */
     } else if (k.kind === 'radar' && wp.n > 0) {
       const t = s.target; if (s.state >= 2 && t && t.pos.distanceTo(p.pos) < G.TAG) { proj(t.pos, cam, A); const q = s.state === 3 ? 1 : U.clamp(s.t / (k.lock * (p.lockK || 1)), 0, 1), r = U.lerp(74, 19, q) * S, c = s.state === 3 ? BLUE : AMB; if (A.z > 0 && t.side === p.side) { path(() => { X.moveTo(A.x, A.y - r); X.lineTo(A.x + r, A.y); X.lineTo(A.x, A.y + r); X.lineTo(A.x - r, A.y); X.closePath(); }, c, 2.1); } }
     } else if (k.cam) {                                  // the LGM: the laser lock, or the spot the turret has been left on
@@ -221,8 +225,8 @@
   function tapes(p) {
     const x = side(), l = cx - x, stall = p.stalling && !p.ground, alt = p.agl, y = rowY(); let r;
     const t = I.box(thrEl), tx = t.x + 2; text(String(Math.round(p.speed * 3.6)), tx, t.y - 22 * S, stall ? RED : col.ink, 20, 'left'); text(p.T.heli || p.mach < .9 ? 'km/h' : 'km/h  M ' + p.mach.toFixed(2).replace('.', ','), tx, t.y - 6 * S, p.mach >= 1 && !p.T.heli ? AMB : col.dim, 13, 'left');
-    const hp = U.clamp(p.hp / p.T.hp, 0, 1), hc = hp < .3 ? RED : hp < .6 ? AMB : col.ink; const fc = p.fuel < .1 ? RED : p.fuel < .25 ? AMB : col.ink; text('HEALTH ' + Math.ceil(hp * 100) + '%', l, y + 38 * S, hc, 13, 'left'); text('FUEL ' + Math.ceil(p.fuel * 100) + '%', l, y + 56 * S, fc, 13, 'left');
-    { const g = p.dmg, L = p.T.heli ? [['el', 'PITCH'], ['ai', 'ROLL'], ['ru', 'TAIL']] : [['el', 'ELEV.'], ['ai', 'AILER.'], ['ru', 'RUDDER']]; let x1 = l; for (const [k, t] of L) if (g[k]) { text(t, x1, y + 74 * S, g[k] > .6 ? RED : AMB, 12, 'left'); x1 += X.measureText(t).width + 9 * S; } }
+    const hp = U.clamp(p.hp / p.T.hp, 0, 1), hc = hp < .3 ? RED : hp < .6 ? AMB : col.ink; const fc = p.fuel < .1 ? RED : p.fuel < .25 ? AMB : col.ink; text('HEALTH ' + Math.ceil(hp * 100) + '%', cx - 9 * S, I.t + 14 * S, hc, 13, 'right'); text('FUEL ' + Math.ceil(p.fuel * 100) + '%', cx + 9 * S, I.t + 14 * S, fc, 13, 'left');      // one line at the top, between the two EJECT handles
+    { const g = p.dmg, L = p.T.heli ? [['el', 'PITCH'], ['ai', 'ROLL'], ['ru', 'TAIL']] : [['el', 'ELEV.'], ['ai', 'AILER.'], ['ru', 'RUDDER']]; let x1 = l; for (const [k, t] of L) if (g[k]) { text(t, x1, y + 38 * S, g[k] > .6 ? RED : AMB, 12, 'left'); x1 += X.measureText(t).width + 9 * S; } }
     if (p.mayday && p.eng && !p.ground) text('ENGINE', l, y - 24 * S, RED, 13, 'left'); else if (!p.eng || p.rpm < (p.T.heli ? .9 : .5)) text(p.eng ? 'RUNNING ' + Math.round(p.rpm * 100) + '%' : 'ENGINE OFF', l, y - 24 * S, p.eng ? AMB : RED, 13, 'left'); else if (p.brk > .3) text(p.ground ? 'BRAKES' : 'AIRBRAKE', l, y - 24 * S, AMB, 13, 'left');
     r = altX(); text(String(Math.round(Math.max(0, p.pos.y))), r, y, col.ink, 20, 'right'); text('m', r, y + 16 * S, col.dim, 13, 'right'); if (alt < G.GND) text('GND ' + Math.round(alt), r, y + 36 * S, alt < (p.T.heli ? 12 : 150) && !p.ground ? AMB : col.dim, 13, 'right'); if (p.T.heli && !p.ground) text((p.vel.y > 0 ? '+' : '') + p.vel.y.toFixed(1).replace('.', ',') + ' m/s', r, y + 55 * S, col.dim, 13, 'right'); if (Math.abs(p.gload) > 2.4) text(p.gload.toFixed(1).replace('.', ',') + ' g', r, y + 55 * S, col.ink, 13, 'right');
     if (G.auto && !touch) text(p.T.tfr ? 'TERRAIN FOLLOW' : 'AUTOPILOT', cx, h0 - 22, AMB, 13);
@@ -238,7 +242,7 @@
   /* the way home, more insistent when there is a reason to go */
   function home(p, cam) {
     /* for the defenders, what they have to save: the battle's objective, and the city once the Americans may destroy it */
-    if (p.side === 'vp') for (const c of G.mode === 'battaglia' ? [G.war.goal, W.city !== G.war.goal && G.open('us') ? W.city : null] : [W.city]) { if (!c || c.dead) continue; const d = Math.hypot(c.x - p.pos.x, c.z - p.pos.z); if (d > 2600) { proj(w.set(c.x, c.y + 40, c.z), cam, A); if (A.z > 0 && A.x > 40 && A.x < w0 - 40 && A.y > roof(A.x) + 4 && A.y < h0 - 30) { path(() => { X.rect(A.x - 5, A.y - 5, 10, 10); }, GRN, 1.8); label(c.name + ' ' + km(d), A.x, A.y - 11 * S, GRN, 12); } } }
+    if (p.side === 'vp') for (const c of G.mode === 'battaglia' ? [G.war.goal, W.city !== G.war.goal && G.open('us') ? W.city : null] : [W.city]) { if (!c || c.dead) continue; const d = Math.hypot(c.x - p.pos.x, c.z - p.pos.z); if (d > NEAR || G.locked(c) && d > 2600) { proj(w.set(c.x, c.y + 40, c.z), cam, A); if (A.z > 0 && A.x > 40 && A.x < w0 - 40 && A.y > roof(A.x) + 4 && A.y < h0 - 30) { path(() => { X.rect(A.x - 5, A.y - 5, 10, 10); }, GRN, 1.8); label(c.name + ' ' + km(d), A.x, A.y - 11 * S, GRN, 12); } } }
     const b = W.homeOf(p), d = Math.hypot(b.x - p.pos.x, b.z - p.pos.z), empty = p.wpn.length ? p.wpn.every(q => !q.n) : p.ammo <= 0, need = !p.ground && (p.mayday || p.hp < p.T.hp * .4 || empty || p.fuel < .2 || p.crew > 0); if (p.ground || (d < 900 && !need)) return; proj(w.set(b.x, b.y + 12, b.z), cam, A);
     if (A.z > 0 && A.x > 14 && A.x < w0 - 14 && A.y > roof(A.x) + 4 && A.y < h0 - 30) { path(() => { X.moveTo(A.x - 9, A.y); X.lineTo(A.x + 9, A.y); X.moveTo(A.x, A.y - 6); X.lineTo(A.x, A.y + 6); }, GRN, 2.2); label(b.name + ' ' + km(d), U.clamp(A.x, 70, w0 - 70), A.y - 12 * S, GRN, 12, need); }      // only while we look at it: no arrow
   }
@@ -252,9 +256,9 @@
   /* how the war stands: the battles each side has won, and once a side may end it, what is left standing of what it has to destroy. It comes up when a B-52, the city
      or the American base has just been hit, stays a few seconds after the last blow and goes away again; the half that changed blinks */
   function bars(p) {
-    if (G.mode !== 'battaglia') { if (G.mode === 'duello') text('Wave ' + G.wave + '   Kills ' + G.stats.kills, cx, I.t + 20 * S, col.ink, 14); return; }
+    if (G.mode !== 'battaglia') { if (G.mode === 'duello') text('Wave ' + G.wave + '   Kills ' + G.stats.kills, cx, I.t + 34 * S, col.ink, 14); return; }
     const T = G.warShow; if (!(T > 0) || G.over) return; X.globalAlpha = Math.min(1, T / .45);
-    const k = I.k, no = bare(p), l = I.l + (no && !p.T.rgear ? 64 : 196) * k, r = no ? w0 - I.r : box().x - 70 * k, y = I.t + 2, c0 = Math.min(cx - l, r - cx) - 6, m = c0 < 96 ? (l + r) / 2 : cx, bw = Math.min(c0 < 96 ? (r - l) / 2 - 6 : c0, 176 * S), WR = G.war, dark = performance.now() % 300 < 110;
+    const k = I.k, no = bare(p), l = I.l + (no && !p.T.rgear ? 64 : 196) * k, r = no ? w0 - I.r : box().x - 70 * k, y = I.t + 18 * S, c0 = Math.min(cx - l, r - cx) - 6, m = c0 < 96 ? (l + r) / 2 : cx, bw = Math.min(c0 < 96 ? (r - l) / 2 - 6 : c0, 176 * S), WR = G.war, dark = performance.now() % 300 < 110;
     const half = (side, name, left, what) => G.open(side) ? [left, 0, what + ' ' + Math.ceil(left * 100) + '%'] : [WR[side] / WR.n, WR.n, name + ' ' + WR[side] + '/' + WR.n];
     const us = half('us', 'USAF', W.city.left, W.CITY.name), vp = half('vp', W.iraq ? 'IRAQ' : 'VPAF', G.baseLeft(), 'Base');
     for (const [[f, n, t], d, c, hit] of [[us, -1, '#5b9bff', G.warC], [vp, 1, '#ff4e3f', G.warB]]) { const x = d < 0 ? m - 4 - bw : m + 4; X.fillStyle = K; X.fillRect(x - 1, y, bw + 2, 9); X.fillStyle = hit > 0 && dark ? '#fff' : c; X.fillRect(d < 0 ? x + bw * (1 - f) : x, y + 1, bw * f, 7); X.fillStyle = 'rgba(8,14,18,.8)'; for (let i = 1; i < n; i++) X.fillRect(x + bw * i / n - .7, y + 1, 1.4, 7); text(t, d < 0 ? m - 6 : m + 6, y + 25 * S, c, 13, d < 0 ? 'right' : 'left'); }
@@ -262,15 +266,18 @@
   }
   /* ---------- the radar scope, as in the back of a Phantom: bearing across, range upwards, a line of light going from side to side. Every contact,
      friend or enemy, is the same short green dash, painted when the line goes over it and fading until the next pass. Tap it to switch it on or off ---------- */
-  let sw = 0, beamAt = 0; const marks = new Map(), panel = (x, y, wd, ht, r) => { X.beginPath(); X.moveTo(x + r, y); X.arcTo(x + wd, y, x + wd, y + ht, r); X.arcTo(x + wd, y + ht, x, y + ht, r); X.arcTo(x, y + ht, x, y, r); X.arcTo(x, y, x + wd, y, r); X.closePath(); };
+  let sw = 0, beamAt = 0; const marks = new Map(), shots = new Map(), panel = (x, y, wd, ht, r) => { X.beginPath(); X.moveTo(x + r, y); X.arcTo(x + wd, y, x + wd, y + ht, r); X.arcTo(x + wd, y + ht, x, y + ht, r); X.arcTo(x, y + ht, x, y, r); X.arcTo(x, y, x + wd, y, r); X.closePath(); };
   const where = (p, e) => { const dx = e.pos.x - p.pos.x, dz = e.pos.z - p.pos.z, N = G.radarOf(p); return [U.clamp(U.wrap(Math.atan2(dx, -dz) - p.heading) / N.half, -1, 1), Math.min(1, e.pos.distanceTo(p.pos) / N.rng)]; };
   let whose = null; const sweep = (p, dt) => {
-    if (whose !== p) { whose = p; marks.clear(); } if (!p.T.scope || !p.radar) { marks.clear(); return; } const now = G.env.uTime.value, held = p.lock && G.contacts.has(p.lock), was = beamAt;
+    if (whose !== p) { whose = p; marks.clear(); shots.clear(); } if (!p.T.scope || !p.radar) { marks.clear(); shots.clear(); return; } const now = G.env.uTime.value, held = p.lock && G.contacts.has(p.lock), was = beamAt;
     /* the line leans with the aircraft and sweeps across itself: how far along its way a contact lies, -1 to 1 */
     const q = box(), pad = q.W * .12, H1 = (q.h - pad) / (q.W - pad), c = Math.cos(p.bank), s = -Math.sin(p.bank), along = (az, r) => (az * c + H1 * (1 - 2 * r) * s) / (Math.abs(c) + H1 * Math.abs(s));
     if (held) { const [az, r] = where(p, p.lock); beamAt += (along(az, r) - beamAt) * Math.min(1, dt * 9); marks.set(p.lock, { az, r, t: now }); } else if (p.bore) { beamAt = 0; sw = .5; marks.clear(); }      // BORE: the line stands still in the middle, no contacts
     else { sw = (sw + dt * .85) % 2; beamAt = sw < 1 ? sw * 2 - 1 : 3 - sw * 2; for (const e of G.contacts) { const [az, r] = where(p, e), k = along(az, r); if ((was - k) * (beamAt - k) <= 0) marks.set(e, { az, r, t: now }); } }
     for (const [e, m] of marks) if (now - m.t > 2.6 || !e.alive) marks.delete(e);
+    /* our own AIM-120s and R-77s on their way to a target are painted by the same line, when it goes over them; while it stands still (LOCK, BORE) only those it is on */
+    const N = G.radarOf(p); for (const m of G.missiles) { if (m.owner !== p || !m.W.active || !m.target || m.out || m.t < 0 || m.pos.distanceTo(p.pos) > N.rng) continue; const [az, r] = where(p, m); if (Math.abs(az) >= 1) continue; const k = along(az, r); if ((was - k) * (beamAt - k) <= 0 || (held || p.bore) && Math.abs(k - beamAt) < .15) shots.set(m, { az, r, t: now }); }
+    for (const [m, q] of shots) if (now - q.t > 2.6 || !m.target || m.out || !G.missiles.includes(m)) shots.delete(m);
   };
   const RL = .16;      // the allowed-error circle of the LOCK, against the height of the scope
   let vp = false; const PH = a => `rgba(${vp ? '255,160,55' : '140,255,165'},${a})`, loc = new V3(), qi = new THREE.Quaternion();
@@ -285,8 +292,8 @@
     { const n = Math.round(110 * G.meteo.inside(p.pos)); for (let i = 0; i < n; i++) { X.fillStyle = PH(.12 + Math.random() * .5); X.fillRect(X0 + Math.random() * w, Y1 - h * Math.random(), z * (.15 + Math.random() * .5), ln); } }      // a storm: static
     { const c = Math.abs(Math.cos(p.bank)), s = Math.abs(Math.sin(p.bank)), half = (w * c + h * s) / 2, L = Math.hypot(w, h), g = beamAt * half; X.save(); X.beginPath(); X.rect(X0, y + px, w, h); X.clip(); X.translate(X0 + w / 2, y + ht / 2); X.rotate(-p.bank); const dir = p.lock || p.bore ? 0 : sw < 1 ? 1 : -1; for (let i = 0; i < 7; i++) { const u = g - dir * i * w * .014; if (Math.abs(u) > half + ln) continue; X.fillStyle = PH(i ? .22 - i * .03 : .7); X.fillRect(u - ln * .5, -L / 2, i ? w * .014 : ln, L); } X.restore(); }
     const L = p.lock; for (const [e, m] of marks) { const u = at(m.az), v = up(m.r), q = z * .56; X.fillStyle = PH(Math.max(.12, 1 - (now - m.t) / 2.6).toFixed(2)); X.save(); X.translate(u, v); X.rotate(-p.bank); X.fillRect(-q, -ln * 1.1, q * 2, ln * 2.2); if (e === L || (e === p.target && G.tgtLock)) { X.fillStyle = PH(e === L && p.lockT < G.ACQ && performance.now() % 240 < 110 ? .15 : .95); for (const i of [-1, 1]) X.fillRect(i * q * 1.7 - ln / 2, -z * .55, ln, z * 1.1); } X.restore(); }
-    /* our own AIM-120s and R-77s on their way to a target: a small diamond, always lit */
-    for (const m of G.missiles) if (m.owner === p && m.W.active && m.target && !m.out && m.t >= 0 && m.pos.distanceTo(p.pos) < N.rng) { const az = U.wrap(Math.atan2(m.pos.x - p.pos.x, p.pos.z - m.pos.z) - p.heading) / N.half; if (Math.abs(az) > 1) continue; const u = at(az), v = up(m.pos.distanceTo(p.pos) / N.rng), r = z * .34; X.beginPath(); X.moveTo(u, v - r); X.lineTo(u + r * .75, v); X.lineTo(u, v + r); X.lineTo(u - r * .75, v); X.closePath(); X.fillStyle = '#fff'; X.fill(); }
+    /* our own missiles: a small white diamond, fading until the line comes back */
+    for (const m of shots.values()) { const r = z * .34; X.save(); X.translate(at(m.az), up(m.r)); X.rotate(-p.bank); X.beginPath(); X.moveTo(0, -r); X.lineTo(r * .75, 0); X.lineTo(0, r); X.lineTo(-r * .75, 0); X.closePath(); X.fillStyle = `rgba(255,255,255,${Math.max(.12, 1 - (now - m.t) / 2.6).toFixed(2)})`; X.fill(); X.restore(); }
     if (L && p.lockT >= G.ACQ) {                         // held: the allowed-error circle, the dot to steer into it, launch limits up the side, closing speed
       const cxs = X0 + w / 2, cys = y + ht / 2, wp = p.weapon, sp = wp && wp.W.kind === 'radar'; loc.copy(L.pos).sub(p.pos); const d = loc.length(), vc = -(loc.x * (L.vel.x - p.vel.x) + loc.y * (L.vel.y - p.vel.y) + loc.z * (L.vel.z - p.vel.z)) / d; loc.divideScalar(d).applyQuaternion(qi.copy(p.q).conjugate()); const o = Math.acos(U.clamp(-loc.z, -1, 1)), good = o <= G.ASE, m = h * (good ? RL * o / G.ASE : RL + (.47 - RL) * Math.min(1, (o - G.ASE) / (N.half - G.ASE))), l = Math.hypot(loc.x, loc.y) || 1, u = loc.x / l * m, v = -loc.y / l * m;      // the edge of the scope is the edge of the search cone
       X.beginPath(); X.arc(cxs, cys, h * RL, 0, 7); X.lineWidth = ln * .9; X.strokeStyle = PH(good ? .95 : performance.now() % 300 < 150 ? .2 : .75); X.stroke(); X.beginPath(); X.arc(cxs + u, cys + v, z * .18, 0, 7); X.fillStyle = PH(1); X.fill(); if (sp) for (const r of [wp.W.min / N.rng, .96]) { X.fillStyle = PH(.9); X.fillRect(X0 + w - z * .7, up(r) - ln / 2, z * .7, ln); }
@@ -388,4 +395,11 @@
     if (G.pipKind === 'mirino') insight(p); else if (G.pipKind === 'tv') tvMarks(p);
     if (p.ground) { const y1 = wy, T = p.T; if (p.arrest) text(p.arrest === 'via' ? 'AIRBORNE' : p.arrest === 'filo' ? 'Caught wire ' + p.cable : p.arrest === 'corsa' ? (!p.hookM ? 'No hook: full throttle' : p.pos.z < W.carrier.z + 30 ? 'Missed the wires: full throttle' : '') : p.arrest === 'traino' ? (G.inp.thr < .8 ? 'Taxiing you to the catapult' : 'Lower the throttle to return to the catapult') : !p.eng ? 'Raise the throttle to start the engines' : p.catT > 0 ? 'LAUNCH IN ' + Math.ceil(3 - p.catT) : T.ab ? 'Light the afterburners to launch' : 'Full throttle to launch', cx, y1, p.arrest === 'via' ? GRN : col.ink, p.arrest === 'via' ? 18 : 14); else if (T.heli) text(!p.eng ? 'Half throttle to start the rotor' : p.rpm < .9 ? 'Rotor spinning up: ' + Math.round(p.rpm * 100) + '%' : 'Move the throttle toward UP to lift off', cx, y1, col.ink, 14); else if (!p.eng) text('Raise the throttle to start the engines', cx, y1, col.ink, 14); else if (G.inp.thr < .85 && p.speed <= T.vStall * .93) text('Full throttle to take off', cx, y1, col.ink, 14); }
   }
+  /* ---------- blackout and redout (G.strain, 11-game: 0 to 1 black, 0 to -1 red). First everything written on the glass goes, then the dark closes in from the edges over the whole screen, keys included
+     (they go on working under it), down to a small circle in the middle ---------- */
+  const veil = document.createElement('div'); veil.id = 'veil'; I.el.append(veil); const hudEl = document.getElementById('hud'), logEl = document.getElementById('log'); let vk = 0;
+  H.veil = () => {
+    const s = G.state === 'menu' ? 0 : Math.round(G.strain * 300) / 300; if (s === vk) return; vk = s; const b = Math.abs(s), o = String(U.clamp(1 - b / .2, 0, 1)); hudEl.style.opacity = logEl.style.opacity = o; veil.style.display = b > .1 ? 'block' : 'none'; if (b <= .1) return;
+    const t = 1 - (1 - (b - .1) / .9) ** 1.6, R = Math.hypot(I.w, I.h) / 2, c = s > 0 ? '0,0,0' : '255,40,0'; veil.style.background = `radial-gradient(circle at 50% 50%,rgba(${c},0) ${U.lerp(R, I.h * .045, t).toFixed(1)}px,rgb(${c}) ${U.lerp(R * 1.6, I.h * .15, t).toFixed(1)}px)`;
+  };
 }

@@ -62,7 +62,7 @@
     m.small = k === 'strela' || k === 'chap'; m.obj.scale.setScalar(at && !m.small ? 1 : 1.35); m.trail = fx.missileTrail(!!at, at && !m.small); if (at) for (let i = 0; i < (m.small ? 4 : 9); i++) fx.puff(at.x + R(-3, 3), at.y - 3, at.z + R(-3, 3), R(-16, 16), R(1, 7), R(-16, 16), 3, R(9, 16), R(1.2, 2.4), 0xcfc4ae, 0xe2dccd, { drag: 1.6 }); G.missiles.push(m);
     if (K.gps) { const c = W.city, near = !c.dead && Math.hypot(target.pos.x - c.x, target.pos.z - c.z) < 5500; m.target = { pos: target.pos.clone(), vel: new V3(), alive: true }; m.nav = { to: target.pos.clone(), e: new V3(), d: new V3(R(-1, 1), 0, R(-1, 1)).normalize(), at: Math.random() < (near ? .45 : .15) ? R(2, 14) : 1e9, till: 0 }; if (target.L) G.zoneTag(m, target); }      // around the city the enemy jams the satellites
     if (K.tv) { G.audio.release(); if (p.player && !K.gps && !K.laser) G.tvBomb = m; } else if (m.t < 0 && !K.cam) { if (p.player) G.audio.release(); } else if (p.player || (p.pos && p.pos.distanceTo(G.camPos) < 1500)) G.audio.missile(m, !p.player);
-    if (p.player) { G.stats.missiles++; G.say(K.call, 'radio'); if (K.cam) G.camHold(p); }
+    if (p.player) { G.stats.missiles++; if (K.kind !== 'ir' && K.kind !== 'radar') G.say(K.call, 'radio'); if (K.cam) G.camHold(p); }
     if (target && target.player) G.say(at ? 'SAM launch ' + K.short + (K.kind === 'radar' ? '! Break and dive below 100 m' : '! Break and drop flares') : K.kind === 'radar' ? 'Radar missile inbound: dive below 100 m' : 'Missile inbound!', 'danger');
     if (G.net.on) G.net.fired(m); return m;
   };

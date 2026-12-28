@@ -296,7 +296,7 @@
 
   /* ---------- the button and its sheet ---------- */
   const here = /(^|\.)github\.io$|^localhost$|^127\.|^g\.test$/.test(location.hostname); let sheetOn = false, scan = 0, joinT = 0, note = ''; const SCAN = 30;
-  const say = (t, x) => { sheetOn = false; ui.sheet(t, `<p>${esc(x)}</p>`, [['OK', () => { ui.shut(); }, 1]]); };
+  const say = (t, x) => { sheetOn = false; const r = ui.report || ''; ui.sheet(t, `<p>${esc(x)}</p>` + r, [['OK', () => { ui.shut(); }, 1]]); };
   const list = () => {
     const d = $('net-l'); if (!d || !sheetOn) return; if (srv && !N.joined && now() > joinT) { srv = null; note = 'The server isn’t responding. Tap Refresh and try again.'; } const t = Math.ceil(scan - now()), on = !!link && link.up(), g = $('sh-a').children[1]; if (g) g.textContent = t > 0 ? 'Searching… ' + t : 'Refresh';
     const l = srv ? [] : [...peers].filter(([, s]) => s && now() - s.t < 14), h = srv ? `<p>Joining ${esc((peers.get(srv) || { name: '' }).name)}’s server…</p>` : (note ? `<p>${esc(note)}</p>` : '') + (l.map(([id, s]) => { const old = s.v !== VER, full = s.n >= s.max; return `<button type="button" data-net="${esc(id)}" ${old || full ? 'disabled' : ''}><b>${esc(s.name)}</b><span>${s.year ? (G.YEARS[s.year].iraq ? 'Iraq ' : 'Vietnam ') + s.year + ', ' + G.LEVELS[s.level].name : ''}</span><i>${old ? 'different version' : full ? 'full' : s.n + ' of ' + s.max}</i></button>`; }).join('') || (note ? '' : `<p>${t > 0 ? on ? 'Looking for open servers…' : 'Connecting…' : on ? 'No server found. Its creator must keep the game open in the foreground, with the same version. Tap Refresh to try again.' : 'Can’t connect. Check your network and tap Refresh.'}</p>`));

@@ -27,7 +27,8 @@
     if (up.y < .15) up.lerp(Y, .75).normalize();          // the seat rights itself a little when fired upside down
     v.multiplyScalar(.92).addScaledVector(up, 24).addScaledVector(Y, 8); const P = G.me = add(p.side, true, at, v, 'seat'); P.up = up; P.q = o.clone(); P.o.quaternion.copy(P.q);
     for (let i = 0; i < 7; i++) fx.puff(at.x, at.y, at.z, p.vel.x * .6 + R(-9, 9), p.vel.y * .6 + R(0, 12), p.vel.z * .6 + R(-9, 9), 1, R(3, 6), R(.6, 1.2), 0xe9e6dd, 0xb9b5ac, { drag: 1.5 }); G.audio.eject(); if (navigator.vibrate) try { navigator.vibrate([60, 40, 120]); } catch (e) { /* not allowed here */ }
-    if (p.alive) { p.safe = 0; p.die(null, 'eject'); } G.deadT = 1e6; G.say('Out! Seat ejected', 'danger', 2.4); G.ejects = 0; return true;
+    if (p.alive) { p.safe = 0; p.die(null, 'eject'); } else G.mark('deaths', -1);      // out before the wreck blew up: the point lost with the aircraft comes back
+    G.deadT = 1e6; G.say('Out! Seat ejected', 'danger', 2.4); G.ejects = 0; return true;
   };
 
   /* the player moves on to another aircraft: his man stays where he is, for a helicopter to find */

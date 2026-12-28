@@ -3,7 +3,7 @@
   const U = G.U, W = G.W, V3 = THREE.Vector3, D = U.D2R, H = G.hud = {}, v = new V3(), w = new V3();
   const FONT = '"B612 Mono", ui-monospace, Menlo, Consolas, monospace';
   const TH = { us: { ink: '#c9ffd9', dim: 'rgba(201,255,217,.7)', faint: 'rgba(201,255,217,.38)' }, vp: { ink: '#fff0b8', dim: 'rgba(255,240,184,.75)', faint: 'rgba(255,240,184,.4)' } };
-  const RED = '#ff5b45', FOE = '#d9230f', BLUE = '#2450d8', AMB = '#ffbe3d', GRN = '#7dffa0', K = 'rgba(8,14,18,.62)';
+  const RED = '#ff5b45', FOE = '#f4270f', BLUE = '#2257f0', AMB = '#ffbe3d', GRN = '#7dffa0', K = 'rgba(8,14,18,.62)';
   const thrEl = document.getElementById('thr-r');
   const I = G.stage, side = () => U.clamp(I.uw * .3, 158, 340);                    // how far the numbers stand from the centre line
   let C, X, w0 = 0, h0 = 0, dpr = 1, cx, cy, naut = false, S = 1, col, touch = false;

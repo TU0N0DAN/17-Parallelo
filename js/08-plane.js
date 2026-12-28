@@ -284,10 +284,10 @@
       if (Math.random() > Math.min(.65, f * 3.6)) return; const l = ['el', 'ai', 'ru'].filter(k => D[k] < 1); if (!l.length) return; this.jam(U.pick(l));
     }
     critical() { this.mayday = true; this.mdT = 0; this.mdRoll = Math.random() < .5 ? -1 : 1; this.ab = false; G.auto = null; if (this.ground) G.say('ENGINE', 'danger', 6);      // in the air no banner: the alarm and the red lights of the cockpit say it
-      G.shake = Math.min(1.6, G.shake + .9); G.audio.radio(); }
+      G.shake = Math.min(1.6, G.shake + .9); G.audio.radio(); G.audio.broken(this); }
     jam(k) {
       const D = this.dmg, h = !!this.T.heli, s = Math.random() < .5 ? -1 : 1, more = D[k] > 0; D[k] = Math.min(1, D[k] + .5); if (k === 'ai' && !more) D.sa = s; if (k === 'ru' && !more) D.sr = s;
-      const n = h ? { el: 'Comando di beccheggio', ai: 'Comando di rollio', ru: 'Rotore di coda' }[k] : { el: 'Elevatore', ai: 'Alettoni', ru: 'Timone' }[k], m = k === 'ai' && !h ? 'i' : 'o'; G.say(n + (more ? ' quasi fuori uso' : ' danneggiat' + m), 'warn', 3.4); G.audio.deny();
+      const n = h ? { el: 'Comando di beccheggio', ai: 'Comando di rollio', ru: 'Rotore di coda' }[k] : { el: 'Elevatore', ai: 'Alettoni', ru: 'Timone' }[k], m = k === 'ai' && !h ? 'i' : 'o'; G.say(n + (more ? ' quasi fuori uso' : ' danneggiat' + m), 'warn', 3.4); if (!G.audio.broken(this)) G.audio.deny();
     }
     /* the controls as they arrive at the surfaces: less travel, and a pull to one side to be held against */
     limp() { const D = this.dmg, c = this.ctrl, air = this.ground ? 0 : 1; if (D.el) c.pitch *= 1 - .6 * D.el; if (D.ai) c.roll = U.clamp(c.roll * (1 - .6 * D.ai) + D.sa * .07 * D.ai * air, -1, 1); if (D.ru) c.yaw = U.clamp(c.yaw * (1 - .7 * D.ru) + D.sr * .22 * D.ru * air, -1, 1);

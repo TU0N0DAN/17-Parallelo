@@ -5,7 +5,8 @@
   /* recordings: heat seeker searching and locked; engine hit; a radar holding us, for non-US aircraft and for US ones; a radar missile on its way to a US one; a radar sweeping over us.
      The two American files are named after what they warn of: the names Vincenzo gave the recordings were swapped at his request */
   const FILE = { cerca: 'heatseeker', preso: 'heatseek-lock', mayday: 'mayday', mig: 'miglock', usLock: 'rwr-lock-alarm-usa', usMissile: 'rwr-missile-alarm-usa', scan: 'rwr-scan-alarm',
-    dead: 'heatseeker-dead', launch1: 'launch-1', launch2: 'launch-2', laser: 'missile-laser', bomb: 'fischio-loop', airborne: 'airborne', pullUs: 'pullup-usaf', pullMig: 'pullup-mig', flareUs: 'flare-usa', flareMig: 'flare-mig', ejectMig: 'eject-mig', gearMig: 'gear-mig' }, REC = {};
+    dead: 'heatseeker-dead', launch1: 'launch-1', launch2: 'launch-2', laser: 'missile-laser', bomb: 'fischio-loop', airborne: 'airborne', pullUs: 'pullup-usaf', pullMig: 'pullup-mig', flareUs: 'flare-usa', flareMig: 'flare-mig', ejectMig: 'eject-mig', gearMig: 'gear-mig',
+    lockF16: 'lock-f16', lockMig: 'lock-mig', twsLock: 'tws-lock', twsShot: 'tws-launch', migMissile: 'rwr-missile-mig', r77: 'missile-launch-mig', broken: 'warning-f16' }, REC = {};
   /* seconds of silence between one round and the next of the voices that go on in a loop */
   const PAUSE = { flareUs: 3, flareMig: 3, ejectMig: 2 }, pad = (b, s) => { if (!s) return b; const q = C.createBuffer(b.numberOfChannels, b.length + Math.round(s * b.sampleRate), b.sampleRate); for (let i = 0; i < b.numberOfChannels; i++) q.getChannelData(i).set(b.getChannelData(i)); return q; };
   /* one shot of a recording, as many at once as are asked for */
@@ -14,7 +15,7 @@
   const rec = (k, v, fade = .03) => { const r = REC[k]; if (!r || !r.b) return false; if (v > 0) { if (!r.s) { r.g = gain(0, master); r.s = loop(r.b); r.s.connect(r.g); } to(r.g.gain, v, fade); } else if (r.s) { const { s, g } = r; r.s = r.g = null; to(g.gain, 0, .02); s.stop(C.currentTime + .15); s.onended = () => g.disconnect(); } return true; };
   const buf = (s, f) => { const b = C.createBuffer(1, C.sampleRate * s | 0, C.sampleRate), d = b.getChannelData(0); f(d, C.sampleRate); return b; };
   /* a recording played through once; asked for again while it still sounds, it is left alone */
-  const once = (k, v) => { const r = REC[k]; if (!r || !r.b || r.s) return; const g = r.g = gain(v, master), s = r.s = C.createBufferSource(); s.buffer = r.b; s.connect(g); s.onended = () => { g.disconnect(); if (r.s === s) r.s = r.g = null; }; s.start(); };
+  const once = (k, v) => { const r = REC[k]; if (!r || !r.b) return false; if (r.s) return true; const g = r.g = gain(v, master), s = r.s = C.createBufferSource(); s.buffer = r.b; s.connect(g); s.onended = () => { g.disconnect(); if (r.s === s) r.s = r.g = null; }; s.start(); return true; };
   const loop = (b, rate = 1) => { const s = C.createBufferSource(); s.buffer = b; s.loop = true; s.playbackRate.value = rate; s.start(); return s; };
   const gain = (v, to) => { const g = C.createGain(); g.gain.value = v; if (to) g.connect(to); return g; };
   const filt = (t, f, q, to) => { const b = C.createBiquadFilter(); b.type = t; b.frequency.value = f; b.Q.value = q; if (to) b.connect(to); return b; };
@@ -93,7 +94,8 @@
   A.launch = far => { burst(white, 1.7, 2600, 240, far ? .12 : .5, 'bandpass', .6); burst(brown, .5, 900, 100, far ? .1 : .6); };
   /* a missile going off the rails: air to air from an aircraft one of the two recorded launches, the LGM its own (the drop, then the motor half a second later), the rest synthesised */
   A.missile = (m, far) => {
-    if (!C) return; if (m.W.cam && play('laser', far ? .16 : .75)) return;
+    if (!C) return; if (m.k === 'r77' && !far) once('r77', .85);      // the voice of the player's R-77, with a lock or without
+    if (m.W.cam && play('laser', far ? .16 : .75)) return;
     const air = !m.sam && m.owner && m.owner.T && !m.owner.T.heli && (m.W.kind === 'ir' || m.W.kind === 'radar'); if (!(air && play(Math.random() < .5 ? 'launch1' : 'launch2', far ? .16 : .75))) A.launch(far);
   };
   /* the whistle of the player's falling bombs (all but LGB, JDAM, AGM-62 and KAB-500T). fischio-loop.wav is one steady note that repeats without a seam: only the code makes it sink.
@@ -124,6 +126,10 @@
   /* the radar holds an enemy: three rising notes, heard over everything. And the blip of a radar sweeping over us, each time its line comes up */
   A.locked = () => [880, 1175, 1568].forEach((f, i) => { blip(f, .09, .13, 'square', i * .1); blip(f * 2, .09, .04, 'sine', i * .1); });
   A.scan = () => { if (!C) return; const r = REC.scan; if (!r || !r.b) { blip(1900, .035, .045, 'triangle'); blip(1500, .05, .045, 'triangle', .05); return; } const g = gain(.3, master), s = C.createBufferSource(); s.buffer = r.b; s.connect(g); s.onended = () => g.disconnect(); s.start(); };
+  /* the player's radar has taken an aircraft: once, the F-16 with its own recording, the MiGs and Sukhois with theirs. False: this aircraft has none */
+  A.radarLock = p => !!C && (p.type === 'f16' ? once('lockF16', .8) : p.side !== 'us' && once('lockMig', .75));
+  /* a control surface or the engine of a USAF aircraft has been hit: once each time */
+  A.broken = p => !!C && p.side === 'us' && !p.T.heli && once('broken', .85);
   A.notch = () => { blip(240, .025, .09, 'triangle'); burst(white, .03, 2600, 900, .1, 'bandpass', 2); };
   A.servo = (secs = 1.5) => { blip(96, secs, .05, 'sawtooth', 0, 124); burst(white, secs, 700, 1100, .06, 'bandpass', 2); burst(brown, .16, 600, 120, .5, 'lowpass', .5, secs); };
   A.rocket = far => { burst(white, .75, 3400, 420, far ? .1 : .42, 'bandpass', .7); burst(brown, .22, 900, 130, far ? .08 : .5); };
@@ -175,10 +181,13 @@
     { const air = live && !heli && !p.ground, us = p && p.side === 'us'; lkT = !air ? 0 : G.rwr.some(q => q.lock) ? .5 : lkT - dt; miT = !air ? 0 : G.missiles.some(m => m.target === p && !m.fooled && m.W.kind === 'radar') ? .5 : miT - dt;
       rec('mig', !us && (lkT > 0 || miT > 0) ? .3 : 0); 
       /* MISSILE ALARM: once for each missile sent at us and nobody else, when its circle comes up on the all-round set or when an aircraft sends a radar missile */
-      let shot = false; for (const l of G.launches) if (!l.rung) { l.rung = true; if (p && l.to === p) shot = true; } for (const m of G.missiles) if (!m.rung && !m.sam && m.target === p && m.W.kind === 'radar') m.rung = shot = true;
+      let shot = false; for (const l of G.launches) if (!l.rung) { l.rung = true; if (p && l.to === p) shot = true; } if (shot && air && !us && p.type !== 'mig21') once('migMissile', .75);      // VPAF and Iraq: only for a launch from the ground, when its circle comes up (the MiG-21's SPO-10 has no circles)
+      for (const m of G.missiles) if (!m.rung && !m.sam && m.target === p && m.W.kind === 'radar') m.rung = shot = true;
       if (!air || !us) rec('usMissile', 0); else if (shot) once('usMissile', .45); rec('usLock', us && lkT > 0 ? .45 : 0); }      // the other one goes on for as long as a radar holds us, missile or no missile
     if (rad && st === 2 && beep <= 0) { beep = U.lerp(.3, .12, U.clamp(k.t / Math.max(.2, (p.weapon ? p.weapon.W.lock : 1) * (p.lockK || 1)), 0, 1)); blip(980, .05, .05); }
-    to(S.tone.gain, rad && st === 3 ? .17 : 0, .015);
+    /* the F-16: TWS LOCK for as long as the radar holds, TWS LAUNCH in its place while an AIM-120 fired at what is held is on its way. The steady note is not for it */
+    const f16 = live && p.type === 'f16' && !!REC.twsLock.b, tws = f16 && p.lock && p.lockT >= G.ACQ, gone = tws && G.missiles.some(m => m.owner === p && m.W.active && m.target === p.lock && !m.out); rec('twsLock', tws && !gone ? .3 : 0); rec('twsShot', gone ? .3 : 0);
+    to(S.tone.gain, rad && st === 3 && !f16 ? .17 : 0, .015);
     /* MISSILE WARNING: the beep of an incoming missile, from 3 nm, faster as it closes */
     const m = live ? p.threat : 0; wb -= dt; if (m > 0 && m <= 3 * 1852 && wb <= 0) { wb = U.clamp(m / 4200, .09, .5); blip(1480, wb * .5, .085); }
     /* with it, the voice that calls for flares: one for the USAF, one for VPAF and Iraq; three seconds of silence between rounds */

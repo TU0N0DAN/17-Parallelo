@@ -43,7 +43,7 @@
     vp: { x: 6200, z: 1500, y: 14, name: 'Vinh', out: Math.PI, side: 'vp' },
     gl: { x: 3200, z: CITY.z + 5200, y: 12, name: 'Gia Lâm', out: Math.PI, side: 'vp' }       // south of the city: only the player starts here
   };                                                   // out: heading aircraft take off on
-  const BK = ['us', 'vp', 'gl']; for (const k of BK) { const b = BASE[k], e = k === 'us' ? 1 : -1; b.pads = [-330, -210, 210, 330].map(z => [b.x + e * 115, b.z + z]); b.pad = b.pads[1]; }     // helicopter pads between runway and taxiway
+  const BK = ['us', 'vp', 'gl']; for (const k of BK) { const b = BASE[k], e = k === 'us' ? 1 : -1; b.pads = [-330, -210, 210, 330, -90, 90].map(z => [b.x + e * 115, b.z + z]); b.pad = b.pads[1]; }     // helicopter pads between runway and taxiway
   W.YARD = { x: CITY.x + 2600, z: CITY.z - 2500 };
   const FIXED = [[BASE.us.x, BASE.us.z, 1150, 2000, BASE.us.y, 900], [BASE.vp.x, BASE.vp.z, 1150, 1950, BASE.vp.y, 800], [BASE.gl.x, BASE.gl.z, 1150, 1950, BASE.gl.y, 800], [W.YARD.x, W.YARD.z, 700, 380, 13, 400]];
 
@@ -139,7 +139,7 @@
     /* the helicopters' own ship, off the southern coast and well away from the carrier; its place comes from separate dice */
     { const q = U.rng(seed * 131 + 7), z = 6500 + q() * 8000; gen.lha = { x: Math.min(14600, coast(z) + 2500 + q() * 900), z }; const l = gen.lha; KARST = KARST.filter(k => Math.hypot(k[0] - l.x, k[1] - l.z) > 1500); }
     /* three landing zones among the southern hills, for helicopters only */
-    gen.lz = [['LZ Alpha', gen.ammo], ['LZ Bravo', gen.fuel], ['LZ Charlie', gen.fort]].map(([name, p]) => ({ name, x: p.x, z: p.z, y: 0, out: 0, side: 'us', pads: [[-42, 34], [42, 34], [-42, -40], [42, -40]].map(d => [p.x + d[0], p.z + d[1]]) }));
+    gen.lz = [['LZ Alpha', gen.ammo], ['LZ Bravo', gen.fuel], ['LZ Charlie', gen.fort]].map(([name, p]) => ({ name, x: p.x, z: p.z, y: 0, out: 0, side: 'us', pads: [[-42, 34], [42, 34], [-42, -40], [42, -40], [0, 34], [0, -40]].map(d => [p.x + d[0], p.z + d[1]]) }));
     /* villages */
     gen.villages = []; for (let i = 0; i < 170 && gen.villages.length < (W.iraq ? 13 : 21); i++) { const vx = R(-13000, 8500), vz = R(Z0 + 4500, Z1 - 4500); if (free(vx, vz, 380) && gen.villages.every(v => Math.hypot(v.x - vx, v.z - vz) > 2200) && land(vx, vz, W.riverDist(vx, vz)) < 110) gen.villages.push({ x: vx, z: vz, n: 7 + r() * 13 | 0 }); }
   };

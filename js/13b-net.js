@@ -6,10 +6,10 @@
    loaded only when it is needed), and if not the game stays on the broker */
 {
   const N = G.net, U = G.U, W = G.W, fx = G.fx, ui = G.ui, V3 = THREE.Vector3, Q = THREE.Quaternion, R = U.rand, $ = id => document.getElementById(id), body = document.body, esc = ui.esc, FWD = new V3(0, 0, -1), a = new V3(), dq = new Q();
-  const MAX = 4, RATE = 1 / 15, SITE = 'https://tu0n0dan.github.io/17-Parallelo/', APP = 'tu0n0dan.github.io/17-parallelo', now = () => performance.now() / 1000;
+  const MAX = 6, RATE = 1 / 15, SITE = 'https://tu0n0dan.github.io/17-Parallelo/', APP = 'tu0n0dan.github.io/17-parallelo', now = () => performance.now() / 1000;
   /* the same version on both sides, or the two games would not mean the same things */
-  const VER = (() => { let h = 3; for (const c of JSON.stringify([Object.keys(G.TYPES), Object.keys(G.WPN), G.YEARS, 'battaglie'])) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0; return 'a' + h.toString(36); })();
-  /* on: a game with others is being played. host, client: which of the two we are. me: 0 the host, 1 to 3 the others */
+  const VER = (() => { let h = 3; for (const c of JSON.stringify([Object.keys(G.TYPES), Object.keys(G.WPN), G.YEARS, 'battaglie', 6])) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0; return 'a' + h.toString(36); })();
+  /* on: a game with others is being played. host, client: which of the two we are. me: 0 the host, 1 to 5 the others */
   Object.assign(N, { on: false, host: false, client: false, joined: null, me: 0, dormant: false });
   let link = null, seq = 0, base = 0, sendT = 0, off = 0, best = 1e9, pingT = 0, pings = 0, rx = 0, quiet = 0, beat = 0, ticks = 0, hit = null, raw = false, ids = new Map(), q = [], hurtS = new Map(), hurtS0 = new Map(), toldAt = new Map(), peers = new Map(), crew = new Map(), srv = null, known = new Set();
   let ep = 0, roster = [], rKey = '', waitW = false, inT = 0;      // ep: how many times the server has changed hands; roster: who else is in the game, [id, i, name, playing]; waitW: a guest waiting for the new host to let him in

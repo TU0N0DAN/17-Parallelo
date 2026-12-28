@@ -143,9 +143,9 @@
        ir = k && k.kind === 'ir', rad = k && (k.kind === 'radar' || k.kind === 'agm');
     let g = 0, f = 1000, hp = 0, rt = 1;
     /* HEATSEEKER DEAD: from the shot of a heat seeker that had its target until it gets there (or loses it) */
-    rec('dead', !paused && p && G.missiles.some(m => m.locked && m.owner === p && m.target && !m.fooled && !m.out) ? .3 : 0);
+    const dead = !paused && p && G.missiles.some(m => m.locked && m.owner === p && m.target && !m.fooled && !m.out); rec('dead', dead ? .9 : 0);      // while it plays the LOCK tone keeps quiet
     /* two sounds and no more: one while it searches, the other once it holds the target */
-    const own = rec('cerca', ir && st !== 3 ? .5 : 0); rec('preso', ir && st === 3 ? .75 : 0);
+    const own = rec('cerca', ir && st !== 3 ? .5 : 0); rec('preso', ir && st === 3 && !dead ? .75 : 0);
     if (!own && ir) { if (st === 3) { g = 2.5; f = 1850; hp = .1; rt = 1.3; } else { g = st ? .8 : .3; f = 900; rt = .8; } }
     if (st === 3) to(E.out.gain, .42, .08);              // the engine steps back so the lock is unmistakable
     to(S.out.gain, g, st === 3 ? .015 : .05); to(S.f.frequency, f, .04); to(S.hp.gain, hp, .03); to(S.src.playbackRate, rt, .04);

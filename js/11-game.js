@@ -363,7 +363,7 @@
   /* ---------- the pilot: a point for each aircraft brought down, each ground target destroyed, each man brought home, five for a battle won and ten for the one that wins the war; one less for each death without ejecting.
      They are counted in G.tour and added when the player leaves the game (payTour), to one of two profiles: single player (solo) or online (net), each with its own level.
      Level 1 lasts 25 points, level 2 fifty, level 3 seventy-five and so on, up to 10. Every level is 1 G more before the sight goes. Free flight does not count ---------- */
-  const BLANK = () => ({ air: 0, ground: 0, rescues: 0, deaths: 0, battles: 0, last: 0, online: false }), sums = t => t.air + t.ground + t.rescues - t.deaths + t.battles * 5 + t.last * 10;
+  const BLANK = () => ({ air: 0, ground: 0, rescues: 0, deaths: 0, friendly: 0, battles: 0, last: 0, online: false }), sums = t => t.air + t.ground + t.rescues - t.deaths - (t.friendly | 0) + t.battles * 5 + t.last * 10;
   G.pilot = Object.assign({ solo: 0, net: 0 }, U.load('pilot', null)); G.tour = null; const mine4 = () => G.tour && G.tour.online ? 'net' : 'solo';
   G.rank = (k = mine4()) => { let l = 1, have = G.pilot[k]; while (l < 10 && have >= 25 * l) have -= 25 * l++; return { l, have, need: l < 10 ? 25 * l : 0 }; };
   G.newTour = () => { G.tour = BLANK(); };
@@ -387,18 +387,18 @@
   G.onKill = (v, by, how) => {
     const cost = v.T.big ? 9 : v.player ? 7 : v.T.heli ? 4 : v.wpn[0] && v.wpn[0].W.kind === 'bomb' ? 8 : 6; drain(v.side, cost);
     const vip = v.type === G.vip(); if (vip && v.flown && inWar() && !G.over) { const h = v.lastHit, bad = q => q && (q.side !== v.side || q.player || q.human), foe = bad(by) || (h && bad(h.by) && v.age - h.t < 25); if (foe) { G.warHit('b52'); G.say(v.T.name + ' shot down', G.side === 'us' ? 'danger' : 'good', 4); if (!G.net.client) battleWon('vp', v.T.name + ' shot down'); } }
-    if (by && by.player && by.side === v.side) { if (!(vip && v.flown)) G.say(tally2(v, by) + ', friendly', 'warn', 4); G.hitMark = .5; }
-    else if (by && by.player) { G.stats.kills++; mark('air'); if (v.T.big) G.stats.big++; G.stats.score += v.T.big ? 500 : v.T.heli ? 100 : 250; G.say(tally2(v, by), 'good', 4); G.audio.radio(); G.hitMark = .5; }
+    if (by && by.player && by !== v && by.side === v.side) { mark('friendly'); if (!(vip && v.flown)) G.say(tally2(v, by) + ', friendly', 'warn', 4); G.hitMark = .5; }
+    else if (by && by.player && by !== v) { G.stats.kills++; mark('air'); if (v.T.big) G.stats.big++; G.stats.score += v.T.big ? 500 : v.T.heli ? 100 : 250; G.say(tally2(v, by), 'good', 4); G.audio.radio(); G.hitMark = .5; }
     else if (v.player) { G.stats.deaths++; if (how !== 'eject') mark('deaths'); G.diedAt = performance.now(); camSnap = true; G.deadT = v.wreck ? 40 : 3; G.deadPos = v.pos.clone(); G.fellAt = 0; G.deadWhy = how === 'eject' ? 'You ejected' : how === 'schianto' ? (v.belly ? 'Gear-up landing' : 'You crashed') : how === 'tornado' ? 'A tornado got you' : how === 'atomica' ? 'You were caught in the shockwave' : by && by.type ? 'Shot down by an enemy aircraft' : by && (by.name === 'AAA' || by.kind) ? 'Shot down by AAA' : by && by.name ? 'Shot down by a SAM' : 'Aircraft lost'; if (how !== 'eject') G.say(G.canEject() ? G.deadWhy + ': EJECT!' : G.deadWhy, 'danger', 4); G.audio.silence(); }
     else if (G.mode === 'battaglia' && !vip) G.say(tally2(v, by) || (v.side === G.side ? 'We lost a ' + v.name : 'Enemy aircraft shot down'), v.side === G.side ? 'warn' : 'info');
   };
   G.onObjective = (o, src) => {
-    if (WAR.replay) return; drain(o.side, o.value * 2.2); const mine = src && src.player && o.side !== G.side; if (mine) mark('ground');      // our own can be destroyed too, but it earns nothing
+    if (WAR.replay) return; drain(o.side, o.value * 2.2); const mine = src && src.player && o.side !== G.side; if (mine) mark('ground'); else if (src && src.player) mark('friendly');      // our own can be destroyed too, and it costs a point
     if (o.kind === 'città') { if (mine) G.stats.objs++; G.stats.score += mine ? 1500 : 0; G.say(W.CITY.name + ' is destroyed', o.side === G.side ? 'danger' : 'good', 5); if (inWar() && !G.over && !G.net.client) judge(o); return; } if (mine) { G.stats.objs++; G.stats.score += 600; }
     G.say((o.side === G.side ? 'We lost: ' : 'Target destroyed: ') + o.name, o.side === G.side ? 'danger' : 'good', 4); if (mine) G.audio.radio(); if (inWar() && !G.over && !G.net.client) judge(o);
   };
   const AAK = { gbr: 1, sam: 1, aaa: 1, zsu: 1, ir: 1 };
-  G.onStructKilled = (s, src) => { if (s.kind === 'pier' || s.side === 'no') return; const mine = src && src.player && s.side !== G.side; if (mine && (AAK[s.kind] || s.kind === 'parked' || s.kind === 'truck')) mark('ground'); if (mine && s.gun) G.say(s.gun.name === 'SAM' ? 'SAM destroyed' : s.gun.name === 'GBR' ? 'GBR radar destroyed' : 'AAA destroyed', 'good', 1.8); else if (mine && s.kind === 'truck') G.say('Truck destroyed', 'good', 1.4); drain(s.side, AAK[s.kind] ? .5 : s.kind === 'parked' ? .6 : .045); if (mine) { G.stats.blds++; G.stats.score += AAK[s.kind] || s.kind === 'parked' ? 60 : s.kind === 'truck' ? 40 : 12; } };
+  G.onStructKilled = (s, src) => { if (s.kind === 'pier' || s.side === 'no') return; const mine = src && src.player && s.side !== G.side; if (src && src.player && (AAK[s.kind] || s.kind === 'parked' || s.kind === 'truck')) mark(mine ? 'ground' : 'friendly'); if (mine && s.gun) G.say(s.gun.name === 'SAM' ? 'SAM destroyed' : s.gun.name === 'GBR' ? 'GBR radar destroyed' : 'AAA destroyed', 'good', 1.8); else if (mine && s.kind === 'truck') G.say('Truck destroyed', 'good', 1.4); drain(s.side, AAK[s.kind] ? .5 : s.kind === 'parked' ? .6 : .045); if (mine) { G.stats.blds++; G.stats.score += AAK[s.kind] || s.kind === 'parked' ? 60 : s.kind === 'truck' ? 40 : 12; } };
   /* a pilot brought home flies again: his side gets some of its strength back */
   G.onSaved = (P, how) => {
     const own = P.player || P.mine; if (G.mode === 'battaglia') G.force[P.side] = Math.min(100, G.force[P.side] + (own ? 6 : 4));

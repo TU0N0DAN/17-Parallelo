@@ -56,6 +56,7 @@
     else { const n = p.weapon.n, s = n & 1 ? -1 : 1; p.at([s * (p.T.heli ? 1.5 : p.T.span * .2), p.T.heli ? -.9 : -1.3, -1], m.pos); m.dir.copy(p.f); m.speed = p.speed; m.v1 = p.speed * .75 + K.spd; if (K.run) { m.run = 0; m.life = 1e9; } }      // K.run: it flies until the motor goes out, however long that takes
     if (!at && p.player && K.kind === 'ir' && target) m.locked = true;
     if (K.cam) { m.t = -.5; m.fall = 4; m.dv = p.vel.clone(); }      // the LGM drops clear for half a second before its motor lights
+    if (K.active && p.player) { m.risk = target ? 0 : .2; m.free = !target; m.luck = Math.random(); }      // how likely it is to miss: see stepMissiles
     if (m.sa) { m.err = 0; m.ev = new V3(R(-1, 1), R(-1, 1), R(-1, 1)).normalize(); }
     if (k === 'aim7') { m.t = -1.5; m.fall = 4; m.dv = p.vel.clone(); }      // let go first, the motor lights a second and a half later
     m.prev.copy(m.pos); m.obj = new THREE.Mesh(G.store(k), W.matGloss()); m.obj.scale.setScalar(at ? 1 : 1.35); G.scene.add(m.obj); if (at) G.launches.push({ x: at.x, z: at.z, side: p.side, t: 0, m, to: target });
@@ -85,7 +86,7 @@
       const m = G.missiles[i], K = m.W; if (m.ghost) { G.net.missile(m, i, dt); continue; } const cold = m.t < 0; m.t += dt; m.prev.copy(m.pos); if (cold && m.t >= 0 && !K.cam && (m.owner.player || m.pos.distanceTo(G.camPos) < 1500)) G.audio.missile(m, !m.owner.player);
       if (m.t < 0) m.fall += 9.8 * dt; else if (K.laser && !m.target && m.t > .22) { /* in the dark: see below */ } else if (K.cam) { if (!m.out) m.speed = U.damp(m.speed, m.v1, 1.7, dt); } else if (K.tv) m.speed = U.clamp(m.speed - (m.dir.y * 9.8 + m.speed * m.speed * 6e-5) * dt, 130, 330); else if (m.t < (m.sam ? 5 : 2.4)) m.speed = U.damp(m.speed, m.v1, m.sam ? .8 : 1.7, dt); else m.speed -= m.speed * (m.sam ? .03 : m.drag) * dt;
       /* the motor: while it burns the speed never drops under six tenths of the most it reached; at the end of its range it goes out and the missile falls, following nothing (the LGM exactly like an unguided bomb) */
-      if (m.run !== undefined && m.t >= 0) { if (!m.out) { if (m.t > 2.4) m.speed = Math.max(m.speed, m.v1 * .6); if ((m.run += m.speed * dt) > K.run) { m.out = m.t; m.target = null; if (m.owner.player) G.say(K.short + ': motor out, falling', 'info', 2.4); } } else { const d = Math.exp(-.02 * dt); if (K.cam) { a.copy(m.dir).multiplyScalar(m.speed); a.x *= d; a.z *= d; } else a.copy(m.dir).multiplyScalar(m.speed * Math.exp(-.12 * dt)); a.y -= GR * dt; m.speed = a.length(); m.dir.copy(a).divideScalar(m.speed); if (m.t - m.out > 90) m.life = 0; } }
+      if (m.run !== undefined && m.t >= 0) { if (!m.out) { if (m.t > 2.4) m.speed = Math.max(m.speed, m.v1 * .6); if ((m.run += m.speed * dt) > K.run) { m.out = m.t; m.target = null; } } else { const d = Math.exp(-.02 * dt); if (K.cam) { a.copy(m.dir).multiplyScalar(m.speed); a.x *= d; a.z *= d; } else a.copy(m.dir).multiplyScalar(m.speed * Math.exp(-.12 * dt)); a.y -= GR * dt; m.speed = a.length(); m.dir.copy(a).divideScalar(m.speed); if (m.t - m.out > 90) m.life = 0; } }
       let g = m.target; if (g && !g.alive && !K.tv) g = m.target = null;      // the television bomb goes on to the place it was shown
       /* GPS and inertial platform: where it believes the coordinates are. With the satellites jammed the error grows by itself, once they are back it goes away */
       if (m.nav) { const n = m.nav, me = m.owner.player; if (!n.till && m.t > n.at) { n.till = m.t + R(10, 45); n.at = 1e9; if (me) G.say((m.tag || K.short) + ': GPS jammed, continuing on inertial', 'warn', 3); } if (n.till && m.t < n.till) { n.v = (n.v || .8) + .5 * dt; n.e.addScaledVector(n.d, n.v * dt); } else { if (n.till) { n.till = 0; n.v = 0; if (me) G.say((m.tag || K.short) + ': GPS regained', 'info', 2.4); } n.e.multiplyScalar(Math.exp(-.7 * dt)); } g.pos.copy(n.to).add(n.e); g.pos.y = Math.max(n.to.y, W.ground(g.pos.x, g.pos.z)); }
@@ -94,9 +95,9 @@
       if (K.laser) { const z = G.glint(m.side, m.pos, m.dir, .9, null, 14000, m.target); if (z) { m.dark = 0; m.lit = true; g = m.target = z; } else if ((m.dark = (m.dark || 0) + dt) > .35) { if (m.lit !== false) { m.lit = false; if (m.owner.player && !m.told) G.say(m.js > .1 ? 'LGB: laser disrupted by the storm' : 'LGB: laser lost, falling unguided', 'warn', 3); m.told = m.js > .1; } g = m.target = null; } }
       if (!g && K.laser && m.t > .22) { a.copy(m.dir).multiplyScalar(m.speed); const d = Math.exp(-.02 * dt); a.x *= d; a.z *= d; a.y -= GR * dt; m.speed = a.length(); m.dir.copy(a).divideScalar(m.speed); } else if (!g && K.tv && m.t > .22) { m.dir.y -= 9.8 / m.speed * dt; m.dir.normalize(); }
       /* a radar of its own (AIM-120, R-77): with nothing to follow it looks ahead by itself and goes for whatever aircraft it finds first. The player's does not tell friend from foe */
-      if (K.active && !g && !m.out && m.t > .6 && (m.hunt = (m.hunt || 0) - dt) < 0) {
+      if (K.active && !g && !m.out && !m.dud && m.t > .6 && (m.hunt = (m.hunt || 0) - dt) < 0) {
         m.hunt = .2; let s = 1e9; for (const p of G.planes) { if (!p.alive || p.ground || p.gone || p === m.owner || !fair(m.owner, p) || G.inClutter(p)) continue; a.copy(p.pos).sub(m.pos); const d = a.length(), an = Math.acos(U.clamp(a.dot(m.dir) / d, -1, 1)), k = d * (1 + an * 2); if (d < 9300 && an < K.cone && k < s && !G.meteo.jam(m.pos, p.pos, p.id) && W.los(m.pos, p.pos)) { s = k; g = p; } }
-        if (g) { m.target = g; m.lost = 0; if (g.player) G.say('Radar missile inbound: dive below 100 m', 'danger'); }
+        if (g) { m.target = g; m.lost = 0; if (m.risk !== undefined) { m.free = true; m.risk = .2; m.luck = Math.random(); } if (g.player) G.say('Radar missile inbound: dive below 100 m', 'danger'); }
       }
       /* a storm in between shakes what follows a laser */
       if ((K.laser || K.cam) && (m.jt = (m.jt || 0) - dt) < 0) { m.jt = .2; const o = m.target || m.owner; m.js = G.meteo.through(m.pos, o.pos); }
@@ -108,9 +109,13 @@
       else if (g && m.sam && K.kind === 'radar' && g.f) { if (m.owner.site && (m.sl = (m.sl || 0) - dt) < 0) { m.sl = .25; const r = m.owner.site.radar; m.hid = r ? !r.s.alive || !G.groundSees(r, g.pos) : !G.groundSees(m.owner.site, g.pos); } m.lost = G.inClutter(g) || m.hid ? m.lost + dt : 0; if (m.lost > .7) g = m.target = null; }      // down in the clutter or behind a hill the site loses its picture
       /* the player's Sparrow is as good as his steering: with the dot outside the circle its aim drifts off, back inside it settles again */
       if (m.sa && g) m.err = U.damp(m.err, G.offNose(m.owner, g) > G.ASE ? 320 : 0, m.err && G.offNose(m.owner, g) <= G.ASE ? 2.5 : 1, dt);
+      /* the player's AIM-120 and R-77 are certain to hit only if the LOCK is kept to the end with the dot always inside the circle (ASE). Dot outside: 20 in 100 miss, LOCK or no LOCK. LOCK left with the dot inside: 10 in 100.
+         A target found by itself: 20 in 100 */
+      if (g && m.risk !== undefined && !m.free) { const o = m.owner; if (o.alive && o.lock === g) { if (G.offNose(o, g) > G.ASE) m.risk = .2; } else { m.free = true; m.risk = Math.max(m.risk, .1); } }
       if (g && m.t > .22) {
-        a.copy(g.pos).sub(m.pos); const d = a.length(); a.divideScalar(d);
-        if (Math.acos(U.clamp(a.dot(m.dir), -1, 1)) > Math.max(K.gimbal, .5) && d > 60 && m.t > .6) g = m.target = null;
+        a.copy(g.pos).sub(m.pos); const d = a.length(); a.divideScalar(d); if (m.luck < m.risk && d < Math.max(400, m.speed * .7)) { m.dud = true; m.dir.y += .12; m.dir.normalize(); }
+        if (m.dud) g = m.target = null;      // it has missed: straight on until the motor goes out
+        else if (Math.acos(U.clamp(a.dot(m.dir), -1, 1)) > Math.max(K.gimbal, .5) && d > 60 && m.t > .6) g = m.target = null;
         else {
           const tg = Math.min(4, d / Math.max(220, m.speed - g.vel.dot(a))); b.copy(g.pos).addScaledVector(g.vel, tg * .96); if (K.kind === 'agm' && !K.tv && !g.sky && d > 380) b.y += (d - 380) * .24; else if (K.gps && d > 900) b.y = Math.min(b.y + (d - 900) * .32, Math.max(b.y, m.pos.y)); if (m.err) b.addScaledVector(m.ev, m.err); if (m.js > .05) { b.x += (U.noise(m.t * .6, 4.2) - .5) * 240 * m.js; b.z += (U.noise(m.t * .6, 9.7) - .5) * 240 * m.js; } b.sub(m.pos).normalize();
           const an = Math.acos(U.clamp(b.dot(m.dir), -1, 1)), mx = K.turn * dt * U.clamp(m.speed / 420, .35, 1.1) * (m.owner.player ? 1.12 : 1); if (an > 1e-4) { c.crossVectors(m.dir, b).normalize(); m.dir.applyAxisAngle(c, Math.min(an, mx)).normalize(); }

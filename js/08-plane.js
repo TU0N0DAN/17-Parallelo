@@ -84,7 +84,7 @@
       G.scene.add(O); G.planes.push(this);
     }
     load() {
-      const T = this.T; this.hp = T.hp; this.dmg = { el: 0, ai: 0, ru: 0, sa: 0, sr: 0 }; this.mayday = false; this.mdT = 0; this.ammo = T.gun ? T.gun.n : 0; this.flares = T.flares; this.fuel = 1; this.wpn = G.wpnOf(T, this.fit).map(([k, n]) => ({ k, n, max: n, W: G.WPN[k] })); this.wi = this.wi || 0;   // wi -1: weapons safe
+      const T = this.T; this.hp = T.hp; this.dmg = { el: 0, ai: 0, ru: 0, sa: 0, sr: 0 }; this.mayday = false; this.mdT = 0; this.downed = null; this.ammo = T.gun ? T.gun.n : 0; this.flares = T.flares; this.fuel = 1; this.wpn = G.wpnOf(T, this.fit).map(([k, n]) => ({ k, n, max: n, W: G.WPN[k] })); this.wi = this.wi || 0;   // wi -1: weapons safe
     }
     place(x, y, z, hdg, speed) {
       this.pos.set(x, y, z); this.q.setFromAxisAngle(Y, -hdg); this.basis(); this.dir.copy(this.f); this.speed = speed === undefined ? this.T.vMil * .85 : speed; this.vel.copy(this.dir).multiplyScalar(this.speed); this.prev.copy(this.pos); this.att = { h: hdg, p: 0, r: 0, y: 0 }; this.sync(); return this;
@@ -106,7 +106,7 @@
       this.prev.copy(this.pos); this.basis(); if (this.player) this.burn(dt);
       const h = T.heli, up = h ? .17 : this.rpm < .3 ? .13 : .42, want = this.eng ? (h && this.mayday ? .87 : 1) : 0; this.rpm = U.clamp(this.rpm + U.clamp(want - this.rpm, -dt * (h ? .12 : .4), dt * up), 0, 1); this.brk = U.clamp(this.brk + U.clamp(this.ctrl.brake - this.brk, -dt * 2.4, dt * 2.4), 0, 1); if (this.rpm < .85) this.ab = false; if (this.tko > 0) this.tko -= dt;
       if (T.bay) { const k = this.weapon && this.weapon.W.kind, open = this.player ? k === 'bomb' || k === 'nuke' || !!this.weapon && !!(this.weapon.W.tv || this.weapon.W.cam) : !!this.bayAI, b0 = this.bay; this.bay = U.clamp(this.bay + (open ? dt : -dt) / 1.6, 0, 1); if (this.player && b0 !== this.bay && (b0 === 0 || b0 === 1)) G.audio.servo(1.6); }
-      if (this.mayday) { this.mdT += dt; const lo = T.hp * .08; if (this.hp > lo) this.hp = Math.max(lo, this.hp - T.hp * .0025 * dt); }
+      if (this.mayday) { this.mdT += dt; this.hp -= T.hp * .01 / 3 * dt; if (this.hp <= 0) { if (this.ground) this.hp = T.hp * .001; else { this.die(this.downed, 'esploso'); return; } } }      // burning: 1% every three seconds, and at zero she blows up in the air
       if (this.ground) this.roll(dt); else if (h) { if (this.player && G.opt.volo === 'libero') this.loose(dt); else this.hover(dt); } else this.fly(dt);
       if (!this.alive) return; if (this.hookM) this.hooks(dt); if (!h) this.sonic(dt);
       this.basis(); this.arms(dt); this.seeker(dt); this.look(dt);
@@ -286,12 +286,12 @@
 
     /* what a hit can break on the player's aircraft: seldom the engine, and then it is an emergency; more often a control surface */
     get power() { return this.mayday ? (this.T.eng.length > 1 ? .62 : .5) : 1; }
-    breakUp(d, how) {
+    breakUp(d, how, by) {
       const T = this.T, f = d / T.hp, D = this.dmg, h = !!T.heli, gun = how === 'cannone' || how === 'contraerea';
-      if (!this.mayday && Math.random() < Math.min(.35, f * (gun ? .8 : 1.4))) { this.critical(); return; }
+      if (!this.mayday && Math.random() < Math.min(.35, f * (gun ? .8 : 1.4))) { this.critical(by); return; }
       if (Math.random() > Math.min(.65, f * 3.6)) return; const l = ['el', 'ai', 'ru'].filter(k => D[k] < 1); if (!l.length) return; this.jam(U.pick(l));
     }
-    critical() { this.mayday = true; this.mdT = 0; this.mdRoll = Math.random() < .5 ? -1 : 1; this.ab = false; G.auto = null; if (this.ground) G.say('ENGINE', 'danger', 6);      // in the air no banner: the alarm and the red lights of the cockpit say it
+    critical(by) { this.mayday = true; if (by && !this.downed) G.onMayday(this, by); this.mdT = 0; this.mdRoll = Math.random() < .5 ? -1 : 1; this.ab = false; G.auto = null; if (this.ground) G.say('ENGINE', 'danger', 6);      // in the air no banner: the alarm and the red lights of the cockpit say it
       G.shake = Math.min(1.6, G.shake + .9); G.audio.radio(); G.audio.broken(this); }
     jam(k) {
       const D = this.dmg, h = !!this.T.heli, s = Math.random() < .5 ? -1 : 1, more = D[k] > 0; D[k] = Math.min(1, D[k] + .5); if (k === 'ai' && !more) D.sa = s; if (k === 'ru' && !more) D.sr = s;
@@ -395,7 +395,7 @@
     hurt(d, by, how) {
       if (!this.alive || this.safe > 0 || (G.net.on && G.net.hurt(this, d, by, how))) return; const man = by && (by.player || by.human); if (this.player) d *= man ? Math.max(.6, G.level.dmgIn) : G.level.dmgIn; else if (man) d *= G.level.dmgOut; else d *= this.T.big ? .85 : .55; const vip = this.type === G.vip(); if (vip && !this.player && !man) d *= G.level.b52[G.side] * (this.T.broad ? .42 : 1);      // slow, and a long time over the target
      
-      this.hp -= d; if (this.player && this.hp > 0) this.breakUp(d, how); if (by) this.lastHit = { by, t: this.age, how }; if (vip && this.flown && by && (by.side !== this.side || man)) G.warHit('b52'); if (this.player) G.onPlayerHit(d); if (this.hp <= 0) this.die(by, how, !!by && !this.player && !this.T.big && !this.T.heli && !this.ground && this.agl > 250 && Math.random() < .35);
+      this.hp -= d; if (this.player && this.hp > 0) this.breakUp(d, how, by); if (by) this.lastHit = { by, t: this.age, how }; if (vip && this.flown && by && (by.side !== this.side || man)) G.warHit('b52'); if (this.player) G.onPlayerHit(d); if (this.hp <= 0) this.die(by, how, !!by && !this.player && !this.T.big && !this.T.heli && !this.ground && this.agl > 250 && Math.random() < .35);
     }
     /* crit: not blown apart but finished all the same: engine dead, ailerons gone. She rolls away trailing smoke, and it counts as a kill */
     die(by, how, crit) {
@@ -403,7 +403,9 @@
       for (const t of this.trails) t.t.end(); if (this.soot) for (const t of this.soot) t.end(); this.shade.visible = false; for (const e of this.fl) e.visible = false;
       if (out && this.ground) { this.wreck = { idle: true, o: this.obj, pos: p.clone(), vel: this.vel.clone(), smoke: { end() { /* nothing burning */ } }, done: false, plane: this, len: T.len }; G.wrecks.push(this.wreck); }
       else if (how === 'schianto' || this.ground || this.agl < 12) { G.scene.remove(this.obj); G.crash(p.x, p.z, this, p.y); }
-      else {
+      else if (how === 'esploso') {                        // the fire has reached the tanks: nothing left to fall, or to get out of
+        G.scene.remove(this.obj); const v = this.vel; fx.boom(p.x, p.y, p.z, T.big ? 2.4 : 1.6, 'mis'); for (let i = 0; i < (T.big ? 22 : 14); i++) fx.puff(p.x + R(-3, 3), p.y + R(-2, 2), p.z + R(-3, 3), v.x * .5 + R(-38, 38), v.y * .5 + R(-14, 34), v.z * .5 + R(-38, 38), R(.8, 1.9), .5, R(2, 4), 0x2c2a28, 0x1c1b1a, { grav: 16, drag: .25 });
+      } else {
         this.crit = !!crit; if (!out) fx.boom(p.x, p.y, p.z, crit ? .3 : .75, 'mis'); for (let i = 0; i < (out || crit ? 0 : T.big ? 9 : 5); i++) fx.puff(p.x + R(-3, 3), p.y + R(-2, 2), p.z + R(-3, 3), this.vel.x * .5 + R(-26, 26), this.vel.y * .5 + R(-8, 26), this.vel.z * .5 + R(-26, 26), R(.7, 1.6), .5, R(1.6, 3), 0x2c2a28, 0x1c1b1a, { grav: 16, drag: .25 });
         const mat = W.matWreck(); if (!cold && !crit) this.obj.traverse(e => { if (e.isMesh && (e.material === W.matGloss() || e.material === W.matRed())) e.material = mat; }); this.obj.visible = true; this.body.visible = true;
         for (const e of [this.disc, this.holdM]) if (e) e.visible = false; const w = { o: this.obj, pos: p.clone(), vel: this.vel.clone().multiplyScalar(.88), crit, w: crit ? new V3(-.05, 0, R(.9, 1.7) * (Math.random() < .5 ? -1 : 1)) : cold ? new V3(R(-.09, -.03), 0, R(.1, .26) * (Math.random() < .5 ? -1 : 1)) : T.heli ? new V3(R(-.2, .2), R(3.4, 5.2), R(-.3, .3)) : T.big ? new V3(R(-.12, .02), R(-.12, .12), R(.25, .6) * (Math.random() < .5 ? -1 : 1)) : new V3(R(-.7, .1), R(-.4, .4), R(1.4, 3.6) * (Math.random() < .5 ? -1 : 1)), t: 0, big: T.big, plane: this, len: T.len, cold };

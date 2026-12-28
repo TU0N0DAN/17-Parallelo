@@ -15,6 +15,7 @@
   /* on for as long as v > 0, each time from its beginning */
   const rec = (k, v, fade = .03) => { const r = REC[k]; if (!r || !r.b) return false; if (v > 0) { if (!r.s) { r.g = gain(0, master); r.s = loop(r.b); r.s.connect(r.g); } to(r.g.gain, v, fade); } else if (r.s) { const { s, g } = r; r.s = r.g = null; to(g.gain, 0, .02); s.stop(C.currentTime + .15); s.onended = () => g.disconnect(); } return true; };
   /* over and over while on; when it ends only the repetition stops: the words being said are said to the end */
+  const TONES = new Set(['cerca', 'preso', 'dead']);      // the seeker's tones are not warnings: these alone stop at once
   const say = (k, on, v) => { const r = REC[k]; if (on) { if (r.s) r.s.loop = true; rec(k, v); } else if (r.s && r.s.loop) { const { s, g } = r; s.loop = false; s.onended = () => { g.disconnect(); if (r.s === s) r.s = r.g = null; }; } }, saying = k => !!REC[k].s;
   const buf = (s, f) => { const b = C.createBuffer(1, C.sampleRate * s | 0, C.sampleRate), d = b.getChannelData(0); f(d, C.sampleRate); return b; };
   /* a recording played through once; asked for again while it still sounds, it is left alone */
@@ -182,39 +183,39 @@
     { const L = live && p.lock; beep -= dt; if (L && p.lockT < G.ACQ && !(rad && st === 2) && beep <= 0) { beep = U.lerp(.3, .12, p.lockT / G.ACQ); blip(980, .05, .05); } }
     /* somebody's radar holds us, or a radar missile is coming: kept up for half a second, so that it does not stutter when the beam is cut for an instant */
     { const air = live && !heli && !p.ground, us = p && p.side === 'us'; lkT = !air ? 0 : G.rwr.some(q => q.lock) ? .5 : lkT - dt; miT = !air ? 0 : G.missiles.some(m => m.target === p && !m.fooled && m.W.kind === 'radar') ? .5 : miT - dt;
-      rec('mig', !us && (lkT > 0 || miT > 0) ? .3 : 0); 
+      say('mig', !us && (lkT > 0 || miT > 0), .3); 
       /* MISSILE ALARM: once for each missile sent at us and nobody else, when its circle comes up on the all-round set or when an aircraft sends a radar missile */
       let shot = false; for (const l of G.launches) if (!l.rung) { l.rung = true; if (p && l.to === p) shot = true; } if (shot && air && !us && p.type !== 'mig21') once('migMissile', .75);      // VPAF and Iraq: only for a launch from the ground, when its circle comes up (the MiG-21's SPO-10 has no circles)
       for (const m of G.missiles) if (!m.rung && !m.sam && m.target === p && m.W.kind === 'radar') m.rung = shot = true;
-      if (!air || !us) rec('usMissile', 0); else if (shot) once('usMissile', .45); rec('usLock', us && lkT > 0 ? .45 : 0); }      // the other one goes on for as long as a radar holds us, missile or no missile
+      if (air && us && shot) once('usMissile', .45); say('usLock', us && lkT > 0, .45); }      // the other one goes on for as long as a radar holds us, missile or no missile
     if (rad && st === 2 && beep <= 0) { beep = U.lerp(.3, .12, U.clamp(k.t / Math.max(.2, (p.weapon ? p.weapon.W.lock : 1) * (p.lockK || 1)), 0, 1)); blip(980, .05, .05); }
     /* the F-16: TWS LOCK for as long as the radar holds, TWS LAUNCH in its place while an AIM-120 fired at what is held is on its way. The steady note is not for it */
-    const f16 = live && p.type === 'f16' && !!REC.twsLock.b, tws = f16 && p.lock && p.lockT >= G.ACQ, gone = tws && G.missiles.some(m => m.owner === p && m.W.active && m.target === p.lock && !m.out); rec('twsLock', tws && !gone ? .3 : 0); rec('twsShot', gone ? .3 : 0);
+    const f16 = live && p.type === 'f16' && !!REC.twsLock.b, tws = f16 && p.lock && p.lockT >= G.ACQ, gone = tws && G.missiles.some(m => m.owner === p && m.W.active && m.target === p.lock && !m.out); say('twsLock', tws && !gone && !saying('twsShot'), .3); say('twsShot', gone && !saying('twsLock'), .3);
     to(S.tone.gain, rad && st === 3 && !f16 ? .17 : 0, .015);
     /* MISSILE WARNING: the beep of an incoming missile, from 3 nm, faster as it closes */
     const m = live ? p.threat : 0; wb -= dt; if (m > 0 && m <= 3 * 1852 && wb <= 0) { wb = U.clamp(m / 4200, .09, .5); blip(1480, wb * .5, .085); }
     /* with it, the voice that calls for flares: one for the USAF, one for VPAF and Iraq; three seconds of silence between rounds */
-    flT = m > 0 && m <= 3 * 1852 ? .5 : live ? flT - dt : 0; rec('flareUs', flT > 0 && p.side === 'us' ? .7 : 0); rec('flareMig', flT > 0 && p.side !== 'us' ? .7 : 0);
+    flT = m > 0 && m <= 3 * 1852 ? .5 : live ? flT - dt : 0; say('flareUs', flT > 0 && p.side === 'us', .7); say('flareMig', flT > 0 && p.side !== 'us', .7);
     /* GEAR WARNING, VPAF and Iraq: from the speed limit with the wheels out, over and over until they are pulled up (or she is on the ground, or well below the limit again) */
-    if (!paused) { const out = live && !heli && !p.ground && p.side !== 'us' && p.gearDn; if (!out || p.speed < T.vGear * .9) gearUp = false; else if (p.speed >= T.vGear * .985) gearUp = true; } rec('gearMig', gearUp && live ? .75 : 0);
+    if (!paused) { const out = live && !heli && !p.ground && p.side !== 'us' && p.gearDn; if (!out || p.speed < T.vGear * .9) gearUp = false; else if (p.speed >= T.vGear * .985) gearUp = true; } say('gearMig', gearUp && live, .75);
     /* PULL UP: over and over for as long as the warning is up (kept half a second, so that it does not start again at every flicker); one voice for the USAF, another for VPAF and Iraq */
     const air = live && !p.ground, us = p && p.side === 'us'; puT = air && G.pullUp(p) ? .5 : air ? puT - dt : 0;
     /* BANK ANGLE in its place while those words are up: its own voice for the USAF, AOA for VPAF and Iraq, said again until the wings come back */
     bkT = air && G.bankAngle(p) ? .5 : air ? bkT - dt : 0; const pull = us ? 'pullUs' : 'pullMig', tilt = us ? 'bankUs' : 'aoaMig'; if (bkT > 0 && !saying(pull)) once(tilt, .75);      // neither is ever cut short: the other one waits for the end of the words
     for (const k of ['pullUs', 'pullMig']) say(k, k === pull && puT > 0 && bkT <= 0 && !saying(tilt), .75);
     /* STALL: over and over until the stall is over */
-    stT = air && p.stalling ? .25 : air ? stT - dt : 0; rec('stallUs', stT > 0 && us ? .7 : 0); rec('stallMig', stT > 0 && !us ? .7 : 0);
+    stT = air && p.stalling ? .25 : air ? stT - dt : 0; say('stallUs', stT > 0 && us, .7); say('stallMig', stT > 0 && !us, .7);
     if (p !== who || !p || !p.alive) { who = p; high = 0; close.clear(); }
     /* ALT: once, on coming down to where GND shows on the glass (at least two seconds above it before it is said again) */
     if (live) { if (p.agl >= G.GND) high += dt; else { if (high > 2 && air) once(us ? 'altUs' : 'altMig', .75); high = 0; } }
     /* TRAFFIC: another aircraft in flight, friend or foe, nearer than 100 m: once for each approach (it has to get 150 m away first) */
     if (!air) { if (!paused) close.clear(); } else for (const a of G.planes) if (a !== p) { const d = a.alive && !a.ground ? a.pos.distanceTo(p.pos) : 1e9; if (d > 150) close.delete(a); else if (d < 100 && !close.has(a)) { close.add(a); once(us ? 'trafUs' : 'trafMig', .8); } }
     /* engine hit: the alarm fills the cabin, loud at first, then it keeps going underneath */
-    rec('mayday', live && p.mayday && !p.ground ? (p.mdT < 9 ? .5 : .2) * (inside ? 1.25 : .9) : 0);
-    rec('ejectMig', live && p.mayday && !p.ground && !heli && p.side !== 'us' ? .8 : 0);      // and on their aircraft the voice that says to get out, two seconds between rounds
+    say('mayday', live && p.mayday && !p.ground, live ? (p.mdT < 9 ? .5 : .2) * (inside ? 1.25 : .9) : 0);
+    say('ejectMig', live && p.mayday && !p.ground && !heli && p.side !== 'us', .8);      // and on their aircraft the voice that says to get out, two seconds between rounds
     whistle(paused);
     /* guns */
     for (const q in N) { let w = 0; for (const a of G.planes) if (a.alive && !paused) { if (a.firing && a.T.gun && a.T.gun.snd === q) w = Math.max(w, a === p ? (q === 'gsh' || q === 'gau' ? .75 : .62) : ear(a.pos.x, a.pos.y, a.pos.z)[1] * .42); if (a.turretOn && q === 'quad') w = Math.max(w, a === p ? .4 : ear(a.pos.x, a.pos.y, a.pos.z)[1] * .3); } if (w !== N[q].v) { N[q].v = w; to(N[q].g.gain, w, w ? .006 : .035); } }
   };
-  A.silence = () => { if (!C) return; for (const g of [E.out, E.rot, S.out, S.tone, S.hp]) to(g.gain, 0, .05); for (const k in REC) rec(k, 0); for (const q of WH) to(q.g.gain, 0, .05); for (const q in N) { N[q].v = 0; to(N[q].g.gain, 0, .02); } };
+  A.silence = () => { if (!C) return; for (const g of [E.out, E.rot, S.out, S.tone, S.hp]) to(g.gain, 0, .05); for (const k in REC) if (TONES.has(k)) rec(k, 0); else say(k, false); for (const q of WH) to(q.g.gain, 0, .05); for (const q in N) { N[q].v = 0; to(N[q].g.gain, 0, .02); } };
 }

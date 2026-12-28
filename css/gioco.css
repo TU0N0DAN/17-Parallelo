@@ -87,10 +87,10 @@ body:not(.fly) :is(#pad,#thr,#b-pause,#look,#b-gyro,#eject,#b-radar,#b-gear),bod
 #pad .row{right:calc(200*var(--u));bottom:calc(3*var(--u));display:flex;gap:calc(8*var(--u))}#pad .row .pl{position:relative}
 /* VIEW alone in the bottom left corner, under the throttle */
 #pad #b-view{left:0;width:calc(56*var(--u));bottom:calc(3*var(--u))}#pad #b-wpn{right:0;bottom:calc(3*var(--u))}
-/* the radar's keys right under the all-round set: Select, Mode, Range; the ground radar has no Mode and Range takes its place, without a radar the set hangs higher. LOCK, round, under them */
-#pad{--rk:calc(var(--t) + 160*var(--u))}.norad #pad{--rk:calc(var(--t) + 68*var(--u))}#pad #b-tgt{right:0;top:var(--rk);background:rgba(58,62,150,.72)}#pad #b-bore{right:0;top:calc(var(--rk) + 33*var(--u))}#pad #b-rng{right:0;top:calc(var(--rk) + 66*var(--u))}.gnd #pad #b-rng{top:calc(var(--rk) + 33*var(--u))}
+/* the radar's keys right under the all-round set: LOCK, round, then Select, Mode, Range; the ground radar has no Mode and Range takes its place, without a radar the set hangs higher */
+#pad{--rk:calc(var(--t) + 160*var(--u))}.norad #pad{--rk:calc(var(--t) + 68*var(--u))}#pad #b-tgt{right:0;top:calc(var(--rk) + 43*var(--u));background:rgba(58,62,150,.72)}#pad #b-bore{right:0;top:calc(var(--rk) + 76*var(--u))}#pad #b-rng{right:0;top:calc(var(--rk) + 109*var(--u))}.gnd #pad #b-rng{top:calc(var(--rk) + 76*var(--u))}
 #pad #b-auto{background:rgba(26,96,58,.74)}#pad #b-flare{background:rgba(146,104,20,.76);width:calc(66*var(--u))}
-#pad #b-lock{right:calc(11*var(--u));bottom:min(135*var(--u),100% - var(--t) - 299*var(--u));width:calc(38*var(--u));height:calc(38*var(--u));border:1.5px solid rgba(8,12,14,.7);background:rgba(206,30,20,.86);color:#fff}#pad #b-lock b{font:700 calc(12.5*var(--u))/1 var(--text)}
+#pad #b-lock{right:calc(11*var(--u));top:var(--rk);width:calc(38*var(--u));height:calc(38*var(--u));border:1.5px solid rgba(8,12,14,.7);background:rgba(206,30,20,.86);color:#fff}#pad #b-lock b{font:700 calc(12.5*var(--u))/1 var(--text)}
 #pad #b-lock:is(.on,.held){background:#ff3a26;border-color:#fff}
 #pad .pl.on{background:var(--hud);color:#10201a;text-shadow:none}
 /* red figures over the keys: what the radar is doing, what the trigger will fire */
@@ -134,7 +134,7 @@ body:not(.tilt) #b-gyro{display:none}
 #pip{position:absolute;z-index:3;display:none;border:2px solid var(--hud)}
 body.fly.haspip:not(.down) #pip{display:block}
 #skip{position:absolute;z-index:3;left:0;right:0;bottom:calc(20*var(--u) + var(--b));text-align:center;font-weight:700;text-shadow:0 1px 3px #000;pointer-events:none;display:none}
-body.fly.down:not(.modal) #skip{display:block}
+body.fly.down:not(.modal,.out) #skip{display:block}
 #log{position:absolute;z-index:4;left:calc(var(--l) + 200*var(--u));right:calc(var(--r) + 200*var(--u));top:calc(var(--t) + 48*var(--u));display:grid;justify-items:center;gap:calc(3*var(--u));pointer-events:none}
 #log p{background:rgba(8,16,20,.66);padding:calc(3*var(--u)) calc(11*var(--u));font-weight:700;font-size:calc(14*var(--u));line-height:1.25;color:#eef4ee;text-align:center;text-wrap:balance}
 #log .good{color:#8dffab}#log .warn{color:#ffd166}#log .danger{background:#c0271c;color:#fff}#log .radio{color:#fff}

@@ -32,7 +32,8 @@
   N.struct = (s, d, src) => { if (raw) return false; if (N.host) return !!src && !ours(src); if (src && ours(src)) { const k = ref(src), i = sIdx(s); if (!hurtS.has(k)) hurtS.set(k, new Map()); const m = hurtS.get(k); m.set(i, (m.get(i) || 0) + d); } return true; };
   N.razed = (s, src, soft) => { if (N.host) emit(['x', sIdx(s), src ? ref(src) : 0, soft ? 1 : 0]); };
   N.wait = () => N.client && !raw;             // a guest waits for the host to say what falls and who has won
-  N.died = (v, by, how, crit) => { if (!v.mirror) { const h = v.lastHit; emit(['k', nid(v), ref(by || (h && v.age - h.t < 25 ? h.by : null)), how || '', crit ? 1 : 0]); } };
+  N.died = (v, by, how, crit) => { if (!v.mirror) { const h = v.lastHit; emit(['k', nid(v), ref(by || v.downed || (h && v.age - h.t < 25 ? h.by : null)), how || '', crit ? 1 : 0]); } };
+  N.mayday = (v, by) => { if (!v.mirror) emit(['m', nid(v), ref(by)]); };
   N.flared = p => { if (!p.mirror) emit(['a', nid(p)]); };
   N.fired = m => { if (m.ghost || !ours(m.owner)) return; m.mid = base + ++seq; const t = m.target; emit(['f', m.mid, m.k, ref(m.owner), t && t.T ? nid(t) : 0, m.sam ? 1 : 0, r1(m.pos.x), r1(m.pos.y), r1(m.pos.z), r4(m.dir.x), r4(m.dir.y), r4(m.dir.z), r1(m.speed), r2(m.t)]); };
   N.ended = (m, how) => { if (m.mid && !m.ghost) emit(['z', m.mid, r1(m.pos.x), r1(m.pos.y), r1(m.pos.z), how || 'b']); };
@@ -65,7 +66,7 @@
     }
     p.src = l[29] | 0; const s = p.net, dtS = t - s.t; if (dtS <= 0) return; const v0 = a.copy(s.v).clone(); s.v.set(num(l[10], 3e3), num(l[11], 3e3), num(l[12], 3e3)); if (fresh || dtS > 1) s.a.set(0, 0, 0); else s.a.copy(s.v).sub(v0).divideScalar(dtS).clampLength(0, 90); s.t = t; s.p.set(num(l[3]), num(l[4]), num(l[5])); s.q.set(num(l[6]), num(l[7]), num(l[8]), num(l[9])); if (s.q.lengthSq() < .5) s.q.set(0, 0, 0, 1); s.q.normalize(); s.w.set(num(l[13], 9), num(l[14], 9), num(l[15], 9)); s.b = b;
     const g = U.clamp(clock() - t, 0, .7); a.copy(s.p).addScaledVector(s.v, g).addScaledVector(s.a, g * g / 2); if (fresh) { p.pos.copy(a); p.prev.copy(a); p.q.copy(s.q); p.att = { h: 0, p: 0, r: 0, y: 0 }; p.basis(); p.vel.copy(s.v); p.speed = s.v.length(); p.sync(); } else { s.e.copy(p.pos).sub(a); if (s.e.lengthSq() > 9e4) s.e.set(0, 0, 0); }
-    p.ab = !!(b & 1); p.ground = !!(b & 2); p.mayday = !!(b & 8); p.radar = !!(b & 16); p.gearDn = !!(b & 32); p.eng = !!(b & 64); p.flown = !!(b & 512); p.thr = num(l[16], 1); p.rpm = num(l[17], 1); p.hp = Math.max(1, num(l[18])); s.gk = num(l[19], 1); s.bay = num(l[20], 1);
+    p.ab = !!(b & 1); p.ground = !!(b & 2); p.mayday = !!(b & 8); if (!p.mayday) p.downed = null; p.radar = !!(b & 16); p.gearDn = !!(b & 32); p.eng = !!(b & 64); p.flown = !!(b & 512); p.thr = num(l[16], 1); p.rpm = num(l[17], 1); p.hp = Math.max(1, num(l[18])); s.gk = num(l[19], 1); s.bay = num(l[20], 1);
     p.wi = Math.max(0, Math.min(p.wpn.length - 1, l[21] | 0)); if (Array.isArray(l[22])) p.wpn.forEach((w, i) => { w.n = U.clamp(l[22][i] | 0, 0, w.max); }); const st = l[23] ? ids.get(l[23]) || null : null; p.seek.kind = st ? 'radar' : null; p.seek.state = st ? 3 : 0; p.seek.target = st; p.lock = st;
     if (Array.isArray(l[28])) { const z = p.lzAt || (p.lzAt = { pos: new V3(), vel: new V3(), alive: true }); z.pos.set(num(l[28][0]), num(l[28][1]), num(l[28][2])); } else if (p.lzAt) { p.lzAt.alive = false; p.lzAt = null; }      // where its laser is pointing
     p.aimDir = Array.isArray(l[24]) ? (p.aimDir || new V3()).set(num(l[24][0], 1), num(l[24][1], 1), num(l[24][2], 1)) : null;
@@ -86,6 +87,7 @@
     d: e => { if (!N.host) return; raw = true; try { for (const [i, d] of e[1]) { const s = G.structs[i]; if (s) W.hurt(s, Math.max(0, num(d)), deref(e[2])); } } finally { raw = false; } },
     x: e => { if (!N.client) return; const s = G.structs[e[1]]; if (!s) return; raw = true; try { W.kill(s, deref(e[2]), e[3] ? 'soft' : false); } finally { raw = false; } },
     k: (e, i) => { const v = ids.get(e[1]); if (v && v.mirror && v.alive && (N.client || v.own === i)) { v.safe = 0; v.die(deref(e[2]), e[3] || undefined, !!e[4]); emitOn(e, i); } },
+    m: (e, i) => { const v = ids.get(e[1]), by = deref(e[2]); if (v && by && v.mirror && v.alive && (N.client || v.own === i)) { v.mayday = true; G.onMayday(v, by); emitOn(e, i); } },
     a: (e, i) => { const v = ids.get(e[1]); if (v && v.mirror && v.alive) { v.flares = 9; v.flCd = 0; v.flare(); emitOn(e, i); } },
     f: (e, i) => {
       const [, mid, k, own, tg, sam, x, y, z, dx, dy, dz, sp, t] = e, K = Object.prototype.hasOwnProperty.call(G.WPN, k) && G.WPN[k]; if (!K || G.missiles.length > 90) return; const o = deref(own), g = tg ? ids.get(tg) || null : null; if (!o) return;

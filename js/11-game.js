@@ -383,14 +383,20 @@
      down for a while: the weaker it is, the longer it takes to send up new aircraft */
   const drain = (side, v) => { if (G.mode === 'battaglia') G.force[side] = Math.max(15, G.force[side] - v); }, slack = side => 1 + (1 - G.force[side] / 100) * 1.3;
   /* 'F-4 -> MiG-21': who brought down whom. The one line where the type of an enemy is named, once it is down */
-  const tally2 = (v, by) => { const h = v.lastHit, q = by || (h && v.age - h.t < 25 ? h.by : null); return q ? (q.T ? q.T.name : /^SAM/.test(q.name) ? 'SAM' : 'AAA') + ' -> ' + v.T.name + (v.crit ? ' (MAYDAY)' : '') : null; };
+  const tally2 = (v, by) => { const h = v.lastHit, q = by || (h && v.age - h.t < 25 ? h.by : null); return q ? (q.T ? q.T.name : /^SAM/.test(q.name) ? 'SAM' : 'AAA') + ' -> ' + v.T.name + (v.crit || v.mayday ? ' (MAYDAY)' : '') : null; };
+  /* somebody's aircraft sent into MAYDAY counts as brought down there and then, for whoever did it; what becomes of it later adds nothing (v.downed) */
+  const credit = (v, by) => {
+    if (by.side === v.side) { mark('friendly'); if (v.alive || !(v.type === G.vip() && v.flown)) G.say(tally2(v, by) + ', friendly', 'warn', 4); G.hitMark = .5; }
+    else { G.stats.kills++; mark('air'); if (v.T.big) G.stats.big++; G.stats.score += v.T.big ? 500 : v.T.heli ? 100 : 250; G.say(tally2(v, by), 'good', 4); G.audio.radio(); G.hitMark = .5; }
+  };
+  G.onMayday = (v, by) => { if (v.downed || by === v) return; v.downed = by; if (G.net.on) G.net.mayday(v, by); if (by.player) credit(v, by); };
   G.onKill = (v, by, how) => {
+    by = by || v.downed; const told = v.downed;
     const cost = v.T.big ? 9 : v.player ? 7 : v.T.heli ? 4 : v.wpn[0] && v.wpn[0].W.kind === 'bomb' ? 8 : 6; drain(v.side, cost);
     const vip = v.type === G.vip(); if (vip && v.flown && inWar() && !G.over) { const h = v.lastHit, bad = q => q && (q.side !== v.side || q.player || q.human), foe = bad(by) || (h && bad(h.by) && v.age - h.t < 25); if (foe) { G.warHit('b52'); G.say(v.T.name + ' shot down', G.side === 'us' ? 'danger' : 'good', 4); if (!G.net.client) battleWon('vp', v.T.name + ' shot down'); } }
-    if (by && by.player && by !== v && by.side === v.side) { mark('friendly'); if (!(vip && v.flown)) G.say(tally2(v, by) + ', friendly', 'warn', 4); G.hitMark = .5; }
-    else if (by && by.player && by !== v) { G.stats.kills++; mark('air'); if (v.T.big) G.stats.big++; G.stats.score += v.T.big ? 500 : v.T.heli ? 100 : 250; G.say(tally2(v, by), 'good', 4); G.audio.radio(); G.hitMark = .5; }
-    else if (v.player) { G.stats.deaths++; if (how !== 'eject') mark('deaths'); G.diedAt = performance.now(); camSnap = true; G.deadT = v.wreck ? 40 : 3; G.deadPos = v.pos.clone(); G.fellAt = 0; G.deadWhy = how === 'eject' ? 'You ejected' : how === 'schianto' ? (v.belly ? 'Gear-up landing' : 'You crashed') : how === 'tornado' ? 'A tornado got you' : how === 'atomica' ? 'You were caught in the shockwave' : by && by.type ? 'Shot down by an enemy aircraft' : by && (by.name === 'AAA' || by.kind) ? 'Shot down by AAA' : by && by.name ? 'Shot down by a SAM' : 'Aircraft lost'; if (how !== 'eject') G.say(G.canEject() ? G.deadWhy + ': EJECT!' : G.deadWhy, 'danger', 4); G.audio.silence(); }
-    else if (G.mode === 'battaglia' && !vip) G.say(tally2(v, by) || (v.side === G.side ? 'We lost a ' + v.name : 'Enemy aircraft shot down'), v.side === G.side ? 'warn' : 'info');
+    if (by && by.player && by !== v && !told) credit(v, by);
+    else if (v.player) { G.stats.deaths++; if (how !== 'eject') mark('deaths'); G.diedAt = performance.now(); camSnap = true; G.deadT = v.wreck ? 40 : 3; G.deadPos = v.pos.clone(); G.fellAt = 0; G.deadWhy = how === 'eject' ? 'You ejected' : how === 'schianto' ? (v.belly ? 'Gear-up landing' : 'You crashed') : how === 'tornado' ? 'A tornado got you' : how === 'esploso' ? 'Your aircraft exploded' : how === 'atomica' ? 'You were caught in the shockwave' : by && by.type ? 'Shot down by an enemy aircraft' : by && (by.name === 'AAA' || by.kind) ? 'Shot down by AAA' : by && by.name ? 'Shot down by a SAM' : 'Aircraft lost'; if (how !== 'eject') G.say(G.canEject() ? G.deadWhy + ': EJECT!' : G.deadWhy, 'danger', 4); G.audio.silence(); }
+    else if (G.mode === 'battaglia' && !vip && !(told && told.player)) G.say(tally2(v, by) || (v.side === G.side ? 'We lost a ' + v.name : 'Enemy aircraft shot down'), v.side === G.side ? 'warn' : 'info');
   };
   G.onObjective = (o, src) => {
     if (WAR.replay) return; drain(o.side, o.value * 2.2); const mine = src && src.player && o.side !== G.side; if (mine) mark('ground'); else if (src && src.player) mark('friendly');      // our own can be destroyed too, and it costs a point
@@ -403,7 +409,7 @@
   G.onSaved = (P, how) => {
     const own = P.player || P.mine; if (G.mode === 'battaglia') G.force[P.side] = Math.min(100, G.force[P.side] + (own ? 6 : 4));
     if (how === 'tuo') { G.stats.saved++; mark('rescues'); G.stats.score += own ? 600 : 400; G.say(own ? 'Your pilot is safe! +600 points' : 'Pilot rescued! +400 points', 'good', 4); G.audio.radio(); }
-    else if (P.player) { G.stats.score += 150; G.say('Aboard! The helicopter is taking you back to base', 'good', 4); G.audio.win(); G.meT = 5.5; }
+    else if (P.player) { G.stats.score += 150; G.say('Aboard! The helicopter is taking you back to base', 'good', 4); G.audio.win(); }
     else if (P.side === G.side) G.say(P.mine ? 'Your pilot has been recovered' : 'Pilot recovered', 'info');
   };
   /* a B-52 or Gia Lam has been hit: the plate with the state of the war comes up for a few seconds */
@@ -595,8 +601,8 @@
     fx.begin(); const p = G.player; if (p && p.alive) drive(dt);
     for (const e of G.planes) { if (e.ai) e.ai.update(dt); e.update(dt); }
     G.stepBullets(dt); G.stepMissiles(dt); G.stepFlares(dt); G.stepBombs(dt); G.stepWrecks(dt); G.stepPilots(dt); G.stepRescue(dt); G.stepGuns(dt); W.tick(dt); fx.step(dt); G.meteo.step(dt); direct(dt); gears(dt); stunt(); strain(dt);
-    if (G.me && G.meT > 0 && (G.meT -= dt) <= 0) { G.deadWhy = 'The helicopter brought you back to base'; G.deadT = .05; }
-    if (p && !p.alive && G.deadT > 0 && !(G.me && G.deadT > 100)) { if (p.wreck) { G.deadPos.copy(p.wreck.pos); if (p.wreck.done && G.deadT > 3 && !G.me) G.deadT = 3; } G.deadT -= dt; if (G.deadT <= 0 && G.mode === 'duello') finish('fine'); else if (G.deadT <= 0) { G.state = 'morto'; G.audio.silence(); if (G.onDead) G.onDead(); } }
+    if (p && !p.alive && G.deadT > 0 && !G.me) {      // after an EJECT the view stays with the pilot for as long as the player likes: another aircraft only from the pause
+      if (p.wreck) { G.deadPos.copy(p.wreck.pos); if (p.wreck.done && G.deadT > 3) G.deadT = 3; } G.deadT -= dt; if (G.deadT <= 0 && G.mode === 'duello') finish('fine'); else if (G.deadT <= 0) { G.state = 'morto'; G.audio.silence(); if (G.onDead) G.onDead(); } }
     if (G.over && G.overT > 0) { G.overT -= dt; const n = Math.ceil(G.overT - .4); if (G.overT <= 0) renew(); else if (n !== G.overN && n > 0) { G.overN = n; if (G.onCount) G.onCount(n); } }
     stickCam(dt);
   };

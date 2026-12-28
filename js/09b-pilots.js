@@ -28,11 +28,11 @@
     v.multiplyScalar(.92).addScaledVector(up, 24).addScaledVector(Y, 8); const P = G.me = add(p.side, true, at, v, 'seat'); P.up = up; P.q = o.clone(); P.o.quaternion.copy(P.q);
     for (let i = 0; i < 7; i++) fx.puff(at.x, at.y, at.z, p.vel.x * .6 + R(-9, 9), p.vel.y * .6 + R(0, 12), p.vel.z * .6 + R(-9, 9), 1, R(3, 6), R(.6, 1.2), 0xe9e6dd, 0xb9b5ac, { drag: 1.5 }); G.audio.eject(); if (navigator.vibrate) try { navigator.vibrate([60, 40, 120]); } catch (e) { /* not allowed here */ }
     if (p.alive) { p.safe = 0; p.die(null, 'eject'); } else G.mark('deaths', -1);      // out before the wreck blew up: the point lost with the aircraft comes back
-    G.deadT = 1e6; G.say('Out! Seat ejected', 'danger', 2.4); G.ejects = 0; return true;
+    G.deadT = 1e6; G.say('Out! Seat ejected', 'danger', 2.4); G.say('Pause to fly another aircraft', 'info', 6); G.ejects = 0; return true;
   };
 
   /* the player moves on to another aircraft: his man stays where he is, for a helicopter to find */
-  G.releaseMe = () => { const P = G.me; if (!P) return; G.me = null; G.meT = 0; P.player = false; P.mine = true; P.wait = 0; if (G.net.on) G.net.released(P); if (P.saved) { if (P.h && P.h.crew) P.h.crew--; const i = list.indexOf(P); if (i >= 0) drop(i); } };
+  G.releaseMe = () => { const P = G.me; if (!P) return; G.me = null; P.player = false; P.mine = true; P.wait = 0; if (G.net.on) G.net.released(P); if (P.saved) { if (P.h && P.h.crew) P.h.crew--; const i = list.indexOf(P); if (i >= 0) drop(i); } };
 
   /* ---------- falling, hanging, waiting. The canopy opens by itself about five hundred metres above the ground, or at once if the man is lower ---------- */
   const OPEN = 500;
@@ -57,7 +57,7 @@
       P.pos.addScaledVector(P.vel, dt); P.o.position.copy(P.pos); if (P.pos.y < W.ground(P.pos.x, P.pos.z) + .92) land(P);
     }
   };
-  const drop = i => { G.scene.remove(list[i].o); list.splice(i, 1); }; G.clearPilots = () => { while (list.length) drop(0); G.me = null; G.meT = 0; };
+  const drop = i => { G.scene.remove(list[i].o); list.splice(i, 1); }; G.clearPilots = () => { while (list.length) drop(0); G.me = null; };
   const board = (P, h) => { P.ph = 'bordo'; P.h = h; P.o.visible = false; h.crew++; if (G.net.on) G.net.boarded(P, h); };
   const save = (P, why) => { P.saved = true; const i = list.indexOf(P); if (i >= 0) drop(i); if (G.onSaved) G.onSaved(P, why); };
 
@@ -86,7 +86,7 @@
       if (this.st === 'go') {
         if (P.ph !== 'terra' && P.ph !== 'chute' && P.ph !== 'fall') { this.st = 'casa'; return; } const wet = P.water, d = G.heliTo(p, P.pos.x + 5, P.pos.z + 5, 60, dt); if (d > 130 && p.agl < 26) { p.ctrl.pitch = p.ctrl.roll = 0; p.ctrl.coll = 1; } if (d < 130) { const low = d < 24 && P.ph === 'terra'; G.heliTo(p, P.pos.x + 5, P.pos.z + 5, low ? (wet ? 6 : 1) : 26, 0, .5); if (low) { p.ctrl.coll = U.clamp(p.ctrl.coll, -.5, 1); if (wet && p.agl < 10) { this.wk = (this.wk || 0) + dt; if (this.wk > 3) { this.wk = 0; board(P, p); if (P.player) { P.saved = true; G.onSaved(P, 'soccorso'); } this.st = 'casa'; } } } } this.hold = 2.6;
       } else if (this.st === 'casa') { const d = G.heliTo(p, hx, hz, 70, dt); if (this.alert && d < 1800 && p.pos.distanceTo(G.camPos) > 4000) { for (const o of list.filter(o => o.h === p)) if (!o.player) save(o, 'soccorso'); p.gone = true; return; } if (d > 130 && p.agl < 26) { p.ctrl.pitch = p.ctrl.roll = 0; p.ctrl.coll = 1; } if (d < 110) { G.heliTo(p, hx, hz, d < 14 ? 1 : 30, 0, .5); if (d < 14) p.ctrl.coll = Math.max(p.ctrl.coll, -.5); } if (d < 40 && p.agl < 8) { this.st = 'fine'; this.t = 0; for (const o of list.filter(o => o.h === p)) if (!o.player) save(o, 'soccorso'); } }
-      else { p.ctrl.coll = p.ground ? 0 : -.4; p.ctrl.pitch = p.ctrl.roll = 0; if (this.t > 6) p.gone = true; }
+      else { p.ctrl.coll = p.ground ? 0 : -.4; p.ctrl.pitch = p.ctrl.roll = 0; if (this.t > 6 && !(G.me && G.me.h === p)) p.gone = true; }
     }
   };
   /* the nearest place of ours a helicopter can start from: the airfield pad, or the forward base while it stands */

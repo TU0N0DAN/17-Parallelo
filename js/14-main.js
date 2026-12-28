@@ -1,7 +1,7 @@
 /* Renderer, main loop, menu showcase, cockpit pass, picture-in-picture. */
 {
   const U = G.U, W = G.W, fx = G.fx, ui = G.ui, S = G.stage, V3 = THREE.Vector3, $ = id => document.getElementById(id), body = document.body;
-  let gl; try { gl = new THREE.WebGLRenderer({ canvas: $('gl'), antialias: true, powerPreference: 'high-performance' }); } catch (e) { $('boot-t').textContent = 'Questo browser non riesce ad aprire la grafica 3D (WebGL).'; throw e; }
+  let gl; try { gl = new THREE.WebGLRenderer({ canvas: $('gl'), antialias: true, powerPreference: 'high-performance' }); } catch (e) { $('boot-t').textContent = 'This browser cannot open 3D graphics (WebGL).'; throw e; }
   gl.outputColorSpace = THREE.LinearSRGBColorSpace; gl.autoClear = false; G.gl = gl;
   const scene = G.scene = new THREE.Scene(), cam = G.cam = new THREE.PerspectiveCamera(60, 1, 2.4, 70000), pcam = new THREE.PerspectiveCamera(50, 1.3, 3, 60000); G.camPos = cam.position; pcam.layers.enable(1);
   let WW = 1, HH = 1, q = 1, up = false;                 // up: everything is built, sizes may be applied
@@ -69,7 +69,7 @@
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(DOT * 3), 3)); g.setAttribute('k', new THREE.BufferAttribute(new Float32Array(DOT), 1)); dots = new THREE.Points(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { px: { value: 1 }, uHot: G.env.uHot }, vertexShader: 'attribute float k; uniform float px; varying float a, y; void main() { y = k; vec4 v = modelViewMatrix * vec4(position, 1.); float d = length(v.xyz); a = smoothstep(500., 1500., d); v.xyz *= 1. - max(25., d * .025) / max(d, 60.); gl_Position = projectionMatrix * v; gl_PointSize = px * mix(11., 6.5, smoothstep(1500., 20000., d)); }', fragmentShader: 'uniform float uHot; varying float a, y; void main() { float d = length(gl_PointCoord - .5) * 2.; gl_FragColor = vec4(1., mix(mix(.09, .66, y) + .3 * smoothstep(.45, 0., d), 0., uHot), max(.05, uHot), a * smoothstep(1., .55, d)); }' })); dots.frustumCulled = false; dots.renderOrder = 7; scene.add(dots);
   };
   let mapN = 0; const high = p => p.T.recon && p.alive && !p.ground && !p.gone && (p.strato = p.pos.y > G.STRATO - (p.strato ? 500 : 0)), recon = () => {
-    const me = G.player, by = me && G.state !== 'menu' && G.planes.some(p => p.side === me.side && high(p)); if (by && !G.recon) G.say('SR-71 nella stratosfera: obiettivi a terra in giallo, AAA e SAM in rosso', 'good', 3); G.recon = !!by;
+    const me = G.player, by = me && G.state !== 'menu' && G.planes.some(p => p.side === me.side && high(p)); if (by && !G.recon) G.say('SR-71 in the stratosphere: ground targets in yellow, AAA and SAM in red', 'good', 3); G.recon = !!by;
     if (!dots) dotsUp(); nd = 0;
     if (--mapN < 0) { mapN = 8; const eyes = by ? G.planes.filter(p => p.side === me.side && high(p)) : [], s = (o, live) => { o.seen = live && by && o.side !== me.side && eyes.some(p => G.mapSees(p, o.x, o.y, o.z)); }; for (const g of W.guns) s(g, g.s.alive); for (const o of W.objectives) s(o, !o.dead && !G.locked(o)); }
     for (const o of W.objectives) if (by && o.seen && !o.dead && !G.locked(o)) dot(o.x, o.y + 10, o.z, 1);

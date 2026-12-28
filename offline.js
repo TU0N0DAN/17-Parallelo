@@ -18,9 +18,9 @@
       let told = null; try { told = localStorage.getItem('p17-offline'); localStorage.setItem('p17-offline', '1'); } catch (e) { /* storage closed */ }
       const v = await version(sw.controller || reg.active);
       let was = null; try { was = localStorage.getItem('p17-v'); if (v) localStorage.setItem('p17-v', v); } catch (e) { /* storage closed */ }
-      if (!told) say('Gioco salvato: ora funziona anche senza rete');
+      if (!told) say('Game saved: it now works offline too');
       else if (v && was !== v) say('Game updated at new version');
       else { await reg.update(); if (!reg.installing && !reg.waiting && !fresh) say('Game already at latest version'); }      // only once the site has answered that there is nothing newer
-    } catch (e) { if (navigator.onLine && !sw.controller) say('Non riesco a salvare il gioco nel telefono: riapri con la rete'); }
+    } catch (e) { if (navigator.onLine && !sw.controller) say('Can’t save the game on the phone: reopen while online'); }
   });
 })();

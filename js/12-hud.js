@@ -285,7 +285,7 @@
   function ladder(p, cam) {
     if (G.inp.look || G.inp.back) return; proj(w.copy(p.pos).addScaledVector(p.f, 1400), cam, B); if (B.z < 0 || B.x < -80 || B.x > w0 + 80 || B.y < -80 || B.y > h0 + 80) return; const f = foc(cam), th = p.climb / D, g = w0 * U.lerp(.2, .13, GL.n), lim = h0 * .8 / (f * D);
     X.save(); if (GL.n > .5) { X.beginPath(); X.rect(0, 24 * S, w0, h0 - GL.b - 52 * S); X.clip(); } X.translate(B.x, B.y); X.rotate(-p.bank);
-    for (let q = -90; q <= 90; q += 10) { const o = th - q; if (Math.abs(o) > lim) continue; const y = Math.tan(o * D) * f, l = w0 * (q ? U.lerp(.1, .08, GL.n) : .24), d = q ? Math.sign(q) * 5 * S : 0; if (q < 0) X.setLineDash([7, 5]); path(() => { X.moveTo(-g - l, y); X.lineTo(-g, y); X.lineTo(-g, y + d); X.moveTo(g + l, y); X.lineTo(g, y); X.lineTo(g, y + d); }, q ? col.dim : col.ink, q ? 1.3 : 1.7); X.setLineDash([]); if (q && GL.n > .5) text(String(Math.abs(q)), g + l + 9 * S, y + 3 * S, col.dim, 9); }
+    for (let q = -90; q <= 90; q += 10) { const o = th - q; if (Math.abs(o) > lim) continue; const y = Math.tan(o * D) * f, l = w0 * (q ? U.lerp(.1, .08, GL.n) : .24), d = q ? Math.sign(q) * 5 * S : 0; if (q < 0) X.setLineDash([7, 5]); path(() => { X.moveTo(-g - l, y); X.lineTo(-g, y); X.lineTo(-g, y + d); X.moveTo(g + l, y); X.lineTo(g, y); X.lineTo(g, y + d); }, q ? col.dim : col.ink, q ? 1.3 : 1.7); X.setLineDash([]); if (q && GL.n > .5) text(String(Math.abs(q)), g - 9 * S, y + 3 * S, col.dim, 9); }
     X.restore();
   }
   /* cities and bases of both sides: name and distance from anywhere, only while we look at them. Ours in green, theirs in yellow. Left out what home and ground are already writing */

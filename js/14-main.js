@@ -82,7 +82,7 @@
 
   /* ---------- night vision: more light on the world after dark, then the finished picture is read back and shown in green, with its grain ---------- */
   let nT = null, nS = null, nC = null;
-  /* on: '' nothing, 'ir' the green tube (IRNV), 'heat' the FLIR, which also sees further through the haze. The hour's light is set afresh every frame, then raised here */
+  /* on: '' nothing, 'ir' the green tube (IRNV: warm things in light green, #a1f8a0), 'heat' the FLIR, which also sees further through the haze. The hour's light is set afresh every frame, then raised here */
   const lift = on => { W.daylight(G.state === 'menu' ? 0 : G.time || 0); const e = G.env; if (on === 'heat') e.uFog.value *= .55; const s = on ? U.smooth(.2, .7, e.uNight.value) : 0; if (!s) return; for (const [k, m, a] of [['uSunCol', 2, .04], ['uSky', 2.4, .06], ['uGnd', 2.3, .04], ['uFogCol', 1.8, .03], ['uFogSun', 1.8, .03], ['uZen', 2, .03]]) { const c = e[k].value, g = 1 + (m - 1) * s, d = a * s; c.setRGB(c.r * g + d, c.g * g + d, c.b * g + d); } };
   const tube = () => {
     const w = gl.domElement.width, h = gl.domElement.height; if (!nT || nT.image.width !== w || nT.image.height !== h) { if (nT) nT.dispose(); nT = new THREE.FramebufferTexture(w, h); nT.minFilter = nT.magFilter = THREE.LinearFilter; }
@@ -92,8 +92,8 @@
         if (m > .5) { float n = h(floor(v * r)) - .5, w = clamp((min(c.r, c.b) - c.g) * 1.08, 0., 1.), b = clamp(1. - exp(-c.g * k * 1.25), 0., 1.) + n * .05, f = smoothstep(.05, .3, w); vec2 q = v - .5; float e = 1. - dot(q, q) * .5;
           if (m < 1.5) { float g = mix(.05 + b * .5, .62 + .4 * w, f); gl_FragColor = vec4(vec3(g * e), 1.); return; }
           vec3 a = mix(vec3(.012, .02, .13), vec3(.1, .36, .92), b * b * .35 + b * .65), o = mix(vec3(.86, .1, .03), vec3(1., .74, .2), smoothstep(.35, 1., w)); gl_FragColor = vec4(mix(a, o, f) * e, 1.); return; }
-        float g = dot(c, vec3(.34, .5, .16)); g = 1. - exp(-g * k); vec2 q = v - .5; q.x *= .8; g += (h(floor(v * r)) - .5) * .11; g *= 1. - dot(q, q) * 1.1; gl_FragColor = vec4(g * g * .55 + .01, g * 1.02 + .02, g * .34 + .01, 1.); }` })); q.frustumCulled = false; nS.add(q); nS.q = q; }
-    gl.copyFramebufferToTexture(new THREE.Vector2(0, 0), nT); const u = nS.q.material.uniforms; u.t.value = nT; u.s.value = Math.random() * 40; u.k.value = G.env.uNight.value > .2 ? 1.7 : 1.2; u.m.value = G.viewNow === 'tv' ? 3 : G.nvOn === 'bn' ? 1 : G.nvOn === 'col' ? 2 : 0; u.r.value.set(WW / 1.6, HH / 1.6); gl.render(nS, nC);
+        float w = clamp((min(c.r, c.b) - c.g) * 1.08, 0., 1.), f = m < -.5 ? smoothstep(.1, .32, w) : 0., g = mix(dot(c, vec3(.34, .5, .16)), c.g, f); g = 1. - exp(-g * k); vec2 q = v - .5; q.x *= .8; g += (h(floor(v * r)) - .5) * .11; g *= 1. - dot(q, q) * 1.1; gl_FragColor = vec4(mix(vec3(g * g * .55 + .01, g * 1.02 + .02, g * .34 + .01), vec3(.631, .973, .627) * (.88 + .12 * smoothstep(.3, .7, w)), f), 1.); }` })); q.frustumCulled = false; nS.add(q); nS.q = q; }
+    gl.copyFramebufferToTexture(new THREE.Vector2(0, 0), nT); const u = nS.q.material.uniforms; u.t.value = nT; u.s.value = Math.random() * 40; u.k.value = G.env.uNight.value > .2 ? 1.7 : 1.2; u.m.value = G.viewNow === 'tv' ? 3 : G.nvOn === 'bn' ? 1 : G.nvOn === 'col' ? 2 : -1; u.r.value.set(WW / 1.6, HH / 1.6); gl.render(nS, nC);
   };
   /* one key: IRNV, the FLIR in black and white, then blue and orange, off */
   G.toggleNight = () => { const p = G.player; if (!p || !p.T.nv || !p.alive) return; if (G.podFull()) G.nv = G.nv === 'ir' ? 'bn' : G.nv === 'col' ? 'ir' : 'col'; else G.nv = G.nv === '' ? 'ir' : G.nv === 'ir' ? 'bn' : G.nv === 'bn' ? 'col' : ''; G.audio.sel(); };
@@ -106,8 +106,8 @@
       if (G.player) { G.camera(cam, G.state === 'pausa' && !G.net.on ? 0 : dt); G.midY = mid(); axis(cam, WW / 2, HH * G.midY); cam.updateProjectionMatrix(); if (G.own) cam.layers.enable(1); else cam.layers.disable(1); inside = G.viewNow === 'cabina' && G.player.alive; }
       ui.labels(); G.audio.update(G.player, dt, G.state !== 'play'); G.drawBombs();
     }
-    { const p = G.player, nv = G.state !== 'menu' && !!p && p.alive && p.T.nv && (G.nv || (G.viewNow === 'laser' ? 'bn' : '')) || ''; lift(!nv || nv === 'ir' ? nv : 'heat'); G.nvOn = nv; G.env.uHot.value = nv && nv !== 'ir' ? 1 : 0; } recon();
-    cam.updateMatrixWorld(); G.meteo.show(G.state !== 'menu', cam.position); W.haze(cam.position); W.updateTrees(cam.position); fx.flush(); gl.clear(true, true, false); gl.render(scene, cam); const heat = !!G.env.uHot.value; G.env.uHot.value = 0; if (heat) tube(); if (inside) G.cockpit.render(gl, cam, G.player, c => axis(c, WW / 2, HH * G.midY)); if (G.nvOn && !heat || G.state !== 'menu' && G.viewNow === 'tv' && G.player && G.player.alive) tube();
+    { const p = G.player, nv = G.state !== 'menu' && !!p && p.alive && p.T.nv && (G.nv || (G.viewNow === 'laser' ? 'bn' : '')) || ''; lift(!nv || nv === 'ir' ? nv : 'heat'); G.nvOn = nv; G.env.uHot.value = nv ? 1 : 0; } recon();
+    cam.updateMatrixWorld(); G.meteo.show(G.state !== 'menu', cam.position); W.haze(cam.position); W.updateTrees(cam.position); fx.flush(); gl.clear(true, true, false); gl.render(scene, cam); const heat = !!G.env.uHot.value && G.nvOn !== 'ir'; G.env.uHot.value = 0; if (heat) tube(); if (inside) G.cockpit.render(gl, cam, G.player, c => axis(c, WW / 2, HH * G.midY)); if (G.nvOn && !heat || G.state !== 'menu' && G.viewNow === 'tv' && G.player && G.player.alive) tube();
     if (G.state !== 'menu') drawPip(); else pipShow(''); G.meteo.hide(); G.hud.draw(cam, dt, ui.touch); G.hud.veil(); if (G.mapUp && G.player && G.player.alive && G.state !== 'menu') G.hud.gmap(ui.gmap, dt);
   };
   const tick = now => {

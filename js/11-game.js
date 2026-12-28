@@ -148,7 +148,7 @@
   const shine = (o, t) => { const x = t.x - o.x, y = t.y + 6 - o.y, z = t.z - o.z, d = Math.hypot(x, y, z), n = Math.ceil(d / 45); for (let i = 1; i < n; i++) { const k = i / n, X = o.x + x * k, Y = o.y + y * k, Z = o.z + z * k, h = Y - W.ground(X, Z); if (h < -4 && d * (1 - k) > 30 || h < 160 && d * (1 - k) > 120 && W.hitAt(X, Y, Z, 0)) return false; } return true; };
   const podHome = (p, d) => { pv.copy(Math.abs(p.f.y) > .95 ? p.vel : p.f).setY(0).normalize(); const e = U.clamp(Math.atan2(p.agl, 7000), .3, .8); d.copy(pv).multiplyScalar(Math.cos(e)); d.y = -Math.sin(e); keepIn(p, d); };
   const podMax = p => p.T.recon ? 46300 : 15000;          // from the stratosphere the ground is a long way off
-  const podWhy = (p, z) => { G.podEye(p, pe); pv.copy(z.pos).sub(pe); const d = pv.length(); return d > podMax(p) ? 'target too far' : !within(p, pv.divideScalar(d)) ? 'target beyond 75 degrees' : !shine(pe, z.pos) ? 'line of sight blocked' : ''; };
+  const podWhy = (p, z) => { G.podEye(p, pe); pv.copy(z.pos).sub(pe); const d = pv.length(); return d > podMax(p) ? 'target too far' : !within(p, pv.divideScalar(d)) ? 'target beyond 75 degrees' : !shine(pe, z.pos) ? 'line of sight blocked' : G.meteo.jam(pe, z.pos, 3) ? 'storm in the way' : ''; };
   const podPick = (p, full, t) => {      // what lies under the cross; in the small picture, whatever is worth hitting closest to its middle
     const K = G.WPN.gbu27, c0 = p.gt, lim = full ? .022 / Math.max(1, G.zoom) : K.cone; let best = null, bs = 1e9; W.near(t.x, t.z, full ? U.clamp(pe.distanceTo(t) * .03, 40, 200) : 700 + pe.distanceTo(t) * .35, s => {
       if (!s.alive || s.of || s.side !== p.foe || s.kind === 'pier') return; pv.copy(G.markOf(s).pos).sub(pe); const d = pv.length(); if (d > (full || p.T.recon ? podMax(p) : K.max) || !full && d < K.min || !within(p, pv.divideScalar(d))) return; const an = Math.acos(U.clamp(pv.dot(PD.dir), -1, 1)); if (an > Math.max(lim, full ? 22 / d : 0)) return;
@@ -158,13 +158,15 @@
   const camFly = p => G.missiles.some(m => m.owner === p && m.W.cam), camUse = p => !!(p.weapon && p.weapon.W.cam) || camFly(p);
   G.camDrop = () => { if (G.podFull()) G.podView(false); PD.held = false; PD.at = null; };      // another weapon chosen: the turret lets go of the spot
   G.camHold = p => { if (!PD.at) { G.podEye(p, pe); if (ray(pe, PD.dir, PD.pt)) PD.at = PD.pt; } PD.held = true; };
-  /* where a LGM is going: the laser lock, or what an SR-71 holds on its ground radar (kept to the end, m.gl). Otherwise the spot the turret is laid on, followed only while its picture
-     is on the whole screen: out of it, the missile goes on to the last point that was shown (m.aim), whatever the aircraft does. Never shown the ground, it goes straight on. Its aircraft gone, the last place */
+  /* where a LGM is going, settled the moment it is fired (G.camMark) and never moved by the camera afterwards: the laser lock, or what an SR-71 holds on its ground radar (LOCK); with neither, the spot the turret is
+     laid on at that moment, a new point for every shot: LOCK A, B, C, and from A again when none is in the air. m.aim.src: what is held, followed while the light is on (the radar's to the end), then the last place. Never shown the ground (sky), it goes straight on */
+  G.camMark = (p, m) => {
+    G.camHold(p); const lz = p.lz && p.lz.alive ? p.lz : null, src = lz || G.gndLock(p) || null, z = m.aim = { pos: new V3(), dir: PD.dir.clone(), vel: new V3(), alive: true, sky: !src && !PD.at, src, lz: !!lz, i: -1, name: 'LOCK' }; if (src || PD.at) z.pos.copy(src ? src.pos : PD.at);
+    if (!src && !z.sky) { for (const q of G.missiles) if (q !== m && q.owner === p && q.aim && !q.out) z.i = Math.max(z.i, q.aim.i); z.i++; z.name = 'LOCK ' + String.fromCharCode(65 + z.i % 26); } m.target = z;
+  };
   G.camAim = m => {
-    const p = m.owner; let held = p.alive && p.lz && p.lz.alive ? p.lz : null; if (!held) { const L = p.alive && G.gndLock(p); if (L) m.gl = L; if (m.gl && m.gl.alive) held = m.gl; } if (!p.alive || !p.player || !PD.live) return held || m.target;
-    const z = m.aim || (m.aim = { pos: new V3(), dir: new V3(), vel: new V3(), alive: true, sky: false, set: false }); if (held) { z.pos.copy(held.pos); z.sky = false; z.set = true; return held; }
-    if (!z.set || (G.podFull() && !PD.drift)) { z.set = true; if (PD.at) z.pos.copy(PD.at); z.sky = !PD.at && (G.podFull() || (G.podEye(p, pe), !ray(pe, PD.dir, z.pos))); if (z.sky) z.dir.copy(PD.dir); }
-    if (z.sky) z.pos.copy(m.pos).addScaledVector(z.dir, 3000); return z;
+    const p = m.owner, z = m.aim; if (!z) { const L = p.alive && G.gndLock(p); if (L) m.gl = L; return p.alive && p.lz && p.lz.alive ? p.lz : m.gl && m.gl.alive ? m.gl : m.target; }
+    const s = z.src; if (s) { if (s.alive && (!z.lz || p.alive && p.lz === s)) { z.pos.copy(s.pos); z.vel.copy(s.vel); } else { z.src = null; z.vel.set(0, 0, 0); } } if (z.sky) z.pos.copy(m.pos).addScaledVector(z.dir, 3000); return z;
   };
   const podStep = (p, dt) => {
     const on = podOn(p), lk = G.look; if (G.podFull()) { if (on) PD.off = 0; else if ((PD.off += dt) > 1.6 || p.ground) G.podView(false); }
@@ -187,7 +189,7 @@
   const eyeIn = v => { PD.back = { view: G.view, x: G.look.x, y: G.look.y, zoom: G.zoom, nv: G.nv }; G.view = v; G.look.x = G.look.y = 0; G.zoom = 1; camSnap = true; }, eyeOut = () => { const o = PD.back || { view: G.opt.vista, x: 0, y: 0, zoom: 1, nv: G.nv }; G.view = o.view; G.look.x = o.x; G.look.y = o.y; G.zoom = o.zoom; G.nv = o.nv; PD.back = null; camSnap = true; };
   G.podView = on => {
     const p = G.player; if (on === G.podFull()) return; if (on) {
-      if (!podOn(p)) return; G.podEye(p, pe); const z = p.lz && p.lz.alive ? p.lz : p.gt && p.gt.alive ? G.markOf(p.gt) : null; const fly = G.missiles.find(m => m.owner === p && m.W.cam && !m.out && m.aim && m.aim.set && !m.aim.sky); if (p.lz && p.lz.alive) PD.at = PD.pt.copy(p.lz.pos); else if (fly) PD.at = PD.pt.copy(fly.aim.pos); else if (PD.held && PD.at) PD.dir.copy(PD.at).sub(pe).normalize(); else if (z) PD.at = PD.pt.copy(z.pos); else { podHome(p, PD.dir); PD.at = ray(pe, PD.dir, PD.pt) ? PD.pt : null; }
+      if (!podOn(p)) return; G.podEye(p, pe); const z = p.lz && p.lz.alive ? p.lz : p.gt && p.gt.alive ? G.markOf(p.gt) : null; if (p.lz && p.lz.alive) PD.at = PD.pt.copy(p.lz.pos); else if (PD.held && PD.at) PD.dir.copy(PD.at).sub(pe).normalize(); else if (z) PD.at = PD.pt.copy(z.pos); else { podHome(p, PD.dir); PD.at = ray(pe, PD.dir, PD.pt) ? PD.pt : null; }
       PD.off = PD.tug = 0; eyeIn('laser'); if (!PD.told) { PD.told = true; G.say('Drag to move the camera, tap the inset to exit', 'info', 3.2); }
     } else { eyeOut(); if (!G.nv && p && p.lz) G.nv = 'bn'; if (!PD.held) PD.at = null; }
   };
@@ -215,10 +217,10 @@
   G.designate = () => { const p = G.player, full = G.podFull(), w = p && p.alive && G.state === 'play' && p.weapon; if (!p || !p.alive || G.state !== 'play' || (!full && !w) || (p.lz || full ? false : !w.W.gps && !w.W.laser && !w.W.cam)) return; if (!full && w.W.gps) G.openMap(!G.mapUp); else if (p.lz) { p.lz = null; G.audio.notch(); G.say('Laser off', 'info', 1.6); } else {
     const no = t => { G.audio.deny(); G.say(t, 'warn', 2.2); }; if (p.ground) return no('Laser: only in flight'); const t = p.gt && p.gt.alive ? G.markOf(p.gt) : full && PD.at ? { pos: PD.at.clone(), vel: new V3(), alive: true } : null; if (!t) return no(full ? 'Laser: no ground point at center' : 'Laser: no target in the inset. Tap it to aim the camera'); const y = podWhy(p, t); if (y) return no('Laser: ' + y);
     if (!G.nv && !full) G.nv = 'bn'; p.lz = t; p.lzT = 0; PD.los = PD.tug = 0; G.audio.locked(); G.say('Laser on: stays on target while the camera sees it', 'good', 3); } };
-  const laserStep = (p, dt) => {      // cut at once by the 75 degrees, or by whatever comes in between; and it needs the FLIR or the IRNV, or the turret's own picture
+  const laserStep = (p, dt) => {      // cut at once by the 75 degrees, or by whatever comes in between; a storm too; with a LGB it needs the FLIR or the IRNV, or the turret's own picture
     if (G.mapUp && (!p.weapon || !p.weapon.W.gps || p.weapon.n <= 0 || p.ground || (G.mapT > 0 && (G.mapT -= dt) <= 0))) G.openMap(false);
     const z = p.lz; if (!z) return; if (!z.alive) { p.lz = null; return; } let y = ''; G.podEye(p, pe); if (p.ground || !within(p, pv.copy(z.pos).sub(pe).normalize())) y = 'target beyond 75 degrees'; else if ((PD.los -= dt) <= 0) { PD.los = .1; y = podWhy(p, z); }
-    p.lzT = G.nv || G.podFull() ? 0 : (p.lzT || 0) + dt; if (p.lzT > .5) y = 'needs FLIR or IRNV'; if (y) { p.lz = null; G.audio.deny(); G.say('Laser lost: ' + y, 'warn', 2.6); }
+    p.lzT = G.nv || G.podFull() || camUse(p) ? 0 : (p.lzT || 0) + dt; if (p.lzT > .5) y = 'needs FLIR or IRNV'; if (y) { p.lz = null; G.audio.deny(); G.say('Laser lost: ' + y, 'warn', 2.6); }
   };
   const ready = () => { const p = G.player; return p && p.alive && (p.T.scope || p.T.gscope) && G.state === 'play' ? p : null; };
   G.BORE = 6 * U.D2R;
@@ -410,7 +412,7 @@
     const own = P.player || P.mine; if (G.mode === 'battaglia') G.force[P.side] = Math.min(100, G.force[P.side] + (own ? 6 : 4));
     if (how === 'tuo') { G.stats.saved++; mark('rescues'); G.stats.score += own ? 600 : 400; G.say(own ? 'Your pilot is safe! +600 points' : 'Pilot rescued! +400 points', 'good', 4); G.audio.radio(); }
     else if (P.player) { G.stats.score += 150; G.say('Aboard! The helicopter is taking you back to base', 'good', 4); G.audio.win(); }
-    else if (P.side === G.side) G.say(P.mine ? 'Your pilot has been recovered' : 'Pilot recovered', 'info');
+    else if (P.side === G.side) { if (P.mine) G.say('Your pilot has been recovered', 'info'); };
   };
   /* a B-52 or Gia Lam has been hit: the plate with the state of the war comes up for a few seconds */
   G.warShow = G.warB = G.warC = 0; G.warHit = what => { if (G.mode !== 'battaglia' || G.state !== 'play' || G.over) return; G.warShow = 4.5; if (what === 'b52' || what === 'base') G.warB = 1.6; else G.warC = 1.6; };      // the right half of the plate is the defenders' doing, the left one the Americans'

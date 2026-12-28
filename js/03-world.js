@@ -189,7 +189,7 @@
   W.build = scene => {
     const env = G.env; let shore = null;
     W.scene = scene;
-    const flat = W.matFlat = G.mat({}), inst = G.mat({}), hot = G.mat({ hot: 1 }), decal = G.mat({ offset: -3 }), dbl = G.mat({ double: true }), gl = G.mat({ gloss: 1 });
+    const flat = W.matFlat = G.mat({}), inst = G.mat({}), hot = inst, decal = G.mat({ offset: -3, sense: 'road' }), dbl = G.mat({ double: true }), gl = G.mat({ gloss: 1 });
     const wr = G.mat({ gloss: 1, burnt: 1 }); decal.depthWrite = false; W.matGloss = () => gl; W.matWreck = () => wr; const dm = G.mat({ gloss: 1, double: true }); W.matDoor = () => dm; const rd = G.mat({ gloss: 1 }); rd.uniforms.uTint.value = .8; W.matRed = () => rd;      // enemies seen by the SR-71
 
     /* terrain in 8 by 18 chunks */
@@ -334,7 +334,7 @@
       const m = new THREE.Mesh(g, new THREE.ShaderMaterial({
         uniforms: Object.assign({}, env, { uSea: W.uSea, uRiv: W.uRiv }),
         vertexShader: `attribute float aRiv;varying float vR;varying vec3 vW;void main(){vR=aRiv;vW=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.);}`,
-        fragmentShader: `${G.GLSL_LIT} uniform vec3 uSea,uRiv,uZen;uniform float uTime;varying float vR;varying vec3 vW;
+        fragmentShader: `${G.GLSL_LIT} ${G.GLSL_SENSE} ${G.GLSL_HAZE} uniform vec3 uSea,uRiv,uZen;uniform float uTime;varying float vR;varying vec3 vW;
         float h(vec2 p){return fract(sin(dot(p,vec2(41.3,289.1)))*43758.5);}
         void main(){
           vec3 v=vW-cameraPosition;float d=length(v);v/=d;
@@ -342,6 +342,7 @@
           float a=h(i),b=h(i+9.);float t=uTime*(.7+a*.8);
           float fade=1.-smoothstep(1500.,9000.,d);
           vec3 n=normalize(vec3(sin(t+b*6.3)*.16*fade,1.,cos(t*1.1+a*6.3)*.16*fade));
+          if(uHot>0.){vec3 s=${G.senseV('water')}*relS(n,.6+(a-.5)*.3*fade);gl_FragColor=vec4(vec3(seen(s,vW)),1.);return;}
           vec3 r=reflect(v,n);
           vec3 c=mix(uSea,uRiv,vR)*lit(n,vW);
           float fr=pow(1.-max(-v.y,0.),4.);
@@ -357,7 +358,7 @@
       const m = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 16), new THREE.ShaderMaterial({
         uniforms: env, side: THREE.BackSide, depthWrite: false, depthTest: false,
         vertexShader: `varying vec3 vD;void main(){vD=position;vec4 p=projectionMatrix*mat4(mat3(viewMatrix))*vec4(position*100.,1.);gl_Position=p.xyww;}`,
-        fragmentShader: `uniform vec3 uSun,uSunCol,uFogCol,uFogSun,uZen,uOrb;uniform float uNight,uHot;varying vec3 vD;
+        fragmentShader: `uniform vec3 uSun,uSunCol,uFogCol,uFogSun,uZen,uOrb;uniform float uNight,uHot,uLight;uniform vec2 uSkyV;varying vec3 vD;
         float h(vec3 p){return fract(sin(dot(p,vec3(12.9,78.2,37.7)))*43758.5);}
         ${G.GLSL_STORM}
         void main(){vec3 d=normalize(vD);float s=max(dot(d,uSun),0.);
@@ -370,8 +371,15 @@
           if(md>0.){float cr=h(floor(d*260.))*.5+h(floor(d*130.))*.5;c=mix(c,vec3(.93,.94,.9)*(.72+.34*cr),md*(.45+.55*uNight));}
           if(uNight>.45){vec3 q=floor(d*330.);float st=step(.9982,h(q))*smoothstep(.04,.3,d.y)*smoothstep(.45,.9,uNight);c+=st*vec3(.8,.87,1.)*(.35+.65*h(q+3.));}
           if(uStorm0.w>0.){float sa=stormA(cameraPosition,d,9e4);c=mix(c,uStormCol*(.93+.1*sin(d.x*23.+d.y*61.)*sin(d.z*19.+d.y*37.)),sa);}
+          if(uHot>0.){
+            vec3 S=${G.senseV('sun')},M=${G.senseV('moon')},T=${G.senseV('star')},K=${G.senseV('cloud')};float ir=step(1.5,uHot),g=mix(uSkyV.x,uSkyV.y,ir),rise=smoothstep(-.1,-.02,uOrb.y);
+            g=max(g,mix(S.x,S.y,ir)*rise*max(smoothstep(.99935,.9996,so),pow(so,420.)*.6));
+            g=max(g,mix(M.x,M.y,ir)*up*max(md,pow(mo,500.)*.3*uNight));
+            if(uNight>.45){vec3 q=floor(d*330.);g=max(g,mix(T.x,T.y,ir)*step(.9982,h(q))*smoothstep(.04,.3,d.y)*smoothstep(.45,.9,uNight));}
+            if(uStorm0.w>0.)g=mix(g,mix(K.x,K.y+K.z*uLight,ir),stormA(cameraPosition,d,9e4));
+            gl_FragColor=vec4(vec3(g),1.);return;}
           c+=(h(vec3(gl_FragCoord.xy,1.))-.5)/160.;
-          gl_FragColor=vec4(c*(1.-.75*uHot),1.);}`
+          gl_FragColor=vec4(c,1.);}`
       }));
       m.frustumCulled = false; m.renderOrder = -10; scene.add(m);
     }
@@ -381,7 +389,7 @@
       const ico = new THREE.IcosahedronGeometry(1, 1), g = new GB(), p = ico.attributes.position;
       for (let i = 0; i < p.count; i += 3) { const v = k => { const f = .86 + .28 * U.hash(Math.round(p.getX(i + k) * 90), Math.round(p.getY(i + k) * 90 + p.getZ(i + k) * 50)); return [p.getX(i + k) * f, p.getY(i + k) * f, p.getZ(i + k) * f]; }; g.tri(v(0), v(1), v(2), 0xffffff, [0, 0, 0]); }
       W.cloudU = { value: new THREE.Color(1, 1, 1) };
-      const BAND = 8, cg = g.geo(), cm = G.mat({ cloud: W.cloudU }), L = W.clouds = Array.from({ length: BAND }, () => { const I = new G.Inst(cg, cm, 190, scene); I.mesh.frustumCulled = true; return I; }), m = new M4();      // eight strips from north to south: those behind, or lost in the haze, are not drawn
+      const BAND = 8, cg = g.geo(), cm = G.mat({ cloud: W.cloudU }), L = W.clouds = Array.from({ length: BAND }, () => { const I = new G.Inst(cg, cm, 190, scene, G.SENSE.cloud); I.mesh.frustumCulled = true; return I; }), m = new M4();      // eight strips from north to south: those behind, or lost in the haze, are not drawn
       W.scatterClouds = () => {
         const rnd = gen.r, n0 = 40 + rnd() * 66 | 0, y0 = 1900 + rnd() * 1100; for (const I of L) I.mesh.count = 0; PUFF.length = 0;
         for (let c = 0; c < n0; c++) {
@@ -421,7 +429,7 @@
     b.beam([0, 0, 0], [.08, .82, 0], .05, 0x8a7350);
     for (let i = 0; i < 6; i++) { const w = i / 6 * U.TAU, c = Math.cos(w), s = Math.sin(w); b.tri([.08, .84, 0], [.08 + c * .28 - s * .1, .9, s * .28 + c * .1], [.08 + c * .52, .66, s * .52], 0x9fd05c); b.tri([.08, .84, 0], [.08 + c * .52, .66, s * .52], [.08 + c * .28 + s * .1, .9, s * .28 - c * .1], 0x86b84c); }
     const mat = G.mat({ double: true });
-    const A = new G.Inst(up(a.geo()), mat, 2600, scene), B = new G.Inst(b.geo(), mat, 700, scene);
+    const A = new G.Inst(up(a.geo()), mat, 2600, scene, G.SENSE.tree), B = new G.Inst(b.geo(), mat, 700, scene, G.SENSE.tree);
     const T = 300, R = 2300, m = new M4(), q = new Q(), s = new V3(), p = new V3(), Y = new V3(0, 1, 0), cols = [0x3f7a38, 0x4c8a40, 0x35692f, 0x5c9447];
     let li = 1e9, lj = 1e9;
     W.updateTrees = cam => {
@@ -453,8 +461,8 @@
   const PUFF = []; W.inCloud = p => { let k = 0; if (p.y > 1500 && p.y < 4600) for (const c of PUFF) { const y = (p.y - c[1]) / (c[3] * .46), x = (p.x - c[0]) / c[3]; if (y > 1 || y < -1 || x > 1 || x < -1) continue; const z = (p.z - c[2]) / c[3], d = 1 - x * x - y * y - z * z; if (d > k) k = d; } return Math.min(1, k * 2.4); };
 
   /* flat shadow thrown on the ground plane under an aircraft */
-  W.matShadow = () => shadowMat || (shadowMat = new THREE.ShaderMaterial({ transparent: true, depthFunc: THREE.LessDepth, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -12, uniforms: { uSun: G.env.uSun, uP: { value: new V3() }, uN: { value: new V3(0, 1, 0) }, uA: { value: .3 } },
-    vertexShader: 'uniform vec3 uSun,uP,uN;void main(){vec3 w=(modelMatrix*vec4(position,1.)).xyz;w-=uSun*dot(w-uP,uN)/max(dot(uSun,uN),.12);gl_Position=projectionMatrix*viewMatrix*vec4(w+uN*.5,1.);}', fragmentShader: 'uniform float uA;void main(){gl_FragColor=vec4(.02,.04,.05,uA);}' }));
+  W.matShadow = () => shadowMat || (shadowMat = new THREE.ShaderMaterial({ transparent: true, depthFunc: THREE.LessDepth, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -12, uniforms: { uHot: G.env.uHot, uSun: G.env.uSun, uP: { value: new V3() }, uN: { value: new V3(0, 1, 0) }, uA: { value: .3 } },
+    vertexShader: 'uniform vec3 uSun,uP,uN;void main(){vec3 w=(modelMatrix*vec4(position,1.)).xyz;w-=uSun*dot(w-uP,uN)/max(dot(uSun,uN),.12);gl_Position=projectionMatrix*viewMatrix*vec4(w+uN*.5,1.);}', fragmentShader: 'uniform float uA,uHot;void main(){if(uHot>.5&&uHot<1.5)discard;gl_FragColor=vec4(.02,.04,.05,uA);}' }));
   let shadowMat = null;
 
   /* ---------- the sun, the moon and the hours. Time runs with G.time: the sun is up for a quarter of an hour, then the moon for a quarter of an hour. The year chosen says

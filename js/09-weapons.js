@@ -59,7 +59,7 @@
     if (K.active && p.player) { m.risk = target ? 0 : .2; m.free = !target; m.luck = Math.random(); }      // how likely it is to miss: see stepMissiles
     if (m.sa) { m.err = 0; m.ev = new V3(R(-1, 1), R(-1, 1), R(-1, 1)).normalize(); }
     if (k === 'aim7') { m.t = -1.5; m.fall = 4; m.dv = p.vel.clone(); }      // let go first, the motor lights a second and a half later
-    m.prev.copy(m.pos); m.obj = new THREE.Mesh(G.store(k), W.matGloss()); m.obj.scale.setScalar(at ? 1 : 1.35); G.scene.add(m.obj); if (at) G.launches.push({ x: at.x, z: at.z, side: p.side, t: 0, m, to: target });
+    m.prev.copy(m.pos); m.obj = new THREE.Mesh(G.store(k), W.matGloss()); m.obj.sense = K.tv ? G.SENSE.bomb : G.SENSE.missile; m.obj.scale.setScalar(at ? 1 : 1.35); G.scene.add(m.obj); if (at) G.launches.push({ x: at.x, z: at.z, side: p.side, t: 0, m, to: target });
     m.small = k === 'strela' || k === 'chap'; m.obj.scale.setScalar(at && !m.small ? 1 : 1.35); m.trail = fx.missileTrail(!!at, at && !m.small); if (at) for (let i = 0; i < (m.small ? 4 : 9); i++) fx.puff(at.x + R(-3, 3), at.y - 3, at.z + R(-3, 3), R(-16, 16), R(1, 7), R(-16, 16), 3, R(9, 16), R(1.2, 2.4), 0xcfc4ae, 0xe2dccd, { drag: 1.6 }); G.missiles.push(m);
     if (K.gps) { const c = W.city, near = !c.dead && Math.hypot(target.pos.x - c.x, target.pos.z - c.z) < 5500; m.target = { pos: target.pos.clone(), vel: new V3(), alive: true }; m.nav = { to: target.pos.clone(), e: new V3(), d: new V3(R(-1, 1), 0, R(-1, 1)).normalize(), at: Math.random() < (near ? .45 : .15) ? R(2, 14) : 1e9, till: 0 }; if (target.L) G.zoneTag(m, target); }      // around the city the enemy jams the satellites
     if (K.tv) { G.audio.release(); if (p.player && !K.gps && !K.laser) G.tvBomb = m; } else if (m.t < 0 && !K.cam) { if (p.player) G.audio.release(); } else if (p.player || (p.pos && p.pos.distanceTo(G.camPos) < 1500)) G.audio.missile(m, !p.player);
@@ -130,7 +130,7 @@
       const h = W.ground(m.pos.x, m.pos.z); if (K.kind === 'agm' && m.t > .3 && (m.pos.y < h || (m.pos.y < h + 150 && W.hitAt(m.pos.x, m.pos.y, m.pos.z, 1)))) { m.pos.y = Math.max(h, m.pos.y); burst(m); off(i); continue; }
       if (m.pos.y < h) { m.pos.y = h + 1; fx.boom(m.pos.x, m.pos.y, m.pos.z, .7, 'bomb'); W.blast(m.pos.x, m.pos.y, m.pos.z, 30, 40, m.owner); off(i, 'g'); continue; }
       if (m.t > m.life) { fx.boom(m.pos.x, m.pos.y, m.pos.z, .4, 'flak'); off(i, 't'); continue; }
-      m.obj.position.copy(m.pos); m.obj.quaternion.setFromUnitVectors(FWD, m.dir); const L = m.sam && !m.small ? 4.5 : 2; a.copy(m.pos).addScaledVector(m.dir, -L); const burn = !K.tv && m.t >= 0 && !m.out && (K.cam || K.run || m.t < (m.sam ? 5 : 2.6)); if (burn) fx.spot(a.x, a.y, a.z, m.sam && !m.small ? 13 : 6.5, 0xffc27a, 1); if (m.sam || m.t < (K.kind === 'agm' ? 6 : 4)) m.trail.push(a.x, a.y, a.z, dt, !K.tv && m.t >= 0 && !m.out);
+      m.obj.position.copy(m.pos); m.obj.quaternion.setFromUnitVectors(FWD, m.dir); const L = m.sam && !m.small ? 4.5 : 2; a.copy(m.pos).addScaledVector(m.dir, -L); const burn = !K.tv && m.t >= 0 && !m.out && (K.cam || K.run || m.t < (m.sam ? 5 : 2.6)); if (burn) fx.spot(a.x, a.y, a.z, m.sam && !m.small ? 13 : 6.5, 0xffc27a, 1, G.SENSE.motor); if (m.sam || m.t < (K.kind === 'agm' ? 6 : 4)) m.trail.push(a.x, a.y, a.z, dt, !K.tv && m.t >= 0 && !m.out);
     }
   };
 
@@ -139,7 +139,7 @@
     for (let i = G.flares.length - 1; i >= 0; i--) {
       const f = G.flares[i]; f.t += dt; if (f.t > f.life) { f.alive = false; G.flares.splice(i, 1); continue; }
       f.prev = f.prev || new V3(); f.prev.copy(f.pos); f.vel.multiplyScalar(Math.exp(-.9 * dt)); f.vel.y -= 16 * dt; f.pos.addScaledVector(f.vel, dt);
-      fx.spot(f.pos.x, f.pos.y, f.pos.z, R(7, 12) * (1 - f.t / f.life * .5), 0xffe2b0, 1); if (Math.random() < dt * 26) fx.puff(f.pos.x, f.pos.y, f.pos.z, f.vel.x * .3, 3, f.vel.z * .3, .8, R(3, 5), 1.5, 0xf0ede6, 0xc9c5bd, { drag: 2 });
+      fx.spot(f.pos.x, f.pos.y, f.pos.z, R(7, 12) * (1 - f.t / f.life * .5), 0xffe2b0, 1, G.SENSE.flare); fx.lamp(f.pos.x, f.pos.y, f.pos.z, G.SENSE.BY_FLARE[1], G.SENSE.BY_FLARE[0] * (1 - f.t / f.life * .5)); if (Math.random() < dt * 26) fx.puff(f.pos.x, f.pos.y, f.pos.z, f.vel.x * .3, 3, f.vel.z * .3, .8, R(3, 5), 1.5, 0xf0ede6, 0xc9c5bd, { drag: 2 });
     }
   };
 
@@ -166,7 +166,7 @@
   G.fireRocket = (p, w) => {
     const K = w.W, s = w.n & 1 ? 1 : -1, d = new V3().copy(p.f), o = { k: 'rkt', W: K, owner: p, t: 0, pos: new V3(), vel: new V3(), dir: d, rocket: true }, z = p.T.heli ? .002 : .007; d.x += R(-z, z); d.y += R(-z, z); d.z += R(-z, z); d.normalize();
     p.at([s * (p.type === 'huey' ? 2.02 : p.type === 'f5' ? 2.85 : 2.42), -.75, -1.6], o.pos); kick(p, d, o); o.trail = fx.trail({ w0: .5, w1: 3.4, life: 1.8, col: 0x151311, a: .8, gap: .04 }); G.bombs.push(o); if (G.net.on) G.net.dropped(o);
-    fx.glow(o.pos.x, o.pos.y, o.pos.z, p.vel.x, p.vel.y, p.vel.z, 3, 7, .12, 0xffc070, 1); if (p.player || p.pos.distanceTo(G.camPos) < 1200) G.audio.rocket(!p.player); if (p.player) G.stats.missiles++;
+    fx.glow(o.pos.x, o.pos.y, o.pos.z, p.vel.x, p.vel.y, p.vel.z, 3, 7, .12, 0xffc070, 1, G.SENSE.flash); if (p.player || p.pos.distanceTo(G.camPos) < 1200) G.audio.rocket(!p.player); if (p.player) G.stats.missiles++;
   };
   /* the gunship's shells: laid on a point of the ground, allowing for the way the aircraft is moving and for their own fall */
   G.fireShell = (p, k, to, miss = 1) => {
@@ -174,11 +174,11 @@
     for (let i = 0; i < 4; i++) { b.copy(a).divideScalar(t); b.y += 4.9 * t; t *= c.copy(b).sub(p.vel).length() / K.v; } o.vel.copy(a).divideScalar(t); o.vel.y += 4.9 * t; o.dir = o.vel.clone().normalize(); G.bombs.push(o); if (G.net.on) G.net.dropped(o); flashOf(o);
     if (p.player) { G.stats.rounds++; if (big) G.shake = Math.min(1, G.shake + .35); }
   };
-  const flashOf = G.shellFlash = o => { const p = o.owner, q = o.pos, big = o.W.boom > 1, v = p.vel; fx.glow(q.x, q.y, q.z, v.x, v.y, v.z, big ? 7 : 3.5, big ? 15 : 7, .13, 0xffc070, 1); if (big) for (let i = 0; i < 4; i++) fx.puff(q.x, q.y, q.z, v.x * .8 + o.dir.x * R(8, 30), v.y + o.dir.y * R(8, 30), v.z * .8 + o.dir.z * R(8, 30), 1.6, R(5, 9), R(.8, 1.6), 0xbdb8ac, 0xd8d4c8, { drag: 1.8 }); if (big && p.player) G.audio.boom(q.x, q.y, q.z, .45); else G.audio.aaa(q.x, q.y, q.z); };
+  const flashOf = G.shellFlash = o => { const p = o.owner, q = o.pos, big = o.W.boom > 1, v = p.vel; fx.glow(q.x, q.y, q.z, v.x, v.y, v.z, big ? 7 : 3.5, big ? 15 : 7, .13, 0xffc070, 1, G.SENSE.flash); if (big) for (let i = 0; i < 4; i++) fx.puff(q.x, q.y, q.z, v.x * .8 + o.dir.x * R(8, 30), v.y + o.dir.y * R(8, 30), v.z * .8 + o.dir.z * R(8, 30), 1.6, R(5, 9), R(.8, 1.6), 0xbdb8ac, 0xd8d4c8, { drag: 1.8 }); if (big && p.player) G.audio.boom(q.x, q.y, q.z, .45); else G.audio.aaa(q.x, q.y, q.z); };
   const rocketStep = (o, i, dt) => {
     c.copy(o.pos); fall(o, dt); const x = o.pos.x, y = o.pos.y, z = o.pos.z; let hit = y <= W.ground(x, z) || !!W.hitAt(x, y, z, 1) || !!W.hitAt((x + c.x) / 2, (y + c.y) / 2, (z + c.z) / 2, 1), who = null;
     for (const p of G.planes) if (!hit && p.alive && fair(o.owner, p)) { a.copy(p.pos).sub(c); b.copy(o.pos).sub(c); const t = U.clamp(a.dot(b) / (b.lengthSq() + 1e-6), 0, 1); if (a.addScaledVector(b, -t).length() < p.T.len * .32 + 3) { hit = true; who = p; } }
-    if (o.shell) fx.tracer(x, y, z, o.vel.x * .03, o.vel.y * .03, o.vel.z * .03, o.W.boom > 1 ? 0xffd9a0 : 0xffa04a, o.W.boom > 1 ? 1.3 : .8); else { o.trail.push(x, y, z, dt, o.t < 1.3); if (o.t < 1.05) fx.spot(x, y, z, 3.4, 0xffb060, 1); } if (!hit && o.t < o.W.life) return;
+    if (o.shell) fx.tracer(x, y, z, o.vel.x * .03, o.vel.y * .03, o.vel.z * .03, o.W.boom > 1 ? 0xffd9a0 : 0xffa04a, o.W.boom > 1 ? 1.3 : .8); else { o.trail.push(x, y, z, dt, o.t < 1.3); if (o.t < 1.05) fx.spot(x, y, z, 3.4, 0xffb060, 1, G.SENSE.motor); } if (!hit && o.t < o.W.life) return;
     if (o.trail) o.trail.end(); G.bombs.splice(i, 1); if (!hit) return; const h = Math.max(y, W.ground(x, z)); if (o.shell && o.W.col) { fx.sphere(x, h, z, o.W.col, o.owner); if (who) who.hurt(o.W.dmg, o.owner, 'cannone'); return; } fx.boom(x, h, z, o.W.boom, who ? 'mis' : 'bomb'); if (who) who.hurt(o.shell ? o.W.dmg : 55, o.owner, o.shell ? 'cannone' : 'razzi'); else W.blast(x, h, z, o.W.r, o.W.dmg, o.owner);
   };
   G.stepBombs = dt => {
@@ -192,9 +192,9 @@
   G.drawBombs = () => {
     for (const k in meshes) meshes[k].count = 0; if (chute) chute.count = 0;
     for (const o of G.bombs) {
-      if (o.shell) continue; let m = meshes[o.k]; if (!m) { m = meshes[o.k] = new THREE.InstancedMesh(G.store(o.k), W.matGloss(), o.k === 'nuke' ? 6 : 340); m.frustumCulled = false; G.scene.add(m); }
+      if (o.shell) continue; let m = meshes[o.k]; if (!m) { m = meshes[o.k] = new THREE.InstancedMesh(G.store(o.k), W.matGloss(), o.k === 'nuke' ? 6 : 340); m.sense = o.rocket ? G.SENSE.missile : G.SENSE.bomb; m.frustumCulled = false; G.scene.add(m); }
       if (m.count >= m.instanceMatrix.count) continue; a.copy(o.vel).normalize(); q.setFromUnitVectors(FWD, a); m.setMatrixAt(m.count++, m4.compose(o.pos, q, one.setScalar(o.k === 'nuke' ? 1.8 : o.rocket ? 1.5 : 1.7))); m.instanceMatrix.needsUpdate = true;
-      if (o.k === 'nuke' && o.t > .6) { if (!chute) { chute = new THREE.InstancedMesh(G.chute(), G.mat({ double: true }), 6); chute.frustumCulled = false; G.scene.add(chute); } a.negate(); q.setFromUnitVectors(b.set(0, 1, 0), a); const s = 7 * U.smooth(.6, 1.6, o.t); c.copy(o.pos).addScaledVector(a, s * 2.2); chute.setMatrixAt(chute.count++, m4.compose(c, q, one.setScalar(s))); chute.instanceMatrix.needsUpdate = true; }
+      if (o.k === 'nuke' && o.t > .6) { if (!chute) { chute = new THREE.InstancedMesh(G.chute(), G.mat({ double: true, sense: 'chute' }), 6); chute.frustumCulled = false; G.scene.add(chute); } a.negate(); q.setFromUnitVectors(b.set(0, 1, 0), a); const s = 7 * U.smooth(.6, 1.6, o.t); c.copy(o.pos).addScaledVector(a, s * 2.2); chute.setMatrixAt(chute.count++, m4.compose(c, q, one.setScalar(s))); chute.instanceMatrix.needsUpdate = true; }
     }
   };
 
@@ -210,8 +210,8 @@
   G.stepWrecks = dt => {
     for (let i = G.wrecks.length - 1; i >= 0; i--) {
       const w = G.wrecks[i]; if (w.idle) continue; w.t += dt; w.vel.y -= (w.cold && w.t < 7 ? 3.5 : w.crit && w.t < 7 ? 5 : 12.5) * dt; w.vel.multiplyScalar(Math.exp(-.07 * dt)); w.pos.addScaledVector(w.vel, dt); q.set(w.w.x * dt / 2, w.w.y * dt / 2, w.w.z * dt / 2, 1).normalize(); w.o.quaternion.multiply(q); w.o.position.copy(w.pos);
-      const s = w.big ? 2.7 : 1.15; if (!w.cold) { w.smoke.push(w.pos.x, w.pos.y, w.pos.z, dt); a.set(0, 0, w.len * .22).applyQuaternion(w.o.quaternion).add(w.pos); fx.spot(a.x, a.y, a.z, R(4, 5.4) * s, 0xff7a24, R(.4, .62));   // the fire sits in the tail, the airframe stays readable
-      if (Math.random() < dt * 60) { const k = R(-.25, .45) * w.len; a.set(R(-.12, .12) * w.len, 0, k).applyQuaternion(w.o.quaternion).add(w.pos); fx.puff(a.x, a.y, a.z, w.vel.x * .8, w.vel.y * .8, w.vel.z * .8, R(1.6, 2.8) * s, .6, R(.3, .55), 0xffd060, 0xe04a16, { glow: 1, drag: 1.2 }); }
+      const s = w.big ? 2.7 : 1.15; if (!w.cold) { w.smoke.push(w.pos.x, w.pos.y, w.pos.z, dt); a.set(0, 0, w.len * .22).applyQuaternion(w.o.quaternion).add(w.pos); fx.spot(a.x, a.y, a.z, R(4, 5.4) * s, 0xff7a24, R(.4, .62), G.SENSE.fire);   // the fire sits in the tail, the airframe stays readable
+      if (Math.random() < dt * 60) { const k = R(-.25, .45) * w.len; a.set(R(-.12, .12) * w.len, 0, k).applyQuaternion(w.o.quaternion).add(w.pos); fx.puff(a.x, a.y, a.z, w.vel.x * .8, w.vel.y * .8, w.vel.z * .8, R(1.6, 2.8) * s, .6, R(.3, .55), 0xffd060, 0xe04a16, { glow: 1, drag: 1.2, row: G.SENSE.fire }); }
       if (Math.random() < dt * 16) fx.puff(w.pos.x, w.pos.y, w.pos.z, w.vel.x * .25, w.vel.y * .25, w.vel.z * .25, 2.2 * s, R(6, 9) * s, R(1.6, 2.8), 0x1f1c1a, 0x4b4744, { drag: 1.2 }); }
       if (w.pos.y < W.ground(w.pos.x, w.pos.z) + 1 || W.hitAt(w.pos.x, w.pos.y, w.pos.z, 2) || w.t > 60) { G.scene.remove(w.o); w.smoke.end(); G.wrecks.splice(i, 1); w.done = true; G.crash(w.pos.x, w.pos.z, w.plane, w.pos.y); }
     }
@@ -229,8 +229,9 @@
     if (!G.groundFire) { g.t = null; g.hold = 0; return; } if (g.t && G.planes.includes(g.t) && ok(g.t) && G.groundSees(g, g.t.pos)) return;
     g.hold = 0; g.t = G.planes.filter(ok).sort((m, n) => dist(m) - dist(n)).find(p => G.groundSees(g, p.pos)) || null;
   };
+  const hotGun = g => { const b = g.s.parts[2]; b.I.burn(b.i, G.SENSE.barrel); };      // for the visions: the barrels stay hot for a while
   const shoot = (g, t, d, err) => {                        // a shell that bursts where the gunner thinks the target will be
-    const v = 980, tof = d / v, s = 62 * err; a.copy(t.pos).addScaledVector(t.vel, tof).add(b.set(R(-s, s), R(-s, s) * .7, R(-s, s))).sub(c.set(g.x, g.y, g.z)); const l = a.length(), T = l / v; a.multiplyScalar(1 / T); SH.push({ x: g.x, y: g.y, z: g.z, vx: a.x, vy: a.y, vz: a.z, t: T, side: g.side, c: g.side === 'us' ? 0xffa04a : 0x9dff8a }); fx.glow(g.x + a.x * .008, g.y + a.y * .008, g.z + a.z * .008, 0, 0, 0, 6, 12, .09, 0xffc070, 1); G.audio.aaa(g.x, g.y, g.z);
+    const v = 980, tof = d / v, s = 62 * err; a.copy(t.pos).addScaledVector(t.vel, tof).add(b.set(R(-s, s), R(-s, s) * .7, R(-s, s))).sub(c.set(g.x, g.y, g.z)); const l = a.length(), T = l / v; a.multiplyScalar(1 / T); SH.push({ x: g.x, y: g.y, z: g.z, vx: a.x, vy: a.y, vz: a.z, t: T, side: g.side, c: g.side === 'us' ? 0xffa04a : 0x9dff8a }); fx.glow(g.x + a.x * .008, g.y + a.y * .008, g.z + a.z * .008, 0, 0, 0, 6, 12, .09, 0xffc070, 1, G.SENSE.flash); hotGun(g); G.audio.aaa(g.x, g.y, g.z);
   };
   const stepShells = dt => {
     for (let i = SH.length - 1; i >= 0; i--) { const q = SH[i]; q.x += q.vx * dt; q.y += q.vy * dt; q.z += q.vz * dt; q.t -= dt; if (q.t > 0) continue; SH.splice(i, 1); fx.boom(q.x, q.y, q.z, 1, 'flak'); for (const p of G.planes) if (p.alive && p.side !== q.side) { const e = Math.hypot(p.pos.x - q.x, p.pos.y - q.y, p.pos.z - q.z) - p.T.len * .15; if (e < 52) p.hurt(10 * (1 - Math.max(0, e) / 60), { side: q.side, name: 'AAA' }, 'contraerea'); } }
@@ -254,7 +255,7 @@
       if (g.kind === 'aaa' && t.agl > 330) { g.burst++; g.cd = g.burst % 5 ? .24 : R(1.4, 2.8); if (d < K.rng) shoot(g, t, d, err); continue; }
       /* streams of tracer at anything low */
       if (d > 2600) continue; const zs = g.kind === 'zsu'; g.burst++; g.cd = g.burst % (zs ? 26 : 16) ? (zs ? .05 : .085) : R(1.1, 2.4); const tt = d / 860, s = (zs ? .0068 : .0095) * err; a.copy(t.pos).addScaledVector(t.vel, tt).sub(b).normalize(); a.x += R(-s, s); a.y += R(-s, s); a.z += R(-s, s); a.multiplyScalar(860); const o = zs ? ((g.burst & 1) * 2 - 1) * .7 : 0;
-      G.bullet(g.x + Math.cos(g.yaw) * o, g.y, g.z + Math.sin(g.yaw) * o, a.x, a.y, a.z, 3.1, g, zs ? 3.6 : 4, g.side === 'us' ? 0xffa04a : 0x7dff8a); if (g.burst % 3 === 0) { fx.glow(g.x + a.x * .006, g.y + a.y * .006, g.z + a.z * .006, 0, 0, 0, 3, 6, .06, 0xffd080, 1); } if (g.burst % 8 === 1) G.audio.aaa(g.x, g.y, g.z, zs);
+      G.bullet(g.x + Math.cos(g.yaw) * o, g.y, g.z + Math.sin(g.yaw) * o, a.x, a.y, a.z, 3.1, g, zs ? 3.6 : 4, g.side === 'us' ? 0xffa04a : 0x7dff8a); if (g.burst % 3 === 0) { fx.glow(g.x + a.x * .006, g.y + a.y * .006, g.z + a.z * .006, 0, 0, 0, 3, 6, .06, 0xffd080, 1, G.SENSE.flash); hotGun(g); } if (g.burst % 8 === 1) G.audio.aaa(g.x, g.y, g.z, zs);
     }
   };
   G.resetWeapons = () => { B.n = 0; for (const m of G.missiles) { G.scene.remove(m.obj); } for (const w of G.wrecks) { G.scene.remove(w.o); w.smoke.end(); } SH.length = 0; if (G.clearPilots) G.clearPilots(); G.launches.length = G.missiles.length = G.bombs.length = G.flares.length = G.wrecks.length = 0; G.bombCam = G.tvBomb = null; };

@@ -75,14 +75,15 @@
   const funnel = () => {
     const m = new THREE.ShaderMaterial({
       side: THREE.DoubleSide, uniforms: G.baseU({ uPos: { value: new V3() }, uH: { value: 2000 }, uCol: { value: new THREE.Color() }, uSeed: { value: 0 } }),
-      vertexShader: `${G.GLSL_LIT} uniform vec3 uPos;uniform float uTime,uH,uSeed;varying vec2 vU;varying float vF;varying vec3 vC;
+      vertexShader: `${G.GLSL_LIT} ${G.GLSL_SENSE} ${G.GLSL_HAZE} uniform vec3 uPos;uniform float uTime,uH,uSeed;varying vec2 vU;varying float vF;varying vec3 vC;
       void main(){float h=position.y+.5,a=uv.x*6.2832;float r=mix(40.,uH*.2,pow(h,1.8))*(1.+.13*sin(h*19.-uTime*5.+a*2.));float s=a-uTime*3.1+h*7.;
         vec3 w=uPos+vec3(cos(s)*r+sin(h*3.2+uTime*.55+uSeed)*170.*h,h*uH,sin(s)*r+cos(h*2.3+uTime*.42+uSeed)*170.*h);
-        vU=vec2(uv.x,h);vF=fogF(w)*.72;vC=fogC(w);gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);}`,
-      fragmentShader: `uniform vec3 uCol,uSunCol,uSky;varying vec2 vU;varying float vF;varying vec3 vC;
+        vU=vec2(uv.x,h);vF=fogF(w)*.72;vC=uHot>0.?vec3(seen(${G.senseV('cloud')},w)):fogC(w);gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);}`,
+      fragmentShader: `uniform float uHot;uniform vec3 uCol,uSunCol,uSky;varying vec2 vU;varying float vF;varying vec3 vC;
       float b2(vec2 a){a=floor(a);return fract(a.x/2.+a.y*a.y*.75);}
       void main(){float band=.5+.5*sin(vU.x*18.85+vU.y*27.);float al=mix(.6,.97,band)*(1.-smoothstep(.82,1.,vU.y));
         if(al<b2(.5*gl_FragCoord.xy)*.25+b2(gl_FragCoord.xy)+.03)discard;
+        if(uHot>0.){gl_FragColor=vec4(vC,1.);return;}
         vec3 c=uCol*(.82+.3*band)*(uSky+uSunCol*.6+.1);gl_FragColor=vec4(mix(c,vC,vF),1.);}`
     });
     const e = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 1, 20, 24, true), m); e.frustumCulled = false; e.matrixAutoUpdate = false; G.scene.add(e); return e;
@@ -94,7 +95,7 @@
     if (!on) { for (const s of S) s.w = 0; for (const q of M.twisters) if (q.mesh) q.mesh.visible = false; return; }
     place(); const col = env.uStormCol.value, f = env.uFogCol.value, lum = U.clamp((f.r * .3 + f.g * .59 + f.b * .11) * 1.25, .2, 1.05);
     col.setRGB(...(W.iraq ? [.78, .6, .38] : [.31, .36, .42])).multiplyScalar(lum); col.r += flash * .5; col.g += flash * .55; col.b += flash * .7; env.uStormH.value = H();
-    const thick = (W.iraq ? .0011 : .0007) * (G.nvOn && G.nvOn !== 'ir' ? .35 : 1);      // the FLIR sees through much of it
+    const thick = W.iraq ? .0011 : .0007;      // no vision sees through it
     M.cells.forEach((c, i) => S[i].set(c.x, c.z, c.R, thick));
     for (const q of M.twisters) {
       if (!q.mesh) q.mesh = funnel(); const u = q.mesh.material.uniforms; u.uPos.value.set(q.x, W.ground(q.x, q.z) - 4, q.z); u.uH.value = q.h; u.uSeed.value = q.seed; u.uCol.value.setRGB(...(W.iraq ? [.62, .46, .27] : [.2, .23, .26])); q.mesh.visible = Math.hypot(q.x - cam.x, q.z - cam.z) < 30000;

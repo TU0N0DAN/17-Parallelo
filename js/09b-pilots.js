@@ -14,7 +14,7 @@
   const seatG = () => { if (geo.seat) return geo.seat; const g = new GB(); g.box(0, -.12, .05, .5, .16, .5, 0x3a4032); g.box(0, .42, .32, .48, 1.05, .14, 0x2b2f28); g.box(0, 1, .3, .36, .2, .16, 0x23271f); for (const s of [-1, 1]) { g.beam([s * .2, -.6, .4], [s * .2, 1.05, .42], .07, 0x6b706a); for (let i = 0; i < 3; i++) g.box(s * .06 * (i + .5), 1.13, .2, .05, .05, .05, i % 2 ? 0x161616 : 0xf0c52b); } const o = g.geo(); o.shared = true; return geo.seat = o; };
   const add = (side, player, pos, vel, ph, early) => {
     const o = new THREE.Group(), P = { side, player, pos, vel, t: 0, ph, early, wait: 0, k: 0, o, sm: 0, saved: false, name: TX('Pilot', 'Pilota') };
-    P.body = new THREE.Mesh(man(side, ph === 'seat'), M()); P.seat = new THREE.Mesh(seatG(), M()); P.seat.visible = ph === 'seat'; P.chute = new THREE.Mesh(G.chute(), M()); P.chute.visible = false; o.add(P.body, P.seat, P.chute); G.scene.add(o); list.push(P); if (G.net.on) G.net.man(P); return P;
+    P.body = new THREE.Mesh(man(side, ph === 'seat'), M()); P.seat = new THREE.Mesh(seatG(), M()); P.seat.visible = ph === 'seat'; P.body.sense = G.SENSE.person; P.seat.sense = G.SENSE.bomb; P.chute = new THREE.Mesh(G.chute(), M()); P.chute.sense = G.SENSE.chute; P.chute.visible = false; o.add(P.body, P.seat, P.chute); G.scene.add(o); list.push(P); if (G.net.on) G.net.man(P); return P;
   };
   G.addPilot = (side, pos, vel) => { if (list.length > 40) return null; const on = G.net.on; G.net.on = false; const P = add(side, false, pos, vel, 'fall', true); G.net.on = on; P.remote = true; return P; }; G.dropPilot = i => drop(i);
   /* computer crews bail out by themselves */
@@ -44,7 +44,7 @@
     for (let i = list.length - 1; i >= 0; i--) {
       const P = list[i], agl = P.pos.y - W.ground(P.pos.x, P.pos.z); P.t += dt;
       if (P.ph === 'seat') {
-        if (P.t < .45) { P.vel.addScaledVector(P.up, 95 * dt); fx.spot(P.pos.x, P.pos.y - .8, P.pos.z, R(3, 5), 0xffc070, 1); fx.puff(P.pos.x, P.pos.y - 1, P.pos.z, P.vel.x * .5, P.vel.y * .4 - 9, P.vel.z * .5, .5, 2.4, .7, 0xf0ede4, 0xc9c5bc, { drag: 2 }); }
+        if (P.t < .45) { P.vel.addScaledVector(P.up, 95 * dt); fx.spot(P.pos.x, P.pos.y - .8, P.pos.z, R(3, 5), 0xffc070, 1, G.SENSE.motor); fx.puff(P.pos.x, P.pos.y - 1, P.pos.z, P.vel.x * .5, P.vel.y * .4 - 9, P.vel.z * .5, .5, 2.4, .7, 0xf0ede4, 0xc9c5bc, { drag: 2 }); }
         P.vel.y -= 9.8 * dt; P.vel.multiplyScalar(Math.exp(-.5 * dt)); P.o.quaternion.multiply(q.setFromAxisAngle(X, dt * 1.1)); if (P.t > 1.25) { P.ph = 'fall'; P.t = 0; P.seat.visible = false; fx.puff(P.pos.x, P.pos.y, P.pos.z, P.vel.x, P.vel.y - 8, P.vel.z, .4, 1.6, .5, 0x3a4032, 0x55594d); }
       } else if (P.ph === 'fall') {
         P.vel.y = Math.max(P.vel.y - 9.8 * dt, -82); const d = Math.exp(-.42 * dt); P.vel.x *= d; P.vel.z *= d; P.o.quaternion.multiply(q.setFromAxisAngle(X, dt * .8)); if (agl < OPEN && P.t > .35) { P.ph = 'chute'; P.t = 0; P.chute.visible = true; P.body.geometry = man(P.side, false); if (P.player) { G.audio.chute(); G.say(TX('Parachute open', 'Paracadute aperto'), 'good', 2.4); } }

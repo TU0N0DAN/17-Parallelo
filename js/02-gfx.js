@@ -4,12 +4,35 @@
   const { Vector3: V3, Vector4: V4, Color } = THREE;
   THREE.ColorManagement.enabled = false;               // work straight in screen colours, like a 90s engine
 
+  /* ========== VISIONI (IRNV, FLIR, HEAT): TUTTI I VALORI STANNO QUI ==========
+     ogni riga: [HEAT 0-100, GLOW 0-100 (luce prodotta), REFLECT 0-1 (luce rimandata)]
+     HEAT e FLIR mostrano HEAT; IRNV mostra GLOW + REFLECT x luce che arriva (massimo 100). Essere un bersaglio non conta mai. */
+  const S = G.SENSE = {
+    /* fuoco e luci */
+    explosion: [100, 100, .3], flare: [100, 100, .3], sun: [100, 100, 0], burner: [100, 90, .3], motor: [100, 90, .3],      // burner: postbruciatore; motor: motore dei missili e dei razzi
+    flash: [90, 80, .3], fire: [90, 70, .3], wreck: [90, 70, .3], exhaust: [80, 20, .3], tracer: [70, 90, .3],              // flash: vampa delle armi; wreck: relitto appena colpito; exhaust: scarico normale
+    lamp: [70, 100, .3], beam: [0, 80, 0], nav: [40, 80, .3], window: [30, 60, .3],                                         // lamp e beam: riflettore e fascio; nav: luci di pista, ponte e piazzole; window: finestre accese
+    /* mezzi e persone */
+    barrel: [70, 0, .6], vehicle: [65, 0, .6], person: [60, 0, .3], missile: [50, 0, .6], plane: [40, 0, .6],               // barrel: canna che ha appena sparato; vehicle: mezzi accesi, AAA e SAM
+    ship: [35, 0, .6], boat: [28, 0, .6], parked: [25, 0, .6], bomb: [15, 0, .6], chute: [20, 0, .3],                       // parked: fermi e spenti, relitti ormai freddi; bomb: bombe in caduta o appese
+    /* terreno e cielo */
+    building: [30, 0, .3], water: [25, 0, .1], road: [24, 0, .3], ground: [20, 0, .3], tree: [18, 0, .3],
+    smoke: [25, 0, .7], cloud: [10, 0, .7], contrail: [10, 0, .7], moon: [5, 80, 0], star: [0, 40, 0], nightSky: [0, 5, 0], daySky: [0, 80, 0],
+    /* luce che arriva: di notte (luna) e di giorno; poi quella vicina [quanta ne aggiunge, fin dove in metri] e cala con la distanza */
+    MOONLIGHT: 50, DAYLIGHT: 100, BY_EXPLOSION: [100, 500], BY_FLARE: [100, 700], BY_SEARCHLIGHT: [100, 800],              // BY_EXPLOSION: metri per un'esplosione di grandezza 1 (Mk 82 e simili), le altre in proporzione
+    COOLING: 60,           // secondi perché relitti e canne tornino freddi
+    SMOKE_HIDES: .2,       // quanto il fumo copre in HEAT e FLIR (0 niente, 1 tutto); in IRNV copre sempre
+    RELIEF: .35            // chiaroscuro delle forme, più o meno attorno al valore (0: tinta piatta)
+  };
+  const f3 = v => v.toFixed(3), v3 = G.senseV = k => `vec3(${f3(S[k][0] / 100)},${f3(S[k][1] / 100)},${f3(S[k][2])})`;
+
   const u = v => ({ value: v });
   const env = G.env = {
     uOrb: u(new V3(0, 1, 0)),                                                 // where the sun is; the moon is straight opposite
     uSun: u(new V3(.4, .7, .3).normalize()), uSunCol: u(new Color()), uSky: u(new Color()), uGnd: u(new Color()),
     uFogCol: u(new Color()), uFogSun: u(new Color()), uZen: u(new Color()), uFog: u(6e-5),
-    uBlast: u(new V4(0, 0, 0, 0)), uBlastCol: u(new Color(1, .8, .5)), uTime: u(0), uNight: u(0), uHot: u(0),     // uHot: 1 while the picture is taken for the FLIR: warm things come out in a colour nothing else has, 14-main turns it into heat
+    uBlast: u(new V4(0, 0, 0, 0)), uBlastCol: u(new Color(1, .8, .5)), uTime: u(0), uNight: u(0), uHot: u(0),     // uHot: 0 the normal picture, 1 every material writes its HEAT in grey, 2 its brightness for the IRNV; 14-main turns the grey into colours
+    uLight: u(1), uSkyV: u(new THREE.Vector2()), uClock: u(1e3), uLamp: u(Array.from({ length: 8 }, () => new V4(0, 0, 0, 0))), uLampI: u(new Float32Array(8)),      // for the visions: light coming in, the sky, seconds of play, the nearest strong lights (fx.lamp)
     uStorm0: u(new V4(0, 0, 0, 0)), uStorm1: u(new V4(0, 0, 0, 0)), uStormCol: u(new Color()), uStormH: u(3000)      // the two storms: x, z, radius, thickness (06b-meteo)
   };
 
@@ -44,14 +67,29 @@
     d*=uFog*k;return 1.-exp(-d*d)*(1.-stormTo(w));}
   vec3 fogC(vec3 w){vec3 v=normalize(w-cameraPosition);float s=max(dot(v,uSun),0.);return mix(mix(uFogCol,uFogSun,s*s*s*.75),uStormCol,stormTo(w));}
   `;
+  /* the visions: from the table's three numbers to one brightness, 0 to 1. For shaders that already have LIT */
+  const SENSE = G.GLSL_SENSE = `
+  uniform float uLight,uClock; uniform vec2 uSkyV; uniform vec4 uLamp[8]; uniform float uLampI[8];
+  float litS(vec3 w){float l=uLight;for(int i=0;i<8;i++){float r=uLamp[i].w;if(r<=0.)break;float k=max(0.,1.-distance(w,uLamp[i].xyz)/r);l+=uLampI[i]*k*k;}return l;}
+  float sense(vec3 s,vec3 w){return uHot<1.5?s.x:min(1.,s.y+s.z*litS(w));}`, HAZE = G.GLSL_HAZE = `
+  float relS(vec3 n,float c){return 1.+${f3(S.RELIEF)}*(max(dot(n,uSun),0.)*.7+c*.6-.72);}
+  float hazeS(vec3 w){vec3 c=${v3('cloud')};float s=stormTo(w);return uHot<1.5?mix(uSkyV.x,c.x,s):mix(uSkyV.y,c.y+c.z*uLight,s);}
+  float seen(vec3 s,vec3 w){return mix(sense(s,w),hazeS(w),fogF(w));}`;
+  /* what an object is: a row of the table on the mesh (o.sense), or on the material; instances carry their own. burn: just hit or just fired, it cools down by itself */
+  const KIND = `attribute vec3 aSense,aBurn;uniform vec3 uSense,uBurn;
+  vec3 kind(){vec3 s=uSense,b=uBurn;if(s.x<0.){s=aSense;b=aBurn;}if(b.x>0.)s.xy=mix(s.xy,b.xy,exp(-3.*(uClock-b.z)/${f3(S.COOLING)}));return s;}`;
+  const kindOf = (m, row) => { m.onBeforeRender = (r, s, c, g, o) => { if (!env.uHot.value) return; const k = o.sense || S[row], b = o.burn, e = m.uniforms; if (g.attributes.aSense) e.uSense.value.x = -1; else e.uSense.value.set(k[0] / 100, k[1] / 100, k[2]); if (b) e.uBurn.value.set(b[0] / 100, b[1] / 100, b[2]); else e.uBurn.value.x = 0; m.uniformsNeedUpdate = true; }; return m; };
+  G.burn = (o, row) => { const b = [row[0], row[1], env.uClock.value]; o.traverse(e => { if (e.isMesh) e.burn = b; }); };
+  /* fire and lights: in the visions the strongest wins instead of adding up, so that nothing goes past its own value */
+  G.glowing = m => { m.blendEquation = THREE.MaxEquation; m.blendSrc = m.blendDst = THREE.OneFactor; m.onBeforeRender = () => { m.blending = env.uHot.value ? THREE.CustomBlending : THREE.AdditiveBlending; }; return m; };
   const base = extra => Object.assign({}, env, extra);
   G.LIT = LIT; G.baseU = base;
 
   /* flat: vertex colours (and instance colours). gloss: colour alpha is a fake metal reflection. */
   const vert = `
-  ${LIT}
+  ${LIT} ${SENSE} ${HAZE} ${KIND}
   attribute vec4 color;
-  varying vec3 vC;
+  varying vec3 vC; varying vec4 vW;
   #ifdef CLOUD
   uniform vec3 uCloud;
   #endif
@@ -81,34 +119,27 @@
     #ifdef BURNT
     o=o*.3+vec3(.05,.03,.02);
     #endif
-    vC=mix(o,fogC(w.xyz),fogF(w.xyz));
     if(uHot>0.){
-      #ifdef CLOUD
-      vC*=.45;
-      #endif
-      #ifdef GLOSS
-      float h=.62+.38*max(n.y,0.);vC=vec3(h,0.,h);
-      #endif
-      #ifdef HOT
-      float h=.3+.7*min(1.,instanceColor.r)*(.75+.25*n.y);vC=vec3(h,0.,h);
-      #endif
-    }
+      vec3 s=kind();float k=relS(n,dot(color.rgb,vec3(.3,.59,.11)));vW=vec4(w.xyz,fogF(w.xyz));
+      vC=uHot<1.5?vec3(mix(min(1.,s.x*k),hazeS(w.xyz),vW.w)):vec3(s.y,s.z*k,hazeS(w.xyz));
+    }else{vW=vec4(0.);vC=mix(o,fogC(w.xyz),fogF(w.xyz));}
     gl_Position=projectionMatrix*viewMatrix*w;
   }`;
-  const frag = `varying vec3 vC;void main(){gl_FragColor=vec4(vC,1.);}`;
-  G.mat = (o = {}) => new THREE.ShaderMaterial({
-    uniforms: base(o.gloss ? { uTint: u(0) } : o.cloud ? { uCloud: o.cloud } : {}), vertexShader: vert, fragmentShader: frag,
-    defines: Object.assign({}, o.gloss && { GLOSS: 1 }, o.cloud && { CLOUD: 1 }, o.burnt && { BURNT: 1 }, o.hot && { HOT: 1 }),
+  const frag = `uniform float uHot; ${SENSE} varying vec3 vC;varying vec4 vW;void main(){if(uHot>1.5){gl_FragColor=vec4(vec3(mix(min(1.,vC.x+vC.y*litS(vW.xyz)),vC.z,vW.w)),1.);return;}gl_FragColor=vec4(vC,1.);}`;
+  const uKind = () => ({ uSense: u(new V3()), uBurn: u(new V3()) });
+  G.mat = (o = {}) => kindOf(new THREE.ShaderMaterial({
+    uniforms: base(Object.assign(uKind(), o.gloss ? { uTint: u(0) } : o.cloud ? { uCloud: o.cloud } : {})), vertexShader: vert, fragmentShader: frag,
+    defines: Object.assign({}, o.gloss && { GLOSS: 1 }, o.cloud && { CLOUD: 1 }, o.burnt && { BURNT: 1 }),
     side: o.double ? THREE.DoubleSide : THREE.FrontSide,
     polygonOffset: !!o.offset, polygonOffsetFactor: o.offset || 0, polygonOffsetUnits: (o.offset || 0) * 4
-  });
+  }), o.sense || (o.gloss ? 'plane' : o.cloud ? 'cloud' : 'ground'));
 
   /* buildings: same light, plus a window grid worked out from the instance size */
-  G.matWindows = () => new THREE.ShaderMaterial({
-    uniforms: base({}),
-    vertexShader: `${LIT}
+  G.matWindows = () => kindOf(new THREE.ShaderMaterial({
+    uniforms: base(uKind()),
+    vertexShader: `${LIT} ${SENSE} ${HAZE} ${KIND}
     attribute vec4 color; attribute float aLive; uniform float uNight;
-    varying vec3 vC; varying vec3 vL; varying vec3 vF; varying float vK; varying float vS; varying vec3 vN;
+    varying vec3 vC; varying vec3 vL; varying vec3 vF; varying float vK; varying float vS; varying vec3 vN; varying vec4 vW; varying vec4 vQ;
     void main(){
       vec4 p=instanceMatrix*vec4(position,1.);vec3 n=normalize(mat3(instanceMatrix)*normal);
       vec4 w=modelMatrix*p;
@@ -117,21 +148,23 @@
       vC=color.rgb*instanceColor*lit(n,w.xyz);
       vK=fogF(w.xyz);vF=fogC(w.xyz);
       vS=aLive*(1.-smoothstep(900.+1800.*uNight,2600.+3600.*uNight,length(w.xyz-cameraPosition)))*step(n.y,.5);
+      vW=vQ=vec4(0.);if(uHot>0.){vec3 s=kind();s.z*=relS(n,.5);vW=vec4(w.xyz,hazeS(w.xyz));vQ=vec4(min(1.,s.x*relS(n,.5)),s.yz,0.);}
       gl_Position=projectionMatrix*viewMatrix*w;
     }`,
-    fragmentShader: `uniform float uNight; varying vec3 vC,vL,vF,vN; varying float vK,vS;
+    fragmentShader: `uniform float uNight,uHot; ${SENSE} varying vec3 vC,vL,vF,vN; varying float vK,vS; varying vec4 vW,vQ;
     void main(){
-      vec3 c=vC;
+      vec3 c=vC,s=vQ.xyz;
       if(vS>.02){
         vec2 q=vec2(vN.x>.5?vL.z:vL.x,vL.y)/vec2(6.5,5.5);vec2 f=fract(q);vec2 i=floor(q);
         float w=step(.28,f.x)*step(f.x,.74)*step(.3,f.y)*step(f.y,.78);
         float h=fract(sin(dot(i+floor(vC.xy*91.),vec2(12.9,78.2)))*43758.5);
         vec3 g=mix(c*.52,vec3(1.,.82,.45),uNight*step(.52,h));
-        c=mix(c,g,w*vS);
+        c=mix(c,g,w*vS);s=mix(s,max(s,${v3('window')}),w*vS*uNight*step(.52,h));
       }
+      if(uHot>0.){gl_FragColor=vec4(vec3(mix(sense(s,vW.xyz),vW.w,vK)),1.);return;}
       gl_FragColor=vec4(mix(c,vF,vK),1.);
     }`
-  });
+  }), 'building');
 
   /* ---- GB: collects coloured triangles, turns them into one flat-shaded geometry ---- */
   const hex = h => [(h >> 16 & 255) / 255, (h >> 8 & 255) / 255, (h & 255) / 255];
@@ -245,12 +278,15 @@
 
   /* InstancedMesh with add/set/colour, so destroyed things can change in place */
   G.Inst = class {
-    constructor(geo, mat, cap, scene) {
+    constructor(geo, mat, cap, scene, row = S.building) {
       const m = this.mesh = new THREE.InstancedMesh(geo, mat, cap);
       m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3).fill(1), 3);
       m.count = 0; m.frustumCulled = false; m.matrixAutoUpdate = false;
-      this.cap = cap; scene.add(m);
+      this.cap = cap; scene.add(m); this.row = row; if (!geo.attributes.aSense) for (const k of ['aSense', 'aBurn']) geo.setAttribute(k, new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3)); for (let i = 0; i < cap; i++) this.sense(i, row);
     }
+    /* what it is for the visions, a row of G.SENSE; burn: heated up this instant */
+    sense(i, r) { const a = this.mesh.geometry.attributes.aSense; a.setXYZ(i, r[0] / 100, r[1] / 100, r[2]); a.needsUpdate = true; }
+    burn(i, r) { const a = this.mesh.geometry.attributes.aBurn; a.setXYZ(i, r[0] / 100, r[1] / 100, env.uClock.value); a.needsUpdate = true; }
     add(mtx, col = 0xffffff) {
       const i = this.mesh.count; if (i >= this.cap) return -1;
       this.mesh.count++; this.mesh.setMatrixAt(i, mtx); this.color(i, col); this.mesh.instanceMatrix.needsUpdate = true; return i;

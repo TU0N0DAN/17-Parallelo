@@ -77,7 +77,7 @@
   N.missile = (m, i, dt) => {
     m.t += dt; m.idle += dt; m.prev.copy(m.pos); m.e.multiplyScalar(Math.exp(-7 * dt)); m.at.addScaledVector(m.dir, m.speed * dt); if (m.t > 0) m.run = (m.run || 0) + m.speed * dt; m.pos.copy(m.at).add(m.e); if (m.idle > 3) { drop(m, i); return; }
     const g = m.target; if (g && g.alive && !m.fooled) { const d = g.pos.distanceTo(m.pos); g.threat = g.threat ? Math.min(g.threat, d) : d; }
-    m.obj.position.copy(m.pos); m.obj.quaternion.setFromUnitVectors(FWD, m.dir); a.copy(m.pos).addScaledVector(m.dir, m.sam && !m.small ? -4.5 : -2); const on = !m.W.tv && m.t >= 0, fly = m.W.run ? m.run < m.W.run : m.W.cam; if (on && (fly || (!m.W.run && m.t < (m.sam ? 5 : 2.6)))) fx.spot(a.x, a.y, a.z, m.sam && !m.small ? 13 : 6.5, 0xffc27a, 1); if (m.sam || m.t < (m.W.kind === 'agm' ? 6 : 4)) m.trail.push(a.x, a.y, a.z, dt, on);
+    m.obj.position.copy(m.pos); m.obj.quaternion.setFromUnitVectors(FWD, m.dir); a.copy(m.pos).addScaledVector(m.dir, m.sam && !m.small ? -4.5 : -2); const on = !m.W.tv && m.t >= 0, fly = m.W.run ? m.run < m.W.run : m.W.cam; if (on && (fly || (!m.W.run && m.t < (m.sam ? 5 : 2.6)))) fx.spot(a.x, a.y, a.z, m.sam && !m.small ? 13 : 6.5, 0xffc27a, 1, G.SENSE.motor); if (m.sam || m.t < (m.W.kind === 'agm' ? 6 : 4)) m.trail.push(a.x, a.y, a.z, dt, on);
   };
   const drop = (m, i = G.missiles.indexOf(m)) => { G.scene.remove(m.obj); m.trail.end(); if (i >= 0) G.missiles.splice(i, 1); };
 
@@ -92,7 +92,7 @@
     f: (e, i) => {
       const [, mid, k, own, tg, sam, x, y, z, dx, dy, dz, sp, t] = e, K = Object.prototype.hasOwnProperty.call(G.WPN, k) && G.WPN[k]; if (!K || G.missiles.length > 90) return; const o = deref(own), g = tg ? ids.get(tg) || null : null; if (!o) return;
       const m = { ghost: true, from: i, mid, k, W: K, owner: o, side: o.side, target: g, t: num(t), idle: 0, pos: new V3(num(x), num(y), num(z)), prev: new V3(), at: new V3(num(x), num(y), num(z)), e: new V3(), dir: new V3(num(dx, 1), num(dy, 1), num(dz, 1)), speed: num(sp, 3e3), lost: 0, fooled: false, sam: !!sam, small: k === 'strela' || k === 'chap' }, big = m.sam && !m.small; if (m.dir.lengthSq() < .5) m.dir.set(0, 1, 0);
-      m.prev.copy(m.pos); m.obj = new THREE.Mesh(G.store(k), W.matGloss()); m.obj.scale.setScalar(big ? 1 : 1.35); G.scene.add(m.obj); m.trail = fx.missileTrail(m.sam, big); G.missiles.push(m);
+      m.prev.copy(m.pos); m.obj = new THREE.Mesh(G.store(k), W.matGloss()); m.obj.sense = K.tv ? G.SENSE.bomb : G.SENSE.missile; m.obj.scale.setScalar(big ? 1 : 1.35); G.scene.add(m.obj); m.trail = fx.missileTrail(m.sam, big); G.missiles.push(m);
       if (m.sam) { G.launches.push({ x: m.pos.x, z: m.pos.z, side: m.side, t: 0, m, to: g }); for (let n = 0; n < (m.small ? 4 : 9); n++) fx.puff(m.pos.x + R(-3, 3), m.pos.y - 3, m.pos.z + R(-3, 3), R(-16, 16), R(1, 7), R(-16, 16), 3, R(9, 16), R(1.2, 2.4), 0xcfc4ae, 0xe2dccd, { drag: 1.6 }); } if (m.pos.distanceTo(G.camPos) < 1500) G.audio.missile(m, true);
       if (g && g.player) G.say(sam ? TX('SAM launch ', 'Lancio SAM ') + K.short + (K.kind === 'radar' ? TX('! Break and dive below 100 m', '! Rompi e scendi sotto 100 m') : TX('! Break and drop flares', '! Rompi e lancia i flare')) : K.kind === 'radar' ? TX('Radar missile inbound: dive below 100 m', 'Missile radar in arrivo: scendi sotto 100 m') : TX('Missile inbound!', 'Missile in arrivo!'), 'danger'); emitOn(e, i);
     },

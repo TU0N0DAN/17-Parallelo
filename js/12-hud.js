@@ -395,11 +395,11 @@
     if (G.pipKind === 'mirino') insight(p); else if (G.pipKind === 'tv') tvMarks(p);
     if (p.ground) { const y1 = wy, T = p.T; if (p.arrest) text(p.arrest === 'via' ? 'AIRBORNE' : p.arrest === 'filo' ? 'Caught wire ' + p.cable : p.arrest === 'corsa' ? (!p.hookM ? 'No hook: full throttle' : p.pos.z < W.carrier.z + 30 ? 'Missed the wires: full throttle' : '') : p.arrest === 'traino' ? (G.inp.thr < .8 ? 'Taxiing you to the catapult' : 'Lower the throttle to return to the catapult') : !p.eng ? 'Raise the throttle to start the engines' : p.catT > 0 ? 'LAUNCH IN ' + Math.ceil(3 - p.catT) : T.ab ? 'Light the afterburners to launch' : 'Full throttle to launch', cx, y1, p.arrest === 'via' ? GRN : col.ink, p.arrest === 'via' ? 18 : 14); else if (T.heli) text(!p.eng ? 'Half throttle to start the rotor' : p.rpm < .9 ? 'Rotor spinning up: ' + Math.round(p.rpm * 100) + '%' : 'Move the throttle toward UP to lift off', cx, y1, col.ink, 14); else if (!p.eng) text('Raise the throttle to start the engines', cx, y1, col.ink, 14); else if (G.inp.thr < .85 && p.speed <= T.vStall * .93) text('Full throttle to take off', cx, y1, col.ink, 14); }
   }
-  /* ---------- blackout and redout (G.strain, 11-game: 0 to 1 black, 0 to -1 red). First everything written on the glass goes, then the dark closes in from the edges over the whole screen, keys included
+  /* ---------- blackout and redout (G.strain, 11-game: 0 to 1 black, 0 to -1 red). Nothing fades: the dark simply closes in from the edges over the whole screen, HUD and keys included
      (they go on working under it), down to a small circle in the middle ---------- */
-  const veil = document.createElement('div'); veil.id = 'veil'; I.el.append(veil); const hudEl = document.getElementById('hud'), logEl = document.getElementById('log'); let vk = 0;
+  const veil = document.createElement('div'); veil.id = 'veil'; I.el.append(veil); let vk = 0;
   H.veil = () => {
-    const s = G.state === 'menu' ? 0 : Math.round(G.strain * 300) / 300; if (s === vk) return; vk = s; const b = Math.abs(s), o = String(U.clamp(1 - b / .2, 0, 1)); hudEl.style.opacity = logEl.style.opacity = o; veil.style.display = b > .1 ? 'block' : 'none'; if (b <= .1) return;
-    const t = 1 - (1 - (b - .1) / .9) ** 1.6, R = Math.hypot(I.w, I.h) / 2, c = s > 0 ? '0,0,0' : '255,40,0'; veil.style.background = `radial-gradient(circle at 50% 50%,rgba(${c},0) ${U.lerp(R, I.h * .045, t).toFixed(1)}px,rgb(${c}) ${U.lerp(R * 1.6, I.h * .15, t).toFixed(1)}px)`;
+    const s = G.state === 'menu' ? 0 : Math.round(G.strain * 300) / 300; if (s === vk) return; vk = s; const b = Math.abs(s); veil.style.display = b > 0 ? 'block' : 'none'; if (!b) return;
+    const t = 1 - (1 - b) ** 1.6, R = Math.hypot(I.w, I.h) / 2, c = s > 0 ? '0,0,0' : '255,40,0'; veil.style.background = `radial-gradient(circle at 50% 50%,rgba(${c},0) ${U.lerp(R, I.h * .045, t).toFixed(1)}px,rgb(${c}) ${U.lerp(R * 1.6, I.h * .15, t).toFixed(1)}px)`;
   };
 }

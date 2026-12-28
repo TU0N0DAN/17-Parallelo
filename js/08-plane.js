@@ -178,7 +178,7 @@
       const T = this.T, c = this.ctrl, w = this.w, v = this.speed, vr = v / T.vCorner;
       /* just off the runway (off from 0 to 1): stick, thrust and flight path pass little by little from the wheels to the air, sooner if she is already well up */
       if (this.off < 1) this.off = Math.min(1, Math.max(this.off + dt / (T.big ? 8 : 6), (this.agl - T.gear) / 60)); const fr = U.smooth(0, 1, this.off), pm = this.pitchMax() * U.lerp(.3, 1, fr);
-      const k = 1 - Math.exp(-T.resp * dt), tp = U.clamp(c.pitch, -1, 1) * (c.pitch >= 0 ? 1 : .6) * pm, tr = U.clamp(c.roll, -1, 1) * T.roll * U.lerp(.3, 1, fr) * U.clamp(.25 + vr * .85, 0, 1.12), ty = U.clamp(c.yaw, -1, 1) * T.yaw * U.clamp(vr, .2, 1);
+      const k = 1 - Math.exp(-T.resp * dt), tp = U.clamp(c.pitch, -1, 1) * (c.pitch >= 0 ? 1 : .6) * pm, tr = U.clamp(c.roll, -1, 1) * T.roll * U.lerp(.3, 1, fr) * U.clamp(.25 + vr * .85, 0, 1.12) * (this.mayday ? Math.min(3, .5 + this.mdT * .1) : 1), ty = U.clamp(c.yaw, -1, 1) * T.yaw * U.clamp(vr, .2, 1);
       w.x += (tp - w.x) * k; w.y += (-ty - w.y) * k; w.z += (-tr - w.z) * k;
       this.q.multiply(dq.set(w.x * dt / 2, w.y * dt / 2, w.z * dt / 2, 1).normalize());
       this.basis(); const f = this.f, u = this.u;
@@ -299,7 +299,7 @@
     }
     /* the controls as they arrive at the surfaces: less travel, and a pull to one side to be held against */
     limp() { const D = this.dmg, c = this.ctrl, air = this.ground ? 0 : 1; if (D.el) c.pitch *= 1 - .6 * D.el; if (D.ai) c.roll = U.clamp(c.roll * (1 - .6 * D.ai) + D.sa * .07 * D.ai * air, -1, 1); if (D.ru) c.yaw = U.clamp(c.yaw * (1 - .7 * D.ru) + D.sr * .22 * D.ru * air, -1, 1);
-      if (this.mayday && air && !this.T.heli) { c.roll = this.mdRoll; c.pitch = c.yaw = c.brake = 0; } }      // out of control: full roll to one side until she hits or the pilot ejects
+      if (this.mayday && air && !this.T.heli) { c.roll = this.mdRoll; c.pitch = c.yaw = c.brake = 0; } }      // out of control: full roll to one side, faster and faster (tr in fly: half the usual rate at first, three times after 25 seconds), until she hits or the pilot ejects
 
     /* guns, bombs, tail turret, flares */
     arms(dt) {
@@ -378,7 +378,7 @@
       let best = null, bs = 1e9, hear = null, why = '';
       for (const e of G.planes) {
         const ally = e.side !== this.foe; if (!e.alive || (ally && (!this.player || e === this || e.ground))) continue; a1.copy(e.pos).sub(this.pos); const d = a1.length(); if (d > Math.max(K.max * 1.5, this.player ? G.IRMAX * 1.12 : 5600)) continue; a1.divideScalar(d);
-        const off = Math.acos(U.clamp(a1.dot(this.f), -1, 1)), held = s.state === 3 && s.target === e, cone = held ? K.gimbal : K.cone; if (off > cone * (held ? 1 : 1.25)) continue;
+        const mine = s.kind === 'ir' && this.player, off = mine ? G.offRing(this, e) : Math.acos(U.clamp(a1.dot(this.f), -1, 1)), held = s.state === 3 && s.target === e, cone = mine ? G.IRC : held ? K.gimbal : K.cone; if (off > cone * (held || mine ? 1 : 1.25)) continue;      // the player's heat seeker sees what is inside its ring and nothing else: out of the ring, no lock
         const asp = Math.acos(U.clamp(e.f.dot(a1), -1, 1)); let max = K.max, ok = true, no = '';
         if (s.kind === 'ir' && this.player) { max = G.IRMAX; if (!K.all && asp > Math.PI / 2) { ok = false; no = TX('Get behind the target', 'Mettiti dietro al bersaglio'); } }      // the player's: 5 nm, anywhere in the rear half
         else if (s.kind === 'ir') { max *= (e.ab ? 1.25 : .45 + e.rpm * .3 + e.thr * .25) * U.lerp(1, .5, U.clamp(asp / Math.PI, 0, 1)); if (asp > K.aspect) { ok = false; no = K === G.WPN.k13 ? TX('K-13: get on the enemy’s tail', 'K-13: mettiti in coda al nemico') : TX('Too head-on for the AIM-9', 'Troppo di fronte per l’AIM-9'); } }

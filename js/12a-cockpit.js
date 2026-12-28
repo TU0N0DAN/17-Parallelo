@@ -14,6 +14,14 @@
     b52: { w: 1.32, dx: .56, pw: 1.14, front: 'band', yoke: 1, eng: 8, pal: 'us' }, ac130: { w: 1.3, dx: .54, pw: 1.14, front: 'band', yoke: 1, eng: 4, pal: 'us' }, huey: { w: 1.16, dx: .58, pw: 1.06, front: 'huey', coll: 1, pal: 'heli' }, ah1: { w: .5, dx: 0, pw: .9, front: 'cobra', sight: 1, coll: 1, pal: 'heli' }, mi24: { w: .57, dx: 0, pw: .94, front: 'flat', sight: 2, coll: 1, pal: 'vp' },
     mig21: { w: .49, dx: 0, pw: .88, front: 'round', art: 1, pal: 'vp' }, mig17: { w: .48, dx: 0, pw: .86, front: 'round', sight: 2, pal: 'old' }, tu16: { w: 1.12, dx: .46, pw: 1.08, front: 'band', yoke: 1, eng: 2, pal: 'vp' }, tu95: { w: 1.22, dx: .5, pw: 1.1, front: 'band', yoke: 1, eng: 4, pal: 'vp' }, tu22: { w: .58, dx: 0, pw: .96, front: 'flat', yoke: 1, eng: 2, pal: 'vp' }
   };
+  /* the head-up display of each cockpit. With a sight (L.sight): k half width and top of its glass, in metres from the eye. Art cockpits give the corners in the pixels of their drawing (hud in ART). Who has no sight reads it on
+     a piece of the windscreen: pane [x0, x1, y0, y1, z]. eye: how the seat is set, so that the nose is well inside the glass; lo: the share of the glass the coaming hides at the bottom; near: the most it is brought closer; inset: how far in from the sides and from the top the figures stand, where the glass has no corners */
+  const HUD = {
+    f4: { k: .1, top: .11 }, f105: { k: .1, top: .11 }, f5: { k: .098, top: .11 }, a4: { k: .1, top: .15, eye: [0, .055], lo: .05 }, mig17: { k: .092, top: .11, lo: .16 },
+    f16: { k: .125, top: .125 }, f15: { k: .125, top: .12 }, f18: { k: .125, top: .12 }, f22: { k: .13, top: .13 }, f35: { k: .13, top: .13 }, f117: { k: .125, top: .12 }, a10: { k: .12, top: .12 },
+    su25: { k: .108, top: .115, lo: .16 }, mig29k: { k: .112, top: .115, lo: .16 }, su57: { k: .125, top: .125, lo: .16 }, ah1: { k: .095, top: .11, lo: .16 }, mi24: { k: .1, top: .11, lo: .16 },
+    f111: { lo: .06, inset: [.06, .17] }, mig21: { lo: .24, inset: [.07, .24], near: 2.5 }, sr71: { pane: [-.1, .1, -.02, .15, -.75], eye: [0, .02] }, tu22: { pane: [-.13, .13, -.1, .13, -.8] }, huey: { pane: [-.13, .13, -.13, .12, -.8] }
+  };
   const PAL = {
     sky: { wall: 0x3a3f40, rib: 0x8f938c, panel: 0x26292a, frame: 0x17191b, dark: 0x0d0f10, hood: 0x64676a, seat: 0x55603f, plate: '#a7a99f', edge: '#d3d4cb' },
     us: { wall: 0x646d70, rib: 0x79838a, panel: 0x4c5458, frame: 0x6a7378, dark: 0x23282b, hood: 0x24292c, seat: 0x55603f, plate: '#343b3f', edge: '#555e63' }, heli: { wall: 0x59605c, rib: 0x6d7570, panel: 0x343a3a, frame: 0x565e55, dark: 0x1d2121, hood: 0x1f2424, seat: 0x4b5342, plate: '#262b2c', edge: '#4a5250' },
@@ -21,7 +29,7 @@
   };
   const SUIT = { us: [0x5f6b49, 0x4c573c, 0x74795f, 0x34372d], vp: [0x5b5a49, 0x47463a, 0x5a3f2b, 0x2e241b] };       // overalls, g-suit, gloves, boots
   let tvPn = null; const TW = 1024, TH = 372, cvs = document.createElement('canvas'); cvs.width = TW; cvs.height = TH; const X = cvs.getContext('2d'); /* the Skyhawk's panel is taller, with a rounded top */ const DH = 512, cv4 = document.createElement('canvas'); cv4.width = TW; cv4.height = DH; const X4 = cv4.getContext('2d'); let tx4 = null, pm4 = null; const TVS = { x: 516, y: 104, w: 250, h: 204 }; G.tv = { t: null, live: false, ok: false, snow: false };
-  let tex = null, pm = null, mIn, mGlass, mMir; const uCab = { value: new THREE.Color(0, 0, 0) };
+  let tex = null, pm = null, mIn, mGlass, mMir, mHud; const uCab = { value: new THREE.Color(0, 0, 0) };
 
   /* materials: daylight plus the red flood lamps at night; faint reflections on the glass; mirrors that show sky and ground */
   const mats = () => {
@@ -29,12 +37,15 @@
     mIn = new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: G.baseU({ uCab }), vertexShader: `${G.LIT} attribute vec4 color; uniform vec3 uCab; varying vec3 vC; void main(){vec4 w=modelMatrix*vec4(position,1.);vec3 n=normalize(mat3(modelMatrix)*normal),v=normalize(w.xyz-cameraPosition);if(dot(n,v)>0.)n=-n;float sp=pow(max(dot(n,normalize(uSun-v)),0.),14.);vC=color.rgb*lit(n,w.xyz)+color.rgb*uCab*(.6+.4*max(0.,-dot(n,v)))+uSunCol*sp*color.a*.3;gl_Position=projectionMatrix*viewMatrix*w;}`, fragmentShader: 'varying vec3 vC;void main(){gl_FragColor=vec4(vC,1.);}' });
     const vs = 'varying vec3 n,p;void main(){vec4 w=modelMatrix*vec4(position,1.);n=mat3(modelMatrix)*normal;p=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}';
     mGlass = new THREE.ShaderMaterial({ side: THREE.DoubleSide, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: G.baseU({}), vertexShader: vs, fragmentShader: 'uniform vec3 uSun,uSunCol,uZen,uFogCol;varying vec3 n,p;void main(){vec3 m=normalize(n),v=normalize(p-cameraPosition);if(dot(m,v)>0.)m=-m;vec3 r=reflect(v,m);float f=pow(1.-abs(dot(m,v)),3.);vec3 c=mix(uFogCol,uZen,clamp(r.y,0.,1.))*(.012+.17*f)+uSunCol*(pow(max(dot(r,uSun),0.),70.)*.3+pow(max(dot(v,uSun),0.),26.)*.13);gl_FragColor=vec4(c,1.);}' });
+    /* the combiner: a thin coat that takes the light like the other panes, and what the projector throws on it. The drawing (H.glass) is laid by the glass's own coordinates and there is nothing of it past the edges. m: the drawing, colours already multiplied by their alpha; s: the part of it in use; c: 0 where it is only a piece of windscreen */
+    mHud = new THREE.ShaderMaterial({ side: THREE.DoubleSide, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, uniforms: G.baseU({ m: { value: null }, s: { value: new THREE.Vector2(1, 1) }, px: { value: new THREE.Vector2() }, c: { value: 1 } }), vertexShader: 'varying vec3 n,p;varying vec2 u;void main(){u=uv;vec4 w=modelMatrix*vec4(position,1.);n=mat3(modelMatrix)*normal;p=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}',
+      fragmentShader: 'uniform sampler2D m;uniform vec2 s,px;uniform float c;uniform vec3 uSun,uSunCol,uZen,uFogCol;varying vec3 n,p;varying vec2 u;vec4 t(vec2 q){return texture2D(m,vec2(q.x*s.x,1.-(1.-q.y)*s.y));}void main(){if(u.x<0.||u.y<0.||u.x>1.||u.y>1.)discard;vec4 h=t(u),g=(t(u+vec2(px.x,0.))+t(u-vec2(px.x,0.))+t(u+vec2(0.,px.y))+t(u-vec2(0.,px.y)))*.25;vec3 q=normalize(n),v=normalize(p-cameraPosition);if(dot(q,v)>0.)q=-q;vec3 r=reflect(v,q);float f=pow(1.-abs(dot(q,v)),3.);vec3 k=mix(uFogCol,uZen,clamp(r.y,0.,1.))*(.012+.17*f)+uSunCol*(pow(max(dot(r,uSun),0.),70.)*.3+pow(max(dot(v,uSun),0.),26.)*.13)+vec3(.004,.03,.018)*(.6+u.y);gl_FragColor=vec4(h.rgb+g.rgb*.22+k*c*(1.-h.a),h.a+.07*c*(1.-h.a));}' });
     mMir = new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: G.baseU({}), vertexShader: vs, fragmentShader: 'uniform vec3 uSun,uSunCol,uZen,uFogCol,uGnd;varying vec3 n,p;void main(){vec3 m=normalize(n),v=normalize(p-cameraPosition);if(dot(m,v)>0.)m=-m;vec3 r=reflect(v,m);vec3 c=r.y>0.?mix(uFogCol,uZen,sqrt(r.y)):mix(uFogCol,uGnd*1.6+vec3(.04,.07,.02),min(1.,-r.y*5.));gl_FragColor=vec4(c*.82,1.);}' });
   };
   const shade = o => { const p = o.attributes.position, c = o.attributes.color; for (let i = 0; i < p.count; i++) { const k = .46 + .54 * U.smooth(-1.15, -.16, p.getY(i)); for (let e = 0; e < 3; e++) c.array[i * 4 + e] = c.array[i * 4 + e] * k; } return o; };
 
   const build = type => {
-    mats(); const T = G.TYPES[type], L = LOOK[type], R = L.art && ART[type], c = R ? R.pal : PAL[L.pal], su = SUIT[T.side], g = new GB(), gs = new GB(), mr = new GB(), w = L.w, dx = L.dx, pw = L.pw, ph = pw * (L.dome ? DH : TH) / TW, top = L.top || -.215, px = dx * .12, tilt = .3, py = top - .058 - ph / 2 * Math.cos(tilt), pz = -.665, sill = R ? R.sill : L.front === 'huey' ? -.36 : -.2, big = w > .9;
+    mats(); const T = G.TYPES[type], L = LOOK[type], R = L.art && ART[type], c = R ? R.pal : PAL[L.pal], su = SUIT[T.side], g = new GB(), gs = new GB(), gh = new GB(), hc = { ...HUD[type] }, mr = new GB(), w = L.w, dx = L.dx, pw = L.pw, ph = pw * (L.dome ? DH : TH) / TW, top = L.top || -.215, px = dx * .12, tilt = .3, py = top - .058 - ph / 2 * Math.cos(tilt), pz = -.665, sill = R ? R.sill : L.front === 'huey' ? -.36 : -.2, big = w > .9;
     const at = (x, y, z = 0) => [px + x, py + y * Math.cos(tilt) + z * Math.sin(tilt), pz - y * Math.sin(tilt) + z * Math.cos(tilt)];      // on the panel, which leans back to face the eye
     const pq = (x0, y0, x1, y1, z, col) => g.quad(at(x0, y0, z), at(x1, y0, z), at(x1, y1, z), at(x0, y1, z), col, at((x0 + x1) / 2, (y0 + y1) / 2, z - 1));
     const arch = (z, W0, H, y0, t, col, lean = 0, tz = t * 1.35) => { let p = null; const n = 12; for (let i = 0; i <= n; i++) { const a = i / n * Math.PI, q = [dx - Math.cos(a) * W0, y0 + Math.sin(a) ** .72 * H, z + lean * Math.sin(a)]; if (p) { g.beam(p, q, t, col, tz); g.beam([p[0] * .985, p[1] - .004, p[2] + tz * .5], [q[0] * .985, q[1] - .004, q[2] + tz * .5], t * .34, c.rib); if (i % 2) { const m = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2, (p[2] + q[2]) / 2 + tz * .52]; g.box(m[0], m[1], m[2], .009, .009, .006, 0xb9c0c0); } } p = q; } };
@@ -69,7 +80,7 @@
 
     /* windscreen and canopy: frames, then panes between them */
     if (R) {
-      const on = R.on, far = d => [0, 0, -d - 2]; R.solid({ g, gs, on, poly: (q, d, col) => { for (let i = 1; i < q.length - 1; i++) g.tri(on(...q[0], d), on(...q[i], d), on(...q[i + 1], d), col, far(d)); }, strip: (m, n, d0, d1, col) => { for (let i = 0; i < m.length - 1; i++) g.quad(on(...m[i], d0), on(...m[i + 1], d0), on(...n[i + 1], d1), on(...n[i], d1), col, far(d0)); }, dot: (x, y, r, d, col) => { const e = on(x, y, d), t = r * 2 * d / R.s; g.box(e[0], e[1], e[2], t, t, t * .6, col); } });
+      const on = R.on, far = d => [0, 0, -d - 2]; R.solid({ g, gs, gh, on, poly: (q, d, col) => { for (let i = 1; i < q.length - 1; i++) g.tri(on(...q[0], d), on(...q[i], d), on(...q[i + 1], d), col, far(d)); }, strip: (m, n, d0, d1, col) => { for (let i = 0; i < m.length - 1; i++) g.quad(on(...m[i], d0), on(...m[i + 1], d0), on(...n[i + 1], d1), on(...n[i], d1), col, far(d0)); }, dot: (x, y, r, d, col) => { const e = on(x, y, d), t = r * 2 * d / R.s; g.box(e[0], e[1], e[2], t, t, t * .6, col); } });
       arch(.55, w, sill < -.4 ? .8 : .7, sill, .055, c.wall); shell(-.3, .53, w * .98, sill < -.4 ? .79 : .69, sill, 0, 0);
     } else if (L.front === 'flat' || L.front === 'vee') {
       const vee = L.front === 'vee', a = vee ? .2 : .25, b = vee ? .1 : .205, yt = .35; for (const s of [-1, 1]) { post([s * a, sill, -1.05], [s * b, yt, -.66], .024); g.beam([s * w * .99, sill + .02, -.6], [s * b, yt, -.66], .02, c.frame, .03); g.beam([s * b, yt, -.66], [s * w * .8, .33, -.4], .026, c.frame); gs.quad([s * a, sill, -1.05], [s * b, yt, -.66], [s * w * .99, sill, -.6], [s * w * .99, sill, -.6], 0xffffff, [0, -.3, 0]); }
@@ -100,10 +111,16 @@
       g.box(dx, .4, -.26, .4, .06, .56, c.panel); g.box(dx, .366, -.26, .36, .01, .52, 0x191d1e); for (let i = 0; i < 15; i++) g.box(dx - .14 + (i % 5) * .07, .352, -.44 + (i / 5 | 0) * .15, .02, .032, .026, [0xb9bfbd, 0xb9bfbd, 0xd9a72e, 0xc0342a][(i * 3) % 4]);
       g.box(px, .235, -.98, .1, .07, .05, c.dark); g.box(px, .235, -.952, .075, .045, .01, 0xe8e2c8);          // standby compass on the centre frame
     }
+    /* no sight: the display stands on the pane in front of the pilot. On the flight decks it is the window straight ahead, between two posts, and the seat is set in the middle of it as far as it goes */
+    if (R && R.hud) { const [a, b, x, y, d] = R.hud, p = R.on(a, y, d), q = R.on(x, b, d); hc.at = [p, [q[0] - p[0], 0, 0], [0, q[1] - p[1], 0]]; }
+    else if (!L.sight) {
+      if (!hc.pane) { const n = 6, i = Math.floor((w - dx) / (2 * w) * n), l = dx - w + i / n * 2 * w, r = l + 2 * w / n; hc.eye = [Math.max(-.08, (l + r) / 2), 0]; const z = .85, x0 = hc.eye[0], h = Math.min(.15, (Math.min(r - x0, x0 - l) - .03) / 1.1 * z); hc.pane = [x0 - h, x0 + h, -.1, .14, -z]; }
+      const [a, b, y0, y1, z] = hc.pane; hc.at = [[a, y0, z], [b - a, 0, 0], [0, y1 - y0, 0]]; gh.quad([a, y0, z], [b, y0, z], [b, y1, z], [a, y1, z], 0xffffff, [0, 0, 1]); hc.bare = true;
+    }
     /* gun sight: a sheet of glass in a thin frame on its pedestal */
     if (L.sight) {
       const asp = L.sight === 2, gz = -.68, y0 = top + .045; g.box(0, y0 + .012, gz - .05, asp ? .17 : .12, asp ? .085 : .05, .17, c.dark); if (asp) { g.box(0, y0 + .02, gz + .045, .11, .05, .03, 0x3a4144); g.box(-.1, y0 + .01, gz, .035, .05, .06, 0x596163); g.box(.1, y0 + .01, gz, .035, .05, .06, 0x596163); }
-      const h0 = y0 + .035, h1 = .085, k = .078; for (const s of [-1, 1]) g.beam([s * k, h0 - .02, gz + .015], [s * k, h1, gz - .035], .007, 0x59615f, .011); g.beam([-k, h1, gz - .035], [k, h1, gz - .035], .007, 0x59615f, .011); gs.quad([-k, h0, gz + .012], [k, h0, gz + .012], [k, h1, gz - .035], [-k, h1, gz - .035], 0xffffff, [0, 0, 1]);
+      const h0 = y0 + .035, h1 = hc.top, k = hc.k; hc.at = [[-k, h0, gz + .012], [2 * k, 0, 0], [0, h1 - h0, -.047]]; for (const s of [-1, 1]) g.beam([s * k, h0 - .02, gz + .015], [s * k, h1, gz - .035], .007, 0x59615f, .011); g.beam([-k, h1, gz - .035], [k, h1, gz - .035], .007, 0x59615f, .011); gh.quad([-k, h0, gz + .012], [k, h0, gz + .012], [k, h1, gz - .035], [-k, h1, gz - .035], 0xffffff, [0, 0, 1]);
       if (!L.dome) for (const s of [-1, 1]) for (let i = 0; i < 3; i++) g.box(s * .17, top + .062 + i * .021, -.72, .02, .017, .014, [0xa8382e, 0xb8903a, 0x47885a][i]);        // angle-of-attack lights
     }
     for (let i = 0; i < (L.mirrors || 0); i++) { const s = L.mirrors === 3 ? i - 1 : i * 2 - 1, x = dx + s * (L.mirrors === 3 ? .3 : .24), y = s && L.mirrors === 3 ? .285 : .355, z = -.335, m = [[-.085, -.026], [.085, -.026], [.085, .026], [-.085, .026]].map(q => [x + q[0], y + q[1], z]); g.box(x, y, z - .016, .19, .068, .024, c.dark); mr.quad(m[0], m[1], m[2], m[3], 0xffffff, [x, y, -2]); }
@@ -128,7 +145,10 @@
       /* the television tube is part of the panel: the bomb's picture in grey, its lines, and the four hairs that close in when it is ready */
       fragmentShader: 'uniform sampler2D m,t;uniform vec3 k;uniform vec4 r;uniform float on,ok,n;varying vec2 u;float h(vec2 p){return fract(sin(dot(p,vec2(12.9,78.2))+n)*43758.5);}void main(){vec4 c=texture2D(m,u);if(c.a<.5)discard;vec2 q=(u-r.xy)/r.zw,e=abs(q-.5);if(max(e.x,e.y)<.5&&length(max(e-.42,0.))<.08){float g=.05+.03*h(floor(q*90.));if(on>1.5)g=h(floor(q*vec2(110.,90.)));else if(on>.5){g=dot(texture2D(t,q).rgb,vec3(.3,.59,.11));g=clamp((g-.45)*1.5+.45,0.,1.)*(.92+.08*sin(q.y*560.));float w=mix(.085,.05,ok);if(abs(e.x-w)<.006||abs(e.y-w*1.2)<.0075)g=1.;}g*=1.-1.1*dot(e,e);gl_FragColor=vec4(vec3(g)*vec3(.95,1.,.97),1.);return;}gl_FragColor=vec4(c.rgb*k*(.8+.2*smoothstep(0.,.16,1.-u.y)),1.);}' }); }
     let art = null; if (R) art = artPanel(R, add); else { const pn = add(new THREE.PlaneGeometry(pw, ph), L.dome ? pm4 : pm); pn.position.set(px, py, pz); pn.rotation.x = -tilt; if (L.dome) tvPn = pn; } const glass = add(gs.geo(), mGlass); glass.renderOrder = 9;
-    o.traverse(e => { e.layers.set(1); }); return { o, stick, lever, lp, base, arms, L, yoke: !!L.yoke, plate: null, art };
+    /* the combiner, apart from the rest: it is drawn last, with the display on it. nn: its normal; x and y already divided by the square of their length */
+    { const [a, b, c] = hc.at.map(q => new V3(...q)), geo = gh.geo(), P = geo.attributes.position, uv = new Float32Array(P.count * 2), q = new V3(), x = b.clone().divideScalar(b.lengthSq()), y = c.clone().divideScalar(c.lengthSq()); for (let i = 0; i < P.count; i++) { q.fromBufferAttribute(P, i).sub(a); uv[i * 2] = q.dot(x); uv[i * 2 + 1] = q.dot(y); } geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+      hc.m = new THREE.Mesh(geo, mHud); hc.m.frustumCulled = false; hc.g = { o: a, x, y, nn: new V3().crossVectors(b, c).normalize(), e: new V3(), q: new Q(), wd: b.length(), ht: Math.hypot(c.y, 0), lo: hc.lo || (hc.bare ? .03 : .08), inx: hc.inset ? hc.inset[0] : hc.bare ? 0 : .035, iny: hc.inset ? hc.inset[1] : 0, d: 1, n: 0 }; hc.eye = hc.eye || [0, 0]; hc.z = -(a.z + c.z / 2); hc.y1 = a.y + c.y; hc.m.layers.set(1); }
+    o.traverse(e => { e.layers.set(1); }); return { hud: hc, o, stick, lever, lp, base, arms, L, yoke: !!L.yoke, plate: null, art };
   };
   const cache = {}, get = t => cache[t] || (cache[t] = build(t));
 
@@ -223,7 +243,7 @@
 
   const ART = {
     f111: {
-      cx: 1000, cy: 447, s: 720, d: .62, x0: 540, x1: 1800, y0: 512, y1: 992, W: 1280, sill: -.45, shut: -.45, more: 64,
+      hud: [914, 355, 1086, 500, .7], cx: 1000, cy: 447, s: 720, d: .62, x0: 540, x1: 1800, y0: 512, y1: 992, W: 1280, sill: -.45, shut: -.45, more: 64,
       pal: { wall: 0x34372f, rib: 0x4a4d44, panel: 0x232522, frame: 0x262825, dark: 0x131413, hood: 0x1c1d1c, seat: 0x4b5342 },
       solid(k) {
         const { poly, strip, on, g, gs, dot } = k;
@@ -232,7 +252,7 @@
         strip([[1180, -200], [1212, -200], [1380, -200], [1540, -200], [1770, -200], [2000, -200], [2300, -200]], [[1165, 50], [1212, 222], [1380, 222], [1540, 235], [1770, 330], [1960, 475], [2300, 700]], .62, .62, 0x1b1c1a); poly([[1560, 60], [1690, 60], [1760, 205], [1560, 170]], .615, 0x4a4524); strip([[1212, 222], [1380, 222], [1540, 235], [1770, 330], [1960, 475]], [[1212, 236], [1376, 236], [1534, 250], [1758, 344], [1942, 488]], .62, .7, 0x343630);
         const a = on(1212, 222, .66), b = on(1384, 222, .66), c = on(1176, 478, .84), e = on(1080, 508, .84); g.quad(a, b, c, e, 0x1d1e1c, [0, 0, -3]); for (let i = 0; i < 13; i++) { const t = (i + .5) / 13; dot(U.lerp(1236, 1124, t), U.lerp(240, 492, t), 8 - t * 2.5, U.lerp(.65, .82, t), 0x77765c); }
         poly([[1296, 200], [1352, 200], [1356, 274], [1288, 274]], .56, 0x20211d); poly([[1236, 270], [1408, 270], [1436, 300], [1417, 430], [1390, 451], [1240, 451], [1214, 430], [1216, 330]], .55, 0x34362d); poly([[1216, 330], [1236, 270], [1206, 290], [1198, 335]], .56, 0x24261f); poly([[1296, 294], [1366, 294], [1393, 322], [1393, 408], [1368, 437], [1298, 437], [1274, 408], [1274, 322]], .548, 0x0d0e0d);
-        for (const s of [-1, 1]) poly([[1000 + s * 70, 436], [1000 + s * 79, 434], [1000 + s * 80, 510], [1000 + s * 62, 510]], .7, 0x141514); gs.quad(on(932, 497, .7), on(1068, 497, .7), on(1068, 430, .7), on(932, 430, .7), 0xffffff, [0, 0, 1]); gs.quad(on(932, 430, .7), on(1068, 430, .7), on(1043, 403, .7), on(957, 403, .7), 0xffffff, [0, 0, 1]); g.beam(on(957, 403, .7), on(1043, 403, .7), .0025, 0x9aa5a2); for (const s of [-1, 1]) g.beam(on(1000 + s * 43, 403, .7), on(1000 + s * 68, 430, .7), .0025, 0x9aa5a2);
+        for (const s of [-1, 1]) poly([[1000 + s * 86, 400], [1000 + s * 95, 398], [1000 + s * 96, 510], [1000 + s * 78, 510]], .7, 0x141514); k.gh.quad(on(914, 500, .7), on(1086, 500, .7), on(1086, 385, .7), on(914, 385, .7), 0xffffff, [0, 0, 1]); k.gh.quad(on(914, 385, .7), on(1086, 385, .7), on(1062, 355, .7), on(938, 355, .7), 0xffffff, [0, 0, 1]); g.beam(on(938, 355, .7), on(1062, 355, .7), .0025, 0x9aa5a2); for (const s of [-1, 1]) g.beam(on(1000 + s * 62, 355, .7), on(1000 + s * 86, 385, .7), .0025, 0x9aa5a2);
         strip([[470, 870], [690, 690], [898, 508], [1078, 508], [1174, 475], [2300, 475]], [[560, 960], [668, 742], [908, 532], [1078, 532], [1174, 534], [2300, 540]], .6, .6, 0x1e201e); for (const q of [[[690, 690], [898, 508]], [[898, 508], [1078, 508]], [[1078, 508], [1174, 475]], [[1174, 475], [2300, 475]]]) g.beam(on(...q[0], .6), on(...q[1], .6), .006, 0x3a3d39);
         poly([[1790, 530], [2300, 530], [2300, 1000], [1790, 1000]], .625, 0x1a1c1a); poly([[560, 985], [2300, 985], [2300, 1400], [560, 1400]], .625, 0x151615);
       },
@@ -293,12 +313,12 @@
     },
 
     mig21: {
-      cx: 1000, cy: 362, s: 720, d: .62, x0: 655, x1: 1335, y0: 368, y1: 900, W: 1024, sill: -.355, shut: -.36, more: 0,
+      hud: [914, 282, 1086, 444, .7], cx: 1000, cy: 362, s: 720, d: .62, x0: 655, x1: 1335, y0: 368, y1: 900, W: 1024, sill: -.355, shut: -.36, more: 0,
       pal: { wall: 0x31474c, rib: 0x47636a, panel: 0x24373b, frame: 0xc4b48a, dark: 0x1a2a2d, hood: 0x1f2627, seat: 0x5a4433 },
       solid(k) {
         const { poly, strip, on, g, gs, dot } = k, ring = (rx, ry, y) => { const l = []; for (let i = 0; i <= 26; i++) { const a = (-34 + i / 26 * 248) * D; l.push([1000 - Math.cos(a) * rx, y - Math.sin(a) * ry]); } return l; };
         const O2 = ring(172, 171, 375), O = ring(165, 164, 375), M = ring(140, 134, 379), I = ring(106, 92, 385), I2 = ring(101, 87, 385); strip(O2, O, .66, .64, 0x9a8a68); strip(O, M, .64, .66, 0x4b6a70); strip(M, I, .66, .84, 0x365056); strip(I, I2, .84, .9, 0x1b2a2d); for (let i = 3; i < 24; i += 2) dot((M[i][0] + I[i][0]) / 2, (M[i][1] + I[i][1]) / 2, 5, .72, 0x24373b);
-        for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI, b = (i + 1) / 8 * Math.PI, q = t => on(1000 - Math.cos(t) * 66, 384 - Math.sin(t) * 66, .7); gs.quad(q(a), q(b), on(1000, 384, .7), on(1000, 384, .7), 0xffffff, [0, 0, 1]); } gs.quad(on(934, 384, .7), on(1066, 384, .7), on(1060, 440, .7), on(940, 440, .7), 0xffffff, [0, 0, 1]);
+        for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI, b = (i + 1) / 8 * Math.PI, q = t => on(1000 - Math.cos(t) * 86, 368 - Math.sin(t) * 86, .7); k.gh.tri(q(a), q(b), on(1000, 368, .7), 0xffffff, [0, 0, 1]); } k.gh.quad(on(914, 368, .7), on(1086, 368, .7), on(1066, 444, .7), on(934, 444, .7), 0xffffff, [0, 0, 1]);
         poly([[680, 893], [1320, 893], [1320, 1300], [680, 1300]], .625, 0x1d2e31); for (const s of [-1, 1]) poly([[1000 + s * 298, 605], [1000 + s * 455, 700], [1000 + s * 455, 1300], [1000 + s * 298, 1300]], .7, 0x1c2c30);
       },
       plate() {
@@ -360,6 +380,17 @@
   const hp = new V3(), hv = new V3(), ht = new V3(), e1 = new V3(), dir = new V3(), F0 = new V3(0, 0, -1), q0 = new Q(); let seen = null, tPaint = 0;
   /* is this point of the picture (-1..1) on the television screen of the Skyhawk's panel */
   const rc = new THREE.Raycaster(); rc.layers.enableAll(); C.onTv = (x, y) => { if (!tvPn || !G.tv.live) return false; cam.updateMatrixWorld(); rc.setFromCamera({ x, y }, cam); const h = rc.intersectObject(tvPn)[0]; if (!h) return false; const u = h.uv.x * TW, v = (1 - h.uv.y) * DH; return u > TVS.x - 20 && u < TVS.x + TVS.w + 20 && v > TVS.y - 20 && v < TVS.y + TVS.h + 20; };
+  /* ---------- the head-up display on the combiner ---------- */
+  const hcv = document.createElement('canvas'), hx = hcv.getContext('2d'); hcv.width = hcv.height = 256; let ht2 = null; const hh = new V3(); C.near = 2.4;      // near: how many times bigger the glass can get, by going up to it
+  C.glass = (gl, main, p, dt, touch) => {
+    const c = get(p.type), h = c.hud, g = h.g, u = mHud.uniforms;
+    if (G.state === 'play') {
+      g.e.copy(hh); g.q.copy(p.q).invert(); g.d = Math.max(.1, h.z + hh.z); g.t = g.nn.dot(e1.copy(g.o).sub(hh)); g.n = U.smooth(1.3, 1.7, G.eyeZ);
+      G.hud.glass(main, dt, touch, g, (w, k) => { const s = Math.min(gl.getPixelRatio() * 1.3, 1600 / Math.max(w, k)), W = Math.ceil(w * s), H = Math.ceil(k * s), fit = (n, a) => n > a || n < a * .4 ? Math.ceil(n * 1.2 / 64) * 64 : a, a = fit(W, hcv.width), b = fit(H, hcv.height); if (a !== hcv.width || b !== hcv.height) { hcv.width = a; hcv.height = b; if (ht2) ht2.dispose(); } u.s.value.set(w * s / a, k * s / b); u.px.value.set(1.6 / w, 1.6 / k); return [hx, s]; });
+      if (!ht2) { ht2 = new THREE.CanvasTexture(hcv); ht2.generateMipmaps = false; ht2.minFilter = THREE.LinearFilter; ht2.premultiplyAlpha = true; u.m.value = ht2; } ht2.needsUpdate = true;
+    }
+    u.c.value = h.bare ? 0 : 1; h.m.position.copy(c.o.position); h.m.quaternion.copy(c.o.quaternion); h.m.updateMatrixWorld(); cam.layers.set(1); gl.render(h.m, cam);
+  };
   C.render = (gl, main, p, off) => {
     const c = get(p.type), T = p.T, now = performance.now(), dt = Math.min(.05, C.dt || .016), L = c.L; if (seen !== p) { seen = p; for (const k in S) delete S[k]; hp.set(0, 0, 0); hv.set(0, 0, 0); tPaint = 1; }
     tPaint += dt; if (tPaint > .045 || G.stop) { if (c.art) paintArt(p, c.art, Math.min(.1, tPaint)); else (L.dome ? paint4 : paint)(p, c, Math.min(.1, tPaint)); tPaint = 0; if (!c.art) (L.dome ? tx4 : tex).needsUpdate = true; } if (L.dome) { const u = pm4.uniforms; u.t.value = G.tv.t; u.on.value = G.tv.live && G.tv.t ? G.tv.snow ? 2 : 1 : 0; u.ok.value = G.tv.ok ? 1 : 0; u.n.value = now % 997 / 10; }
@@ -367,12 +398,14 @@
     /* the head gives under load, sways with the roll, and leans when it turns to look aside */
     const g1 = U.clamp((p.gload || 1) - 1, -3, 7), lk = G.look, ax = G.inp.back ? Math.PI : lk.x; ht.set(U.clamp(p.w.z, -3, 3) * .006 + Math.sin(ax) * .1, -g1 * .0085 - (p.ground ? 0 : 0), (p.ab ? .012 : 0) - p.brk * .012 + (1 - Math.cos(ax)) * .06); if (p.ground && p.speed > 3) ht.y += Math.sin(p.pos.z * .3) * .0022 * Math.min(1, p.speed / 40); if (T.heli) ht.y += Math.sin(now * .068) * .0013 * p.rpm;
     e1.copy(ht).sub(hp).multiplyScalar(60 * dt); hv.addScaledVector(hv, -Math.min(1, 11 * dt)).add(e1); hp.addScaledVector(hv, dt); if (hp.lengthSq() > .06) hp.setLength(.24);
-    c.o.quaternion.copy(p.q); c.o.position.copy(hp).negate().applyQuaternion(p.q); const s = p.ctrl;
+    /* zoom: the head goes from the seat (h.eye) up to the glass, until it is G.eyeZ times bigger, and rises enough to keep its top edge in the picture */
+    { const h = c.hud, tn = Math.tan(main.fov * D / 2), D0 = h.z; C.near = U.clamp(1.56 * tn * D0 / (h.y1 - h.g.o.y), 1.8, h.near || 2.8); const d = D0 / Math.max(1, G.eyeZ), k = U.clamp(d / D0, 0, 1); hh.set(h.eye[0], Math.max(h.eye[1], h.y1 - d * 2 * tn * G.midY * .9), d - D0).addScaledVector(hp, k); }
+    c.o.quaternion.copy(p.q); c.o.position.copy(hh).negate().applyQuaternion(p.q); const s = p.ctrl;
     if (c.yoke) { c.stick.rotation.set(-s.pitch * .1, 0, -s.roll * .6); c.stick.position.set(c.base[0], c.base[1], c.base[2] + s.pitch * .06); } else c.stick.rotation.set(s.pitch * (T.heli ? .3 : .2), 0, -s.roll * (T.heli ? .26 : .22)); if (L.coll) c.lever.rotation.x = (s.coll || 0) * .26 + .05; else c.lever.position.z = c.lp[2] + .1 - G.inp.thr * .3; c.o.updateMatrixWorld(true);
     for (const a of c.arms) { a.hand.getWorldPosition(e1); c.o.worldToLocal(e1); dir.copy(e1).sub(a.el); const l = dir.length(); a.position.copy(a.el); a.quaternion.copy(q0.setFromUnitVectors(F0, dir.divideScalar(l))); a.scale.set(1, 1, l - .06); }
     cam.fov = main.fov; cam.aspect = main.aspect; cam.quaternion.copy(main.quaternion); off(cam); cam.updateProjectionMatrix();
     /* the interior hides the airframe it sits in */
-    v.set(...T.eye).add(hp).applyQuaternion(p.q).negate(); const keep = p.body.geometry; p.body.geometry = G.model(p.type, p.livery).open; p.obj.position.copy(v); gl.clearDepth(); cam.layers.set(1); gl.render(p.obj, cam); gl.clearDepth(); gl.render(c.o, cam);
+    v.set(...T.eye).add(hh).applyQuaternion(p.q).negate(); const keep = p.body.geometry; p.body.geometry = G.model(p.type, p.livery).open; p.obj.position.copy(v); gl.clearDepth(); cam.layers.set(1); gl.render(p.obj, cam); gl.clearDepth(); gl.render(c.o, cam);
     p.body.geometry = keep; p.sync(); p.obj.updateMatrixWorld();
   };
 }

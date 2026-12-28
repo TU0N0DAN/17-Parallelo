@@ -12,8 +12,8 @@
   G.level = G.LEVELS.recluta;
   G.SIDES = { us: 'USAF', vp: 'VPAF' };
   G.state = 'menu'; G.view = 'insegui'; G.inp = { x: 0, y: 0, fwd: 0, rim: 0, yaw: 0, fire: false, drop: false, thr: .8, look: false, back: false }; G.look = { x: 0, y: 0, held: false };
-  G.zoom = 1; G.zoomShow = 0;                          // two fingers on the free part of the picture; it stays where they leave it
-  G.setZoom = z => { z = U.clamp(z, .45, G.viewNow === 'mirino' ? 4 : G.viewNow === 'laser' ? 8 : 6); if (Math.abs(z - 1) < .04) z = 1; if (Math.abs(z - G.zoom) > .004) { G.zoom = z; G.zoomShow = 1.2; } };
+  G.zoom = 1; G.zoomShow = 0; G.lean = G.eyeZ = 1;                          // two fingers on the free part of the picture; it stays where they leave it
+  G.setZoom = z => { z = U.clamp(z, .45, G.viewNow === 'mirino' ? 4 : G.viewNow === 'laser' ? 8 : G.viewNow === 'cabina' && G.lean > .5 ? G.cockpit.near : 6); if (Math.abs(z - 1) < .04) z = 1; if (Math.abs(z - G.zoom) > .004) { G.zoom = z; G.zoomShow = 1.2; } };
   /* volo: 'libero' = straight roll and pitch, any attitude, nothing levels itself; 'assistito' = banks and levels for you */
   G.opt = Object.assign({ volo: 'libero', vista: 'insegui', gyro: false, flip: false, invert: false, aim: true, sens: 1, pip: true, gfx: 'media', real: true }, U.load('opt', {}));
   G.shake = 0; G.flash = 0; G.hurtFx = 0; G.hitMark = 0;
@@ -26,6 +26,8 @@
   G.TAG = 18520; G.ACQ = 1.4; G.LOW = 150; G.contacts = new Set(); G.gaze = null;
   G.inClutter = p => p.ground || p.pos.y < G.LOW;      // metres above the sea, not above the ground below
   /* IRMAX: 5 nm, as far as a heat seeker's motor carries it. ASE: how far off the nose a target may be for a Sparrow to be steered well, the circle on the scope */
+  /* IRC: the ring of the heat seeker, the same in every view: small enough to stay clear of the aircraft seen from behind and to fit the glass in the cockpit. offRing: how far from its centre the player sees a target */
+  G.IRC = 6 * U.D2R; const rg = new V3(), rh = new V3(); G.offRing = (p, e) => { const c = G.viewNow === 'insegui' || G.viewNow === 'cabina' ? G.camPos : p.pos; rg.copy(p.pos).addScaledVector(p.f, 1400).sub(c); rh.copy(e.pos).sub(c); return rg.angleTo(rh); };
   G.IRMAX = 9260; G.ASE = 20 * U.D2R; const nv = new V3(); G.offNose = (p, e) => Math.acos(U.clamp(nv.copy(e.pos).sub(p.pos).normalize().dot(p.f), -1, 1));
   G.sparrow = p => p.wpn.some(w => w.W.kind === 'radar');
   /* the modern MiGs and Sukhois see out to 35 km, the MiG-21 and the others 20 */
@@ -659,7 +661,7 @@
         const less = v === 'cabina' || G.opt.volo === 'libero' ? 0 : .5; q2.copy(p.q); if (T.heli && v !== 'cabina') q2.setFromAxisAngle(Y, -p.att.h).multiply(q1.setFromAxisAngle(X, U.clamp(p.att.p * .12, -.06, .06))); else if (less) q2.multiply(q1.setFromAxisAngle(a.set(0, 0, 1), p.bank * less * Math.max(0, Math.cos(p.climb)) ** 2)); const eyed = T.gscope && (p.glock || p.gpick) || p.target, watch = G.inp.look && eyed && eyed.alive;
         if (watch) { a.copy(eyed.pos).sub(p.pos).normalize(); m4.lookAt(o3, a, v === 'cabina' ? p.u : Y); q2.setFromRotationMatrix(m4); }
         const turnBy = q => { if (G.inp.back) q.multiply(q3.setFromAxisAngle(Y, Math.PI)); if (lk.x) q.multiply(q3.setFromAxisAngle(Y, -lk.x)); if (lk.y) q.multiply(q3.setFromAxisAngle(X, lk.y)); };
-        G.gaze = gz; if (v === 'cabina') { cq.copy(q2); if (!watch) turnBy(cq); p.at(T.eye, c.position); c.quaternion.copy(cq); gz.set(0, 0, -1).applyQuaternion(cq); fov = 68 + (p.ab ? 3 : 0); }
+        G.gaze = gz; if (v === 'cabina') { cq.copy(q2); if (!watch) turnBy(cq); p.at(T.eye, c.position); c.quaternion.copy(cq); gz.set(0, 0, -1).applyQuaternion(cq); fov = 68 + (p.ab ? 3 : 0); G.lean = 1 - U.smooth(.35, .75, Math.acos(U.clamp(gz.dot(p.f), -1, 1))); G.eyeZ = 1 + (U.clamp(zm, 1, G.cockpit.near) - 1) * G.lean; }
         else {
           if (camSnap) cq.copy(q2); else cq.slerp(q2, 1 - Math.exp(-(watch ? 5 : T.big ? 3.4 : 5.6) * dt)); q1.copy(cq); turnBy(q1); gz.set(0, 0, -1).applyQuaternion(q1); const near = p.ground ? .8 : 1, sp = U.clamp((p.speed - 150) / 300, 0, 1);
           a.set(0, T.cam[1] * near, T.cam[0] * (near + sp * .1)).multiplyScalar(back).applyQuaternion(q1); cp.copy(p.pos).add(a); cp.y = Math.max(cp.y, W.ground(cp.x, cp.z) + 3.5); c.position.copy(cp); c.quaternion.copy(q1).multiply(q2.setFromAxisAngle(X, -.075 / Math.max(1, zm))); fov = 60 + sp * 9 + (p.ab ? 3 : 0);
@@ -670,7 +672,7 @@
     if (G.shake > .02 && !calm && G.viewNow !== 'laser' && G.viewNow !== 'tv') { const s = G.shake * .014; c.rotateX(R(-s, s)); c.rotateY(R(-s, s)); c.rotateZ(R(-s, s)); }
     /* a wide, low page (the phone turned, the app's bar on top) shows the same width of world as a taller one, only less sky and ground:
        so nothing on the screen changes size when the app turns */
-    lens = snap || G.viewNow === 'mirino' || G.viewNow === 'laser' || G.viewNow === 'tv' ? fov : U.damp(lens, fov, 4, dt); c.fov = 2 * Math.atan(Math.tan(lens * U.D2R / 2) / Math.max(1, c.aspect / 1.9) / Math.max(.75, zm)) / U.D2R;
+    lens = snap || G.viewNow === 'mirino' || G.viewNow === 'laser' || G.viewNow === 'tv' ? fov : U.damp(lens, fov, 4, dt); c.fov = 2 * Math.atan(Math.tan(lens * U.D2R / 2) / Math.max(1, c.aspect / 1.9) / Math.max(.75, G.viewNow === 'cabina' && zm > 1 ? U.lerp(zm, 1, G.lean) : zm)) / U.D2R;      // in the cockpit, looking ahead, it is not the lens that closes: the head goes up to the glass (eyeZ, 12a-cockpit)
   };
   const m4 = new THREE.Matrix4(), o3 = new V3();
 }

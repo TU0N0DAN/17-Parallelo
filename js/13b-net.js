@@ -1,5 +1,6 @@
 /* Online play. One phone keeps the server: its game runs the war (the computer's aircraft, the batteries, what is standing and
-   what is not); the others fly their own aircraft and send it along. Everybody decides what he hits himself, and whoever owns the thing that
+   what is not). When it leaves or pauses, the server moves to somebody who is still playing (hand, promote, follow); with nobody
+   playing it is closed. The others fly their own aircraft and send it along. Everybody decides what he hits himself, and whoever owns the thing that
    was hit works out the damage. The list of servers, and the game until the phones have found each other, go through public
    MQTT brokers (plain websockets, which get through a VPN as well); the phones then talk directly if their networks let them (lib/trystero.min.js,
    loaded only when it is needed), and if not the game stays on the broker */
@@ -7,10 +8,11 @@
   const N = G.net, U = G.U, W = G.W, fx = G.fx, ui = G.ui, V3 = THREE.Vector3, Q = THREE.Quaternion, R = U.rand, $ = id => document.getElementById(id), body = document.body, esc = ui.esc, FWD = new V3(0, 0, -1), a = new V3(), dq = new Q();
   const MAX = 4, RATE = 1 / 15, SITE = 'https://tu0n0dan.github.io/17-Parallelo/', APP = 'tu0n0dan.github.io/17-parallelo', now = () => performance.now() / 1000;
   /* the same version on both sides, or the two games would not mean the same things */
-  const VER = (() => { let h = 2; for (const c of JSON.stringify([Object.keys(G.TYPES), Object.keys(G.WPN), G.YEARS, 'battaglie'])) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0; return 'a' + h.toString(36); })();
+  const VER = (() => { let h = 3; for (const c of JSON.stringify([Object.keys(G.TYPES), Object.keys(G.WPN), G.YEARS, 'battaglie'])) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0; return 'a' + h.toString(36); })();
   /* on: a game with others is being played. host, client: which of the two we are. me: 0 the host, 1 to 3 the others */
-  Object.assign(N, { on: false, host: false, client: false, joined: null, me: 0 });
-  let link = null, seq = 0, base = 0, sendT = 0, off = 0, best = 1e9, pingT = 0, pings = 0, rx = 0, quiet = 0, beat = 0, ticks = 0, hit = null, raw = false, ids = new Map(), q = [], hurtS = new Map(), peers = new Map(), crew = new Map(), srv = null, known = new Set();
+  Object.assign(N, { on: false, host: false, client: false, joined: null, me: 0, dormant: false });
+  let link = null, seq = 0, base = 0, sendT = 0, off = 0, best = 1e9, pingT = 0, pings = 0, rx = 0, quiet = 0, beat = 0, ticks = 0, hit = null, raw = false, ids = new Map(), q = [], hurtS = new Map(), hurtS0 = new Map(), toldAt = new Map(), peers = new Map(), crew = new Map(), srv = null, known = new Set();
+  let ep = 0, roster = [], rKey = '', waitW = false, inT = 0;      // ep: how many times the server has changed hands; roster: who else is in the game, [id, i, name, playing]; waitW: a guest waiting for the new host to let him in
   const clock = () => now() + off, r1 = v => Math.round(v * 10) / 10, r2 = v => Math.round(v * 100) / 100, r4 = v => Math.round(v * 1e4) / 1e4, num = (v, m = 1e6) => Number.isFinite(v) ? U.clamp(v, -m, m) : 0;
   let who = ''; const nick = () => who || (who = String(U.load('nick', '') || '').slice(0, 14) || 'Pilota ' + (10 + Math.random() * 90 | 0)), call = t => { who = t.slice(0, 14); U.save('nick', who); };
 
@@ -52,7 +54,7 @@
   const pack = p => {
     const s = p.seek, sk = s && s.kind === 'radar' && s.state >= 2 && s.target && s.target.T ? nid(s.target) : 0, w = p.w;
     return [nid(p), p.type, (p.ab ? 1 : 0) | (p.ground ? 2 : 0) | (p.firing ? 4 : 0) | (p.mayday ? 8 : 0) | (p.radar ? 16 : 0) | (p.gearDn ? 32 : 0) | (p.eng ? 64 : 0) | (p.player || p.human ? 128 : 0) | (p.safe > 0 ? 256 : 0) | (p.flown ? 512 : 0) | (p.livery ? 1024 : 0) | (p.brk > .5 ? 2048 : 0),
-      r1(p.pos.x), r1(p.pos.y), r1(p.pos.z), r4(p.q.x), r4(p.q.y), r4(p.q.z), r4(p.q.w), r1(p.vel.x), r1(p.vel.y), r1(p.vel.z), r2(w.x), r2(w.y), r2(w.z), r2(p.thr), r2(p.rpm), Math.round(p.hp), r2(p.gearK), r2(p.bay), Math.max(0, p.wi), p.wpn.map(o => o.n), sk, p.aimDir ? [r4(p.aimDir.x), r4(p.aimDir.y), r4(p.aimDir.z)] : 0, p.player ? nick() : p.nick || 0, p.ai ? p.ai.role || 0 : 0, p.fit || 0, (z => z ? [r1(z.pos.x), r1(z.pos.y), r1(z.pos.z)] : 0)(G.spotOf(p))];
+      r1(p.pos.x), r1(p.pos.y), r1(p.pos.z), r4(p.q.x), r4(p.q.y), r4(p.q.z), r4(p.q.w), r1(p.vel.x), r1(p.vel.y), r1(p.vel.z), r2(w.x), r2(w.y), r2(w.z), r2(p.thr), r2(p.rpm), Math.round(p.hp), r2(p.gearK), r2(p.bay), Math.max(0, p.wi), p.wpn.map(o => o.n), sk, p.aimDir ? [r4(p.aimDir.x), r4(p.aimDir.y), r4(p.aimDir.z)] : 0, p.player ? nick() : p.nick || 0, p.ai ? p.ai.role || 0 : 0, p.fit || 0, (z => z ? [r1(z.pos.x), r1(z.pos.y), r1(z.pos.z)] : 0)(G.spotOf(p)), p.mirror ? p.own | 0 : 0];
   };
   const take = (l, t, own) => {
     const id = l[0], T = Object.prototype.hasOwnProperty.call(G.TYPES, l[1]) && G.TYPES[l[1]]; if (!T || typeof id !== 'number') return; let p = ids.get(id), fresh = false; if (p && (!p.mirror || !p.alive)) return; const b = l[2] | 0;
@@ -61,7 +63,7 @@
       p.net = { t: 0, p: new V3(), v: new V3(), a: new V3(), w: new V3(), q: new Q(), e: new V3(), b, gk: 0, bay: 0 }; p.gearK = num(l[19]); p.bay = num(l[20]); fresh = true;
       if (p.human) { if (N.host && p.type === G.vip()) for (const e of G.planes) if (e.type === p.type && !e.mirror && e.ai && e.ai.role !== 'drone') e.gone = true; if (!known.has(p.nick)) { known.add(p.nick); G.say(p.nick + ' vola con ' + (p.side === 'us' ? 'USAF' : W.iraq ? 'l’Iraq' : 'VPAF'), 'radio', 3.5); } }
     }
-    const s = p.net, dtS = t - s.t; if (dtS <= 0) return; const v0 = a.copy(s.v).clone(); s.v.set(num(l[10], 3e3), num(l[11], 3e3), num(l[12], 3e3)); if (fresh || dtS > 1) s.a.set(0, 0, 0); else s.a.copy(s.v).sub(v0).divideScalar(dtS).clampLength(0, 90); s.t = t; s.p.set(num(l[3]), num(l[4]), num(l[5])); s.q.set(num(l[6]), num(l[7]), num(l[8]), num(l[9])); if (s.q.lengthSq() < .5) s.q.set(0, 0, 0, 1); s.q.normalize(); s.w.set(num(l[13], 9), num(l[14], 9), num(l[15], 9)); s.b = b;
+    p.src = l[29] | 0; const s = p.net, dtS = t - s.t; if (dtS <= 0) return; const v0 = a.copy(s.v).clone(); s.v.set(num(l[10], 3e3), num(l[11], 3e3), num(l[12], 3e3)); if (fresh || dtS > 1) s.a.set(0, 0, 0); else s.a.copy(s.v).sub(v0).divideScalar(dtS).clampLength(0, 90); s.t = t; s.p.set(num(l[3]), num(l[4]), num(l[5])); s.q.set(num(l[6]), num(l[7]), num(l[8]), num(l[9])); if (s.q.lengthSq() < .5) s.q.set(0, 0, 0, 1); s.q.normalize(); s.w.set(num(l[13], 9), num(l[14], 9), num(l[15], 9)); s.b = b;
     const g = U.clamp(clock() - t, 0, .7); a.copy(s.p).addScaledVector(s.v, g).addScaledVector(s.a, g * g / 2); if (fresh) { p.pos.copy(a); p.prev.copy(a); p.q.copy(s.q); p.att = { h: 0, p: 0, r: 0, y: 0 }; p.basis(); p.vel.copy(s.v); p.speed = s.v.length(); p.sync(); } else { s.e.copy(p.pos).sub(a); if (s.e.lengthSq() > 9e4) s.e.set(0, 0, 0); }
     p.ab = !!(b & 1); p.ground = !!(b & 2); p.mayday = !!(b & 8); p.radar = !!(b & 16); p.gearDn = !!(b & 32); p.eng = !!(b & 64); p.flown = !!(b & 512); p.thr = num(l[16], 1); p.rpm = num(l[17], 1); p.hp = Math.max(1, num(l[18])); s.gk = num(l[19], 1); s.bay = num(l[20], 1);
     p.wi = Math.max(0, Math.min(p.wpn.length - 1, l[21] | 0)); if (Array.isArray(l[22])) p.wpn.forEach((w, i) => { w.n = U.clamp(l[22][i] | 0, 0, w.max); }); const st = l[23] ? ids.get(l[23]) || null : null; p.seek.kind = st ? 'radar' : null; p.seek.state = st ? 3 : 0; p.seek.target = st; p.lock = st;
@@ -74,7 +76,7 @@
   N.missile = (m, i, dt) => {
     m.t += dt; m.idle += dt; m.prev.copy(m.pos); m.e.multiplyScalar(Math.exp(-7 * dt)); m.at.addScaledVector(m.dir, m.speed * dt); if (m.t > 0) m.run = (m.run || 0) + m.speed * dt; m.pos.copy(m.at).add(m.e); if (m.idle > 3) { drop(m, i); return; }
     const g = m.target; if (g && g.alive && !m.fooled) { const d = g.pos.distanceTo(m.pos); g.threat = g.threat ? Math.min(g.threat, d) : d; }
-    m.obj.position.copy(m.pos); m.obj.quaternion.setFromUnitVectors(FWD, m.dir); a.copy(m.pos).addScaledVector(m.dir, m.sam && !m.small ? -4.5 : -2); const on = !m.W.tv && m.t >= 0, fly = m.W.cam || (m.W.run && m.run < m.W.run); if (on && (fly || (!m.W.run && m.t < (m.sam ? 5 : 2.6)))) fx.spot(a.x, a.y, a.z, m.sam && !m.small ? 13 : 6.5, 0xffc27a, 1); if (m.sam || m.t < (m.W.kind === 'agm' ? 6 : 4)) m.trail.push(a.x, a.y, a.z, dt, on);
+    m.obj.position.copy(m.pos); m.obj.quaternion.setFromUnitVectors(FWD, m.dir); a.copy(m.pos).addScaledVector(m.dir, m.sam && !m.small ? -4.5 : -2); const on = !m.W.tv && m.t >= 0, fly = m.W.run ? m.run < m.W.run : m.W.cam; if (on && (fly || (!m.W.run && m.t < (m.sam ? 5 : 2.6)))) fx.spot(a.x, a.y, a.z, m.sam && !m.small ? 13 : 6.5, 0xffc27a, 1); if (m.sam || m.t < (m.W.kind === 'agm' ? 6 : 4)) m.trail.push(a.x, a.y, a.z, dt, on);
   };
   const drop = (m, i = G.missiles.indexOf(m)) => { G.scene.remove(m.obj); m.trail.end(); if (i >= 0) G.missiles.splice(i, 1); };
 
@@ -117,16 +119,58 @@
   const missiles = i => G.missiles.filter(m => m.mid && (!m.ghost || (N.host && m.from !== i))).map(m => [m.mid, r1(m.pos.x), r1(m.pos.y), r1(m.pos.z), r4(m.dir.x), r4(m.dir.y), r4(m.dir.z), r1(m.speed), m.target && m.target.T && !m.fooled ? nid(m.target) : 0]);
   const planes = i => G.planes.filter(p => p.alive && !p.gone && (N.client ? !p.mirror : p.own !== i)).map(pack);
   const send = (id, m) => link && link.send(m, id);
+  const idle = () => G.state === 'pausa' || document.hidden, idx = () => { let i = 1; for (const used = new Set([...crew.values()].map(c => c.i)); used.has(i); i++); return i; };
+  const parcelTo = (id, c) => { const e = c.q; c.q = []; send(id, { k: 's', t: r4(clock()), p: planes(c.i), e, m: missiles(c.i), w: [G.war.pack(), r1(G.time)] }); };
+  /* everybody knows who else is there and who is playing: if the host is suddenly gone, they know whose turn it is */
+  const list4 = () => [...crew].map(([id, c]) => [id, c.i, c.name, c.live && c.play ? 1 : 0]), tellCrew = () => { const l = list4(), k = JSON.stringify([ep, l]); if (k === rKey) return; rKey = k; for (const [id, c] of crew) if (c.live) send(id, { k: 'crew', ep, me: id, l }); };
+
+  /* ---------- the server changes hands ---------- */
+  const lend = p => { p.net = { t: clock(), p: p.pos.clone(), v: p.vel.clone(), a: new V3(), w: p.w.clone(), q: p.q.clone(), e: new V3(), b: pack(p)[2], gk: p.gearK, bay: p.bay }; p.mirror = true; p.own = p.src = 0; p.update = fly; p.lzAt = null; p.ai = { role: p.ai && p.ai.role || '', update() { /* flown elsewhere */ } }; };
+  const mine = p => p.player || !!(p.ai && p.ai.P && p.ai.P.player);      // the helicopter that comes for the player is his own
+  /* who takes it: whoever is playing and has been heard just now, the first who came in */
+  const heir = () => [...crew].filter(([, c]) => c.live && c.play && now() - c.rx < 3).sort((m, n) => m[1].i - n[1].i)[0] || null;
+  const hand = ([id, c], stay) => {
+    for (const [o, d] of crew) if (d.live) parcelTo(o, d); send(id, { k: 'heir', ep: ep + 1, me: id, l: list4(), stay: stay ? 1 : 0, keep: G.planes.filter(p => p.alive && !p.mirror && mine(p)).map(nid), hp: G.structs.map((s, i) => [i, s.hp, s.alive]).filter(([i, h, on]) => on && h < hurtS0.get(i) - .1).map(([i, h]) => [i, r1(h)]) });
+    link.cast({ k: 'off' }); if (stay) demote(id, c.i, c.name, ep + 1);
+  };
+  /* this phone was the host and is now a guest like the others */
+  const demote = (id, i, name, n) => {
+    ep = n; roster = list4(); N.host = false; N.client = true; N.me = i; srv = id; N.joined = { name, nick: nick() }; crew.clear(); q = []; hurtS.clear(); wants();
+    for (const p of G.planes) if (p.alive && !p.gone) { if (p.mirror) p.own = 0; else if (!mine(p)) lend(p); } for (const m of G.missiles.slice()) if (m.ghost) m.from = 0; else if (m.owner !== G.player) drop(m);
+  };
+  /* this phone was a guest and is now the host. m: what the old one handed over; without it, he vanished */
+  const promote = m => {
+    const l = m && Array.isArray(m.l) ? m.l : roster, old = srv, was = N.me, stay = !!(m && m.stay), keep = new Set(stay && Array.isArray(m.keep) ? m.keep : []), e0 = q, h0 = hurtS, name = N.joined ? N.joined.name : 'Pilota'; ep = m ? num(m.ep) | 0 : ep + 1; N.host = true; N.client = false; N.me = 0; srv = null; crew.clear(); q = []; hurtS = new Map(); waitW = false; told = true; rKey = ''; G.structs.forEach((s, i) => { s.i = i; });
+    const add = (id, i, nm, play) => { if (typeof id === 'string' && id !== N.id && i > 0 && i < MAX && crew.size < MAX - 1) crew.set(id, { i, name: String(nm).slice(0, 14), q: [], live: false, back: true, play: !!play, rx: now() }); }; for (const [id, i, nm, play] of l) if (id !== old) add(id, i | 0, nm, play); if (stay) add(old, was, name, 0);
+    const here = new Set([...crew.values()].map(c => c.i)); for (const p of G.planes) { if (!p.mirror || !p.alive || p.gone) continue; const s = p.src | 0; if (s ? here.has(s) : stay && (p.human || keep.has(p.nid))) p.own = s || was; else if (s || p.human) vanish(p); else { delete p.update; p.mirror = false; G.adopt(p); } }
+    for (const o of G.missiles.slice()) if (o.ghost) { if (o.owner.mirror && !o.owner.gone) o.from = o.owner.own; else drop(o); }
+    if (m && Array.isArray(m.hp)) for (const [i, h] of m.hp) { const s = G.structs[i]; if (s && s.alive) s.hp = Math.min(s.hp, Math.max(1, num(h))); } for (const [k, d] of h0) for (const [i, v] of d) if (G.structs[i]) W.hurt(G.structs[i], v, deref(k)); for (const e of e0) if (e[0] === 'h') EV.h(e, 0);
+    G.takeWar(); for (const id of crew.keys()) send(id, { k: 'host', ep, name: nick() }); shout(); G.say('Ora il server è sul tuo telefono: tieni il gioco in primo piano', 'good', 5);
+  };
+  /* somebody says he is the host now */
+  const claim = (id, t = 0) => { if (now() > t) send(id, { k: 'host', ep, name: nick() }); };
+  const follow = (m, id) => {
+    const n = num(m.ep) | 0, name = String(m.name || '').slice(0, 14); if (!N.on && !N.joined) return; if (n < ep || (n === ep && id !== srv && !(N.host ? id < N.id : id < srv))) { if (N.host) claim(id); return; }
+    if (N.host) demote(id, 1, name, n); else { ep = n; srv = id; if (N.joined) N.joined.name = name; } rx = now(); quiet = 0; if (N.on) { wants(); enterAgain(); G.say('Il server passa a ' + name, 'info', 3.5); }
+  };
+  const wants = () => { waitW = true; inT = 4; best = 1e9; pings = pingT = 0; rx = now(); }, enterAgain = () => { inT = 4; send(srv, { k: 'in', s: sites(), again: 1, name: nick(), i: N.me }); };
+  /* the player pauses, or the game goes out of sight. Nobody left playing: the server is closed; it opens again when he plays on */
+  N.rest = () => { if (!N.on) return; if (N.client) { send(srv, { k: 'rest' }); return; } const h = heir(); if (h) hand(h, true); else shelve(); };
+  const shelve = () => { shutAll(); for (const p of G.planes) if (p.mirror) vanish(p); N.on = N.host = N.client = false; N.dormant = true; close(); }, shutAll = () => { if (!link) return; for (const id of crew.keys()) { send(id, { k: 'end' }); link.drop(id); } link.cast({ k: 'end' }); crew.clear(); };
+  const reopen = () => { N.dormant = false; N.on = N.host = true; N.client = false; N.me = 0; srv = null; q = []; hurtS.clear(); rKey = ''; told = false; beat = rx = now(); const had = !!link; open().then(() => { if (had) ready(); }, e => console.warn('net', e)); };
+  document.addEventListener('visibilitychange', () => { if (document.hidden && N.on) N.rest(); });
   N.tick = dt => {
     if (!N.on) return; if (now() - beat > 3) { rx = now(); for (const c of crew.values()) c.rx = rx; if (N.client) { best = 1e9; pings = pingT = 0; } } beat = now();      // back from another app
+    if (N.host && idle()) { N.rest(); if (!N.on) return; }
     if (N.client) {
-      const s = now() - rx; if (s > 25) { N.leave(); ui.toMenu(); say('Collegamento perso', 'Il telefono che teneva la partita non risponde più.'); return; } if (s > 3 && (quiet -= dt) < 0) { quiet = 4; G.say('In attesa del server', 'warn', 3); }
+      const s = now() - rx; if (s > 12 && !idle()) { const l = roster.filter(r => r[3] && r[0] !== srv).sort((m, n) => m[1] - n[1]), k = l.findIndex(r => r[0] === N.id); if (s > 12 + 5 * (k < 0 ? l.length : k)) { promote(null); return; } }
+      if (waitW && (inT -= dt) < 0) enterAgain(); if (s > 25) { N.leave(); ui.toMenu(); say('Collegamento perso', 'Il telefono che teneva la partita non risponde più.'); return; } if (s > 3 && (quiet -= dt) < 0) { quiet = 4; G.say('In attesa del server', 'warn', 3); }
       if ((pingT -= dt) < 0) { pingT = pings++ < 6 ? .7 : 5; send(srv, { k: 'ping', t: now() }); }
-    } else for (const [id, c] of crew) if (now() - c.rx > (c.live ? 30 : 240)) lose(id);
+    } else for (const [id, c] of crew) if (now() - c.rx > (c.live || c.back ? 30 : 240)) lose(id);
     if ((sendT -= dt) > 0) return; sendT = RATE; const rest = ++ticks % 3 === 0, hold = id => link.busy(id) > 6 || rest && link.far(id);      // through a broker 10 a second are enough
     if (N.client) {
-      for (const [k, m] of hurtS) q.push(['d', [...m].map(([i, d]) => [i, r1(d)]), k]); hurtS.clear(); if (best > 1e8 || hold(srv)) return; const e = q; q = []; send(srv, { k: 's', t: r4(clock()), p: planes(), e, m: missiles() });
-    } else for (const [id, c] of crew) if (c.live && !hold(id)) { const e = c.q; c.q = []; send(id, { k: 's', t: r4(clock()), p: planes(c.i), e, m: missiles(c.i), w: [G.war.pack(), r1(G.time)] }); }
+      for (const [k, m] of hurtS) q.push(['d', [...m].map(([i, d]) => [i, r1(d)]), k]); hurtS.clear(); if (waitW || best > 1e8 || hold(srv)) return; const e = q; q = []; send(srv, { k: 's', t: r4(clock()), p: planes(), e, m: missiles(), o: idle() ? 0 : 1 });
+    } else { for (const [id, c] of crew) if (c.live && !hold(id)) parcelTo(id, c); tellCrew(); }
   };
 
   /* ---------- the wire ---------- */
@@ -164,7 +208,7 @@
     const jump = (p, n) => { if (n > p.i) { p.i = n; for (const k of p.buf.keys()) if (k < n) p.buf.delete(k); } drain(p); };
     const take = (x, b, tid) => {
       const id = x.f; if (typeof id !== 'string' || id === me || id.length > 24 || ends) return; const p = peer(id); p.seen = now(); if (b) p.br.set(b, now()); if (tid) { if (!p.tid) p.tid = tid; tids.set(tid, id); }
-      if (Number.isInteger(x.n)) { p.on = true; if (x.n >= p.i && p.buf.size < 400) { p.buf.set(x.n, x.m); p.top = Math.max(p.top, x.n); drain(p); } } else if (x.m && ['ad', 'who', 'end'].includes(x.m.k)) got(x.m, id);
+      if (Number.isInteger(x.n)) { p.on = true; if (x.n >= p.i && p.buf.size < 400) { p.buf.set(x.n, x.m); p.top = Math.max(p.top, x.n); drain(p); } } else if (x.m && ['ad', 'who', 'end', 'off'].includes(x.m.k)) got(x.m, id);
       else if (Number.isInteger(x.l)) { if (x.l > p.top) { p.top = x.l; drain(p); } } else if (Number.isInteger(x.j)) jump(p, Math.min(x.j, p.top + 1));
       else if (Array.isArray(x.z)) { const old = p.ring.length ? p.ring[0][0] : p.o + 1; if (x.z[0] < old) push(p, JSON.stringify({ f: me, j: old })); for (const [n, s] of p.ring) if (n >= x.z[0] && n <= x.z[1]) push(p, s); }
     };
@@ -199,42 +243,56 @@
 
   /* ---------- the list, coming in, going out ---------- */
   const ad = () => ({ k: 'ad', v: VER, name: nick(), year: W.year, level: G.levelKey, n: 1 + crew.size, max: MAX }), shout = () => { if (N.host && link) link.cast(ad()); };
-  let whoT = 0; setInterval(() => { if (N.host) { if (++whoT % 4 === 0) shout(); } else if (sheetOn) { if (link && now() < scan && ++whoT % 3 === 0) link.cast({ k: 'who' }); list(); } }, 1000);
+  let whoT = 0; setInterval(() => { if (N.dormant && !idle()) { if (G.state === 'menu') N.dormant = false; else reopen(); } if (N.host) { if (++whoT % 4 === 0) shout(); } else if (sheetOn) { if (link && now() < scan && ++whoT % 3 === 0) link.cast({ k: 'who' }); list(); } }, 1000);
   const lose = id => { const c = crew.get(id); if (!c) return; crew.delete(id); link.drop(id); for (const p of G.planes) if (p.mirror && p.own === c.i) vanish(p); known.delete(c.name); emit(['u', c.name]); G.say(c.name + ' è uscito dalla partita', 'info', 3); shout(); };
-  const gone = id => { if (N.host) lose(id); else if (srv && id === srv) { const fly = N.on; N.leave(); if (fly) ui.toMenu(); else ui.paint(); say('Partita finita', 'Chi teneva il server è uscito.'); } };
+  /* closed: he said so himself. Otherwise his phone is silent: in flight somebody else takes the server (tick), in the menu there is a while for the new host to call */
+  const gone = (id, closed) => { if (N.host) lose(id); else if (srv && id === srv) { if (!closed) { if (!N.on) setTimeout(() => { if (srv === id && !N.on && now() - rx > 9) gone(id, true); }, 12000); return; } const fly = N.on; N.leave(); if (fly) ui.toMenu(); else ui.paint(); say('Partita finita', 'Nessuno sta più giocando: il server è stato chiuso.'); } };
   const sites = () => { let h = G.structs.length; for (const s of G.structs) h = (h * 31 + s.kind.length * 7 + s.kind.charCodeAt(0)) % 1e9; return h; };
   const read = (m, id) => {
     if (!m || typeof m !== 'object') return;
-    if (m.k === 's') { if (N.host) { const c = crew.get(id); if (c && c.live) { c.rx = now(); parcel(m, c.i); } } else if (N.client && id === srv) parcel(m, 0); }
+    if (m.k === 's') { if (N.host) { const c = crew.get(id); if (c && c.live) { c.rx = now(); c.play = m.o !== 0; parcel(m, c.i); } else if (!c && !(now() < (toldAt.get(id) || 0))) { toldAt.set(id, now() + 1.5); if (m.w) claim(id); else send(id, { k: 'back' }); } } else if (N.client && id === srv) parcel(m, 0); }
     else if (m.k === 'ad') { if (!N.host) { peers.set(id, { v: m.v, name: String(m.name || '').slice(0, 14), year: G.YEARS[m.year] ? +m.year : 0, level: G.LEVELS[m.level] ? m.level : 'recluta', n: num(m.n, 9) | 0, max: num(m.max, 9) | 0, t: now() }); list(); } }
     else if (m.k === 'who') { if (N.host) shout(); }
-    else if (m.k === 'end') { peers.delete(id); if (id === srv) gone(id); else list(); }
+    else if (m.k === 'end') { peers.delete(id); if (id === srv) gone(id, true); else list(); }
+    else if (m.k === 'off') { peers.delete(id); list(); }
+    else if (m.k === 'host') follow(m, id);
+    else if (m.k === 'rest') { const c = N.host && crew.get(id); if (c) c.play = false; }
     else if (m.k === 'bye') { if (N.host) lose(id); }
     else if (m.k === 'join' && N.host) {
-      if (m.v !== VER) return send(id, { k: 'no', t: 'I due telefoni hanno versioni diverse del gioco: chiudetelo e riapritelo con la rete.' }); let i = 1; for (const used = new Set([...crew.values()].map(c => c.i)); used.has(i); i++); if (i >= MAX && !crew.has(id)) return send(id, { k: 'no', t: 'Il server è pieno.' });
+      if (m.v !== VER) return send(id, { k: 'no', t: 'I due telefoni hanno versioni diverse del gioco: chiudetelo e riapritelo con la rete.' }); let i = idx(); if (i >= MAX && !crew.has(id)) return send(id, { k: 'no', t: 'Il server è pieno.' });
       const was = crew.get(id); let name = String(m.name || 'Pilota').slice(0, 14); const names = [nick(), ...[...crew].filter(c => c[0] !== id).map(c => c[1].name)]; for (let n = 2; names.includes(name); n++) name = String(m.name || 'Pilota').slice(0, 12) + ' ' + n;
       if (was) for (const p of G.planes) if (p.mirror && p.own === was.i) vanish(p); if (was) i = was.i; crew.set(id, { i, name, q: [], live: false, rx: now() }); send(id, { k: 'ok', i, name, seed: W.gen.seed, year: W.year, level: G.levelKey }); shout();
     }
-    else if (m.k === 'in' && N.host) { const c = crew.get(id); if (!c) return; if (m.s !== sites()) { send(id, { k: 'no', t: 'Le due mappe non coincidono: chiudete e riaprite il gioco con la rete.' }); lose(id); return; } c.rx = now(); c.q = []; c.live = true; G.structs.forEach((s, i) => { s.i = i; }); send(id, { k: 'world', war: G.war.pack(), dead: G.structs.filter(s => !s.alive).map(s => s.i), over: G.over || 0, overT: G.overT || 0, men: G.pilots.filter(P => P.pid && P.ph !== 'bordo').map(manE) }); }
-    else if (m.k === 'ping' && N.host) send(id, { k: 'pong', t: m.t, h: now() });
+    else if (m.k === 'in' && N.host) { let c = crew.get(id); if (!c && m.again) { const i = idx(); if (i >= MAX) return send(id, { k: 'no', t: 'Il server è pieno.' }); crew.set(id, c = { i, name: String(m.name || 'Pilota').slice(0, 14), q: [], live: false, rx: now() }); shout(); } if (!c) return; if (m.s !== sites()) { send(id, { k: 'no', t: 'Le due mappe non coincidono: chiudete e riaprite il gioco con la rete.' }); lose(id); return; } c.rx = now(); c.q = []; c.live = c.play = true; G.structs.forEach((s, i) => { s.i = i; }); send(id, { k: 'world', again: m.again ? 1 : 0, i: c.i, war: G.war.pack(), dead: G.structs.filter(s => !s.alive).map(s => s.i), over: G.over || 0, overT: G.overT || 0, men: G.pilots.filter(P => P.pid && P.ph !== 'bordo').map(manE) }); }
+    else if (m.k === 'ping' && N.host) send(id, { k: 'pong', t: m.t, h: clock() });
     else if (id !== srv) return;
+    else if (m.k === 'crew') { if (Array.isArray(m.l)) { ep = num(m.ep) | 0; N.id = String(m.me); roster = m.l.filter(Array.isArray); } }
+    else if (m.k === 'heir') { if (N.client && N.on) { N.id = String(m.me); promote(m); } }
+    else if (m.k === 'back') { if (N.on && !waitW) { wants(); enterAgain(); } }
     else if (m.k === 'pong') { const rt = now() - m.t; rx = now(); if (rt < best + .004) { best = rt; off = m.h + rt / 2 - now(); } else best += .002; }
     else if (m.k === 'no') { const fly = N.on; N.leave(); if (fly) ui.toMenu(); else ui.paint(); say('Non puoi entrare', String(m.t).slice(0, 160)); }
     else if (m.k === 'ok') {
       if (!G.YEARS[m.year] || !G.LEVELS[m.level]) return; N.me = U.clamp(m.i | 0, 1, MAX - 1); const s = peers.get(id); N.joined = { name: s ? s.name : 'server', nick: String(m.name).slice(0, 14) }; if (N.joined.nick !== nick()) who = N.joined.nick; const c = ui.cfg; N.kept = Object.assign({}, c);
       sheetOn = false; ui.shut(); ui.theatre(+m.year); c.level = m.level; c.mode = 'battaglia'; G.newMap(num(m.seed) | 0); ui.paint();
     }
-    else if (m.k === 'world' && N.on) { rx = now(); raw = true; try { for (const i of m.dead) { const s = G.structs[i]; if (s && s.alive) W.kill(s, null, true); } } finally { raw = false; } for (const e of m.men || []) EV.p(e, 0); G.war.unpack(m.war); if (m.over && !G.over) { EV.o(['o', m.over, m.war]); G.overT = num(m.overT, 20); } if (G.mode === 'battaglia' && G.orders) G.orders(6); }
+    else if (m.k === 'world' && N.on) {
+      rx = now(); waitW = false; const dead = Array.isArray(m.dead) ? m.dead : [], battle = G.war.battle, men = Array.isArray(m.men) ? m.men : []; if (m.i > 0) N.me = m.i | 0;
+      if (m.again) {      // already here a moment ago: only what is different
+        const d = new Set(dead); if (G.structs.some((s, i) => !s.alive && !d.has(i))) { raw = true; try { G.standing(dead); } finally { raw = false; } } if (G.over && !m.over) { G.over = null; if (G.onRenew) G.onRenew(); }
+        const pids = new Set(men.map(e => e[1])); for (let i = G.pilots.length - 1; i >= 0; i--) { const P = G.pilots[i]; if (P.remote && P.ph !== 'bordo' && !pids.has(P.pid)) G.dropPilot(i); }
+      }
+      raw = true; try { for (const i of dead) { const s = G.structs[i]; if (s && s.alive) W.kill(s, null, true); } } finally { raw = false; } for (const e of men) if (!G.pilots.some(P => P.pid === e[1])) EV.p(e, 0); G.war.unpack(m.war); if (m.over && !G.over) { EV.o(['o', m.over, m.war]); G.overT = num(m.overT, 20); } if (G.mode === 'battaglia' && G.orders && !(m.again && G.war.battle === battle)) G.orders(6);
+    }
   };
 
   /* what the game does when it starts: before the first aircraft is on the runway, and once everything is there */
-  N.begin = () => { if (N.host || N.joined) { N.on = true; N.client = !N.host; ids = new Map(); q = []; hurtS.clear(); known = new Set(); rx = now(); off = N.host ? 0 : off; best = 1e9; pings = pingT = sendT = 0; base = (1 + Math.random() * 4e8 | 0) * 1e6; } };
+  N.begin = () => { N.dormant = waitW = false; if (N.host) { ep = 0; roster = []; } rKey = ''; hurtS0 = new Map(G.structs.map((s, i) => [i, s.hp])); if (N.host || N.joined) { N.on = true; N.client = !N.host; ids = new Map(); q = []; hurtS.clear(); known = new Set(); rx = now(); off = N.host ? 0 : off; best = 1e9; pings = pingT = sendT = 0; base = (1 + Math.random() * 4e8 | 0) * 1e6; } };
   N.begun = () => { if (N.host) { told = false; shout(); open4(); if (!told) G.say('Sto aprendo il server…', 'info', 4); } else if (N.client) send(srv, { k: 'in', s: sites() }); };
   N.leave = () => {
-    if (link) { if (N.host) { for (const id of crew.keys()) { send(id, { k: 'end' }); link.drop(id); } link.cast({ k: 'end' }); } else if (srv) { send(srv, { k: 'bye' }); link.drop(srv); } } N.on = N.host = N.client = false; N.me = 0; off = 0; crew.clear(); srv = null; q = []; if (N.joined && N.kept) { const y = N.kept.year; Object.assign(ui.cfg, N.kept); ui.theatre(y); } N.joined = N.kept = null; body.classList.remove('net'); close();
+    if (link) { if (N.host) { const h = N.on && heir(); if (h) hand(h, false); else shutAll(); } else if (srv) { send(srv, { k: 'bye' }); link.drop(srv); } } N.on = N.host = N.client = N.dormant = waitW = false; N.me = 0; off = 0; ep = 0; roster = []; crew.clear(); srv = null; q = []; if (N.joined && N.kept) { const y = N.kept.year; Object.assign(ui.cfg, N.kept); ui.theatre(y); } N.joined = N.kept = null; body.classList.remove('net'); close();
   };
   addEventListener('pagehide', () => { if (N.on || N.joined) { N.leave(); } });
-  N.html = () => { const l = [[nick() + ' (tu)', G.side]].concat(G.planes.filter(p => p.mirror && p.human).map(p => [p.nick || 'Pilota', p.side])); return `<p>${N.host ? 'Il server è sul tuo telefono: se esci, la partita finisce per tutti.' : 'Sei nel server di ' + esc(N.joined.name) + '.'} In rete la partita non si ferma: l’aereo continua a volare.</p><ul class="goals">${l.map(([n, s]) => `<li><span>${esc(n)}</span><b>${s === 'us' ? 'USAF' : W.iraq ? 'Iraq' : 'VPAF'}</b></li>`).join('')}</ul>`; };
+  N.html = () => { if (N.dormant) return '<p>Nessun altro sta giocando: il server è chiuso. Si riapre quando riprendi.</p>'; const l = [[nick() + ' (tu)', G.side]].concat(G.planes.filter(p => p.mirror && p.human).map(p => [p.nick || 'Pilota', p.side])); return `<p>${N.host ? 'Il server è sul tuo telefono: se esci o metti in pausa passa a un altro giocatore.' : 'Sei nel server di ' + esc(N.joined.name) + '.'} In rete la partita non si ferma: l’aereo continua a volare.</p><ul class="goals">${l.map(([n, s]) => `<li><span>${esc(n)}</span><b>${s === 'us' ? 'USAF' : W.iraq ? 'Iraq' : 'VPAF'}</b></li>`).join('')}</ul>`; };
 
   /* ---------- the button and its sheet ---------- */
   const here = /(^|\.)github\.io$|^localhost$|^127\.|^g\.test$/.test(location.hostname); let sheetOn = false, scan = 0, joinT = 0, note = ''; const SCAN = 30;

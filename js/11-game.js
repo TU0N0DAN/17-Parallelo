@@ -187,7 +187,7 @@
   const eyeIn = v => { PD.back = { view: G.view, x: G.look.x, y: G.look.y, zoom: G.zoom, nv: G.nv }; G.view = v; G.look.x = G.look.y = 0; G.zoom = 1; camSnap = true; }, eyeOut = () => { const o = PD.back || { view: G.opt.vista, x: 0, y: 0, zoom: 1, nv: G.nv }; G.view = o.view; G.look.x = o.x; G.look.y = o.y; G.zoom = o.zoom; G.nv = o.nv; PD.back = null; camSnap = true; };
   G.podView = on => {
     const p = G.player; if (on === G.podFull()) return; if (on) {
-      if (!podOn(p)) return; G.podEye(p, pe); const z = p.lz && p.lz.alive ? p.lz : p.gt && p.gt.alive ? G.markOf(p.gt) : null; const fly = G.missiles.find(m => m.owner === p && m.W.cam && m.aim && m.aim.set && !m.aim.sky); if (p.lz && p.lz.alive) PD.at = PD.pt.copy(p.lz.pos); else if (fly) PD.at = PD.pt.copy(fly.aim.pos); else if (PD.held && PD.at) PD.dir.copy(PD.at).sub(pe).normalize(); else if (z) PD.at = PD.pt.copy(z.pos); else { podHome(p, PD.dir); PD.at = ray(pe, PD.dir, PD.pt) ? PD.pt : null; }
+      if (!podOn(p)) return; G.podEye(p, pe); const z = p.lz && p.lz.alive ? p.lz : p.gt && p.gt.alive ? G.markOf(p.gt) : null; const fly = G.missiles.find(m => m.owner === p && m.W.cam && !m.out && m.aim && m.aim.set && !m.aim.sky); if (p.lz && p.lz.alive) PD.at = PD.pt.copy(p.lz.pos); else if (fly) PD.at = PD.pt.copy(fly.aim.pos); else if (PD.held && PD.at) PD.dir.copy(PD.at).sub(pe).normalize(); else if (z) PD.at = PD.pt.copy(z.pos); else { podHome(p, PD.dir); PD.at = ray(pe, PD.dir, PD.pt) ? PD.pt : null; }
       PD.off = PD.tug = 0; eyeIn('laser'); if (!PD.told) { PD.told = true; G.say('Trascina per muovere la camera, tocca il riquadro per uscire', 'info', 3.2); }
     } else { eyeOut(); if (!G.nv && p && p.lz) G.nv = 'bn'; if (!PD.held) PD.at = null; }
   };
@@ -268,6 +268,13 @@
   /* one B-52 (over Iraq one AC-130) in the air at a time, whoever flies it. It never takes off from the ground: it is already flying over the American base, heading for the objective */
   const over52 = () => { const B = W.BASE.us, g = WAR.goal || W.city; return { x: B.x, z: B.z, y: 2600, h: Math.atan2(g.x - B.x, B.z - g.z), up: 0, near: Math.hypot(g.x - B.x, g.z - B.z) < 9000 }; };
   const up52 = () => G.planes.some(p => p.type === G.vip() && p.alive && !p.gone), first52 = () => { if (up52()) return false; const at = over52(), p = bomber('us', at, 0, true); if (p && at.near) p.ai.round = true; return !!p; };      // too close for a run: it goes out first and comes back
+  /* the server has moved to this phone (13b-net): one of the computer's aircraft gets a pilot here, and the war its judge */
+  G.adopt = p => {
+    const s = p.side, T = p.T, vip = p.type === G.vip(), foe = s === 'us' ? 'vp' : 'us', big = p.ai && p.ai.role === 'bomber', o = { skill: lerpSkill(), home: HOME[s], lane: U.clamp(p.pos.x - W.BASE[s].x, -13, 13) }; p.trigger = p.dropping = p.human = false; p.ammo = T.gun ? T.gun.n : 0; p.lock = null; p.resetSeek(); if (p.mayday && !p.mdRoll) p.mdRoll = 1;
+    if (T.heli) { const w = q => q.ph === 'terra' && q.side === s && !q.h && !q.player, l = G.pilots.filter(w).sort((m, n) => m.pos.distanceToSquared(p.pos) - n.pos.distanceToSquared(p.pos))[0], h = new G.HeliPilot(p, l || { ph: '' }); if (l) l.taken = h; else h.st = 'casa'; p.att.p = p.att.r = p.att.y = 0; return; }
+    new G.AI(p, big ? Object.assign(o, { role: 'bomber', alt: T.tfr ? 200 : T.big ? R(2300, 3100) : R(1300, 1900), obj: G.pickObjective(foe, vip ? .7 : .2, vip) }) : Object.assign(o, { role: 'fighter', prefer: Math.random() < .5 ? 'bomber' : null }));
+  };
+  G.takeWar = () => { G.sp = clocks(); if (G.over) { if (!(G.overT > 0)) G.overT = .05; } else if (inWar() && WAR.goal && WAR.goal.dead) judge(WAR.goal); };
   /* mid-air starting points, facing the other side */
   const AIR = { us: { x: -4300, y: 2600, z: 10800, h: .16 }, vp: { x: 3600, y: 2300, z: -300, h: -1.75 } };
   G.spawnPlayer = (type, start) => {
@@ -342,6 +349,8 @@
     const o = W.objectives[back], down = []; if (o) G.structs.forEach((s, i) => { if (!s.alive && s.obj !== o) down.push(i); }); W.reset(W.year); if (G.markReset) G.markReset();
     if (down.length) { WAR.replay = true; try { for (const i of down) W.kill(G.structs[i], null, true); } finally { WAR.replay = false; } }
   };
+  /* for a phone that comes back to a game with others (13b-net): only what is in down has fallen, the rest stands */
+  G.standing = down => { W.reset(W.year); if (G.markReset) G.markReset(); WAR.replay = true; try { for (const i of down) if (G.structs[i]) W.kill(G.structs[i], null, true); } finally { WAR.replay = false; } };
   const battleWon = (side, why) => { WAR[side]++; WAR.why = why; finish(side); };
   const warWon = (side, why) => { WAR.done = true; WAR.why = why; finish(side); };
   const judge = o => {
@@ -427,7 +436,7 @@
     else { if (over) { WAR.us = WAR.vp = 0; WAR.battle = 1; } else WAR.battle++; const l = lot(over); goal = l.i; again = l.rebuild; WAR.done = false; WAR.why = ''; WAR.goal = W.objectives[goal]; if (G.net.on) G.net.renewed(over || again); }
     WAR.last = last; if (over || again) rebuild(over ? -1 : goal); WAR.done = false; WAR.goal = W.objectives[goal]; G.over = null; G.force = { us: 100, vp: 100 }; G.sp = clocks(); if (over) { G.time = 0; G.stats = tally(); }
     G.nearObj = null; G.pip = null; G.bombCam = null; if (p) { p.gt = p.lz = p.gps = p.tvp = null; p.seek.target = null; p.resetSeek(); }
-    for (const e of G.planes) { if (!e.alive || !e.ai) continue; e.gt = null; if (e.ai.role === 'bomber') { e.ai.obj = null; e.dropping = false; e.ai.round = false; if (e.type === G.vip()) e.gone = true; } }
+    for (const e of G.planes) { if (!e.alive || !e.ai) continue; e.gt = null; if (e.ai.role === 'bomber') { e.ai.obj = null; e.dropping = false; e.ai.round = false; if (e.type === G.vip() && !G.net.client) e.gone = true; } }      // a guest: the host says which ones are gone
     if (p && p.alive && p.type === G.vip()) { const view = G.view, zoom = G.zoom, x = G.look.x, y = G.look.y, at = G.planes.indexOf(p); p.alive = false; p.gone = true; p.dispose(); if (at >= 0) G.planes.splice(at, 1); G.spawnPlayer(p.type, 'volo'); G.view = view; G.zoom = zoom; G.look.x = x; G.look.y = y; }
     if (!G.net.client) first52(); if (G.onRenew) G.onRenew(); if (G.player) orders(6); G.audio.radio();
   };

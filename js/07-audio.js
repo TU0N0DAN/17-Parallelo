@@ -193,8 +193,8 @@
     const m = live ? p.threat : 0; wb -= dt; if (m > 0 && m <= 3 * 1852 && wb <= 0) { wb = U.clamp(m / 4200, .09, .5); blip(1480, wb * .5, .085); }
     /* with it, the voice that calls for flares: one for the USAF, one for VPAF and Iraq; three seconds of silence between rounds */
     flT = m > 0 && m <= 3 * 1852 ? .5 : live ? flT - dt : 0; rec('flareUs', flT > 0 && p.side === 'us' ? .7 : 0); rec('flareMig', flT > 0 && p.side !== 'us' ? .7 : 0);
-    /* GEAR WARNING, VPAF and Iraq: once, on reaching the speed limit with the wheels out; again only after slowing down or pulling them up */
-    { const out = live && !heli && !p.ground && p.side !== 'us' && p.gearK > .3; if (!out || p.speed < T.vGear * .9) gearUp = false; else if (p.speed >= T.vGear * .985 && !gearUp) { gearUp = true; once('gearMig', .75); } }
+    /* GEAR WARNING, VPAF and Iraq: from the speed limit with the wheels out, over and over until they are pulled up (or she is on the ground, or well below the limit again) */
+    if (!paused) { const out = live && !heli && !p.ground && p.side !== 'us' && p.gearDn; if (!out || p.speed < T.vGear * .9) gearUp = false; else if (p.speed >= T.vGear * .985) gearUp = true; } rec('gearMig', gearUp && live ? .75 : 0);
     /* PULL UP: over and over for as long as the warning is up (kept half a second, so that it does not start again at every flicker); one voice for the USAF, another for VPAF and Iraq */
     const air = live && !p.ground, us = p && p.side === 'us'; puT = air && G.pullUp(p) ? .5 : air ? puT - dt : 0;
     /* BANK ANGLE in its place while those words are up: its own voice for the USAF, AOA for VPAF and Iraq, said again until the wings come back */

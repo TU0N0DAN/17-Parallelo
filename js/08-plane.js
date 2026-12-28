@@ -61,7 +61,7 @@
       this.pos = new V3(); this.prev = new V3(); this.vel = new V3(); this.q = new Q(); this.dir = new V3(0, 0, -1); this.w = new V3(); this.f = new V3(0, 0, -1); this.u = new V3(0, 1, 0); this.r = new V3(1, 0, 0);
       this.speed = T.vMil * .8; this.thr = .85; this.ab = false; this.abk = 1; this.eng = true; this.rpm = 1; this.brk = 0; this.fall = 0; this.gload = 1; this.ctrl = { pitch: 0, roll: 0, yaw: 0, brake: 0, over: 0, ox: 0, oy: 0 };
       this.alive = true; this.ground = false; this.gearK = 0; this.safe = o.safe || 0; this.age = 0; this.trigger = false; this.firing = false; this.turretOn = false; this.gAcc = 0; this.tAcc = 0;
-      this.seek = { kind: null, state: 0, target: null, t: 0, why: '' }; this.target = null; this.threat = 0; this.dropping = false; this.dAcc = 0; this.flCd = 0; this.lastHit = null; this.smokeCd = 0; this.sweep = 0; this.stalling = false; this.fuel = 1; this.bay = 0; this.nose = 0; this.tko = 0; this.radar = !!(T.scope || T.gscope); this.glock = this.gpick = null; this.glockT = this.glockOut = 0; this.rr = 25; this.lock = null; this.lockT = 0; this.lockOut = 0; this.bore = false; this.gt = null; this.aimDir = null; this.crew = 0; this.gearDn = true; this.inv = false; this.ov = 0; this.gust = 0; this.spin = Math.random() * 6; this.ctrl.coll = 0;
+      this.seek = { kind: null, state: 0, target: null, t: 0, why: '' }; this.target = null; this.threat = 0; this.dropping = false; this.dAcc = 0; this.flCd = 0; this.lastHit = null; this.smokeCd = 0; this.sweep = 0; this.stalling = false; this.fuel = 1; this.bay = 0; this.nose = 0; this.nr = 0; this.off = 1; this.tko = 0; this.radar = !!(T.scope || T.gscope); this.glock = this.gpick = null; this.glockT = this.glockOut = 0; this.rr = 25; this.lock = null; this.lockT = 0; this.lockOut = 0; this.bore = false; this.gt = null; this.aimDir = null; this.crew = 0; this.gearDn = true; this.inv = false; this.ov = 0; this.gust = 0; this.spin = Math.random() * 6; this.ctrl.coll = 0;
       this.name = o.name || T.name; this.player = !!o.player; this.cannon = false; this.naval = false; this.arrest = null; this.fit = o.fit; this.load();
       /* model */
       this.livery = T.navy === 2 || !!o.navy; const M = G.model(type, this.livery), mat = W.matGloss(), O = this.obj = new THREE.Group(); this.tint = 0; O.matrixAutoUpdate = true;
@@ -175,8 +175,10 @@
 
 
     fly(dt) {
-      const T = this.T, c = this.ctrl, w = this.w, v = this.speed, vr = v / T.vCorner, pm = this.pitchMax();
-      const k = 1 - Math.exp(-T.resp * dt), tp = U.clamp(c.pitch, -1, 1) * (c.pitch >= 0 ? 1 : .6) * pm, tr = U.clamp(c.roll, -1, 1) * T.roll * U.clamp(.25 + vr * .85, 0, 1.12), ty = U.clamp(c.yaw, -1, 1) * T.yaw * U.clamp(vr, .2, 1);
+      const T = this.T, c = this.ctrl, w = this.w, v = this.speed, vr = v / T.vCorner;
+      /* just off the runway (off from 0 to 1): stick, thrust and flight path pass little by little from the wheels to the air, sooner if she is already well up */
+      if (this.off < 1) this.off = Math.min(1, Math.max(this.off + dt / (T.big ? 8 : 6), (this.agl - T.gear) / 60)); const fr = U.smooth(0, 1, this.off), pm = this.pitchMax() * U.lerp(.3, 1, fr);
+      const k = 1 - Math.exp(-T.resp * dt), tp = U.clamp(c.pitch, -1, 1) * (c.pitch >= 0 ? 1 : .6) * pm, tr = U.clamp(c.roll, -1, 1) * T.roll * U.lerp(.3, 1, fr) * U.clamp(.25 + vr * .85, 0, 1.12), ty = U.clamp(c.yaw, -1, 1) * T.yaw * U.clamp(vr, .2, 1);
       w.x += (tp - w.x) * k; w.y += (-ty - w.y) * k; w.z += (-tr - w.z) * k;
       this.q.multiply(dq.set(w.x * dt / 2, w.y * dt / 2, w.z * dt / 2, 1).normalize());
       this.basis(); const f = this.f, u = this.u;
@@ -185,14 +187,16 @@
       if (ga > 1e-5) this.q.premultiply(dq.setFromAxisAngle(a2.multiplyScalar(1 / ga), ga * g0 * G.GK / Math.max(v, 40) * dt));
       this.stalling = L < .93;
       /* speed */
-      const alt = this.pos.y, hurt = this.hp < T.hp * .3 ? .82 : 1, th = (this.ab ? U.lerp(T.aMil, T.aAB, this.abk) : T.aMil * this.thr) * this.rpm * U.clamp(1.12 - alt / 17000, T.thin || .35, 1.05) * hurt * this.power, dens = U.clamp(1.05 - alt / 21000, .45, 1.05);
+      const alt = this.pos.y, hurt = this.hp < T.hp * .3 ? .82 : 1, th = (this.ab ? U.lerp(T.aMil, T.aAB, this.abk) : T.aMil * this.thr) * this.rpm * U.clamp(1.12 - alt / 17000, T.thin || .35, 1.05) * hurt * this.power * U.lerp(T.gk || (T.big ? .95 : .37), 1, fr), dens = U.clamp(1.05 - alt / 21000, .45, 1.05);
       /* thin air: past the speed of plain thrust the drag falls away with height, just enough for the top speed to be the real one */
       const kd = T.aMil / (T.vMil * T.vMil), lim = U.lerp(T.vLow, T.vTop, U.smooth(0, 10000, alt)), ease = this.player || T.ab ? U.lerp(1, T.aAB * U.clamp(1.12 - alt / 17000, T.thin || .35, 1.05) / (kd * dens * lim * lim * (T.recon ? 1.09 : 1)), T.ab ? U.smooth(T.vMil, T.vMil * 1.15, v) : U.smooth(T.vMil * .85, T.vMil * .97, v)) : 1;
       const drag = kd * ease * v * v * dens * (1 + this.gearK * .5) + T.ki * w.x * w.x + this.gearK * (v > 150 ? (v - 150) * .035 : 0) + this.brk * (1.5 + 10 * (v / 250) ** 2) + this.bay * .9 * (v / 230) ** 2;
-      this.speed = Math.max(25, v + (th - drag - g0 * f.y * .9) * dt); if (this.speed > lim) this.speed = Math.max(lim, this.speed - (8 + (this.speed - lim) * .5) * dt);
+      this.speed = Math.max(25, v + (th - drag - g0 * U.lerp(this.dir.y, f.y, fr) * .9) * dt); if (this.speed > lim) this.speed = Math.max(lim, this.speed - (8 + (this.speed - lim) * .5) * dt);
       if (this.player && this.gearK > .03 && this.speed > T.vGear) this.speed = Math.max(T.vGear, Math.min(this.speed, v - 14 * dt));      // wheels in the wind: no faster than this until they are up
       /* flight path follows the nose with a little slip */
-      this.dir.lerp(f, 1 - Math.exp(-3.4 * U.clamp(v / T.vStall - .4, .3, 1.5) * dt)).normalize();
+      const y0 = this.dir.y; this.dir.lerp(f, 1 - Math.exp(-3.4 * U.clamp(v / T.vStall - .4, .3, 1.5) * dt));
+      if (fr < 1) this.dir.y = U.lerp(y0 + g0 * (this.carry(this.climb - Math.asin(U.clamp(y0, -1, 1))) - 1) / Math.max(v, 25) * dt, this.dir.y, fr);      // she rises only by what the wings carry beyond her weight, and sinks back if it is less
+      this.dir.normalize();
       this.fall += ((1 - L) * 60 - this.fall) * (1 - Math.exp(-dt)); this.vel.copy(this.dir).multiplyScalar(this.speed); this.vel.y -= this.fall;
       this.pos.addScaledVector(this.vel, dt); this.gload = 1 * u.y + w.x * v / g0;
       { const top = T.ceil; if (this.pos.y > top) this.pos.y = U.lerp(this.pos.y, top, .02); }
@@ -203,7 +207,7 @@
       const wire = this.player && dk && agl < T.gear + 3 && this.vel.y < 6 && Math.abs(this.bank) < .7 && this.gearK > .4 && this.snag(dt);
       if (agl < T.gear || wire) {
         const b = dk && !T.navy ? null : W.baseAt(this.pos.x, this.pos.z), soft = wire || (dk && this.player ? this.vel.y > -28 && Math.abs(this.bank) < .7 && this.climb > -.42 : this.vel.y > -15 && Math.abs(this.bank) < .5 && this.climb > -.22);      // a deck landing is a controlled crash
-        if (b && soft && !dk && this.tko > 9) { this.ground = true; this.nose = Math.max(0, this.climb); this.pos.y = h + T.gear; return; }        // a light touch before the climb takes hold
+        if (b && soft && !dk && this.off < 1 && this.gearK > .4) { this.ground = true; this.nose = Math.max(0, this.climb); this.pos.y = h + T.gear; return; }        // a light touch before the climb takes hold
         if (b && soft && this.gearK > .4) { this.ground = this.flown = true; if (this.player) { this.naval = dk; this.arrest = wire ? 'filo' : dk ? 'corsa' : null; } this.nose = Math.max(0, this.climb); if (!wire) this.pos.y = h + T.gear; this.fall = 0; if (this.player) G.audio.hit(); for (let i = 0; i < 3; i++) fx.puff(this.pos.x + R(-3, 3), h + 1, this.pos.z + R(-3, 3), 0, 3, 0, 1.5, 5, .9, 0xb8b3a8, 0xd0ccc2); if (G.onLand && (!dk || wire)) G.onLand(this, b); }
         else if (agl < (this.gearK > .4 ? 1 : 1.6)) { if (b && soft) this.belly = true; this.die(this.lastHit && this.age - this.lastHit.t < 6 ? this.lastHit.by : null, 'schianto'); }
         return;
@@ -239,19 +243,23 @@
       const k = Math.max(U.smooth(.955, .99, M) * (1 - U.smooth(1.01, 1.06, M)), this.crack), on = k > .02 && this.pos.distanceToSquared(G.camPos) < 4e6; if (on && !this.vapM) { this.vapM = cone(); this.vapM.scale.set(T.span * .56, T.span * .56, T.len * .5); this.vapM.position.z = T.len * .16; this.vapM.layers.mask = this.body.layers.mask; this.obj.add(this.vapM); } if (this.vapM) { this.vapM.visible = on; this.vapM.k = k * (.85 + .15 * Math.sin(this.age * 40)); this.vapM.t = this.age % 100; }
     }
 
+    /* how much of her weight the wings carry, for the angle between the nose and the way she goes */
+    carry(al) { const vs = this.speed / this.T.vStall; return U.clamp(vs * vs * (.34 + .66 * al / (this.T.nose || .2)), 0, 1.25); }
+
     /* on the wheels: engine against brakes and friction (little on the paving, a lot on grass and sand), nose-wheel steering, then the nose comes up, the wings
        take the weight a little at a time, and the wheels leave the ground only when they carry all of it */
     roll(dt) {
       const T = this.T, c = this.ctrl, h = W.ground(this.pos.x, this.pos.z), v = this.speed; this.fall = 0; this.stalling = false; this.gload = 1; this.gearK = 1; this.gearDn = true; this.inv = false; this.ov = 0; this.w.set(0, 0, 0);
       if (T.heli) { this.pos.y = h + T.gear; this.vel.set(0, 0, 0); this.speed = 0; const A = this.att; A.p = A.r = A.y = 0; this.q.setFromAxisAngle(Y, -A.h); this.basis(); if (c.coll > .03 && this.rpm > .9) { this.ground = false; this.flown = true; this.vel.y = 1.2; this.pos.y += .06; if (this.safe > 100) this.safe = 5; } return; }
       if (this.player && T.navy && (this.arrest || W.deck(this.pos.x, this.pos.z))) { this.deck(dt); return; }
-      const nm = T.nose || .2, vs = v / T.vStall, auth = U.smooth(.6, .95, vs); this.nose = U.clamp(this.nose + (c.pitch > .05 ? Math.min(1, c.pitch) * (T.rot || .14) * auth : -.11) * dt, 0, nm); const L = Math.min(1.25, vs * vs * (.34 + .66 * this.nose / nm)), paved = !!(W.skin(this.pos.x, this.pos.z) || W.deck(this.pos.x, this.pos.z));
+      const nm = T.nose || .2, vs = v / T.vStall, auth = U.smooth(.6, .95, vs), want = c.pitch > .05 ? Math.min(1, c.pitch) * (T.rot || .14) * auth * U.clamp((nm - this.nose) / (nm * .3), .12, 1) : -.11;
+      this.nr += (want - this.nr) * (1 - Math.exp(-3 * dt)); this.nose = U.clamp(this.nose + this.nr * dt, 0, nm); if ((!this.nose && this.nr < 0) || this.nose === nm) this.nr = 0; const L = this.carry(this.nose), paved = !!(W.skin(this.pos.x, this.pos.z) || W.deck(this.pos.x, this.pos.z));
       const th = (this.ab ? U.lerp(T.aMil, T.aAB, this.abk) : T.aMil * this.thr) * this.rpm * this.power * (T.gk || (T.big ? .95 : .37)), dr = (paved ? .08 : 1.6) * (1 - Math.min(1, L)) + 4.5e-5 * v * v + (this.thr < .06 && v > 0 ? paved ? 1 : 2.6 : 0) + this.brk * 5.5 * (1 - Math.min(1, L) * .8);
       this.speed = Math.max(0, v + (th - dr) * dt); if (this.speed < .25 && th < dr) this.speed = 0; this.lift = L;
       const steer = U.clamp(c.roll + c.yaw, -1, 1) * U.clamp(v / 10, 0, 1) * U.lerp(.6, .045, U.clamp(v / 75, 0, 1)), hd = this.heading + steer * dt; this.q.setFromAxisAngle(Y, -hd).multiply(dq.setFromAxisAngle(a1.set(1, 0, 0), this.nose)); this.basis();
       this.dir.set(Math.sin(hd), 0, -Math.cos(hd)); this.vel.copy(this.dir).multiplyScalar(this.speed); this.pos.addScaledVector(this.vel, dt); this.pos.y = W.ground(this.pos.x, this.pos.z) + T.gear; this.lean = U.damp(this.lean || 0, steer * v * .012, 4, dt);
       if (this.player) { G.shake = Math.max(G.shake, U.clamp(v / 85, 0, 1) * (paved ? .3 : .5) * (1 - Math.min(1, L) * .7)); }
-      if (L >= 1) { this.ground = false; this.flown = true; this.tko = 13; if (this.safe > 100) this.safe = 5; this.dir.y = .015; this.dir.normalize(); this.vel.copy(this.dir).multiplyScalar(this.speed); this.pos.y += .04; if (this.player) G.audio.notch(); return; }
+      if (L >= 1) { this.ground = false; this.flown = true; if (this.player && this.tko <= 0) G.audio.notch(); this.tko = 16; this.off = 0; this.w.x = this.nr; if (this.safe > 100) this.safe = 5; this.pos.y += .01; return; }
       if (!W.baseAt(this.pos.x, this.pos.z) && this.speed > 25) this.die(null, 'schianto');
       if (this.speed > 18) { this.at([0, 0, -T.len * .45], a1); const s = W.hitAt(a1.x, a1.y, a1.z, .5); if (s) { this.struck = true; this.die(null, 'schianto'); } }
     }

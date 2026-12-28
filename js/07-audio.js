@@ -5,7 +5,9 @@
   /* recordings: heat seeker searching and locked; engine hit; a radar holding us, for non-US aircraft and for US ones; a radar missile on its way to a US one; a radar sweeping over us.
      The two American files are named after what they warn of: the names Vincenzo gave the recordings were swapped at his request */
   const FILE = { cerca: 'heatseeker', preso: 'heatseek-lock', mayday: 'mayday', mig: 'miglock', usLock: 'rwr-lock-alarm-usa', usMissile: 'rwr-missile-alarm-usa', scan: 'rwr-scan-alarm',
-    dead: 'heatseeker-dead', launch1: 'launch-1', launch2: 'launch-2', laser: 'missile-laser', bomb: 'fischio-loop', airborne: 'airborne', pullUs: 'pullup-usaf', pullMig: 'pullup-mig' }, REC = {};
+    dead: 'heatseeker-dead', launch1: 'launch-1', launch2: 'launch-2', laser: 'missile-laser', bomb: 'fischio-loop', airborne: 'airborne', pullUs: 'pullup-usaf', pullMig: 'pullup-mig', flareUs: 'flare-usa', flareMig: 'flare-mig', ejectMig: 'eject-mig', gearMig: 'gear-mig' }, REC = {};
+  /* seconds of silence between one round and the next of the voices that go on in a loop */
+  const PAUSE = { flareUs: 3, flareMig: 3, ejectMig: 2 }, pad = (b, s) => { if (!s) return b; const q = C.createBuffer(b.numberOfChannels, b.length + Math.round(s * b.sampleRate), b.sampleRate); for (let i = 0; i < b.numberOfChannels; i++) q.getChannelData(i).set(b.getChannelData(i)); return q; };
   /* one shot of a recording, as many at once as are asked for */
   const play = (k, v) => { const r = REC[k]; if (!r || !r.b) return false; const g = gain(v, master), s = C.createBufferSource(); s.buffer = r.b; s.connect(g); s.onended = () => g.disconnect(); s.start(); return true; };
   /* on for as long as v > 0, each time from its beginning */
@@ -51,7 +53,7 @@
     /* seeker */
     S.out = gain(0, master); S.f = filt('bandpass', 1100, 1.3, S.out); S.src = loop(stat); S.src.connect(S.f); S.hp = gain(0, S.out); const h2 = filt('highpass', 2600, .5, S.hp); S.src.connect(h2);
     /* until the recordings have arrived, or if they never do, static stands in for the heat seekers */
-    for (const k in FILE) { const r = REC[k] = {}; fetch('audio/' + FILE[k] + '.wav').then(q => { if (!q.ok) throw 0; return q.arrayBuffer(); }).then(b => new Promise((ok, no) => { const q = C.decodeAudioData(b, ok, no); if (q && q.then) q.then(ok, no); })).then(b => { r.b = b; }).catch(() => { /* no file */ }); }
+    for (const k in FILE) { const r = REC[k] = {}; fetch('audio/' + FILE[k] + '.wav').then(q => { if (!q.ok) throw 0; return q.arrayBuffer(); }).then(b => new Promise((ok, no) => { const q = C.decodeAudioData(b, ok, no); if (q && q.then) q.then(ok, no); })).then(b => { r.b = pad(b, PAUSE[k]); }).catch(() => { /* no file */ }); }
     /* the radar missile has its target: one steady, clean note and nothing else, for as long as it holds */
     S.tone = gain(0, master); { const l = filt('lowpass', 3600, .5, S.tone); S.to = osc('triangle', 1175, l); }
     /* guns: one loop per calibre, opened and closed with a gain */
@@ -140,7 +142,7 @@
   A.lose = () => [330, 294, 247, 196].forEach((f, i) => blip(f, .28, .1, 'square', i * .2));
 
   /* continuous sounds, called once per frame with the player's aircraft (or null) */
-  let beep = 0, wb = 0, puT = 0, lkT = 0, miT = 0;
+  let beep = 0, wb = 0, puT = 0, flT = 0, gearUp = false, lkT = 0, miT = 0;
   A.update = (p, dt, paused) => {
     if (!C) return;
     const live = p && p.alive && !paused, T = p && p.T, rpm = live ? p.rpm : 0, thr = live ? p.thr * rpm : 0, ab = live && p.ab ? 1 : 0, v = live ? U.clamp(p.speed / 400, 0, 1.2) : 0, inside = live && G.view === 'cabina', me = p && !p.alive && !paused ? G.me : null, fall = p && !p.alive && !paused && !me && p.wreck && !p.wreck.done && !p.wreck.idle ? p.wreck : null, heli = live && T.heli, gr = live && p.ground && !heli ? U.clamp(p.speed / 70, 0, 1) : 0;
@@ -172,17 +174,22 @@
     /* somebody's radar holds us, or a radar missile is coming: kept up for half a second, so that it does not stutter when the beam is cut for an instant */
     { const air = live && !heli && !p.ground, us = p && p.side === 'us'; lkT = !air ? 0 : G.rwr.some(q => q.lock) ? .5 : lkT - dt; miT = !air ? 0 : G.missiles.some(m => m.target === p && !m.fooled && m.W.kind === 'radar') ? .5 : miT - dt;
       rec('mig', !us && (lkT > 0 || miT > 0) ? .3 : 0); 
-      /* LOCK ALARM: once for each missile, when its circle comes up on the all-round set or when an aircraft sends a radar missile at us */
-      let shot = false; for (const l of G.launches) if (!l.rung) { l.rung = true; if (p && l.side !== p.side) shot = true; } for (const m of G.missiles) if (!m.rung && !m.sam && m.target === p && m.W.kind === 'radar') m.rung = shot = true;
+      /* MISSILE ALARM: once for each missile sent at us and nobody else, when its circle comes up on the all-round set or when an aircraft sends a radar missile */
+      let shot = false; for (const l of G.launches) if (!l.rung) { l.rung = true; if (p && l.to === p) shot = true; } for (const m of G.missiles) if (!m.rung && !m.sam && m.target === p && m.W.kind === 'radar') m.rung = shot = true;
       if (!air || !us) rec('usMissile', 0); else if (shot) once('usMissile', .45); rec('usLock', us && lkT > 0 ? .45 : 0); }      // the other one goes on for as long as a radar holds us, missile or no missile
     if (rad && st === 2 && beep <= 0) { beep = U.lerp(.3, .12, U.clamp(k.t / Math.max(.2, (p.weapon ? p.weapon.W.lock : 1) * (p.lockK || 1)), 0, 1)); blip(980, .05, .05); }
     to(S.tone.gain, rad && st === 3 ? .17 : 0, .015);
     /* MISSILE WARNING: the beep of an incoming missile, from 3 nm, faster as it closes */
     const m = live ? p.threat : 0; wb -= dt; if (m > 0 && m <= 3 * 1852 && wb <= 0) { wb = U.clamp(m / 4200, .09, .5); blip(1480, wb * .5, .085); }
+    /* with it, the voice that calls for flares: one for the USAF, one for VPAF and Iraq; three seconds of silence between rounds */
+    flT = m > 0 && m <= 3 * 1852 ? .5 : live ? flT - dt : 0; rec('flareUs', flT > 0 && p.side === 'us' ? .7 : 0); rec('flareMig', flT > 0 && p.side !== 'us' ? .7 : 0);
+    /* GEAR WARNING, VPAF and Iraq: once, on reaching the speed limit with the wheels out; again only after slowing down or pulling them up */
+    { const out = live && !heli && !p.ground && p.side !== 'us' && p.gearK > .3; if (!out || p.speed < T.vGear * .9) gearUp = false; else if (p.speed >= T.vGear * .985 && !gearUp) { gearUp = true; once('gearMig', .75); } }
     /* PULL UP: over and over for as long as the warning is up (kept half a second, so that it does not start again at every flicker); one voice for the USAF, another for VPAF and Iraq */
     puT = live && G.pullUp(p) ? .5 : live && !p.ground ? puT - dt : 0; rec('pullUs', puT > 0 && p.side === 'us' ? .75 : 0); rec('pullMig', puT > 0 && p.side !== 'us' ? .75 : 0);
     /* engine hit: the alarm fills the cabin, loud at first, then it keeps going underneath */
     rec('mayday', live && p.mayday && !p.ground ? (p.mdT < 9 ? .5 : .2) * (inside ? 1.25 : .9) : 0);
+    rec('ejectMig', live && p.mayday && !p.ground && !heli && p.side !== 'us' ? .8 : 0);      // and on their aircraft the voice that says to get out, two seconds between rounds
     whistle(paused); to(S.stall.gain, live && p.stalling && !p.ground ? .05 : 0, .03);
     /* guns */
     for (const q in N) { let w = 0; for (const a of G.planes) if (a.alive && !paused) { if (a.firing && a.T.gun && a.T.gun.snd === q) w = Math.max(w, a === p ? (q === 'gsh' || q === 'gau' ? .75 : .62) : ear(a.pos.x, a.pos.y, a.pos.z)[1] * .42); if (a.turretOn && q === 'quad') w = Math.max(w, a === p ? .4 : ear(a.pos.x, a.pos.y, a.pos.z)[1] * .3); } if (w !== N[q].v) { N[q].v = w; to(N[q].g.gain, w, w ? .006 : .035); } }

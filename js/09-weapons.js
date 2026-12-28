@@ -58,7 +58,7 @@
     if (K.cam) { m.t = -.5; m.fall = 4; m.dv = p.vel.clone(); }      // the LGM drops clear for half a second before its motor lights
     if (m.sa) { m.err = 0; m.ev = new V3(R(-1, 1), R(-1, 1), R(-1, 1)).normalize(); }
     if (k === 'aim7') { m.t = -1.5; m.fall = 4; m.dv = p.vel.clone(); }      // let go first, the motor lights a second and a half later
-    m.prev.copy(m.pos); m.obj = new THREE.Mesh(G.store(k), W.matGloss()); m.obj.scale.setScalar(at ? 1 : 1.35); G.scene.add(m.obj); if (at) G.launches.push({ x: at.x, z: at.z, side: p.side, t: 0, m });
+    m.prev.copy(m.pos); m.obj = new THREE.Mesh(G.store(k), W.matGloss()); m.obj.scale.setScalar(at ? 1 : 1.35); G.scene.add(m.obj); if (at) G.launches.push({ x: at.x, z: at.z, side: p.side, t: 0, m, to: target });
     m.small = k === 'strela' || k === 'chap'; m.obj.scale.setScalar(at && !m.small ? 1 : 1.35); m.trail = fx.missileTrail(!!at, at && !m.small); if (at) for (let i = 0; i < (m.small ? 4 : 9); i++) fx.puff(at.x + R(-3, 3), at.y - 3, at.z + R(-3, 3), R(-16, 16), R(1, 7), R(-16, 16), 3, R(9, 16), R(1.2, 2.4), 0xcfc4ae, 0xe2dccd, { drag: 1.6 }); G.missiles.push(m);
     if (K.gps) { const c = W.city, near = !c.dead && Math.hypot(target.pos.x - c.x, target.pos.z - c.z) < 5500; m.target = { pos: target.pos.clone(), vel: new V3(), alive: true }; m.nav = { to: target.pos.clone(), e: new V3(), d: new V3(R(-1, 1), 0, R(-1, 1)).normalize(), at: Math.random() < (near ? .45 : .15) ? R(2, 14) : 1e9, till: 0 }; if (target.L) G.zoneTag(m, target); }      // around the city the enemy jams the satellites
     if (K.tv) { G.audio.release(); if (p.player && !K.gps && !K.laser) G.tvBomb = m; } else if (m.t < 0 && !K.cam) { if (p.player) G.audio.release(); } else if (p.player || (p.pos && p.pos.distanceTo(G.camPos) < 1500)) G.audio.missile(m, !p.player);
@@ -96,7 +96,7 @@
       /* a radar of its own (AIM-120, R-77): with nothing to follow it looks ahead by itself and goes for whatever aircraft it finds first. The player's does not tell friend from foe */
       if (K.active && !g && !m.out && m.t > .6 && (m.hunt = (m.hunt || 0) - dt) < 0) {
         m.hunt = .2; let s = 1e9; for (const p of G.planes) { if (!p.alive || p.ground || p.gone || p === m.owner || !fair(m.owner, p) || G.inClutter(p)) continue; a.copy(p.pos).sub(m.pos); const d = a.length(), an = Math.acos(U.clamp(a.dot(m.dir) / d, -1, 1)), k = d * (1 + an * 2); if (d < 9300 && an < K.cone && k < s && !G.meteo.jam(m.pos, p.pos, p.id) && W.los(m.pos, p.pos)) { s = k; g = p; } }
-        if (g) { m.target = g; m.lost = 0; if (m.owner.player) G.say(g.side === m.side ? K.short + ': va su un alleato!' : K.short + ': ha trovato un bersaglio', g.side === m.side ? 'danger' : 'good', 2.6); if (g.player) G.say('Missile radar in arrivo: scendi sotto 100 m', 'danger'); }
+        if (g) { m.target = g; m.lost = 0; if (g.player) G.say('Missile radar in arrivo: scendi sotto 100 m', 'danger'); }
       }
       /* a storm in between shakes what follows a laser */
       if ((K.laser || K.cam) && (m.jt = (m.jt || 0) - dt) < 0) { m.jt = .2; const o = m.target || m.owner; m.js = G.meteo.through(m.pos, o.pos); }
@@ -125,7 +125,7 @@
       const h = W.ground(m.pos.x, m.pos.z); if (K.kind === 'agm' && m.t > .3 && (m.pos.y < h || (m.pos.y < h + 150 && W.hitAt(m.pos.x, m.pos.y, m.pos.z, 1)))) { m.pos.y = Math.max(h, m.pos.y); burst(m); off(i); continue; }
       if (m.pos.y < h) { m.pos.y = h + 1; fx.boom(m.pos.x, m.pos.y, m.pos.z, .7, 'bomb'); W.blast(m.pos.x, m.pos.y, m.pos.z, 30, 40, m.owner); off(i, 'g'); continue; }
       if (m.t > m.life) { fx.boom(m.pos.x, m.pos.y, m.pos.z, .4, 'flak'); off(i, 't'); continue; }
-      m.obj.position.copy(m.pos); m.obj.quaternion.setFromUnitVectors(FWD, m.dir); const L = m.sam && !m.small ? 4.5 : 2; a.copy(m.pos).addScaledVector(m.dir, -L); const burn = !K.tv && m.t >= 0 && !m.out && (K.cam || K.run || m.t < (m.sam ? 5 : 2.6)); if (burn) fx.spot(a.x, a.y, a.z, m.sam && !m.small ? 13 : 6.5, 0xffc27a, 1); if (m.sam || m.t < 6) m.trail.push(a.x, a.y, a.z, dt, !K.tv && m.t >= 0 && !m.out);
+      m.obj.position.copy(m.pos); m.obj.quaternion.setFromUnitVectors(FWD, m.dir); const L = m.sam && !m.small ? 4.5 : 2; a.copy(m.pos).addScaledVector(m.dir, -L); const burn = !K.tv && m.t >= 0 && !m.out && (K.cam || K.run || m.t < (m.sam ? 5 : 2.6)); if (burn) fx.spot(a.x, a.y, a.z, m.sam && !m.small ? 13 : 6.5, 0xffc27a, 1); if (m.sam || m.t < (K.kind === 'agm' ? 6 : 4)) m.trail.push(a.x, a.y, a.z, dt, !K.tv && m.t >= 0 && !m.out);
     }
   };
 
@@ -174,7 +174,7 @@
     c.copy(o.pos); fall(o, dt); const x = o.pos.x, y = o.pos.y, z = o.pos.z; let hit = y <= W.ground(x, z) || !!W.hitAt(x, y, z, 1) || !!W.hitAt((x + c.x) / 2, (y + c.y) / 2, (z + c.z) / 2, 1), who = null;
     for (const p of G.planes) if (!hit && p.alive && fair(o.owner, p)) { a.copy(p.pos).sub(c); b.copy(o.pos).sub(c); const t = U.clamp(a.dot(b) / (b.lengthSq() + 1e-6), 0, 1); if (a.addScaledVector(b, -t).length() < p.T.len * .32 + 3) { hit = true; who = p; } }
     if (o.shell) fx.tracer(x, y, z, o.vel.x * .03, o.vel.y * .03, o.vel.z * .03, o.W.boom > 1 ? 0xffd9a0 : 0xffa04a, o.W.boom > 1 ? 1.3 : .8); else { o.trail.push(x, y, z, dt, o.t < 1.3); if (o.t < 1.05) fx.spot(x, y, z, 3.4, 0xffb060, 1); } if (!hit && o.t < o.W.life) return;
-    if (o.trail) o.trail.end(); G.bombs.splice(i, 1); if (!hit) return; const h = Math.max(y, W.ground(x, z)); fx.boom(x, h, z, o.W.boom, who ? 'mis' : 'bomb'); if (who) who.hurt(o.shell ? o.W.dmg : 55, o.owner, o.shell ? 'cannone' : 'razzi'); else W.blast(x, h, z, o.W.r, o.W.dmg, o.owner);
+    if (o.trail) o.trail.end(); G.bombs.splice(i, 1); if (!hit) return; const h = Math.max(y, W.ground(x, z)); if (o.shell && o.W.col) { fx.sphere(x, h, z, o.W.col, o.owner); if (who) who.hurt(o.W.dmg, o.owner, 'cannone'); return; } fx.boom(x, h, z, o.W.boom, who ? 'mis' : 'bomb'); if (who) who.hurt(o.shell ? o.W.dmg : 55, o.owner, o.shell ? 'cannone' : 'razzi'); else W.blast(x, h, z, o.W.r, o.W.dmg, o.owner);
   };
   G.stepBombs = dt => {
     for (let i = G.bombs.length - 1; i >= 0; i--) {

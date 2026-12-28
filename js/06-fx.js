@@ -60,7 +60,7 @@
     end() { this.off = true; }
   }
   fx.trail = o => new Trail(o);
-  /* missiles: from the ground a white trail as long as the whole flight, from the air only the first 6 seconds of smoke */
+  /* missiles: from the ground a white trail as long as the whole flight, from the air only the first 4 seconds of smoke (6 those aimed at the ground) */
   fx.missileTrail = (sam, big) => fx.trail({ w0: big ? 2.4 : 1.1, w1: big ? 11 : 5.5, life: sam ? 26 : 10, n: sam ? 200 : 62, col: 0xf2efe8, a: .75, gap: .1 });
 
   /* ---------- ground rings and scorch marks ---------- */
@@ -156,7 +156,7 @@
   const nukes = []; let kGeo, ball, shell, front;
   const KC = 330, kb = [], KR = 950;                     // KR: nothing is left standing inside this distance
   function initNuke(scene, add) {
-    kGeo = blobGeo(KC * 2 + TN * TM, 1); add(kGeo, puffMat(), 2);
+    kGeo = blobGeo(KC * 2 + TN * TM + BN * BM, 1); add(kGeo, puffMat(), 2);
     const r = U.rng(45);
     for (let i = 0; i < KC; i++) { const ty = i < 150 ? 0 : i < 190 ? 1 : i < 260 ? 2 : 3; kb.push({ ty, a: r() * U.TAU, b: r() * U.TAU, c: r(), d: r(), e: r() }); }
     const basic = (o) => new THREE.ShaderMaterial(Object.assign({ transparent: true, depthWrite: false, uniforms: { uC: { value: new THREE.Color(1, 1, 1) }, uA: { value: 0 } } }, o));
@@ -201,6 +201,30 @@
     }
     return o;
   };
+  /* the gunship's shells: k as above (.5 the 105, .25 the 40 mm), same reach, but the smoke is a ball that swells where the shell bursts and is gone in a few seconds, since they come two a second */
+  const balls = [], BN = 34, BM = 28, bb = Array.from({ length: BN }, (_, i) => { const y = 1 - 2 * (i + .5) / BN, r = Math.sqrt(1 - y * y), a = i * 2.39996; return { x: Math.cos(a) * r, y, z: Math.sin(a) * r, c: .62 + .38 * U.hash(i, 5), d: U.hash(i, 11), e: U.hash(i, 17) }; });
+  fx.sphere = (x, y, z, k, src) => {
+    const g = W.ground(x, z), n = { x, y: Math.max(y, g + 60 * k), z, g, k, air: k * .5, t: 0, r: 0, src, hit: new Set(), list: [] }, up = y - g > KR * k;      // up: burst on an aircraft, too high to touch the ground
+    if (!up) { W.near(x, z, (KR + 700) * k, s => { if (s.alive) n.list.push([Math.hypot(s.x - x, s.z - z), s]); }); n.list.sort((a, b) => b[0] - a[0]); }
+    balls.push(n); if (balls.length > BM) balls.shift(); fx.boom(x, up ? y : g + 3, z, k * 6, up ? 'mis' : 'bomb'); if (G.audio) G.audio.boom(x, y, z, k * 8); return n;
+  };
+  const stepBalls = (dt, o) => {
+    const A = kGeo.attributes;
+    for (let q = balls.length - 1; q >= 0; q--) {
+      const n = balls[q], k = n.k, t0 = n.t, L = 5 + 14 * k; n.t += dt; const t = n.t; if (t > L) { balls.splice(q, 1); continue; } const wet = W.isWater(n.x, n.z), low = n.y - n.g < KR * k;
+      if (t0 < .2 && t >= .2 && low && !wet && !W.burnt(n.x, n.z)) { W.scorch(n.x, n.z, 1100 * k, 0); W.burn(n.x, n.z, 1000 * k); }      // once for each place: the shells keep falling on the same one
+      const li = 2.6 * k * Math.exp(-t * 2); if (li > env.uBlast.value.w) { env.uBlast.value.set(n.x, n.y + 160 * k, n.z, li); env.uBlastCol.value.setRGB(1, .72, .4); }
+      fx.spot(n.x, n.y + 160 * k, n.z, 1300 * k * Math.exp(-t * 1.8), 0xffb060, .9 * Math.exp(-t * 1.8));
+      const r1 = 345 * t + 420 * k * (1 - Math.exp(-t * 2.5)); n.r = r1; if (r1 < 1800 * k) { if (low) fx.ring(n.x, n.g + 8, n.z, r1, r1, .001, 0xfff2dc, .45 * (1 - r1 / (1800 * k)), .08); if (G.nukeFront) G.nukeFront(n, r1); }
+      while (n.list.length && n.list[n.list.length - 1][0] < r1) { const [d, s] = n.list.pop(); if (!s.alive) continue; if (d < KR * k) W.kill(s, n.src, s.obj || s.kind === 'span' ? false : Math.random() > .3 ? 'soft' : false); else W.hurt(s, 95 * (1 - (d - KR * k) / (700 * k)), n.src); }
+      const rr = k * (400 * (1 - Math.exp(-t * 3)) + 130 * (1 - Math.exp(-t / 4))), cy = n.y + k * (190 + 170 * (1 - Math.exp(-t / 5))), fade = 1 - U.smooth(L * .5, L, t), a = t * .05, ca = Math.cos(a), sa = Math.sin(a);
+      for (const b of bb) {
+        const h = U.clamp(Math.exp(-t / (.5 + 1.8 * k)) * (1.15 - b.d * .35), 0, 1); cA.setHex(wet ? b.d < .5 ? 0xc3d2d6 : 0xe2eaec : b.d < .35 ? 0x57493a : b.d < .7 ? 0x7b6c59 : 0x93867a); cB.setHex(b.e < .5 ? 0xff8a30 : 0xffc05a); col.copy(cA).lerp(cB, h);
+        A.aP.setXYZW(o, n.x + (b.x * ca - b.z * sa) * rr * b.c, cy + b.y * rr * b.c, n.z + (b.x * sa + b.z * ca) * rr * b.c, rr * (.4 + .16 * b.e)); A.aC.setXYZW(o, col.r, col.g, col.b, fade); A.aE.setXY(o, b.e, h * .92); o++;
+      }
+    }
+    return o;
+  };
   const stepNukes = dt => {
     let o = 0; const A = kGeo.attributes; env.uBlast.value.w = 0; ball.visible = shell.visible = false;
     for (let q = nukes.length - 1; q >= 0; q--) {
@@ -241,9 +265,9 @@
         A.aP.setXYZW(o, wx, gy + py, wz, s); A.aC.setXYZW(o, col.r, col.g, col.b, vis * fade); A.aE.setXY(o, b.e, h * .92); o++;
       }
     }
-    o = stepTowers(dt, o); kGeo.instanceCount = o; if (o) for (const k of ['aP', 'aC', 'aE']) dirty(A[k], o);
+    o = stepBalls(dt, stepTowers(dt, o)); kGeo.instanceCount = o; if (o) for (const k of ['aP', 'aC', 'aE']) dirty(A[k], o);
   };
-  fx.nukes = nukes; fx.towers = towers;
+  fx.nukes = nukes; fx.towers = towers; fx.balls = balls;
 
   /* ---------- per frame ---------- */
   fx.step = dt => {
@@ -290,5 +314,5 @@
     }
     rGeo.setDrawRange(0, q); dirty(rGeo.index, q); for (const k of ['position', 'aT', 'aS', 'aC']) dirty(b[k], v);
   };
-  fx.reset = () => { P.n = L.n = 0; F.length = N.length = trails.length = fires.length = nukes.length = towers.length = 0; tn = 0; sN = 0; if (sMesh) sMesh.count = 0; env.uBlast.value.w = 0; if (ball) ball.visible = shell.visible = false; };
+  fx.reset = () => { P.n = L.n = 0; F.length = N.length = trails.length = fires.length = nukes.length = towers.length = balls.length = 0; tn = 0; sN = 0; if (sMesh) sMesh.count = 0; env.uBlast.value.w = 0; if (ball) ball.visible = shell.visible = false; };
 }

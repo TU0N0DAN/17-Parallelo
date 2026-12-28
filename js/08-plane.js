@@ -232,7 +232,7 @@
       const M = this.mach, T = this.T; if (this.ss === undefined) this.ss = M > 1; this.crack = Math.max(0, (this.crack || 0) - dt / 1.1);
       if (!this.ss && M > 1) {
         this.ss = true; this.crack = 1; const d = this.pos.distanceTo(G.camPos), p = this.pos, r = T.span * .5;
-        if (this.player) { G.say('Barriera del suono superata', 'good', 2.4); G.shake = Math.min(1.6, G.shake + .9); G.audio.sonic(1); if (navigator.vibrate) try { navigator.vibrate(70); } catch (e) { /* not allowed here */ } } else if (d < 3000) G.audio.sonic(1 - d / 3400, Math.min(1.5, d / 340));
+        if (this.player) { G.shake = Math.min(1.6, G.shake + .9); G.audio.sonic(1); if (navigator.vibrate) try { navigator.vibrate(70); } catch (e) { /* not allowed here */ } } else if (d < 3000) G.audio.sonic(1 - d / 3400, Math.min(1.5, d / 340));
         if (d < 1500) for (let i = 0; i < 14; i++) { const a = i / 14 * 6.283, c = Math.cos(a), s = Math.sin(a); this.at([c * r, s * r, T.len * .15], a1); fx.puff(a1.x, a1.y, a1.z, this.vel.x * .72 + (this.r.x * c + this.u.x * s) * 26, this.vel.y * .72 + (this.r.y * c + this.u.y * s) * 26, this.vel.z * .72 + (this.r.z * c + this.u.z * s) * 26, 1, R(3, 4.6), R(.5, .9), 0xf4f8fa, 0xffffff, { drag: 1.5 }); }
       } else if (this.ss && M < .96) this.ss = false;
       if (this.player && M > .92 && M < 1) G.shake = Math.max(G.shake, .4 * U.smooth(.92, .99, M));

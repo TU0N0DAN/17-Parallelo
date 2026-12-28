@@ -4,7 +4,10 @@
   let C, master, comp, white, brown, stat, voices = 0;
   /* recordings: heat seeker searching and locked; engine hit; a radar holding us, for non-US aircraft and for US ones; a radar missile on its way to a US one; a radar sweeping over us.
      The two American files are named after what they warn of: the names Vincenzo gave the recordings were swapped at his request */
-  const FILE = { cerca: 'heatseeker', preso: 'heatseek-lock', mayday: 'mayday', mig: 'miglock', usLock: 'rwr-lock-alarm-usa', usMissile: 'rwr-missile-alarm-usa', scan: 'rwr-scan-alarm' }, REC = {};
+  const FILE = { cerca: 'heatseeker', preso: 'heatseek-lock', mayday: 'mayday', mig: 'miglock', usLock: 'rwr-lock-alarm-usa', usMissile: 'rwr-missile-alarm-usa', scan: 'rwr-scan-alarm',
+    dead: 'heatseeker-dead', launch1: 'launch-1', launch2: 'launch-2', laser: 'missile-laser', bomb1: 'bomb-1', bomb2: 'bomb-2', bomb3: 'bomb-3' }, REC = {};
+  /* one shot of a recording, as many at once as are asked for */
+  const play = (k, v) => { const r = REC[k]; if (!r || !r.b) return false; const g = gain(v, master), s = C.createBufferSource(); s.buffer = r.b; s.connect(g); s.onended = () => g.disconnect(); s.start(); return true; };
   /* on for as long as v > 0, each time from its beginning */
   const rec = (k, v, fade = .03) => { const r = REC[k]; if (!r || !r.b) return false; if (v > 0) { if (!r.s) { r.g = gain(0, master); r.s = loop(r.b); r.s.connect(r.g); } to(r.g.gain, v, fade); } else if (r.s) { const { s, g } = r; r.s = r.g = null; to(g.gain, 0, .02); s.stop(C.currentTime + .15); s.onended = () => g.disconnect(); } return true; };
   const buf = (s, f) => { const b = C.createBuffer(1, C.sampleRate * s | 0, C.sampleRate), d = b.getChannelData(0); f(d, C.sampleRate); return b; };
@@ -86,6 +89,13 @@
   A.splash = (x, y, z, s) => { if (!C) return; const [d, g] = ear(x, y, z), v = g * Math.min(1.4, .6 + s * .25); if (v < .012) return; const w = Math.min(3.2, d / 340); burst(brown, .7, 240, 45, v * 1.6, 'lowpass', .6, w); burst(white, 1.1, 1900, 350, v * .55, 'lowpass', .3, w + .05); burst(white, 2.4, 900, 260, v * .22, 'bandpass', .5, w + .5); };
   A.nuke = (x, y, z) => { if (!C) return; const d = ear(x, y, z)[0], w = Math.min(16, d / 340), k = U.clamp(1.4 - d / 14000, .4, 1.3); burst(white, 1.6, 5000, 70, .9 * k, 'lowpass', .3, w); burst(brown, 9, 420, 34, 2.2 * k, 'lowpass', .5, w); burst(brown, 14, 160, 28, 1.4 * k, 'lowpass', .6, w + .8, .6); };
   A.launch = far => { burst(white, 1.7, 2600, 240, far ? .12 : .5, 'bandpass', .6); burst(brown, .5, 900, 100, far ? .1 : .6); };
+  /* a missile going off the rails: air to air from an aircraft one of the two recorded launches, the LGM its own (the drop, then the motor half a second later), the rest synthesised */
+  A.missile = (m, far) => {
+    if (!C) return; if (m.W.cam && play('laser', far ? .16 : .75)) return;
+    const air = !m.sam && m.owner && m.owner.T && !m.owner.T.heli && (m.W.kind === 'ir' || m.W.kind === 'radar'); if (!(air && play(Math.random() < .5 ? 'launch1' : 'launch2', far ? .16 : .75))) A.launch(far);
+  };
+  /* the whistle of a falling bomb: one at a time, a stick of bombs does not pile them up */
+  let whistle = 0; A.bomb = () => { if (!C || C.currentTime < whistle) return; const k = 'bomb' + (1 + (Math.random() * 3 | 0)); if (play(k, .6)) whistle = C.currentTime + REC[k].b.duration * .8; };
   A.release = () => { burst(brown, .16, 500, 120, .35); blip(170, .05, .08, 'triangle'); };
   A.hit = () => { burst(white, .13, 900, 240, .5, 'bandpass', 3); blip(U.rand(180, 320), .06, .12, 'sawtooth'); };
   A.tick = () => burst(white, .05, 3000, 1200, .12, 'bandpass', 2);
@@ -132,6 +142,8 @@
     const k = live && !(p.weapon && p.weapon.W.gps) ? p.seek : null, st = k ? k.state : 0,      // coordinates (JDAM, MOAB) make no sound: only the touch on the map does
        ir = k && k.kind === 'ir', rad = k && (k.kind === 'radar' || k.kind === 'agm');
     let g = 0, f = 1000, hp = 0, rt = 1;
+    /* HEATSEEKER DEAD: from the shot of a heat seeker that had its target until it gets there (or loses it) */
+    rec('dead', !paused && p && G.missiles.some(m => m.locked && m.owner === p && m.target && !m.fooled && !m.out) ? .3 : 0);
     /* two sounds and no more: one while it searches, the other once it holds the target */
     const own = rec('cerca', ir && st !== 3 ? .5 : 0); rec('preso', ir && st === 3 ? .75 : 0);
     if (!own && ir) { if (st === 3) { g = 2.5; f = 1850; hp = .1; rt = 1.3; } else { g = st ? .8 : .3; f = 900; rt = .8; } }

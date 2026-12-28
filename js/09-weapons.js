@@ -49,12 +49,15 @@
     m.sa = !at && !!p.player && K.kind === 'radar' && !K.active; const far = !at && !!p.player && K.kind === 'radar' && K.far; m.life = far ? far.life : K.life; m.drag = far ? far.drag : .075; if (!at && p.player && K.kind === 'ir') { m.life = 18; m.drag = .03; }
     if (at) { m.pos.copy(at); m.dir.copy(target.pos).sub(at).normalize(); m.dir.y = Math.max(m.dir.y, .55); m.dir.normalize(); m.speed = 90; m.v1 = K.spd; }
     else { const n = p.weapon.n, s = n & 1 ? -1 : 1; p.at([s * (p.T.heli ? 1.5 : p.T.span * .2), p.T.heli ? -.9 : -1.3, -1], m.pos); m.dir.copy(p.f); m.speed = p.speed; m.v1 = p.speed * .75 + K.spd; if (K.run) { m.run = 0; m.life = 1e9; } }      // K.run: it flies until the motor goes out, however long that takes
+    if (!at && p.player && K.kind === 'ir' && target) m.locked = true;
+    if (K.cam) { m.t = -.5; m.fall = 4; m.dv = p.vel.clone(); }      // the LGM drops clear for half a second before its motor lights
     if (m.sa) { m.err = 0; m.ev = new V3(R(-1, 1), R(-1, 1), R(-1, 1)).normalize(); }
     if (k === 'aim7') { m.t = -1.5; m.fall = 4; m.dv = p.vel.clone(); }      // let go first, the motor lights a second and a half later
     m.prev.copy(m.pos); m.obj = new THREE.Mesh(G.store(k), W.matGloss()); m.obj.scale.setScalar(at ? 1 : 1.35); G.scene.add(m.obj); if (at) G.launches.push({ x: at.x, z: at.z, side: p.side, t: 0, m });
     m.small = k === 'strela' || k === 'chap'; m.obj.scale.setScalar(at && !m.small ? 1 : 1.35); m.trail = fx.missileTrail(!!at, at && !m.small); if (at) for (let i = 0; i < (m.small ? 4 : 9); i++) fx.puff(at.x + R(-3, 3), at.y - 3, at.z + R(-3, 3), R(-16, 16), R(1, 7), R(-16, 16), 3, R(9, 16), R(1.2, 2.4), 0xcfc4ae, 0xe2dccd, { drag: 1.6 }); G.missiles.push(m);
     if (K.gps) { const c = W.city, near = !c.dead && Math.hypot(target.pos.x - c.x, target.pos.z - c.z) < 5500; m.target = { pos: target.pos.clone(), vel: new V3(), alive: true }; m.nav = { to: target.pos.clone(), e: new V3(), d: new V3(R(-1, 1), 0, R(-1, 1)).normalize(), at: Math.random() < (near ? .45 : .15) ? R(2, 14) : 1e9, till: 0 }; if (target.L) G.zoneTag(m, target); }      // around the city the enemy jams the satellites
-    if (K.tv) { G.audio.release(); if (p.player && !K.gps && !K.laser) G.tvBomb = m; } else if (m.t < 0) { if (p.player) G.audio.release(); } else if (p.player || (p.pos && p.pos.distanceTo(G.camPos) < 1500)) G.audio.launch(!p.player);
+    if (p.player && (K.gps || K.tv) && !K.laser && k !== 'gbu31') G.audio.bomb();      // MOAB and the television bomb whistle like the others, LGB and JDAM do not
+    if (K.tv) { G.audio.release(); if (p.player && !K.gps && !K.laser) G.tvBomb = m; } else if (m.t < 0 && !K.cam) { if (p.player) G.audio.release(); } else if (p.player || (p.pos && p.pos.distanceTo(G.camPos) < 1500)) G.audio.missile(m, !p.player);
     if (p.player) { G.stats.missiles++; G.say(K.call, 'radio'); if (K.cam) G.camHold(p); }
     if (target && target.player) G.say(at ? 'Lancio SAM ' + K.short + (K.kind === 'radar' ? '! Rompi e scendi sotto 100 m' : '! Rompi e lancia i flare') : K.kind === 'radar' ? 'Missile radar in arrivo: scendi sotto 100 m' : 'Missile in arrivo!', 'danger');
     if (G.net.on) G.net.fired(m); return m;
@@ -75,7 +78,7 @@
   G.stepMissiles = dt => {
     for (const p of G.planes) p.threat = 0; for (let i = G.launches.length - 1; i >= 0; i--) { const l = G.launches[i]; if ((l.t += dt) > 8 && !G.missiles.includes(l.m)) G.launches.splice(i, 1); }
     for (let i = G.missiles.length - 1; i >= 0; i--) {
-      const m = G.missiles[i], K = m.W; if (m.ghost) { G.net.missile(m, i, dt); continue; } const cold = m.t < 0; m.t += dt; m.prev.copy(m.pos); if (cold && m.t >= 0 && (m.owner.player || m.pos.distanceTo(G.camPos) < 1500)) G.audio.launch(!m.owner.player);
+      const m = G.missiles[i], K = m.W; if (m.ghost) { G.net.missile(m, i, dt); continue; } const cold = m.t < 0; m.t += dt; m.prev.copy(m.pos); if (cold && m.t >= 0 && !K.cam && (m.owner.player || m.pos.distanceTo(G.camPos) < 1500)) G.audio.missile(m, !m.owner.player);
       if (m.t < 0) m.fall += 9.8 * dt; else if (K.laser && !m.target && m.t > .22) { /* in the dark: see below */ } else if (K.cam) m.speed = U.damp(m.speed, m.v1, 1.7, dt); else if (K.tv) m.speed = U.clamp(m.speed - (m.dir.y * 9.8 + m.speed * m.speed * 6e-5) * dt, 130, 330); else if (m.t < (m.sam ? 5 : 2.4)) m.speed = U.damp(m.speed, m.v1, m.sam ? .8 : 1.7, dt); else m.speed -= m.speed * (m.sam ? .03 : m.drag) * dt;
       /* the motor: while it burns the speed never drops under six tenths of the most it reached; at the end of its range it goes out and the missile falls, following nothing */
       if (m.run !== undefined && m.t >= 0) { if (!m.out) { if (m.t > 2.4) m.speed = Math.max(m.speed, m.v1 * .6); if ((m.run += m.speed * dt) > K.run) { m.out = m.t; m.target = null; if (m.owner.player) G.say(K.short + ': motore spento, cade', 'info', 2.4); } } else { a.copy(m.dir).multiplyScalar(m.speed * Math.exp(-.12 * dt)); a.y -= GR * dt; m.speed = a.length(); m.dir.copy(a).divideScalar(m.speed); if (m.t - m.out > 90) m.life = 0; } }
@@ -149,7 +152,7 @@
   G.dropBomb = (p, k) => {
     const K = G.WPN[k], T = p.T, w = T.bay ? T.bay.w * .2 : 1.4, o = { k, W: K, owner: p, t: 0, pos: new V3(), vel: new V3() };
     p.at(T.bay ? [R(-w, w), T.bay.y - T.bay.h / 2 - .6, (T.bay.z0 + T.bay.z1) / 2 - T.cg + R(-.32, .32) * (T.bay.z1 - T.bay.z0)] : [R(-w, w), -T.len * .06 - 1, R(-T.len, T.len) * .08], o.pos); o.vel.copy(p.vel).addScaledVector(p.r, R(-1, 1) * (T.big ? 9 : 4)); o.vel.y -= 6; G.bombs.push(o); if (G.net.on) G.net.dropped(o);
-    if (p.player) { G.stats.bombs++; if (k === 'nuke') { G.audio.release(); G.say('NUKE sganciata: allontanati!', 'danger'); G.bombCam = o; } else if (G.stats.bombs % 2) G.audio.release(); }
+    if (p.player) { G.audio.bomb(); G.stats.bombs++; if (k === 'nuke') { G.audio.release(); G.say('NUKE sganciata: allontanati!', 'danger'); G.bombCam = o; } else if (G.stats.bombs % 2) G.audio.release(); }
   };
   G.fireRocket = (p, w) => {
     const K = w.W, s = w.n & 1 ? 1 : -1, d = new V3().copy(p.f), o = { k: 'rkt', W: K, owner: p, t: 0, pos: new V3(), vel: new V3(), dir: d, rocket: true }, z = p.T.heli ? .002 : .007; d.x += R(-z, z); d.y += R(-z, z); d.z += R(-z, z); d.normalize();

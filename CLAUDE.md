@@ -2,7 +2,7 @@
 
 Gioco di volo 3D (scenari Vietnam e Iraq) in Three.js 0.160, script semplici senza build. Si gioca su iPhone. Rispondi in italiano, breve, senza emoji.
 
-Tutti i testi che si vedono nel gioco sono in inglese (commenti e questa guida restano in italiano): i testi nuovi vanno scritti in inglese.
+I testi del gioco sono in inglese e in italiano (commenti e questa guida restano in italiano): ogni testo nuovo si scrive nelle due lingue, `TX('english', 'italiano')` (`TX` e `LANG` in 00-stage; scelta nelle opzioni dal menu, ricarica la pagina). Inglese di base; le scritte fisse di index.html hanno l'italiano in 00-stage.
 
 ## Come lavorare
 - Leggi solo i file che servono: usa la mappa qui sotto e `grep`. Le righe sono lunghissime: tagliale (`| cut -c1-400`), non stampare file interi.

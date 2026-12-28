@@ -1,4 +1,13 @@
 'use strict';
+/* lingua dei testi, scelta nelle opzioni (vale dal caricamento: cambiandola la pagina si ricarica). TX('english', 'italiano') */
+const LANG = (() => { try { return JSON.parse(localStorage.getItem('p17-lang')) === 'it' ? 'it' : 'en'; } catch (e) { return 'en'; } })(), TX = (en, it) => LANG === 'it' ? it : en;
+/* le scritte fisse di index.html (in inglese) nell'altra lingua */
+if (LANG === 'it') addEventListener('DOMContentLoaded', () => {
+  const IT = {"Fuelling the aircraft…": "Rifornisco gli aerei…", "Map": "Mappa", "Flip the screen": "Capovolgi lo schermo", "Full screen": "Schermo intero", "Share": "Condividi", "Set up the mission": "Prepara la missione", "Side": "Schieramento", "Previous aircraft": "Aereo precedente", "Next aircraft": "Aereo successivo", "Loadout": "Armamento", "Mission": "Missione", "Year": "Anno", "Controls and options": "Comandi e opzioni", "Yaw": "Imbardata", "YAW": "IMBARDATA", "Fire": "Fuoco", "Throttle": "Manetta", "BRAKE": "FRENI", "UP": "SALI", "HOLD": "FERMO", "DOWN": "SCENDI", "OFF": "SPENTO", "Pause": "Pausa", "Center": "Centra", "Left EJECT handle": "Leva EJECT sinistra", "Right EJECT handle": "Leva EJECT destra", "Radar on or off": "Radar, acceso o spento", "Enlarge the sight": "Ingrandisci il mirino", "Tap to fly again now": "Tocca per ripartire subito", "Game view": "Vista di gioco", "Take off": "Decolla"};
+  const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT); for (let n = walk.nextNode(); n; n = walk.nextNode()) { const t = n.nodeValue.trim(); if (Object.hasOwn(IT, t)) n.nodeValue = n.nodeValue.replace(t, IT[t]); }
+  for (const e of document.querySelectorAll('[aria-label]')) { const t = e.getAttribute('aria-label'); if (Object.hasOwn(IT, t)) e.setAttribute('aria-label', IT[t]); }
+  document.documentElement.lang = 'it';
+});
 /* The picture fills the page exactly as the viewer hands it over: never a strip less, never a strip hidden behind
    something. It is always wide: when the page is taller than it is wide, a phone gets the whole stage turned a quarter
    (it reads right with the phone held sideways, even where the screen itself never rotates); a tall window on a
@@ -36,7 +45,7 @@ window.STAGE = (() => {
   /* an iPhone lying on its side whose page has lost a strip to the bar of the app around it */
   S.slim = () => phone && S.touch && !S.rot && innerWidth > innerHeight && innerHeight < GS - 40;
   /* one line of measurements, shown at the foot of the options: enough to see what a viewer did to the page */
-  S.report = () => { const f = e => `${e.m[0]}×${e.m[1]} (${e.m.slice(2).map(Math.round).join('/')})${e.full ? ' full' : ''}`, v = window.visualViewport; return `${S.app ? 'app' : S.ios ? 'Safari' : 'web'} ${GL}×${GS}, scene ${S.w}×${S.h}${S.rot ? ' rotated' : ''}, margins ${[S.t, S.r, S.b, S.l].map(Math.round).join('/')}, scale ${S.k.toFixed(2)}${v && (v.scale !== 1 || v.offsetTop > 1) ? ', zoom ' + v.scale.toFixed(2) + ' ' + Math.round(v.offsetTop) : ''}. Page: ${S.log.slice(-4).map(e => (e.at / 60 | 0) + ':' + String(e.at % 60).padStart(2, '0') + ' ' + f(e)).join(', ')}`; };
+  S.report = () => { const f = e => TX(`${e.m[0]}×${e.m[1]} (${e.m.slice(2).map(Math.round).join('/')})${e.full ? ' full' : ''}`, `${e.m[0]}×${e.m[1]} (${e.m.slice(2).map(Math.round).join('/')})${e.full ? ' intero' : ''}`), v = window.visualViewport; return TX(`${S.app ? 'app' : S.ios ? 'Safari' : 'web'} ${GL}×${GS}, scene ${S.w}×${S.h}${S.rot ? ' rotated' : ''}, margins ${[S.t, S.r, S.b, S.l].map(Math.round).join('/')}, scale ${S.k.toFixed(2)}${v && (v.scale !== 1 || v.offsetTop > 1) ? ', zoom ' + v.scale.toFixed(2) + ' ' + Math.round(v.offsetTop) : ''}. Page: ${S.log.slice(-4).map(e => (e.at / 60 | 0) + ':' + String(e.at % 60).padStart(2, '0') + ' ' + f(e)).join(', ')}`, `${S.app ? 'app' : S.ios ? 'Safari' : 'web'} ${GL}×${GS}, scena ${S.w}×${S.h}${S.rot ? ' girata' : ''}, margini ${[S.t, S.r, S.b, S.l].map(Math.round).join('/')}, scala ${S.k.toFixed(2)}${v && (v.scale !== 1 || v.offsetTop > 1) ? ', zoom ' + v.scale.toFixed(2) + ' ' + Math.round(v.offsetTop) : ''}. Pagina: ${S.log.slice(-4).map(e => (e.at / 60 | 0) + ':' + String(e.at % 60).padStart(2, '0') + ' ' + f(e)).join(', ')}`); };
   /* where a finger is, in the stage's own coordinates */
   S.at = e => S.rot > 0 ? [e.clientY - S.y, S.x - e.clientX] : S.rot < 0 ? [S.y - e.clientY, e.clientX - S.x] : [e.clientX - S.x, e.clientY - S.y];
   /* an element's place on the stage; unlike getBoundingClientRect this ignores the quarter turn */

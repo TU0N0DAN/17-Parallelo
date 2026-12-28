@@ -78,7 +78,7 @@
   }
   /* need: share of the total strength that must go before it counts */
   /* what the same places are called in Iraq */
-  const NOMI = { 'Long Biên Bridge': '14 July Bridge', 'Dragon’s Jaw': 'Kut Bridge', 'Duong Bridge': 'Fallujah Bridge', 'Viet Tri Bridge': 'Ramadi Bridge', 'Phu Ly Bridge': 'Habbaniyah Bridge', 'Ninh Binh Bridge': 'Hit Bridge', 'Ben Hai Bridge': 'Nasiriyah Bridge', 'Dong Hoi Bridge': 'Samawah Bridge', 'Quang Khe Bridge': 'Safwan Bridge', 'Song Ron Bridge': 'Basra Bridge', Raffineria: 'Daura Refinery', 'Gia Lâm Rail Yard': 'Baghdad Rail Yard', 'Trail Convoy': 'Iraqi Convoy' };
+  const NOMI = { [TX('Long Biên Bridge', 'Ponte Long Biên')]: TX('14 July Bridge', 'Ponte 14 Luglio'), [TX('Dragon’s Jaw', 'Fauci del Drago')]: TX('Kut Bridge', 'Ponte di Kut'), [TX('Duong Bridge', 'Ponte Duong')]: TX('Fallujah Bridge', 'Ponte di Falluja'), [TX('Viet Tri Bridge', 'Ponte Viet Tri')]: TX('Ramadi Bridge', 'Ponte di Ramadi'), [TX('Phu Ly Bridge', 'Ponte Phu Ly')]: TX('Habbaniyah Bridge', 'Ponte di Habbaniya'), [TX('Ninh Binh Bridge', 'Ponte Ninh Binh')]: TX('Hit Bridge', 'Ponte di Hit'), [TX('Ben Hai Bridge', 'Ponte Ben Hai')]: TX('Nasiriyah Bridge', 'Ponte di Nassiriya'), [TX('Dong Hoi Bridge', 'Ponte Dong Hoi')]: TX('Samawah Bridge', 'Ponte di Samawa'), [TX('Quang Khe Bridge', 'Ponte Quang Khe')]: TX('Safwan Bridge', 'Ponte di Safwan'), [TX('Song Ron Bridge', 'Ponte Song Ron')]: TX('Basra Bridge', 'Ponte di Bassora'), Raffineria: TX('Daura Refinery', 'Raffineria di Daura'), [TX('Gia Lâm Rail Yard', 'Scalo di Gia Lâm')]: TX('Baghdad Rail Yard', 'Scalo di Baghdad'), [TX('Trail Convoy', 'Colonna sul sentiero')]: TX('Iraqi Convoy', 'Colonna irachena') };
   W.objective = (key, side, kind, x, z, parts, need, value) => {
     const o = { key, name: W.iraq && NOMI[key] || key, side, kind, x, z, y: W.ground(x, z) + 20, parts, need, value, left: 1, dead: false, total: parts.reduce((a, s) => a + s.max, 0) }; o.now = o.total;
     for (const s of parts) s.obj = o; W.objectives.push(o); return o;
@@ -185,10 +185,10 @@
       for (let t = 0; t < 60; t++) { const x = WR(x0, x1); let i = 1; while (i < l.length - 2 && l[i][0] < x) i++; const tx = l[i + 1][0] - l[i - 1][0], tz = l[i + 1][1] - l[i - 1][1], q = Math.hypot(tx, tz), e = len / 2 + 190, h1 = gy(l[i][0] - tz / q * e, l[i][1] + tx / q * e), h2 = gy(l[i][0] + tz / q * e, l[i][1] - tx / q * e), s = Math.abs(h1 - 16) + Math.abs(h2 - 16) + (h1 < 3 || h2 < 3 ? 400 : 0) + (W.pads(l[i][0], l[i][1], 420) ? 900 : 0) + Math.abs(tz / q) * 40; if (s < bs) { bs = s; best = l[i][0]; } if (bs < 14) break; } return best;
     };
     const pickW = a => a[wild() * a.length | 0], C = W.CITY, w1 = W.rivers[1].w + 220, w2 = W.rivers[2].w + 230;
-    bridge('Long Biên Bridge', 'vp', 0, C.x, 760, 9, 'truss', 9);
-    const jaw = bridge('Dragon’s Jaw', 'vp', 2, spot(2, -2500, 6200, w2), w2, Math.round(w2 / 95), 'arch', 9);      // on its own river, half way from Vinh to the city
-    bridge(pickW(['Duong Bridge', 'Viet Tri Bridge', 'Phu Ly Bridge', 'Ninh Binh Bridge']), 'vp', 0, spot(0, C.x - 11200, C.x - 3700, 650), 650, 8, 'gir', 8);
-    const south = pickW(['Ben Hai Bridge', 'Dong Hoi Bridge', 'Quang Khe Bridge', 'Song Ron Bridge']); bridge(south, 'us', 1, spot(1, -7500, -1500, w1), w1, Math.round(w1 / 78), pickW(['truss', 'gir', 'truss']), 9);
+    bridge(TX('Long Biên Bridge', 'Ponte Long Biên'), 'vp', 0, C.x, 760, 9, 'truss', 9);
+    const jaw = bridge(TX('Dragon’s Jaw', 'Fauci del Drago'), 'vp', 2, spot(2, -2500, 6200, w2), w2, Math.round(w2 / 95), 'arch', 9);      // on its own river, half way from Vinh to the city
+    bridge(pickW([TX('Duong Bridge', 'Ponte Duong'), TX('Viet Tri Bridge', 'Ponte Viet Tri'), TX('Phu Ly Bridge', 'Ponte Phu Ly'), TX('Ninh Binh Bridge', 'Ponte Ninh Binh')]), 'vp', 0, spot(0, C.x - 11200, C.x - 3700, 650), 650, 8, 'gir', 8);
+    const south = pickW([TX('Ben Hai Bridge', 'Ponte Ben Hai'), TX('Dong Hoi Bridge', 'Ponte Dong Hoi'), TX('Quang Khe Bridge', 'Ponte Quang Khe'), TX('Song Ron Bridge', 'Ponte Song Ron')]); bridge(south, 'us', 1, spot(1, -7500, -1500, w1), w1, Math.round(w1 / 78), pickW(['truss', 'gir', 'truss']), 9);
 
     /* ---- the city ---- */
     const S = 156, dry = W.iraq, walls = dry ? [0xd8c096, 0xcdb384, 0xe2cfa8, 0xc4a878, 0xd0bb98, 0xbda27a, 0xdccbab, 0xc9b28c, 0xb59a70] : [0xd9c9a3, 0xcdbb98, 0xe3d9c2, 0xbfc3bd, 0xc9a27c, 0xd6b45f, 0xa9b3b5, 0xdcd2c8, 0xb58f78], tiles = [0xa9553b, 0x96482f, 0xb5674a, 0x7c5142];
@@ -228,7 +228,7 @@
       const { x, z } = gen.plant, P = [];
       P.push(block('bld', x - 60, z, 150, 46, 80, 0xb8b2a4, { hp: 330, kind: 'plant' }), block('bld', x + 85, z - 20, 90, 30, 110, 0xa8a497, { hp: 220, kind: 'plant' }), block('box', x - 40, z + 110, 120, 16, 60, 0x8d8a80, { hp: 130, kind: 'plant' }));
       for (const k of [0, 1, 2]) { P.push(block('stack', x - 110 + k * 46, z - 78, 17, 104, 17, 0xffffff, { hp: 90, kind: 'plant' })); }
-      W.objective('Power Plant', 'vp', 'centrale', x, z, P, .7, 8).y = 90;
+      W.objective(TX('Power Plant', 'Centrale elettrica'), 'vp', 'centrale', x, z, P, .7, 8).y = 90;
       W.smokes.push({ s: P[3], x: x - 110, y: gy(x, z) + 104, z: z - 78 }, { s: P[4], x: x - 64, y: gy(x, z) + 104, z: z - 78 });
       for (let i = 0; i < 6; i++) put('box', x + 160 + (i % 3) * 36, gy(x, z), z + 90 + (i / 3 | 0) * 40, 3, 26, 3, 0x5f6a66);
     }
@@ -236,14 +236,14 @@
       const { x, z } = gen.refinery, P = [];
       for (let i = 0; i < 4; i++) for (let j = 0; j < 3; j++) { const w = 46 + (i * j % 2) * 10; P.push(block('cyl', x - 190 + i * 100, z - 110 + j * 95, w, 22 + (i + j) % 2 * 7, w, (i + j) % 3 ? 0xe4e4dc : 0xc8ccc4, { hp: 70, kind: 'tank' })); }
       P.push(block('bld', x + 250, z - 60, 60, 24, 120, 0xb0a48e, { hp: 120, kind: 'plant' }), block('stack', x + 250, z + 90, 9, 70, 9, 0xffffff, { hp: 60, kind: 'plant' }), block('stack', x + 290, z + 60, 7, 54, 7, 0xffffff, { hp: 60, kind: 'plant' }));
-      W.objective('Refinery', 'vp', 'deposito', x, z, P, .65, 8).y = 50; W.smokes.push({ s: P[13], x: x + 250, y: gy(x, z) + 70, z: z + 90, flame: 1 });
+      W.objective(TX('Refinery', 'Raffineria'), 'vp', 'deposito', x, z, P, .65, 8).y = 50; W.smokes.push({ s: P[13], x: x + 250, y: gy(x, z) + 70, z: z + 90, flame: 1 });
     }
     { // rail yard
       const { x, z } = W.YARD, P = [];
       for (let k = 0; k < 6; k++) strip(x - 640, z - 90 + k * 34, x + 640, z - 90 + k * 34, 5, 0x6d5f50, .9, 160);
       for (let k = 0; k < 6; k++) for (let i = 0; i < 9; i++) if (rnd() < .62) P.push(block('box', x - 480 + i * 105 + R(-20, 20), z - 90 + k * 34, 46, 11, 11, pick([0x6b4535, 0x53604f, 0x7a6a4c, 0x4c5560]), { hp: 34, kind: 'wagon' }));
       P.push(block('bld', x - 120, z + 190, 260, 26, 60, 0xb59c7c, { hp: 220, kind: 'plant' }), block('bld', x + 300, z + 180, 110, 20, 50, 0xa98f74, { hp: 130, kind: 'plant' }));
-      W.objective('Gia Lâm Rail Yard', 'vp', 'scalo', x, z, P, .6, 7).y = 40;
+      W.objective(TX('Gia Lâm Rail Yard', 'Scalo di Gia Lâm'), 'vp', 'scalo', x, z, P, .6, 7).y = 40;
     }
 
     /* ---- air bases ---- */
@@ -259,10 +259,10 @@
       b.pads.forEach(([px, pz], i) => { strip(px, pz - 18, px, pz + 18, 36, 0x55574f, .8, 40); for (const e of [-1, 1]) { strip(px + e * 16.4, pz - 17, px + e * 16.4, pz + 17, 1.2, 0xe0b43a, .82, 40); strip(px - 17, pz + e * 16.4, px + 17, pz + e * 16.4, 1.2, 0xe0b43a, .82, 40); strip(px + e * 4, pz - 7, px + e * 4, pz + 7, 2, 0xf0ede2, .82, 40); } strip(px - 4, pz, px + 4, pz, 2, 0xf0ede2, .82, 40); strip(px + ex * 18, pz, X + ex * 214, pz, 14, 0x5a5b57, .7, 60); });
       const H = [];
       for (let k = 0; k < 5; k++) H.push(block('hang', X + ex * 660, Z - 620 + k * 230, 96, 34, 118, hc, { hp: 200, kind: 'hangar', side, ang: ex > 0 ? Math.PI / 2 * 3 : Math.PI / 2 }));
-      const nm = b.name + ' Hangar', mid = gl ? null : W.objective(nm, side, 'hangar', X + ex * 660, Z - 160, H, .6, 8); if (mid) mid.y = 60;
+      const nm = TX(b.name + ' Hangar', 'Hangar di ' + b.name), mid = gl ? null : W.objective(nm, side, 'hangar', X + ex * 660, Z - 160, H, .6, 8); if (mid) mid.y = 60;
       const tw = block('box', X + ex * 330, Z + 700, 16, 38, 16, 0xd8d6c8, { hp: 140, kind: 'tower', side, extra: q => [put('bld', X + ex * 330, q + 38, Z + 700, 26, 10, 26, 0x7f9aa0)] });
       const rd = block('cyl', X + ex * 560, Z + 800, 34, 26, 34, 0xf0eee4, { hp: 130, kind: 'tower', side }), op = block('bld', X + ex * 480, Z + 760, 60, 14, 34, 0xc4bfae, { hp: 120, kind: 'tower', side });
-      if (us) W.objective('Tower and radar', side, 'radar', X + ex * 460, Z + 740, [tw, rd, op], .75, 7).y = 60;
+      if (us) W.objective(TX('Tower and radar', 'Torre e radar'), side, 'radar', X + ex * 460, Z + 740, [tw, rd, op], .75, 7).y = 60;
       for (let k = 0; k < 10; k++) block('bld', X + ex * (800 + (k % 2) * 90), Z - 700 + (k >> 1) * 150 + 30, 60, 9, 26, 0xb8b196, { hp: 40, side });
       /* parked aircraft */
       const park = (type, x, z, a) => { const m = new THREE.Mesh(G.model(type).parked(), W.matGloss()); m.position.set(x, y + G.TYPES[type].gear + W.skin(x, z), z); m.rotation.y = a; scene.add(m); const T0 = G.TYPES[type]; W.add({ x, y: y - 3, z, hx: T0.span / 2, hy: 12, hz: T0.len / 2, ang: a, hp: 45, kind: 'parked', side, parts: [{ mesh: m }] }); };
@@ -292,13 +292,13 @@
         const P = [], solid = (kind, px, pz, r, h, hp, s) => { const y = gy(px, pz) - .5; const o = W.add({ x: px, y: y - 5, z: pz, hx: r, hy: h + 5, hz: r, hp, kind: 'well', side: 'vp', low: .3, parts: [put(kind, px, y, pz, s, s, s, 0xffffff, kind === 'pump' ? R(0, 6) : 0)] }); P.push(o); W.smokes.push({ s: o, x: px, y: y + 5, z: pz, burn: 1 }); return o; };
         for (let i = 0; i < 3; i++) solid('der', x - 230 + i * 215 + R(-30, 30), z - 170 + (i % 2) * 70, 6, 36, 80, 1); for (let i = 0; i < 6; i++) solid('pump', x - 300 + i * 112 + R(-22, 22), z + 60 + (i % 2) * 130 + R(-18, 18), 7, 16, 50, 1.6);
         for (let i = 0; i < 4; i++) P.push(block('cyl', x + 300 + (i % 2) * 62, z - 200 + (i >> 1) * 66, 48, 20, 48, i % 3 ? 0xe4e0d0 : 0xc9c4b0, { hp: 70, kind: 'tank' })); const st = block('stack', x + 390, z + 60, 6, 48, 6, 0xffffff, { hp: 60, kind: 'plant' }); P.push(st); W.smokes.push({ s: st, x: x + 390, y: gy(x + 390, z + 60) + 48, z: z + 60, flame: 1 });
-        strip(x - 380, z + 8, x + 420, z + 8, 9, 0xa58a5c, .6, 45); W.objective(['Kirkuk Oil Wells', 'Taji Oil Wells', 'Majnoon Oil Wells', 'Rumaila Oil Wells'][k], 'vp', 'pozzi', x, z, P, .6, 8).y = 55;
+        strip(x - 380, z + 8, x + 420, z + 8, 9, 0xa58a5c, .6, 45); W.objective([TX('Kirkuk Oil Wells', 'Pozzi di Kirkuk'), TX('Taji Oil Wells', 'Pozzi di Taji'), TX('Majnoon Oil Wells', 'Pozzi di Majnoon'), TX('Rumaila Oil Wells', 'Pozzi di Rumaila')][k], 'vp', 'pozzi', x, z, P, .6, 8).y = 55;
       });
       const [pal, che, scu, bun] = gen.more;
-      { const { x, z } = pal, P = [block('bld', x, z, 150, 34, 60, 0xe0cfa6, { hp: 300, kind: 'plant', extra: y => [put('dome', x, y + 34, z, 56, 30, 56, 0x2f8f9a), put('cyl', x - 60, y + 34, z, 18, 6, 18, 0xdccba4), put('dome', x - 60, y + 40, z, 20, 12, 20, 0xc9a24a), put('cyl', x + 60, y + 34, z, 18, 6, 18, 0xdccba4), put('dome', x + 60, y + 40, z, 20, 12, 20, 0xc9a24a)] })]; for (const e of [-1, 1]) { P.push(block('bld', x + e * 105, z + 70, 40, 22, 90, 0xd6c296, { hp: 130, kind: 'plant' })); P.push(block('box', x + e * 150, z - 120, 14, 26, 14, 0xc4ae80, { hp: 60, kind: 'tower' })); } strip(x, z + 40, x, z + 300, 16, 0x9c8c6c, .7, 45); W.objective('Presidential Palace', 'vp', 'palazzo', x, z, P, .7, 9).y = 70; }
-      { const { x, z } = che, P = []; for (let i = 0; i < 6; i++) P.push(block('cyl', x - 180 + (i % 3) * 62, z - 70 + (i / 3 | 0) * 64, 34, 30, 34, 0xd9d6c8, { hp: 70, kind: 'tank' })); P.push(block('bld', x + 80, z - 50, 120, 26, 54, 0xc2b390, { hp: 190, kind: 'plant' }), block('bld', x + 90, z + 60, 80, 18, 44, 0xb5a47e, { hp: 130, kind: 'plant' })); const st = block('stack', x + 175, z, 10, 74, 10, 0xffffff, { hp: 70, kind: 'plant' }); P.push(st); W.smokes.push({ s: st, x: x + 175, y: gy(x + 175, z) + 74, z }); W.objective('Chemical Plant', 'vp', 'centrale', x, z, P, .65, 8).y = 55; }
-      { const { x, z } = scu, P = []; for (let i = 0; i < 4; i++) { const px = x - 150 + i * 100, pz = z + (i % 2) * 90 - 45, y = gy(px, pz), a = R(-.4, .4); strip(px, pz - 20, px, pz + 20, 40, 0x8f8468, .6, 40); P.push(W.add({ x: px, y: y - 3, z: pz, hx: 4, hy: 14, hz: 11, ang: a, hp: 55, kind: 'truck', side: 'vp', low: .3, parts: [put('scud', px, y + .6, pz, 1.5, 1.5, 1.5, 0xffffff, a)] })); P.push(block('box', px + 34, pz + 30, 20, 6, 12, 0x8a7a55, { hp: 40, kind: 'ammo' })); } W.objective('Scud Launchers', 'vp', 'colonna', x, z, P, .65, 9).y = 30; }
-      { const { x, z } = bun, P = [block('box', x, z, 90, 13, 60, 0xa79a80, { hp: 420, kind: 'bunker' })]; for (const e of [-1, 1]) { P.push(block('hang', x + e * 105, z + 20, 40, 17, 52, 0xb09f7c, { hp: 170, kind: 'bunker' })); P.push(block('box', x + e * 60, z - 90, 26, 9, 20, 0x9c8c66, { hp: 80, kind: 'bunker' })); } P.push(block('box', x + 20, z + 70, 3, 44, 3, 0x7c8488, { hp: 40, kind: 'tower' })); W.objective('Command Bunker', 'vp', 'base', x, z, P, .7, 9).y = 40; }
+      { const { x, z } = pal, P = [block('bld', x, z, 150, 34, 60, 0xe0cfa6, { hp: 300, kind: 'plant', extra: y => [put('dome', x, y + 34, z, 56, 30, 56, 0x2f8f9a), put('cyl', x - 60, y + 34, z, 18, 6, 18, 0xdccba4), put('dome', x - 60, y + 40, z, 20, 12, 20, 0xc9a24a), put('cyl', x + 60, y + 34, z, 18, 6, 18, 0xdccba4), put('dome', x + 60, y + 40, z, 20, 12, 20, 0xc9a24a)] })]; for (const e of [-1, 1]) { P.push(block('bld', x + e * 105, z + 70, 40, 22, 90, 0xd6c296, { hp: 130, kind: 'plant' })); P.push(block('box', x + e * 150, z - 120, 14, 26, 14, 0xc4ae80, { hp: 60, kind: 'tower' })); } strip(x, z + 40, x, z + 300, 16, 0x9c8c6c, .7, 45); W.objective(TX('Presidential Palace', 'Palazzo presidenziale'), 'vp', 'palazzo', x, z, P, .7, 9).y = 70; }
+      { const { x, z } = che, P = []; for (let i = 0; i < 6; i++) P.push(block('cyl', x - 180 + (i % 3) * 62, z - 70 + (i / 3 | 0) * 64, 34, 30, 34, 0xd9d6c8, { hp: 70, kind: 'tank' })); P.push(block('bld', x + 80, z - 50, 120, 26, 54, 0xc2b390, { hp: 190, kind: 'plant' }), block('bld', x + 90, z + 60, 80, 18, 44, 0xb5a47e, { hp: 130, kind: 'plant' })); const st = block('stack', x + 175, z, 10, 74, 10, 0xffffff, { hp: 70, kind: 'plant' }); P.push(st); W.smokes.push({ s: st, x: x + 175, y: gy(x + 175, z) + 74, z }); W.objective(TX('Chemical Plant', 'Impianto chimico'), 'vp', 'centrale', x, z, P, .65, 8).y = 55; }
+      { const { x, z } = scu, P = []; for (let i = 0; i < 4; i++) { const px = x - 150 + i * 100, pz = z + (i % 2) * 90 - 45, y = gy(px, pz), a = R(-.4, .4); strip(px, pz - 20, px, pz + 20, 40, 0x8f8468, .6, 40); P.push(W.add({ x: px, y: y - 3, z: pz, hx: 4, hy: 14, hz: 11, ang: a, hp: 55, kind: 'truck', side: 'vp', low: .3, parts: [put('scud', px, y + .6, pz, 1.5, 1.5, 1.5, 0xffffff, a)] })); P.push(block('box', px + 34, pz + 30, 20, 6, 12, 0x8a7a55, { hp: 40, kind: 'ammo' })); } W.objective(TX('Scud Launchers', 'Rampe Scud'), 'vp', 'colonna', x, z, P, .65, 9).y = 30; }
+      { const { x, z } = bun, P = [block('box', x, z, 90, 13, 60, 0xa79a80, { hp: 420, kind: 'bunker' })]; for (const e of [-1, 1]) { P.push(block('hang', x + e * 105, z + 20, 40, 17, 52, 0xb09f7c, { hp: 170, kind: 'bunker' })); P.push(block('box', x + e * 60, z - 90, 26, 9, 20, 0x9c8c66, { hp: 80, kind: 'bunker' })); } P.push(block('box', x + 20, z + 70, 3, 44, 3, 0x7c8488, { hp: 40, kind: 'tower' })); W.objective(TX('Command Bunker', 'Bunker di comando'), 'vp', 'base', x, z, P, .7, 9).y = 40; }
     }
 
     /* ---- carrier ---- */
@@ -367,7 +367,7 @@
     /* the two airfields the war is fought from: a gun at each corner, the rest towards the enemy */
     for (const side of ['us', 'vp']) { const b = W.BASE[side], ex = side === 'us' ? 1 : -1; for (const q of [[-520, -1250], [-520, 1150], [1010, 1350], [980, -1500]]) dig('aaa', side, b.x + ex * q[0], b.z + q[1]); dig('zsu', side, b.x - ex * 420, b.z - 300); dig('zsu', side, b.x + ex * 1000, b.z + 560); dig('ir', side, b.x - ex * 700, b.z + 620); guard(side, b, [['sam', 24, 3300], ['ir', -30, 2700]]); }
     /* bridges: a gun at each end, missiles by the Dragon's Jaw */
-    for (const o of W.objectives.slice()) if (o.kind === 'ponte') { const e = ends[o.key][0], f = ends[o.key][1], n = k => [k[0] + (k[0] - o.x) * .4 + 130, k[1] + (k[1] - o.z) * .4]; dig('zsu', o.side, ...n(e)); if (o.key !== 'Long Biên Bridge') dig(o.side === 'us' ? 'aaa' : 'ir', o.side, ...n(f)); }
+    for (const o of W.objectives.slice()) if (o.kind === 'ponte') { const e = ends[o.key][0], f = ends[o.key][1], n = k => [k[0] + (k[0] - o.x) * .4 + 130, k[1] + (k[1] - o.z) * .4]; dig('zsu', o.side, ...n(e)); if (o.key !== TX('Long Biên Bridge', 'Ponte Long Biên')) dig(o.side === 'us' ? 'aaa' : 'ir', o.side, ...n(f)); }
     guard('vp', jaw, [['sam', 30, 1900], ['aaa', -35, 1100]]);
     /* plants, depots, wells: two guns across the way in, one self-propelled beside them */
     for (const o of [gen.refinery, gen.plant]) guard('vp', o, [['aaa', -35, 620], ['aaa', 35, 620], ['zsu', 150, 480]]);
@@ -383,7 +383,7 @@
       for (let i = 0; i < 4; i++) P.push(block('box', x - 170 + i * 110, z - 62 + (i % 2) * 22, 20, 6, 12, us ? 0x7f8763 : 0x8a7a55, { hp: 30, kind: 'ammo', side })); W.objective(name, side, 'colonna', x, z, P, .7, 6).y = 30;
       dig('zsu', side, x - 210, z + 130); dig('aaa', side, x + 270, z - 170); if (G.levelKey === 'asso') dig('ir', side, x + 120, z + 190);
     };
-    convoy('vp', gen.trail, 'Trail Convoy'); convoy('us', gen.column, 'American Convoy');
+    convoy('vp', gen.trail, TX('Trail Convoy', 'Colonna sul sentiero')); convoy('us', gen.column, TX('American Convoy', 'Colonna americana'));
 
     /* ---- villages: a few tiled roofs around a well ---- */
     for (const v of gen.villages) for (let i = 0; i < v.n; i++) {
@@ -404,9 +404,9 @@
       };
       const asph = 0x5d5a52, dirt = 0x94795a, so = (k, s) => ends[k].slice().sort((a, b) => s * (a[1] - b[1]))[0], U0 = W.BASE.us, V0 = W.BASE.vp;
       /* the road north: Nakhon Phanom, the southern bridge, the Dragon's Jaw, the city; and a branch to Vinh */
-      route([C.x - 40, C.z + C.rz * .9], so('Dragon’s Jaw', 1), 13, asph); route(so('Dragon’s Jaw', -1), so(south, 1), 13, asph); route(so(south, -1), [U0.x + 60, U0.z - 1950], 13, asph); route(so('Dragon’s Jaw', -1), [V0.x - 700, V0.z - 1900], 13, asph); route([gen.plant.x, gen.plant.z + 300], [C.x, C.z + C.rz * .9], 9, dirt); route([gen.refinery.x, gen.refinery.z + 300], [C.x + 1300, C.z + C.rz * .8], 9, dirt);
+      route([C.x - 40, C.z + C.rz * .9], so(TX('Dragon’s Jaw', 'Fauci del Drago'), 1), 13, asph); route(so(TX('Dragon’s Jaw', 'Fauci del Drago'), -1), so(south, 1), 13, asph); route(so(south, -1), [U0.x + 60, U0.z - 1950], 13, asph); route(so(TX('Dragon’s Jaw', 'Fauci del Drago'), -1), [V0.x - 700, V0.z - 1900], 13, asph); route([gen.plant.x, gen.plant.z + 300], [C.x, C.z + C.rz * .9], 9, dirt); route([gen.refinery.x, gen.refinery.z + 300], [C.x + 1300, C.z + C.rz * .8], 9, dirt);
       for (const q of [gen.ammo, gen.fuel, gen.fort]) route([q.x, q.z + 330], [U0.x + 1100, U0.z + 300], 9, dirt);
-      { const hubs = [[C.x, C.z + C.rz * .9], so('Dragon’s Jaw', 1), so('Dragon’s Jaw', -1), [V0.x - 700, V0.z - 1900], so(south, 1), so(south, -1), [U0.x + 60, U0.z - 1950]]; gen.villages.forEach((v, i) => { if (i % 2) route([v.x, v.z], hubs.reduce((a, q) => Math.hypot(q[0] - v.x, q[1] - v.z) < Math.hypot(a[0] - v.x, a[1] - v.z) ? q : a), 7, dirt); }); }
+      { const hubs = [[C.x, C.z + C.rz * .9], so(TX('Dragon’s Jaw', 'Fauci del Drago'), 1), so(TX('Dragon’s Jaw', 'Fauci del Drago'), -1), [V0.x - 700, V0.z - 1900], so(south, 1), so(south, -1), [U0.x + 60, U0.z - 1950]]; gen.villages.forEach((v, i) => { if (i % 2) route([v.x, v.z], hubs.reduce((a, q) => Math.hypot(q[0] - v.x, q[1] - v.z) < Math.hypot(a[0] - v.x, a[1] - v.z) ? q : a), 7, dirt); }); }
     }
 
     /* searchlights over the city, lit when night falls */

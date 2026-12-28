@@ -59,7 +59,7 @@ const G = window.G = { U: {}, net: {}, stage: window.STAGE, planes: [], missiles
     out.push(p[p.length - 1].slice());
     return out;
   };
-  U.fmt = n => String(Math.round(n)).replace(/\B(?=(\d{3})+$)/g, ',');
+  U.fmt = n => String(Math.round(n)).replace(/\B(?=(\d{3})+$)/g, TX(',', '.'));
   /* per-viewer preferences; storage may be missing or throw */
   U.load = (k, d) => { try { const v = localStorage.getItem('p17-' + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } };
   U.save = (k, v) => { try { localStorage.setItem('p17-' + k, JSON.stringify(v)); } catch (e) { /* private mode */ } };

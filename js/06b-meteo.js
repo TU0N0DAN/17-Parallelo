@@ -32,7 +32,7 @@
   const fly = dt => {
     const p = G.player; if (!p || !p.alive || G.state !== 'play') { was = 0; return; }
     const k = M.inside(p.pos), t = G.time;
-    if (k > .15 && !was) { was = 1; G.say(W.iraq ? 'Sandstorm' : 'You are inside the typhoon', 'warn', 3); } else if (k < .02) was = 0;
+    if (k > .15 && !was) { was = 1; G.say(W.iraq ? TX('Sandstorm', 'Tempesta di sabbia') : TX('You are inside the typhoon', 'Sei dentro il tifone'), 'warn', 3); } else if (k < .02) was = 0;
     if (p.ground) return;
     if (k > 0) {
       const n = (a, f) => U.noise(t * f, a) - .5;
@@ -41,7 +41,7 @@
     hurtT -= dt; if (warned > 0) warned -= dt;
     for (const q of M.twisters) {
       const dx = p.pos.x - q.x, dz = p.pos.z - q.z, d = Math.hypot(dx, dz) || 1, y = p.pos.y - W.ground(q.x, q.z); if (y > q.h * 1.05) continue;
-      if (d < 1400 && warned <= 0) { warned = 20; G.say('Tornado close!', 'danger', 3); }
+      if (d < 1400 && warned <= 0) { warned = 20; G.say(TX('Tornado close!', 'Tornado vicino!'), 'danger', 3); }
       const s = 1 - d / (260 + 220 * U.clamp(y / q.h, 0, 1)); if (s <= 0) continue;
       p.pos.x += (-dz / d * 75 - dx / d * 20) * s * dt; p.pos.z += (dx / d * 75 - dz / d * 20) * s * dt; p.pos.y += 35 * s * dt; turn(p, 0, 1.3 * s * dt, 2.4 * s * dt); G.shake = Math.max(G.shake, .4 + s);
       if (hurtT <= 0) { hurtT = .4; p.hurt(4 + 10 * s, null, 'tornado'); }

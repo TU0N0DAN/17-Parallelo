@@ -115,7 +115,7 @@
     /* about 14 minutes at cruise, 5 with the afterburner lit all the way */
     burn(dt) {
       const T = this.T, f0 = this.fuel; if (this.eng) this.fuel = Math.max(0, f0 - dt * .65 * (T.heli ? .0009 : (.0004 + .00085 * this.thr + (this.ab ? .0021 * this.abk : 0)) * (T.big ? .8 : 1)));
-      for (const [k, t] of [[.25, 'Fuel 25%'], [.1, 'Fuel 10%: return to base'], [0, 'Out of fuel: engine off']]) if (f0 > k && this.fuel <= k) { G.say(t, k > .2 ? 'warn' : 'danger', 3.5); G.audio.deny(); }
+      for (const [k, t] of [[.25, TX('Fuel 25%', 'Carburante al 25%')], [.1, TX('Fuel 10%: return to base', 'Carburante al 10%: torna alla base')], [0, TX('Out of fuel: engine off', 'Carburante finito: motore spento')]]) if (f0 > k && this.fuel <= k) { G.say(t, k > .2 ? 'warn' : 'danger', 3.5); G.audio.deny(); }
       if (this.fuel <= 0) this.eng = this.ab = false;
     }
 
@@ -221,7 +221,7 @@
     /* the arresting hook comes down with the wheels, on the way back to the ship and not just after leaving her */
     hooks(dt) {
       if (this.ground) { if (this.arrest !== 'corsa' && this.arrest !== 'filo') this.hookSet = false; } else if (this.gearK < .1) this.hookSet = true; else if (!this.hookSet && this.player && !W.deck(this.pos.x, this.pos.z)) { const b = W.homeOf(this); if (this.tko <= 0 && Math.hypot(b.x - this.pos.x, b.z - this.pos.z) > 800) this.hookSet = true; }
-      const down = this.player && this.hookSet && (this.ground || this.gearDn), k0 = this.hookK; this.hookK = U.clamp(k0 + (down ? dt : -dt) / .9, 0, 1); this.hookM.rotation.x = .03 + (this.T.hook[3] - .03) * this.hookK; if (k0 < 1 && this.hookK === 1 && !this.ground && W.carrier && W.carrier.alive && Math.hypot(W.carrier.x - this.pos.x, W.carrier.z - this.pos.z) < 9500) { G.say('Hook down', 'info', 1.6); G.audio.notch(); }
+      const down = this.player && this.hookSet && (this.ground || this.gearDn), k0 = this.hookK; this.hookK = U.clamp(k0 + (down ? dt : -dt) / .9, 0, 1); this.hookM.rotation.x = .03 + (this.T.hook[3] - .03) * this.hookK; if (k0 < 1 && this.hookK === 1 && !this.ground && W.carrier && W.carrier.alive && Math.hypot(W.carrier.x - this.pos.x, W.carrier.z - this.pos.z) < 9500) { G.say(TX('Hook down', 'Gancio giù'), 'info', 1.6); G.audio.notch(); }
     }
     tail(out) { const H = this.T.hook, a = H[3] * this.hookK; return this.at([0, H[0] - Math.sin(a) * H[2], H[1] + Math.cos(a) * H[2]], out); }
     /* did the tip of the hook pass over a wire in this step? From either end of the ship, at any speed: the pull is as hard as it takes to stop her on the deck */
@@ -275,7 +275,7 @@
         this.hookSet = true; if (this.hookM) this.hookK = Math.min(1, this.hookK + 4 * dt); const v = this.speed, th = (this.ab ? U.lerp(T.aMil, T.aAB, this.abk) : T.aMil * this.thr) * this.rpm * this.power * .8, dr = 1 + 4.5e-5 * v * v + (this.thr < .06 ? 2.5 : 0) + this.brk * 5; this.speed = Math.max(0, v + (th - dr) * dt); hd += U.clamp(this.ctrl.roll + this.ctrl.yaw, -1, 1) * .05 * dt;
         if (this.snag(dt) || (this.speed < 2 && this.thr < .3)) { if (this.arrest === 'corsa') this.arrest = 'traino'; if (G.onLand) G.onLand(this, 'us'); }
       }
-      else if (this.arrest === 'traino') { this.speed = 0; const dx = K.x - p.x, dz = K.z - p.z, d = Math.hypot(dx, dz), m = Math.min(d, 24 * dt); if (d > .05) { p.x += dx / d * m; p.z += dz / d * m; } hd = hd0 - U.clamp(U.wrap(hd0), -1.2 * dt, 1.2 * dt); if (d < .1 && Math.abs(U.wrap(hd0)) < .01 && G.inp.thr < .8) { this.arrest = 'pronto'; G.say('On the catapult: full throttle to launch', 'info', 4); } }
+      else if (this.arrest === 'traino') { this.speed = 0; const dx = K.x - p.x, dz = K.z - p.z, d = Math.hypot(dx, dz), m = Math.min(d, 24 * dt); if (d > .05) { p.x += dx / d * m; p.z += dz / d * m; } hd = hd0 - U.clamp(U.wrap(hd0), -1.2 * dt, 1.2 * dt); if (d < .1 && Math.abs(U.wrap(hd0)) < .01 && G.inp.thr < .8) { this.arrest = 'pronto'; G.say(TX('On the catapult: full throttle to launch', 'Sulla catapulta: manetta al massimo per partire'), 'info', 4); } }
       else if (this.arrest === 'pronto') {               // three seconds of full afterburner (full throttle for those without one), then she goes
         this.speed = 0; hd = 0; this.catT = this.rpm > .97 && (T.ab ? this.ab : this.thr > .98) && !this.mayday ? (this.catT || 0) + dt : 0; if (this.catT >= 3) { this.catT = 0; this.arrest = 'via'; G.audio.cat(); if (this.player) G.audio.airborne(); if (navigator.vibrate) try { navigator.vibrate(60); } catch (e) { /* not allowed here */ } } }
       else { hd = 0; const v1 = T.vStall * 1.28; this.speed = Math.min(v1, this.speed + v1 * v1 / 216 * dt); G.shake = Math.max(G.shake, .55); }
@@ -295,7 +295,7 @@
       G.shake = Math.min(1.6, G.shake + .9); G.audio.radio(); G.audio.broken(this); }
     jam(k) {
       const D = this.dmg, h = !!this.T.heli, s = Math.random() < .5 ? -1 : 1, more = D[k] > 0; D[k] = Math.min(1, D[k] + .5); if (k === 'ai' && !more) D.sa = s; if (k === 'ru' && !more) D.sr = s;
-      const n = h ? { el: 'Pitch control', ai: 'Roll control', ru: 'Tail rotor' }[k] : { el: 'Elevator', ai: 'Ailerons', ru: 'Rudder' }[k], m = k === 'ai' && !h ? 'i' : 'o'; G.say(n + (more ? ' almost useless' : ' damaged' + m), 'warn', 3.4); if (!G.audio.broken(this)) G.audio.deny();
+      const n = h ? { el: TX('Pitch control', 'Comando di beccheggio'), ai: TX('Roll control', 'Comando di rollio'), ru: TX('Tail rotor', 'Rotore di coda') }[k] : { el: TX('Elevator', 'Elevatore'), ai: TX('Ailerons', 'Alettoni'), ru: TX('Rudder', 'Timone') }[k], m = k === 'ai' && !h ? 'i' : 'o'; G.say(n + (more ? TX(' almost useless', ' quasi fuori uso') : TX(' damaged', ' danneggiat') + m), 'warn', 3.4); if (!G.audio.broken(this)) G.audio.deny();
     }
     /* the controls as they arrive at the surfaces: less travel, and a pull to one side to be held against */
     limp() { const D = this.dmg, c = this.ctrl, air = this.ground ? 0 : 1; if (D.el) c.pitch *= 1 - .6 * D.el; if (D.ai) c.roll = U.clamp(c.roll * (1 - .6 * D.ai) + D.sa * .07 * D.ai * air, -1, 1); if (D.ru) c.yaw = U.clamp(c.yaw * (1 - .7 * D.ru) + D.sr * .22 * D.ru * air, -1, 1);
@@ -312,7 +312,7 @@
           G.bullet(a1.x + a2.x * this.gAcc * .008, a1.y + a2.y * this.gAcc * .008, a1.z + a2.z * this.gAcc * .008, a2.x, a2.y, a2.z, gn.life || 1.35, this, gn.dmg, gn.col, gn.ex);
           if (gn.pair) { a1.addScaledVector(this.r, -2 * gn.off[0]); G.bullet(a1.x + a2.x * this.gAcc * .008, a1.y + a2.y * this.gAcc * .008, a1.z + a2.z * this.gAcc * .008, a2.x, a2.y, a2.z, 1.35, this, gn.dmg, gn.col); }
         }
-        this.at(gn.off, a1); fx.spot(a1.x + this.vel.x * dt, a1.y + this.vel.y * dt, a1.z + this.vel.z * dt, R(2.6, 4.4) * (T.heli ? .42 : gn.pair ? .6 : 1), gn.col, R(.5, 1)); if (gn.pair) { a1.addScaledVector(this.r, -2 * gn.off[0]); fx.spot(a1.x + this.vel.x * dt, a1.y + this.vel.y * dt, a1.z + this.vel.z * dt, R(1.6, 2.6), gn.col, R(.5, 1)); } if (this.ammo <= 0 && this.player) G.say('Out of ammo: land at base to rearm', 'warn');
+        this.at(gn.off, a1); fx.spot(a1.x + this.vel.x * dt, a1.y + this.vel.y * dt, a1.z + this.vel.z * dt, R(2.6, 4.4) * (T.heli ? .42 : gn.pair ? .6 : 1), gn.col, R(.5, 1)); if (gn.pair) { a1.addScaledVector(this.r, -2 * gn.off[0]); fx.spot(a1.x + this.vel.x * dt, a1.y + this.vel.y * dt, a1.z + this.vel.z * dt, R(1.6, 2.6), gn.col, R(.5, 1)); } if (this.ammo <= 0 && this.player) G.say(TX('Out of ammo: land at base to rearm', 'Munizioni finite: atterra alla base per rifornirti'), 'warn');
       } else this.gAcc = 0;
       /* tail gunner works alone */
       this.turretOn = false;
@@ -325,18 +325,18 @@
       }
       /* bombs fall while the button is held; a short press still drops a pair. The gunship's shells leave one at a time, when the piece is loaded again */
       const wp = this.weapon; for (const w of this.wpn) if (w.cd > 0) w.cd -= dt;
-      if (wp && wp.W.kind === 'shell') { this.dAcc = .99; if ((this.dropping || this.dropMin > 0) && wp.n > 0 && !(wp.cd > 0) && !this.ground && this.aimPt) { wp.n--; wp.cd = 1 / wp.W.rate; this.dropMin = 0; G.fireShell(this, wp.k, this.aimPt); if (wp.n === 0 && this.player && G.mode !== 'libero') G.say(wp.W.short + ': out of rounds, land at base to rearm', 'warn'); } }
-      else if (wp && wp.W.kind === 'rocket' && (this.dropping || this.dropMin > 0) && wp.n > 0 && !this.ground) { this.dAcc += dt * wp.W.rate; while (this.dAcc >= 1 && wp.n > 0) { this.dAcc--; wp.n--; if (this.dropMin > 0) this.dropMin--; G.fireRocket(this, wp); if (wp.n === 0 && this.player && G.mode !== 'libero') G.say('Out of rockets: land at base to rearm', 'warn'); } }
-      else if (wp && (wp.W.kind === 'bomb') && (this.dropping || this.dropMin > 0) && wp.n > 0 && !this.ground && (!T.bay || this.bay > .95)) { this.dAcc += dt * wp.W.rate; while (this.dAcc >= 1 && wp.n > 0) { this.dAcc--; wp.n--; if (this.dropMin > 0) this.dropMin--; G.dropBomb(this, wp.k); if (wp.n === 0 && this.player && G.mode !== 'libero') G.say((T.bay ? 'Bay empty' : 'Out of bombs') + ': land at base to rearm', 'warn'); } } else this.dAcc = .99;
+      if (wp && wp.W.kind === 'shell') { this.dAcc = .99; if ((this.dropping || this.dropMin > 0) && wp.n > 0 && !(wp.cd > 0) && !this.ground && this.aimPt) { wp.n--; wp.cd = 1 / wp.W.rate; this.dropMin = 0; G.fireShell(this, wp.k, this.aimPt); if (wp.n === 0 && this.player && G.mode !== 'libero') G.say(wp.W.short + TX(': out of rounds, land at base to rearm', ': colpi finiti, atterra alla base per rifornirti'), 'warn'); } }
+      else if (wp && wp.W.kind === 'rocket' && (this.dropping || this.dropMin > 0) && wp.n > 0 && !this.ground) { this.dAcc += dt * wp.W.rate; while (this.dAcc >= 1 && wp.n > 0) { this.dAcc--; wp.n--; if (this.dropMin > 0) this.dropMin--; G.fireRocket(this, wp); if (wp.n === 0 && this.player && G.mode !== 'libero') G.say(TX('Out of rockets: land at base to rearm', 'Razzi finiti: atterra alla base per rifornirti'), 'warn'); } }
+      else if (wp && (wp.W.kind === 'bomb') && (this.dropping || this.dropMin > 0) && wp.n > 0 && !this.ground && (!T.bay || this.bay > .95)) { this.dAcc += dt * wp.W.rate; while (this.dAcc >= 1 && wp.n > 0) { this.dAcc--; wp.n--; if (this.dropMin > 0) this.dropMin--; G.dropBomb(this, wp.k); if (wp.n === 0 && this.player && G.mode !== 'libero') G.say((T.bay ? TX('Bay empty', 'Stiva vuota') : TX('Out of bombs', 'Bombe finite')) + TX(': land at base to rearm', ': atterra alla base per rifornirti'), 'warn'); } } else this.dAcc = .99;
       if (this.flCd > 0) this.flCd -= dt;
     }
     launch() {                                            // missile or special store; true if something left the rails
-      const w = this.weapon; if (this.wi < 0) { if (this.player) { G.audio.deny(); G.say('Weapons off: press WEAP to arm', 'warn', 1.8); } return false; } if (!w || this.ground) return false;
+      const w = this.weapon; if (this.wi < 0) { if (this.player) { G.audio.deny(); G.say(TX('Weapons off: press WEAP to arm', 'Armi off: premi WEAP per riattivarle'), 'warn', 1.8); } return false; } if (!w || this.ground) return false;
       if (w.W.kind === 'bomb' || w.W.kind === 'rocket') { this.dropMin = Math.max(this.dropMin || 0, 2); return w.n > 0; }
-      if (w.n <= 0) { if (this.player) { G.audio.deny(); G.say(w.W.short + ' out', 'warn'); } return false; }
-      if (w.W.kind === 'shell') { if (!this.aimPt) { if (this.player) { G.audio.deny(); G.say('No shot: the guns only fire to the left', 'warn', 2); } return false; } this.dropMin = 1; return true; }
-      if (w.W.kind === 'nuke') { if (T0(this) && this.bay < .95) { if (this.player) G.say('Bay doors opening', 'info', 1.2); return false; } w.n--; G.dropBomb(this, 'nuke'); return true; }
-      if (T0(this) && (w.W.tv || w.W.cam) && this.bay < .95) { if (this.player) G.say('Bay doors opening', 'info', 1.2); return false; } if (w.W.gps && this.player && !(this.gps && G.inZone(this, this.gps.pos))) { G.audio.deny(); G.openMap(true); return false; }      // nowhere to go from here: the map says it by itself
+      if (w.n <= 0) { if (this.player) { G.audio.deny(); G.say(w.W.short + TX(' out', ' esauriti'), 'warn'); } return false; }
+      if (w.W.kind === 'shell') { if (!this.aimPt) { if (this.player) { G.audio.deny(); G.say(TX('No shot: the guns only fire to the left', 'Fuori tiro: i cannoni sparano solo a sinistra'), 'warn', 2); } return false; } this.dropMin = 1; return true; }
+      if (w.W.kind === 'nuke') { if (T0(this) && this.bay < .95) { if (this.player) G.say(TX('Bay doors opening', 'Stiva in apertura'), 'info', 1.2); return false; } w.n--; G.dropBomb(this, 'nuke'); return true; }
+      if (T0(this) && (w.W.tv || w.W.cam) && this.bay < .95) { if (this.player) G.say(TX('Bay doors opening', 'Stiva in apertura'), 'info', 1.2); return false; } if (w.W.gps && this.player && !(this.gps && G.inZone(this, this.gps.pos))) { G.audio.deny(); G.openMap(true); return false; }      // nowhere to go from here: the map says it by itself
       const s = this.seek; if (w.W.kind === 'radar' && this.player) {      // a Sparrow leaves whenever it is told to, and flies to whatever the radar holds, now or later
         w.n--; G.fireMissile(this, w.k, s.state === 3 ? s.target : null);
       } else if (w.W.kind === 'ir' && this.player) {     // a heat seeker leaves at once; with nothing in its eye it goes straight on and is wasted
@@ -345,7 +345,7 @@
       } else if (w.W.tv && !w.W.laser && !w.W.gps && this.player && !this.tvp) {      // a television bomb with no point chosen goes to the middle of its picture
         w.n--; G.fireMissile(this, w.k, G.tvAim(this));
       } else if (w.W.gps && this.player) { w.n--; G.fireMissile(this, w.k, this.gps);
-      } else if (s.state !== 3 || !s.target) { if (this.player) { G.audio.deny(); G.say(s.why || 'The missile senses nothing', 'warn', 1.8); } return false; }
+      } else if (s.state !== 3 || !s.target) { if (this.player) { G.audio.deny(); G.say(s.why || TX('The missile senses nothing', 'Il missile non sente nulla'), 'warn', 1.8); } return false; }
       else { w.n--; G.fireMissile(this, w.k, s.target); } if (w.n <= 0 && this.player) { const i = this.wpn.findIndex(z => z.n > 0); if (i >= 0) this.wi = i; else if (this.T.gun) this.cannon = true; this.resetSeek(); } return true;
     }
     resetSeek() { this.seek.state = 0; this.seek.t = 0; this.seek.target = null; this.seek.why = ''; }
@@ -368,11 +368,11 @@
       if (s.kind === 'agm') {                             // laser spot on whatever the crew is looking at
         if (K.cam) { s.target = this.lz && this.lz.alive ? this.lz : G.gndLock(this); s.why = ''; s.state = s.target ? 3 : 0; return; }      // no lock, no tone: the missile leaves all the same
         if (K.gps || K.laser) {                          // coordinates that can be reached from here; or a spot of laser light the bomb can see
-          const z = K.gps ? this.gps : this.lz && this.lz.alive ? this.lz : G.glint(this.side, this.pos, this.f, K.cone * 2.2, this, K.max); let go = false; if (!z) s.why = K.gps ? 'No coordinates: press GPS/INS' : 'No laser: aim the camera and press LASER';
-          else if (K.gps) { go = G.inZone(this, z.pos); s.why = ''; } else { a1.copy(z.pos).sub(this.pos); const d = a1.length(); go = d > K.min && d < K.max && a1.dot(this.f) / d > Math.cos(this.lz ? .8 : K.cone * 2.2); s.why = d > K.max ? 'Target too far' : 'Target off boresight'; }
+          const z = K.gps ? this.gps : this.lz && this.lz.alive ? this.lz : G.glint(this.side, this.pos, this.f, K.cone * 2.2, this, K.max); let go = false; if (!z) s.why = K.gps ? TX('No coordinates: press GPS/INS', 'Nessuna coordinata: premi GPS/INS') : TX('No laser: aim the camera and press LASER', 'Nessun laser: punta la camera e premi LASER');
+          else if (K.gps) { go = G.inZone(this, z.pos); s.why = ''; } else { a1.copy(z.pos).sub(this.pos); const d = a1.length(); go = d > K.min && d < K.max && a1.dot(this.f) / d > Math.cos(this.lz ? .8 : K.cone * 2.2); s.why = d > K.max ? TX('Target too far', 'Bersaglio lontano') : TX('Target off boresight', 'Bersaglio fuori asse'); }
           if (s.target !== z) { s.target = z; s.t = 0; } if (go) { s.t += dt; s.state = s.t >= K.lock ? 3 : 2; } else { s.t = 0; s.state = z ? 1 : 0; } return;
         }
-        const t = K.tv ? this.tvp || null : this.gt && this.gt.alive ? G.markOf(this.gt) : null; let ok = false; s.why = K.tv ? 'No point picked: going to camera center' : 'No ground target ahead'; if (t) { a1.copy(t.pos).sub(this.pos); const d = a1.length(); ok = d > K.min && d < K.max && a1.dot(this.f) / d > Math.cos(K.cone * 1.5) && W.los(this.pos, t.pos); if (!ok) s.why = d > K.max ? 'Target too far' : 'Target masked or off boresight'; }
+        const t = K.tv ? this.tvp || null : this.gt && this.gt.alive ? G.markOf(this.gt) : null; let ok = false; s.why = K.tv ? TX('No point picked: going to camera center', 'Nessun punto scelto: va al centro della camera') : TX('No ground target ahead', 'Nessun bersaglio a terra davanti'); if (t) { a1.copy(t.pos).sub(this.pos); const d = a1.length(); ok = d > K.min && d < K.max && a1.dot(this.f) / d > Math.cos(K.cone * 1.5) && W.los(this.pos, t.pos); if (!ok) s.why = d > K.max ? TX('Target too far', 'Bersaglio lontano') : TX('Target masked or off boresight', 'Bersaglio coperto o fuori asse'); }
         if (!ok) { s.state = t ? 1 : 0; s.t = Math.max(0, s.t - dt * 3); s.target = t; } else { if (s.target !== t) { s.target = t; s.t = 0; } s.t += dt; s.state = s.t >= K.lock ? 3 : 2; } return;
       }
       let best = null, bs = 1e9, hear = null, why = '';
@@ -380,16 +380,16 @@
         const ally = e.side !== this.foe; if (!e.alive || (ally && (!this.player || e === this || e.ground))) continue; a1.copy(e.pos).sub(this.pos); const d = a1.length(); if (d > Math.max(K.max * 1.5, this.player ? G.IRMAX * 1.12 : 5600)) continue; a1.divideScalar(d);
         const off = Math.acos(U.clamp(a1.dot(this.f), -1, 1)), held = s.state === 3 && s.target === e, cone = held ? K.gimbal : K.cone; if (off > cone * (held ? 1 : 1.25)) continue;
         const asp = Math.acos(U.clamp(e.f.dot(a1), -1, 1)); let max = K.max, ok = true, no = '';
-        if (s.kind === 'ir' && this.player) { max = G.IRMAX; if (!K.all && asp > Math.PI / 2) { ok = false; no = 'Get behind the target'; } }      // the player's: 5 nm, anywhere in the rear half
-        else if (s.kind === 'ir') { max *= (e.ab ? 1.25 : .45 + e.rpm * .3 + e.thr * .25) * U.lerp(1, .5, U.clamp(asp / Math.PI, 0, 1)); if (asp > K.aspect) { ok = false; no = K === G.WPN.k13 ? 'K-13: get on the enemy’s tail' : 'Too head-on for the AIM-9'; } }
+        if (s.kind === 'ir' && this.player) { max = G.IRMAX; if (!K.all && asp > Math.PI / 2) { ok = false; no = TX('Get behind the target', 'Mettiti dietro al bersaglio'); } }      // the player's: 5 nm, anywhere in the rear half
+        else if (s.kind === 'ir') { max *= (e.ab ? 1.25 : .45 + e.rpm * .3 + e.thr * .25) * U.lerp(1, .5, U.clamp(asp / Math.PI, 0, 1)); if (asp > K.aspect) { ok = false; no = K === G.WPN.k13 ? TX('K-13: get on the enemy’s tail', 'K-13: mettiti in coda al nemico') : TX('Too head-on for the AIM-9', 'Troppo di fronte per l’AIM-9'); } }
         if (s.kind !== 'ir' || !this.player) max = Math.min(max, K.life * (K.mean * (this.speed * .75 + K.spd) - e.vel.dot(a1)));      // and never where the missile would run out before getting there
-        if (d > max) { ok = false; no = no || 'Target too far'; } if (d < K.min * .8) { ok = false; no = 'Too close'; } if (s.kind === 'radar' && (G.inClutter(e) || G.inClutter(this) || G.meteo.jam(this.pos, e.pos, this.id))) ok = false; if (off > cone) ok = false;
+        if (d > max) { ok = false; no = no || TX('Target too far', 'Bersaglio lontano'); } if (d < K.min * .8) { ok = false; no = TX('Too close', 'Troppo vicino'); } if (s.kind === 'radar' && (G.inClutter(e) || G.inClutter(this) || G.meteo.jam(this.pos, e.pos, this.id))) ok = false; if (off > cone) ok = false;
         const sc = off + d * 1e-5 - (e === this.target ? (this.player && G.tgtLock ? (s.kind === 'ir' ? .32 : .8) : .12) : 0) - (held ? .3 : 0) + (ally && !(e === this.target && G.tgtLock) ? .12 : 0);       /* enemies before friends; a target picked with Select comes first */
         if (ok) { if (sc < bs) { bs = sc; best = e; } } else if (!hear) { hear = e; why = no; }
       }
-      if (best && !W.los(this.pos, best.pos)) { hear = hear || best; best = null; why = 'Target masked'; }
-      if (best) { if (best !== s.target) { s.target = best; s.t = 0; } s.t += dt; s.state = s.t >= K.lock * (this.lockK || 1) ? 3 : 2; s.why = 'One moment'; }
-      else { s.t = Math.max(0, s.t - dt * 3); if (s.t <= 0 || hear !== s.target) { s.target = hear; s.t = 0; } s.state = hear ? 1 : 0; s.why = why || (s.kind === 'ir' ? 'No heat source' : 'No radar contact'); }
+      if (best && !W.los(this.pos, best.pos)) { hear = hear || best; best = null; why = TX('Target masked', 'Bersaglio coperto'); }
+      if (best) { if (best !== s.target) { s.target = best; s.t = 0; } s.t += dt; s.state = s.t >= K.lock * (this.lockK || 1) ? 3 : 2; s.why = TX('One moment', 'Ancora un attimo'); }
+      else { s.t = Math.max(0, s.t - dt * 3); if (s.t <= 0 || hear !== s.target) { s.target = hear; s.t = 0; } s.state = hear ? 1 : 0; s.why = why || (s.kind === 'ir' ? TX('No heat source', 'Nessuna fonte di calore') : TX('No radar contact', 'Nessun contatto radar')); }
     }
 
     hurt(d, by, how) {

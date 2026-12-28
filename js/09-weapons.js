@@ -10,9 +10,9 @@
   G.markOf = s => s.mk || (s.mk = { s, pos: new V3(s.x, Math.max(s.y + s.hy * .7, W.ground(s.x, s.z) + 2), s.z), vel: new V3(), get alive() { return s.alive; } });
 
   /* ---------- bullets ---------- */
-  const CAP = 600, B = { n: 0, own: new Array(CAP) }; const KEYS = ['x', 'y', 'z', 'vx', 'vy', 'vz', 't', 'age', 'dmg', 'col']; for (const k of KEYS) B[k] = new Float64Array(CAP);
-  G.bullet = (x, y, z, vx, vy, vz, life, own, dmg, col) => {
-    if (B.n >= CAP) return; const i = B.n++; B.x[i] = x; B.y[i] = y; B.z[i] = z; B.vx[i] = vx; B.vy[i] = vy; B.vz[i] = vz; B.t[i] = life; B.age[i] = 0; B.own[i] = own; B.dmg[i] = dmg; B.col[i] = col;
+  const CAP = 600, B = { n: 0, own: new Array(CAP) }; const KEYS = ['x', 'y', 'z', 'vx', 'vy', 'vz', 't', 'age', 'dmg', 'col', 'ex']; for (const k of KEYS) B[k] = new Float64Array(CAP);
+  G.bullet = (x, y, z, vx, vy, vz, life, own, dmg, col, ex = 0) => {
+    if (B.n >= CAP) return; const i = B.n++; B.x[i] = x; B.y[i] = y; B.z[i] = z; B.vx[i] = vx; B.vy[i] = vy; B.vz[i] = vz; B.t[i] = life; B.age[i] = 0; B.own[i] = own; B.dmg[i] = dmg; B.col[i] = col; B.ex[i] = ex;
   };
   const kill = i => { const e = --B.n; if (i !== e) { for (const k of KEYS) B[k][i] = B[k][e]; B.own[i] = B.own[e]; } B.own[e] = null; };
   /* segment p->d against a box centred at (0,cy,cz) */
@@ -25,18 +25,23 @@
     q.copy(p.q).conjugate(); a.applyQuaternion(q); c.applyQuaternion(q); const f = T.len * .042 + .45 + m;
     return slab(a, c, f, f * 1.15, T.len * .48, .1, 0) || slab(a, c, T.span * .46, .35 + m, T.len * .15 + m, 0, T.len * .05);
   };
+  /* an explosive shell (gun.ex: how far its splinters reach, m): a flash, a puff of smoke, and damage to whatever stands on the ground around it */
+  let shN = 0; const shell = (x, y, z, r, own, wet) => {
+    if (r) W.blast(x, y, z, r, 30, own); fx.glow(x, y + 1, z, 0, 0, 0, 5, 12, .1, 0xfff0c0, 1); fx.glow(x, y + 1.5, z, 0, 3, 0, 4, 8, .22, 0xff8a30, .9); if (++shN % 3 === 0) G.audio.boom(x, y, z, .12);
+    if (wet) fx.puff(x, 1, z, 0, R(14, 24), 0, 1, 3, .7, 0xe6eef0, 0xc8d6da, { grav: 28 }); else { fx.puff(x, y + 1.5, z, R(-3, 3), R(4, 9), R(-3, 3), 1.6, R(5, 8), R(.8, 1.4), 0x5b5043, 0x8d8271, { drag: 1.3 }); if (r) fx.dirt(x, y, z); }
+  };
   G.stepBullets = dt => {
     for (let i = 0; i < B.n; i++) {
       B.t[i] -= dt; B.age[i] += dt; if (B.t[i] <= 0) { kill(i--); continue; }
       const x0 = B.x[i], y0 = B.y[i], z0 = B.z[i], x1 = x0 + B.vx[i] * dt, y1 = y0 + B.vy[i] * dt, z1 = z0 + B.vz[i] * dt, own = B.own[i]; let gone = false;
       for (const p of G.planes) {
         if (!p.alive || !fair(own, p)) continue;
-        if (strikes(p, x0, y0, z0, x1, y1, z1, own.player ? 1.4 + B.age[i] * 1.6 : .25)) { fx.sparks(p.pos.x + R(-2, 2), p.pos.y + R(-1, 1), p.pos.z + R(-2, 2), p.vel.x, p.vel.y, p.vel.z); if (own.player) { G.stats.hits++; G.hitMark = .16; } p.hurt(B.dmg[i], own, 'cannone'); gone = true; break; }
+        if (strikes(p, x0, y0, z0, x1, y1, z1, own.player ? 1.4 + B.age[i] * 1.6 : .25)) { fx.sparks(p.pos.x + R(-2, 2), p.pos.y + R(-1, 1), p.pos.z + R(-2, 2), p.vel.x, p.vel.y, p.vel.z); if (own.player) { G.stats.hits++; G.hitMark = .16; } p.hurt(B.dmg[i], own, 'cannone'); if (B.ex[i]) shell(p.pos.x, p.pos.y, p.pos.z, 0, own); gone = true; break; }
       }
       if (!gone) {
         B.x[i] = x1; B.y[i] = y1; B.z[i] = z1; const h = W.ground(x1, z1);
-        if (y1 < h) { if (Math.random() < .5) W.isWater(x1, z1) ? fx.puff(x1, 1, z1, 0, R(10, 18), 0, .6, 1.8, .5, 0xe6eef0, 0xc8d6da, { grav: 28 }) : fx.dirt(x1, h, z1); gone = true; }
-        else if (y1 < h + 170) { const s = W.hitAt(x1, y1, z1, 1.5) || W.hitAt((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2, 1.5); if (s && s !== own.s) { const k = s.kind === 'span' ? .06 : s.kind === 'ship' ? .1 : .55; fx.sparks(x1, y1, z1, 0, 4, 0); if (s.side !== own.side || own.player) W.hurt(s, B.dmg[i] * k, own); if (own.player) G.stats.hits++; gone = true; } }
+        if (y1 < h) { if (B.ex[i]) shell(x1, h, z1, B.ex[i], own, W.isWater(x1, z1)); else if (Math.random() < .5) W.isWater(x1, z1) ? fx.puff(x1, 1, z1, 0, R(10, 18), 0, .6, 1.8, .5, 0xe6eef0, 0xc8d6da, { grav: 28 }) : fx.dirt(x1, h, z1); gone = true; }
+        else if (y1 < h + 170) { const s = W.hitAt(x1, y1, z1, 1.5) || W.hitAt((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2, 1.5); if (s && s !== own.s) { const k = (s.kind === 'span' ? .06 : s.kind === 'ship' ? .1 : .55) * (B.ex[i] ? 1.8 : 1); fx.sparks(x1, y1, z1, 0, 4, 0); if (s.side !== own.side || own.player) W.hurt(s, B.dmg[i] * k, own); if (B.ex[i]) shell(x1, y1, z1, B.ex[i], own); if (own.player) G.stats.hits++; gone = true; } }
       }
       if (gone) kill(i--);
     }
@@ -150,7 +155,7 @@
   G.ccip = (p, k, out) => { sim.rocket = false; sim.k = k; sim.W = G.WPN[k]; sim.t = 0; sim.pos.copy(p.pos); sim.pos.y -= 3; sim.vel.copy(p.vel); let h = 0; for (let i = 0; i < 420; i++) { fall(sim, .1); h = W.ground(sim.pos.x, sim.pos.z); if (sim.pos.y <= h) break; } out.pos.set(sim.pos.x, h, sim.pos.z); out.t = sim.t; return out; };
   G.dropBomb = (p, k) => {
     const K = G.WPN[k], T = p.T, w = T.bay ? T.bay.w * .2 : 1.4, o = { k, W: K, owner: p, t: 0, pos: new V3(), vel: new V3() };
-    p.at(T.bay ? [R(-w, w), T.bay.y - T.bay.h / 2 - .6, (T.bay.z0 + T.bay.z1) / 2 - T.cg + R(-.32, .32) * (T.bay.z1 - T.bay.z0)] : [R(-w, w), -T.len * .06 - 1, R(-T.len, T.len) * .08], o.pos); o.vel.copy(p.vel).addScaledVector(p.r, R(-1, 1) * (T.big ? 9 : 4)); o.vel.y -= 6; G.bombs.push(o); if (G.net.on) G.net.dropped(o);
+    p.at(T.bay ? [R(-w, w), T.bay.y - T.bay.h / 2 - .6, (T.bay.z0 + T.bay.z1) / 2 - T.cg + R(-.32, .32) * (T.bay.z1 - T.bay.z0)] : [R(-w, w), -T.len * .06 - 1, R(-T.len, T.len) * .08], o.pos); o.vel.copy(p.vel).addScaledVector(p.r, R(-1, 1) * (T.big ? 9 : 4)); o.vel.y -= 6; if (p.player) G.audio.dropped(o); G.bombs.push(o); if (G.net.on) G.net.dropped(o);
     if (p.player) { G.stats.bombs++; if (k === 'nuke') { G.audio.release(); G.say('NUKE sganciata: allontanati!', 'danger'); G.bombCam = o; } else if (G.stats.bombs % 2) G.audio.release(); }
   };
   G.fireRocket = (p, w) => {

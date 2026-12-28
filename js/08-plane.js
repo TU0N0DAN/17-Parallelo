@@ -23,6 +23,9 @@
     f15: { aim9x: [[2.95, -.2, 1], [-2.95, -.2, 1], [3.35, -.2, 1], [-3.35, -.2, 1]], aim120: [[1.72, -.72, -1.4], [-1.72, -.72, -1.4], [1.72, -.72, 2.6], [-1.72, -.72, 2.6]], gbu31: [[3.15, -.62, 1], [-3.15, -.62, 1], [.45, -.98, .4], [-.45, -.98, .4]] },
     f18: { aim9x: [[5.85, -.08, 1.2], [-5.85, -.08, 1.2]], aim120: [[1.32, -.72, .6], [-1.32, -.72, .6], [3.6, -.5, .6], [-3.6, -.5, .6]], mk82: [[2.3, -.55, .6], [-2.3, -.55, .6], [3.6, -.55, .6], [-3.6, -.55, .6], [2.58, -.86, .6], [-2.58, -.86, .6], [2.02, -.86, .6], [-2.02, -.86, .6]], gbu31: [[.32, -1.05, .4], [-.32, -1.05, .4]] },
     mig29k: { r73: [[5, -.3, 1.7], [-5, -.3, 1.7], [4.2, -.32, 1.3], [-4.2, -.32, 1.3]], r77: [[3.4, -.38, .8], [-3.4, -.38, .8], [2.5, -.42, .4], [-2.5, -.42, .4]], fab500: [[2.5, -.6, .4], [-2.5, -.6, .4], [3.4, -.6, .9], [-3.4, -.6, .9]] },
+    /* AGM-62 (KAB-500T) on the outer racks, the LGBs inboard, the JDAMs closest to the body */
+    a10: { agm62: [[5.9, -.82, .2], [-5.9, -.82, .2], [4.5, -1, .2], [-4.5, -1, .2]], gbu27: [[3.75, -.98, .2], [-3.75, -.98, .2], [3.2, -.98, .2], [-3.2, -.98, .2]], gbu31: [[1.8, -1.2, .2], [-1.8, -1.2, .2], [1.2, -1.2, .2], [-1.2, -1.2, .2]] },
+    su25: { kab500: [[4.8, -.52, .3], [-4.8, -.52, .3], [4.1, -.42, .3], [-4.1, -.42, .3]], gbu27: [[3.5, -.5, .3], [-3.5, -.5, .3], [2.85, -.44, .3], [-2.85, -.44, .3]], gbu31: [[2.2, -.48, .3], [-2.2, -.48, .3], [.35, -.98, .3], [-.35, -.98, .3]] },
     b2: { mk82: hold([-.6, 0, .6], [-.3, -.85], [-.2, 2.6]), nuke: [[0, -.5, 1.3]] },
     mig21: { k13: [[1.75, -.62, .4], [-1.75, -.62, .4], [2.5, -.6, 1.5], [-2.5, -.6, 1.5]] }
   };
@@ -266,7 +269,7 @@
       }
       else if (this.arrest === 'traino') { this.speed = 0; const dx = K.x - p.x, dz = K.z - p.z, d = Math.hypot(dx, dz), m = Math.min(d, 24 * dt); if (d > .05) { p.x += dx / d * m; p.z += dz / d * m; } hd = hd0 - U.clamp(U.wrap(hd0), -1.2 * dt, 1.2 * dt); if (d < .1 && Math.abs(U.wrap(hd0)) < .01 && G.inp.thr < .8) { this.arrest = 'pronto'; G.say('Sulla catapulta: manetta al massimo per partire', 'info', 4); } }
       else if (this.arrest === 'pronto') {               // three seconds of full afterburner (full throttle for those without one), then she goes
-        this.speed = 0; hd = 0; this.catT = this.rpm > .97 && (T.ab ? this.ab : this.thr > .98) && !this.mayday ? (this.catT || 0) + dt : 0; if (this.catT >= 3) { this.catT = 0; this.arrest = 'via'; G.audio.cat(); if (navigator.vibrate) try { navigator.vibrate(60); } catch (e) { /* not allowed here */ } } }
+        this.speed = 0; hd = 0; this.catT = this.rpm > .97 && (T.ab ? this.ab : this.thr > .98) && !this.mayday ? (this.catT || 0) + dt : 0; if (this.catT >= 3) { this.catT = 0; this.arrest = 'via'; G.audio.cat(); if (this.player) G.audio.airborne(); if (navigator.vibrate) try { navigator.vibrate(60); } catch (e) { /* not allowed here */ } } }
       else { hd = 0; const v1 = T.vStall * 1.28; this.speed = Math.min(v1, this.speed + v1 * v1 / 216 * dt); G.shake = Math.max(G.shake, .55); }
       this.dir.set(Math.sin(hd), 0, -Math.cos(hd)); this.vel.copy(this.dir).multiplyScalar(this.speed); p.addScaledVector(this.vel, dt); p.y = Math.max(on + T.gear, p.y - 14 * dt); if (this.arrest === 'filo') p.x += (U.clamp(p.x, W.carrier.x - 17, W.carrier.x + 5) - p.x) * (1 - Math.exp(-4 * dt));
       if (this.arrest === 'via' && p.z < W.carrier.z - 158) { this.arrest = null; this.naval = true; this.ground = false; this.flown = true; this.tko = 8; if (this.safe > 100) this.safe = 5; this.nose = .12; this.dir.y = .1; this.dir.normalize(); this.vel.copy(this.dir).multiplyScalar(this.speed); p.y += .3; }
@@ -298,7 +301,7 @@
         while (this.gAcc >= 1 && this.ammo > 0) {
           this.gAcc--; this.ammo = Math.max(0, this.ammo - gn.per); if (gn.two) gn.off[0] *= -1; this.at(gn.off, a1); const s = gn.spread * (this.spreadK || 1);
           a2.copy(this.aimDir || this.f).addScaledVector(this.r, R(-s, s)).addScaledVector(this.u, R(-s, s)).normalize().multiplyScalar(gn.v).add(this.vel);
-          G.bullet(a1.x + a2.x * this.gAcc * .008, a1.y + a2.y * this.gAcc * .008, a1.z + a2.z * this.gAcc * .008, a2.x, a2.y, a2.z, gn.life || 1.35, this, gn.dmg, gn.col);
+          G.bullet(a1.x + a2.x * this.gAcc * .008, a1.y + a2.y * this.gAcc * .008, a1.z + a2.z * this.gAcc * .008, a2.x, a2.y, a2.z, gn.life || 1.35, this, gn.dmg, gn.col, gn.ex);
           if (gn.pair) { a1.addScaledVector(this.r, -2 * gn.off[0]); G.bullet(a1.x + a2.x * this.gAcc * .008, a1.y + a2.y * this.gAcc * .008, a1.z + a2.z * this.gAcc * .008, a2.x, a2.y, a2.z, 1.35, this, gn.dmg, gn.col); }
         }
         this.at(gn.off, a1); fx.spot(a1.x + this.vel.x * dt, a1.y + this.vel.y * dt, a1.z + this.vel.z * dt, R(2.6, 4.4) * (T.heli ? .42 : gn.pair ? .6 : 1), gn.col, R(.5, 1)); if (gn.pair) { a1.addScaledVector(this.r, -2 * gn.off[0]); fx.spot(a1.x + this.vel.x * dt, a1.y + this.vel.y * dt, a1.z + this.vel.z * dt, R(1.6, 2.6), gn.col, R(.5, 1)); } if (this.ammo <= 0 && this.player) G.say('Munizioni finite: atterra alla base per rifornirti', 'warn');
@@ -384,7 +387,7 @@
     hurt(d, by, how) {
       if (!this.alive || this.safe > 0 || (G.net.on && G.net.hurt(this, d, by, how))) return; const man = by && (by.player || by.human); if (this.player) d *= man ? Math.max(.6, G.level.dmgIn) : G.level.dmgIn; else if (man) d *= G.level.dmgOut; else d *= this.T.big ? .85 : .55; const vip = this.type === G.vip(); if (vip && !this.player && !man) d *= G.level.b52[G.side] * (this.T.broad ? .42 : 1);      // slow, and a long time over the target
      
-      this.hp -= d; if (this.player && this.hp > 0) this.breakUp(d, how); if (by) this.lastHit = { by, t: this.age, how }; if (vip && this.flown && by && (by.side !== this.side || man)) G.warHit('b52', this); if (this.player) G.onPlayerHit(d); if (this.hp <= 0) this.die(by, how, !!by && !this.player && !this.T.big && !this.T.heli && !this.ground && this.agl > 250 && Math.random() < .35);
+      this.hp -= d; if (this.player && this.hp > 0) this.breakUp(d, how); if (by) this.lastHit = { by, t: this.age, how }; if (vip && this.flown && by && (by.side !== this.side || man)) G.warHit('b52'); if (this.player) G.onPlayerHit(d); if (this.hp <= 0) this.die(by, how, !!by && !this.player && !this.T.big && !this.T.heli && !this.ground && this.agl > 250 && Math.random() < .35);
     }
     /* crit: not blown apart but finished all the same: engine dead, ailerons gone. She rolls away trailing smoke, and it counts as a kill */
     die(by, how, crit) {

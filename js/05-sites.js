@@ -188,7 +188,7 @@
     bridge('Ponte Long Biên', 'vp', 0, C.x, 760, 9, 'truss', 9);
     const jaw = bridge('Fauci del Drago', 'vp', 2, spot(2, -2500, 6200, w2), w2, Math.round(w2 / 95), 'arch', 9);      // on its own river, half way from Vinh to the city
     bridge(pickW(['Ponte Duong', 'Ponte Viet Tri', 'Ponte Phu Ly', 'Ponte Ninh Binh']), 'vp', 0, spot(0, C.x - 11200, C.x - 3700, 650), 650, 8, 'gir', 8);
-    const south = pickW(['Ponte Ben Hai', 'Ponte Dong Hoi', 'Ponte Quang Khe', 'Ponte Song Ron']); bridge(south, 'us', 1, spot(1, -7500, 5000, w1), w1, Math.round(w1 / 78), pickW(['truss', 'gir', 'truss']), 9);
+    const south = pickW(['Ponte Ben Hai', 'Ponte Dong Hoi', 'Ponte Quang Khe', 'Ponte Song Ron']); bridge(south, 'us', 1, spot(1, -7500, -1500, w1), w1, Math.round(w1 / 78), pickW(['truss', 'gir', 'truss']), 9);
 
     /* ---- the city ---- */
     const S = 156, dry = W.iraq, walls = dry ? [0xd8c096, 0xcdb384, 0xe2cfa8, 0xc4a878, 0xd0bb98, 0xbda27a, 0xdccbab, 0xc9b28c, 0xb59a70] : [0xd9c9a3, 0xcdbb98, 0xe3d9c2, 0xbfc3bd, 0xc9a27c, 0xd6b45f, 0xa9b3b5, 0xdcd2c8, 0xb58f78], tiles = [0xa9553b, 0x96482f, 0xb5674a, 0x7c5142];
@@ -353,21 +353,28 @@
       const g = { kind, side, x, y: y + A.v * k, z, k, yaw, el: .5, dir: rnd() < .5 ? -1 : 1, look: rnd(), on: false, t: null, cd: rnd() * 5, burst: 0, reload: 0, name: kind === 'sam' || kind === 'ir' ? 'SAM' : kind === 'gbr' ? 'GBR' : 'AAA', hold: 0, radar: null }; if (kind === 'sam') g.fired = () => { g.reload = 15; };
       g.s = W.add({ x, y: y - 4, z, hx: A.h, hy: 17, hz: A.h, hp: A.hp, kind, side, low: .35, parts: P }); g.s.gun = g; W.guns.push(g); W.aimGun(g); return g;
     };
+    /* nobody digs in under the other side's nose: not within W.FAR of its airfields, nor within 6 km of the landing zones */
+    const behind = (side, x, z) => ['us', 'vp', 'gl'].some(k => W.BASE[k].side !== side && Math.hypot(x - W.BASE[k].x, z - W.BASE[k].z) < W.FAR) || side === 'vp' && gen.lz.some(l => Math.hypot(x - l.x, z - l.z) < 6000);
     /* dig a battery in on the nearest dry, fairly level spot */
-    const dig = (kind, side, x, z) => { for (let t = 0; t < 14; t++) { const qx = x + (t ? R(-240, 240) * (1 + t / 5) : 0), qz = z + (t ? R(-240, 240) * (1 + t / 5) : 0); if (gy(qx, qz) > 4 && W.riverDist(qx, qz) > 60 && !W.hitAt(qx, gy(qx, qz) + 5, qz, 22) && !W.nearBridge(qx, qz)) { return gun(kind, side, qx, qz); } } return null; };
+    const dig = (kind, side, x, z) => { if (behind(side, x, z)) return null; for (let t = 0; t < 14; t++) { const qx = x + (t ? R(-240, 240) * (1 + t / 5) : 0), qz = z + (t ? R(-240, 240) * (1 + t / 5) : 0); if (gy(qx, qz) > 4 && W.riverDist(qx, qz) > 60 && !W.hitAt(qx, gy(qx, qz) + 5, qz, 22) && !W.nearBridge(qx, qz)) { return gun(kind, side, qx, qz); } } return null; };
     /* missile launchers come in groups (three each, never more than five) round one ground-based radar, which searches and locks for all of them */
     const sam = (side, x, z) => { const r = dig('gbr', side, x, z); if (!r) return; for (const k of [0, 1, 2]) { const g = dig('sam', side, r.x + Math.cos(k * 2.1) * 75, r.z + Math.sin(k * 2.1) * 75); if (g) g.radar = r; } };
-    for (const p of [[-1600, -1800], [1800, -1700], [2050, 1100], [-1400, 1500], [200, 2150]]) dig('aaa', 'vp', C.x + p[0], C.z + p[1]); sam('vp', C.x - 3600, C.z + 200); sam('vp', C.x + 4200, C.z - 1800);
-    /* one battery on the long way up, near the Dragon's Jaw */
-    sam('vp', jaw.x - 1700, jaw.z - 1100); dig('aaa', 'vp', jaw.x + 900, jaw.z + 800);
-    for (const side of ['us', 'vp']) { const b = W.BASE[side], ex = side === 'us' ? 1 : -1; for (const q of [[-520, -1250], [-520, 1150], [1010, 1350], [980, -1500]]) dig('aaa', side, b.x + ex * q[0], b.z + q[1]); sam(side, b.x - ex * 1500, b.z + R(-900, 900)); }
-    dig('aaa', 'vp', gen.refinery.x + 330, gen.refinery.z + 260); dig('aaa', 'vp', gen.plant.x + 300, gen.plant.z - 250); dig('aaa', 'us', gen.ammo.x + 330, gen.ammo.z + 60); dig('aaa', 'us', gen.fuel.x - 330, gen.fuel.z + 40); dig('aaa', 'us', gen.fort.x + 260, gen.fort.z + 60); sam('us', gen.fort.x - 380, gen.fort.z - 260);
-    /* self-propelled guns and heat-seeking launchers: round the city, the airfields, the bridges and the trail */
-    for (const p of [[-2200, 300], [1400, 500]]) dig('zsu', 'vp', C.x + p[0], C.z + p[1]); for (const p of [[-400, -2000], [1000, 2000]]) dig('ir', 'vp', C.x + p[0], C.z + p[1]);
-    for (const side of ['us', 'vp']) { const b = W.BASE[side], ex = side === 'us' ? 1 : -1; dig('zsu', side, b.x - ex * 420, b.z - 300); dig('zsu', side, b.x + ex * 1000, b.z + 560); dig('ir', side, b.x - ex * 700, b.z + 620); }
+    /* the defences stand round what there is to bomb, and look towards where the bombers come from (the other side's airfield): the missiles out in front, to shoot first, the guns closer in
+       on both sides of the way in, the self-propelled guns and the heat seekers beside the target. guard: [kind, degrees off that way, distance in m] */
+    const guard = (side, o, l) => { const e = W.BASE[side === 'us' ? 'vp' : 'us'], h = Math.atan2(e.x - o.x, o.z - e.z); for (const [k, an, d] of l) { const a = h + an * Math.PI / 180, x = o.x + Math.sin(a) * d, z = o.z - Math.cos(a) * d; k === 'sam' ? sam(side, x, z) : dig(k, side, x, z); } };
+    /* the city: a ring of guns, two groups of missiles in front and one behind it, on the side of the railway yard */
+    guard('vp', C, [['sam', -38, 4300], ['sam', 34, 4300], ['sam', 165, 3900], ['aaa', -65, 2700], ['aaa', -22, 2500], ['aaa', 22, 2500], ['aaa', 65, 2700], ['aaa', 180, 2500], ['zsu', -40, 1500], ['zsu', 40, 1500], ['ir', 0, 3100], ['ir', 120, 2500]]);
+    /* the two airfields the war is fought from: a gun at each corner, the rest towards the enemy */
+    for (const side of ['us', 'vp']) { const b = W.BASE[side], ex = side === 'us' ? 1 : -1; for (const q of [[-520, -1250], [-520, 1150], [1010, 1350], [980, -1500]]) dig('aaa', side, b.x + ex * q[0], b.z + q[1]); dig('zsu', side, b.x - ex * 420, b.z - 300); dig('zsu', side, b.x + ex * 1000, b.z + 560); dig('ir', side, b.x - ex * 700, b.z + 620); guard(side, b, [['sam', 24, 3300], ['ir', -30, 2700]]); }
+    /* bridges: a gun at each end, missiles by the Dragon's Jaw */
     for (const o of W.objectives.slice()) if (o.kind === 'ponte') { const e = ends[o.key][0], f = ends[o.key][1], n = k => [k[0] + (k[0] - o.x) * .4 + 130, k[1] + (k[1] - o.z) * .4]; dig('zsu', o.side, ...n(e)); if (o.key !== 'Ponte Long Biên') dig(o.side === 'us' ? 'aaa' : 'ir', o.side, ...n(f)); }
-    dig('ir', 'us', gen.ammo.x - 330, gen.ammo.z - 200); dig('ir', 'us', gen.fuel.x + 330, gen.fuel.z - 200); dig('zsu', 'us', gen.fort.x - 60, gen.fort.z + 300);
-    for (const o of gen.oil.concat(gen.more)) { dig('aaa', 'vp', o.x + 330, o.z + 250); dig('zsu', 'vp', o.x - 330, o.z - 60); } if (dry) { sam('vp', gen.oil[2].x - 420, gen.oil[2].z - 300); dig('ir', 'vp', gen.oil[3].x + 100, gen.oil[3].z - 330); dig('ir', 'vp', gen.more[2].x + 60, gen.more[2].z - 260); }
+    guard('vp', jaw, [['sam', 30, 1900], ['aaa', -35, 1100]]);
+    /* plants, depots, wells: two guns across the way in, one self-propelled beside them */
+    for (const o of [gen.refinery, gen.plant]) guard('vp', o, [['aaa', -35, 620], ['aaa', 35, 620], ['zsu', 150, 480]]);
+    for (const o of [gen.ammo, gen.fuel]) guard('us', o, [['aaa', -35, 620], ['aaa', 35, 620], ['ir', 150, 480]]);
+    guard('us', gen.fort, [['sam', -20, 900], ['aaa', 30, 680], ['zsu', 170, 520]]);
+    for (const o of gen.oil.concat(gen.more)) guard('vp', o, [['aaa', 25, 600], ['zsu', -45, 480]]);
+    if (dry) { guard('vp', gen.oil[2], [['sam', -10, 1300]]); guard('vp', gen.oil[3], [['ir', 0, 700]]); guard('vp', gen.more[2], [['ir', 0, 700]]); }
     /* a column halted on a dirt road: lorries, crates, a couple of guns to look after it */
     const trk = inst(geo(g => { g.box(0, .95, .2, 2.1, .35, 6.6, 0x33352d); for (const s of [-1, 1]) for (const w of [-2.3, 1.2, 2.5]) g.box(s * .95, .5, w, .4, 1, 1, 0x1e1f1c); g.box(0, 1.75, -2.3, 2.2, 1.5, 1.5, 0x5f6b45); g.box(0, 1.35, -3.4, 1.9, .8, .9, 0x5f6b45); g.box(0, 2.05, -2.98, 1.8, .6, .12, 0x20282a); g.box(0, 2.1, 1.35, 2.4, 2, 4.2, 0x7c7a58); g.box(0, 3.15, 1.35, 2, .25, 4.2, 0x8b8964); }), 40), apc = inst(geo(g => { g.box(0, 1.25, 0, 2.6, 1.5, 5, 0x5d6446); g.box(0, .95, -2.7, 2.4, .9, .8, 0x565d41); for (const s of [-1, 1]) g.box(s * 1.2, .62, 0, .5, 1.1, 5.2, 0x2c2e28); g.box(0, 2.2, -.4, .9, .5, .9, 0x4c523d); g.beam([0, 2.35, -.6], [0, 2.4, -2.1], .12, 0x2d302b); }), 16);
     const convoy = (side, o, name) => {

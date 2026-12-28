@@ -5,7 +5,7 @@
   /* recordings: heat seeker searching and locked; engine hit; a radar holding us, for non-US aircraft and for US ones; a radar missile on its way to a US one; a radar sweeping over us.
      The two American files are named after what they warn of: the names Vincenzo gave the recordings were swapped at his request */
   const FILE = { cerca: 'heatseeker', preso: 'heatseek-lock', mayday: 'mayday', mig: 'miglock', usLock: 'rwr-lock-alarm-usa', usMissile: 'rwr-missile-alarm-usa', scan: 'rwr-scan-alarm',
-    dead: 'heatseeker-dead', launch1: 'launch-1', launch2: 'launch-2', laser: 'missile-laser', bomb: 'bomb-fall' }, REC = {};
+    dead: 'heatseeker-dead', launch1: 'launch-1', launch2: 'launch-2', laser: 'missile-laser', bomb: 'fischio-loop', airborne: 'airborne', pullUs: 'pullup-usaf', pullMig: 'pullup-mig' }, REC = {};
   /* one shot of a recording, as many at once as are asked for */
   const play = (k, v) => { const r = REC[k]; if (!r || !r.b) return false; const g = gain(v, master), s = C.createBufferSource(); s.buffer = r.b; s.connect(g); s.onended = () => g.disconnect(); s.start(); return true; };
   /* on for as long as v > 0, each time from its beginning */
@@ -56,7 +56,7 @@
     S.tone = gain(0, master); { const l = filt('lowpass', 3600, .5, S.tone); S.to = osc('triangle', 1175, l); }
     /* guns: one loop per calibre, opened and closed with a gain */
     const mkGun = (rate, low, dec) => buf(1, (d, sr) => { const T = sr / rate; for (let i = 0; i < d.length; i++) { const p = i % T, e = Math.exp(-p / sr * dec); d[i] = ((Math.random() * 2 - 1) * e * .8 + Math.sin(p / sr * U.TAU * low) * e * .7); } });
-    for (const [k, b, f] of [['vulcan', mkGun(100, 130, 240), 2600], ['gsh', mkGun(57, 85, 120), 1900], ['quad', mkGun(38, 110, 140), 2100], ['mini', mkGun(66, 150, 330), 3200]]) { const g = gain(0, master), l = filt('lowpass', f, .6, g); loop(b).connect(l); N[k] = { g, l, v: 0 }; }
+    for (const [k, b, f] of [['vulcan', mkGun(100, 130, 240), 2600], ['gsh', mkGun(57, 85, 120), 1900], ['quad', mkGun(38, 110, 140), 2100], ['mini', mkGun(66, 150, 330), 3200], ['gau', mkGun(65, 62, 95), 1700]]) { const g = gain(0, master), l = filt('lowpass', f, .6, g); loop(b).connect(l); N[k] = { g, l, v: 0 }; }
     /* missile warning */
     S.warn = gain(0, master); S.wo = osc('square', 1450, filt('lowpass', 3200, .6, S.warn));
     S.stall = gain(0, master); osc('sawtooth', 210, filt('lowpass', 900, .8, S.stall)); osc('sawtooth', 214, S.stall);
@@ -94,17 +94,24 @@
     if (!C) return; if (m.W.cam && play('laser', far ? .16 : .75)) return;
     const air = !m.sam && m.owner && m.owner.T && !m.owner.T.heli && (m.W.kind === 'ir' || m.W.kind === 'radar'); if (!(air && play(Math.random() < .5 ? 'launch1' : 'launch2', far ? .16 : .75))) A.launch(far);
   };
-  /* the whistle of the player's falling bombs (all but LGB, JDAM and AGM-62): it comes from the bomb, for as long as it falls, and its note sinks with it. Fainter with the distance;
-     three at the most whistle together, the others of a stick take over when one lands. bomb-fall.wav holds one steady note (strumenti/fischio.py) */
-  const WH = []; let whT = 0; const hush = (q, k) => { to(q.g.gain, 0, k); q.s.stop(C.currentTime + k * 6); };
-  const whistle = (dt, paused) => {
-    const r = REC.bomb, sings = o => o.owner && o.owner.player && !o.rocket && (o.W.kind === 'bomb' || o.W.kind === 'nuke' || o.W.gps && o.k !== 'gbu31'); whT -= dt; if (!r || !r.b) return;
-    const down = o => { const h = o.pos.y - G.W.ground(o.pos.x, o.pos.z) - (o.k === 'nuke' ? 360 : 0); o.h0 = o.h0 || Math.max(60, h); return o.low = U.clamp(1 - h / o.h0, o.low || 0, 1); };
-    let free = null; for (const l of [G.bombs, G.missiles]) for (const o of l) if (sings(o)) { down(o); if (!o.wh) free = o; }      // the last one let go comes first
-    for (let i = WH.length - 1; i >= 0; i--) if (!G.bombs.includes(WH[i].o) && !G.missiles.includes(WH[i].o)) { hush(WH[i], .02); WH.splice(i, 1); }
-    if (free && !paused && whT <= 0 && WH.length < 3) { whT = .5; const g = gain(0, master), s = loop(r.b); s.loopStart = 0; s.loopEnd = r.b.duration; s.connect(g); s.onended = () => g.disconnect(); s.playbackRate.value = tone(free.low); WH.push(free.wh = { o: free, g, s }); }
-    for (const q of WH) { const p = q.o.pos, d = Math.hypot(p.x - G.camPos.x, p.y - G.camPos.y, p.z - G.camPos.z); to(q.g.gain, paused ? 0 : .6 / Math.sqrt(WH.length) / (1 + (d / 4000) ** 1.2), .08); to(q.s.playbackRate, tone(q.o.low), .05); }
-  }, tone = k => 1.3 * .3 ** k;      // from about 2600 Hz down to 780
+  /* the whistle of the player's falling bombs (all but LGB, JDAM, AGM-62 and KAB-500T). fischio-loop.wav is one steady note that repeats without a seam: only the code makes it sink.
+     Each bomb keeps its own pitch (scarto) and the height it was let go from (ySgancio). Twelve at the most whistle at once, picked at random; one source for each voice, started once
+     and never again as long as the voice stays on its bomb. When a bomb lands its voice goes to another one still in the air */
+  const VOCI = 12, WH = [], sings = o => o.owner && o.owner.player && !o.rocket && (o.W.kind === 'bomb' || o.W.kind === 'nuke' || o.W.gps && o.k !== 'gbu31');
+  A.dropped = o => { o.scarto = .92 + Math.random() * .16; o.ySgancio = o.pos.y; };
+  const pitch = o => {
+    if (o.scarto === undefined) A.dropped(o); const ySuolo = G.W.ground(o.pos.x, o.pos.z) + (o.k === 'nuke' ? 360 : 0);      // the atomic bomb goes off above the ground
+    o.caduta = Math.max(o.caduta || 0, U.clamp((o.pos.y - o.ySgancio) / Math.min(-1, ySuolo - o.ySgancio), 0, 1)); return o.scarto * Math.pow(.5, o.caduta);      // never back up, when the bomb passes over a valley
+  };
+  const hush = q => { to(q.g.gain, 0, .03); q.s.stop(C.currentTime + .2); };
+  const whistle = paused => {
+    const r = REC.bomb; if (!r || !r.b) return; for (let i = WH.length - 1; i >= 0; i--) if (!G.bombs.includes(WH[i].o) && !G.missiles.includes(WH[i].o)) { hush(WH[i]); WH.splice(i, 1); }
+    if (!paused && WH.length < VOCI) {
+      const wait = []; for (const l of [G.bombs, G.missiles]) for (const o of l) if (sings(o) && !WH.some(q => q.o === o)) wait.push(o);
+      while (wait.length && WH.length < VOCI) { const o = wait.splice(Math.random() * wait.length | 0, 1)[0], g = gain(0, master), s = C.createBufferSource(); s.buffer = r.b; s.loop = true; s.playbackRate.value = pitch(o); s.connect(g); s.onended = () => g.disconnect(); s.start(0, Math.random() * r.b.duration); WH.push({ o, g, s }); }
+    }
+    for (const q of WH) { to(q.g.gain, paused ? 0 : .3 / Math.sqrt(WH.length), .03); to(q.s.playbackRate, pitch(q.o), .03); }
+  };
   A.release = () => { burst(brown, .16, 500, 120, .35); blip(170, .05, .08, 'triangle'); };
   A.hit = () => { burst(white, .13, 900, 240, .5, 'bandpass', 3); blip(U.rand(180, 320), .06, .12, 'sawtooth'); };
   A.tick = () => burst(white, .05, 3000, 1200, .12, 'bandpass', 2);
@@ -119,6 +126,8 @@
   A.servo = (secs = 1.5) => { blip(96, secs, .05, 'sawtooth', 0, 124); burst(white, secs, 700, 1100, .06, 'bandpass', 2); burst(brown, .16, 600, 120, .5, 'lowpass', .5, secs); };
   A.rocket = far => { burst(white, .75, 3400, 420, far ? .1 : .42, 'bandpass', .7); burst(brown, .22, 900, 130, far ? .08 : .5); };
   A.eject = () => { burst(white, .3, 6000, 500, .6); burst(brown, .8, 1600, 70, 1.1); burst(white, 1.5, 2600, 500, .5, 'bandpass', .6, .16); };
+  /* off the catapult, together with the word AIRBORNE */
+  A.airborne = () => { if (C) play('airborne', .9); };
   A.cat = () => { burst(white, 2.2, 1500, 5200, .5, 'bandpass', .5); burst(brown, 2, 260, 900, 1.1); burst(brown, .4, 1300, 100, 1.2, 'lowpass', .5, 2.3); };
   /* a wire running out under load, and the double crack of an aircraft going through the speed of sound */
   A.wire = () => { burst(white, 1.5, 2600, 500, .5, 'bandpass', 4); burst(brown, .5, 900, 90, 1.3); burst(brown, 1.9, 420, 120, .8); };
@@ -131,7 +140,7 @@
   A.lose = () => [330, 294, 247, 196].forEach((f, i) => blip(f, .28, .1, 'square', i * .2));
 
   /* continuous sounds, called once per frame with the player's aircraft (or null) */
-  let beep = 0, wb = 0, lkT = 0, miT = 0;
+  let beep = 0, wb = 0, puT = 0, lkT = 0, miT = 0;
   A.update = (p, dt, paused) => {
     if (!C) return;
     const live = p && p.alive && !paused, T = p && p.T, rpm = live ? p.rpm : 0, thr = live ? p.thr * rpm : 0, ab = live && p.ab ? 1 : 0, v = live ? U.clamp(p.speed / 400, 0, 1.2) : 0, inside = live && G.view === 'cabina', me = p && !p.alive && !paused ? G.me : null, fall = p && !p.alive && !paused && !me && p.wreck && !p.wreck.done && !p.wreck.idle ? p.wreck : null, heli = live && T.heli, gr = live && p.ground && !heli ? U.clamp(p.speed / 70, 0, 1) : 0;
@@ -170,11 +179,13 @@
     to(S.tone.gain, rad && st === 3 ? .17 : 0, .015);
     /* MISSILE WARNING: the beep of an incoming missile, from 3 nm, faster as it closes */
     const m = live ? p.threat : 0; wb -= dt; if (m > 0 && m <= 3 * 1852 && wb <= 0) { wb = U.clamp(m / 4200, .09, .5); blip(1480, wb * .5, .085); }
+    /* PULL UP: over and over for as long as the warning is up (kept half a second, so that it does not start again at every flicker); one voice for the USAF, another for VPAF and Iraq */
+    puT = live && G.pullUp(p) ? .5 : live && !p.ground ? puT - dt : 0; rec('pullUs', puT > 0 && p.side === 'us' ? .75 : 0); rec('pullMig', puT > 0 && p.side !== 'us' ? .75 : 0);
     /* engine hit: the alarm fills the cabin, loud at first, then it keeps going underneath */
     rec('mayday', live && p.mayday && !p.ground ? (p.mdT < 9 ? .5 : .2) * (inside ? 1.25 : .9) : 0);
-    whistle(dt, paused); to(S.stall.gain, live && p.stalling && !p.ground ? .05 : 0, .03);
+    whistle(paused); to(S.stall.gain, live && p.stalling && !p.ground ? .05 : 0, .03);
     /* guns */
-    for (const q in N) { let w = 0; for (const a of G.planes) if (a.alive && !paused) { if (a.firing && a.T.gun && a.T.gun.snd === q) w = Math.max(w, a === p ? (q === 'gsh' ? .75 : .62) : ear(a.pos.x, a.pos.y, a.pos.z)[1] * .42); if (a.turretOn && q === 'quad') w = Math.max(w, a === p ? .4 : ear(a.pos.x, a.pos.y, a.pos.z)[1] * .3); } if (w !== N[q].v) { N[q].v = w; to(N[q].g.gain, w, w ? .006 : .035); } }
+    for (const q in N) { let w = 0; for (const a of G.planes) if (a.alive && !paused) { if (a.firing && a.T.gun && a.T.gun.snd === q) w = Math.max(w, a === p ? (q === 'gsh' || q === 'gau' ? .75 : .62) : ear(a.pos.x, a.pos.y, a.pos.z)[1] * .42); if (a.turretOn && q === 'quad') w = Math.max(w, a === p ? .4 : ear(a.pos.x, a.pos.y, a.pos.z)[1] * .3); } if (w !== N[q].v) { N[q].v = w; to(N[q].g.gain, w, w ? .006 : .035); } }
   };
   A.silence = () => { if (!C) return; for (const g of [E.out, E.rot, S.out, S.tone, S.stall, S.hp]) to(g.gain, 0, .05); for (const k in REC) rec(k, 0); for (const q of WH) to(q.g.gain, 0, .05); for (const q in N) { N[q].v = 0; to(N[q].g.gain, 0, .02); } };
 }

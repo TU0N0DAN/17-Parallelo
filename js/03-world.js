@@ -27,6 +27,8 @@
     return { A, n, at };
   };
   const GX = line(84, 0), GZ = line(214, W.MID), AX = GX.A, AZ = GZ.A, NX = GX.n, NZ = GZ.n, idx = GX.at, idz = GZ.at;
+  /* how far from an airfield the other side's guns and missiles have to stay, m */
+  W.FAR = 10000;
   /* soft limits of the combat area, half width and half length */
   const BX = W.BX = 16500, BZ = W.BZ = 38500;
   W.out = (x, z, m = 0) => Math.abs(x) > BX - m || Math.abs(z - W.MID) > BZ - m;
@@ -116,16 +118,18 @@
         if (BK.some(s => Math.abs(px - BASE[s].x) < 1500 && Math.abs(pz - BASE[s].z) < 5200)) continue; const rd = W.riverDist(px, pz); if (rd < m + 380 || (ok && !ok(px, pz))) continue;
         const hs = [[0, 0], [-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => land(px + i * hw, pz + j * hd, W.riverDist(px + i * hw, pz + j * hd))), lo = Math.min(...hs), hi = Math.max(...hs), s = hi - lo + Math.max(0, hi - 120) * .6; if (s < bs) { bs = s; best = [px, pz, hw, hd, U.clamp((lo + hi) / 2, 10, 260), soft]; } if (bs < 25) break;
       }
-      best = best || [R(x0, x1), R(z0, z1), hw, hd, 14, soft]; PADS.push(best); return { x: best[0], z: best[1] };
+      if (!best) { let q = [R(x0, x1), R(z0, z1)]; for (let t = 0; ok && t < 4000 && !ok(q[0], q[1]); t++) q = [R(x0, x1), R(z0, z1)]; best = [q[0], q[1], hw, hd, 14, soft]; } PADS.push(best); return { x: best[0], z: best[1] };
     };
     const nearCity = (x, z) => Math.hypot(x - CITY.x, z - CITY.z) < 8200;
     gen.plant = place(C.x - 8200, C.x + 4500, C.z - 7000, C.z + 4600, 420, 360, 420, nearCity); gen.refinery = place(C.x - 8200, C.x + 6800, C.z - 7000, C.z + 4600, 480, 420, 420, nearCity);
-    gen.trail = place(-12800, A.x + 7400, A.z - 7200, A.z + 4100, 330, 190, 420, (x, z) => { const d = Math.hypot(x - A.x, z - A.z); return d > 3700 && d < 6300; });      // lorries caught halting on the trail, within reach of the helicopters
-    gen.column = place(V.x - 7100, V.x + 3200, V.z - 6100, V.z + 6700, 330, 190, 420, (x, z) => { const d = Math.hypot(x - V.x, z - V.z); return d > 3600 && d < 6400 && x < coast(z) - 900; });      // and an American one on the move, for the Hinds of Vinh
-    gen.ammo = place(-12500, 3500, A.z - 10500, A.z + 3400, 420, 360, 480); gen.fuel = place(-12500, 3500, A.z - 10500, A.z + 3400, 420, 360, 480); gen.fort = place(-11500, 1500, 4500, 13500, 520, 420, 650);
+    const from = (o, x, z) => Math.hypot(x - o.x, z - o.z);
+    gen.ammo = place(-12500, 3500, A.z - 10500, A.z + 3400, 420, 360, 480); gen.fuel = place(-12500, 3500, A.z - 10500, A.z + 3400, 420, 360, 480); gen.fort = place(-11500, -1500, 5500, 13500, 520, 420, 650, (x, z) => from(V, x, z) > W.FAR + 600);
+    /* the two columns, each on its own side of the front: never within W.FAR of the other side's airfield. The northern one is within reach of the helicopters at LZ Charlie (the fort), the American one of the Hinds of Vinh */
+    gen.trail = place(-12800, 4500, V.z - 7000, 9000, 330, 190, 420, (x, z) => { const d = from(gen.fort, x, z); return d > 6800 && d < 10500 && z < gen.fort.z - 2500 && from(A, x, z) > W.FAR + 2500 && from(V, x, z) > 3500; });
+    gen.column = place(-8000, 8500, V.z + 8500, A.z - 4500, 330, 190, 420, (x, z) => { const d = from(V, x, z); return d > W.FAR + 600 && d < 15500 && from(A, x, z) > 4500 && from(gen.trail, x, z) > 6800 && x < coast(z) - 900; });
     gen.fleet = { x: 0, z: R(C.z - 1500, C.z + 4500) }; gen.fleet.x = Math.min(14800, coast(gen.fleet.z) + R(2600, 4200));      // in the gulf, off Gia Lam
     /* the desert's own targets: oil fields, launchers, plants, bunkers */
-    gen.oil = []; gen.more = []; if (W.iraq) { const wide = (x, z) => x < coast(z) - 1300; for (const [z0, z1] of [[C.z - 6500, C.z - 1500], [-24500, -17500], [-15500, -8000], [-6500, 5500]]) gen.oil.push(place(-12500, 7500, z0, z1, 460, 380, 420, wide)); for (const [z0, z1] of [[C.z - 7000, C.z + 5500], [-23500, -12000], [-13000, -1500], [V.z - 3500, V.z + 5200]]) gen.more.push(place(-12800, 5500, z0, z1, 380, 320, 420, wide)); }
+    gen.oil = []; gen.more = []; if (W.iraq) { const wide = (x, z) => x < coast(z) - 1300 && from(gen.fort, x, z) > 6800; for (const [z0, z1] of [[C.z - 6500, C.z - 1500], [-24500, -17500], [-15500, -8000], [-6500, 5500]]) gen.oil.push(place(-12500, 7500, z0, z1, 460, 380, 420, wide)); for (const [z0, z1] of [[C.z - 7000, C.z + 5500], [-23500, -12000], [-13000, -1500], [V.z - 3500, V.z + 5200]]) gen.more.push(place(-12800, 5500, z0, z1, 380, 320, 420, wide)); }
     const free = (x, z, m) => cityD(x, z) > 1.5 && W.riverDist(x, z) > m && !inPad(x, z, m + 900) && x < coast(z) - m - 400 && calm(x, z) > .25;
     for (let i = 0, n = 1 + r() * 6 | 0; i < n; i++) for (let t = 0; t < 40; t++) { const lx = R(-13000, 7000), lz = R(Z0 + 4000, Z1 - 5000), lr = R(260, 760); if (free(lx, lz, lr * 1.3)) { gen.lakes.push([lx, lz, lr]); break; } }
     /* limestone towers: always some at sea, now and then a group among the paddies */

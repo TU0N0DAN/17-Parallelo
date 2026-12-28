@@ -28,8 +28,10 @@
   /* IRMAX: 5 nm, as far as a heat seeker's motor carries it. ASE: how far off the nose a target may be for a Sparrow to be steered well, the circle on the scope */
   G.IRMAX = 9260; G.ASE = 20 * U.D2R; const nv = new V3(); G.offNose = (p, e) => Math.acos(U.clamp(nv.copy(e.pos).sub(p.pos).normalize().dot(p.f), -1, 1));
   G.sparrow = p => p.wpn.some(w => w.W.kind === 'radar');
+  /* the modern MiGs and Sukhois see out to 35 km, the MiG-21 and the others 20 */
+  G.RADAR.mig = Object.assign({}, G.RADAR.vp, { rng: 35000, far: 35, div: 5 }); const MOD = { mig29k: 1, su57: 1 };
   /* the player's set can be turned down to 15 or 5 nm */
-  const SET = {}; for (const n of [15, 5]) SET[n] = Object.assign({}, G.RADAR.us, { rng: n * 1852, far: n, div: n === 15 ? 3 : 5 }); G.radarOf = p => (p.player && p.side === 'us' && SET[p.rr]) || G.RADAR[p.side];
+  const SET = {}; for (const n of [15, 5]) SET[n] = Object.assign({}, G.RADAR.us, { rng: n * 1852, far: n, div: n === 15 ? 3 : 5 }); G.radarOf = p => (p.player && p.side === 'us' && SET[p.rr]) || (MOD[p.type] ? G.RADAR.mig : G.RADAR[p.side]);
   const beam = (p, e, wide = 0) => { if (!p.T.scope || !p.radar || p.rpm < .3 || p.ground || e.ground) return false; const K = G.radarOf(p); b.copy(e.pos).sub(p.pos); const d = b.length(); return d < K.rng && b.dot(p.f) > d * Math.cos(K.half + wide) && !G.inClutter(e) && !G.inClutter(p) && !G.meteo.jam(p.pos, e.pos, e.id) && W.los(p.pos, e.pos); };
   const see = new V3(); G.senses = (p, e) => { const d = e.pos.distanceTo(p.pos); if (p.T.heli) return d < 4200 && a.copy(e.pos).sub(p.pos).dot(G.cam.getWorldDirection(see)) > d * .35 ? 1 : 0; return G.contacts.has(e) || e === p.lock ? 2 : d < G.TAG ? 1 : 0; };
   const unlock = p => { p.lock = null; p.lockT = p.lockOut = 0; p.resetSeek(); }, lockOn = (p, e) => { p.lock = p.target = e; p.lockT = p.lockOut = 0; G.tgtLock = true; p.resetSeek(); };
@@ -138,7 +140,7 @@
      whatever the aircraft does; null when it is looking at the sky. In the big picture (view 'laser') a finger moves it, in the small one it looks ahead by itself ---------- */
   const PMAX = 75 * U.D2R, PC = Math.cos(PMAX), PS = Math.sin(PMAX), pe = new V3(), pd = new V3(), pv = new V3(), PD = G.pod = { dir: new V3(0, -.3, -1).normalize(), at: null, pt: new V3(), edge: false, live: false, off: 0, tug: 0, gt: 0, los: 0, back: null, told: false };
   G.podEye = (p, out) => p.at([0, -1.6, -p.T.len * .42], out); G.podFull = () => G.view === 'laser';
-  const podOn = G.podOn = p => !!p && p.alive && !!p.T.laser && !p.ground && (!!p.lz || !!(p.weapon && (p.weapon.W.laser || p.weapon.W.cam) && p.weapon.n > 0) || G.missiles.some(m => m.owner === p && (m.W.laser || m.W.cam)));
+  const podOn = G.podOn = p => !!p && p.alive && !!p.T.laser && !p.ground && !G.tvHas(p) && (!!p.lz || !!(p.weapon && (p.weapon.W.laser || p.weapon.W.cam) && p.weapon.n > 0) || G.missiles.some(m => m.owner === p && (m.W.laser || m.W.cam)));
   const within = (p, d) => -d.dot(p.u) >= PC - 1e-6, keepIn = (p, d) => { if (within(p, d)) return false; b.copy(d).addScaledVector(p.u, -d.dot(p.u)); if (b.lengthSq() < 1e-8) b.copy(p.f); d.copy(b.normalize()).multiplyScalar(PS).addScaledVector(p.u, -PC).normalize(); return true; };
   const ray = (o, d, out) => { let l0 = 0; const far = o.y > 9000 ? 70000 : 22000; for (let l = 40; l < far; l0 = l, l += 30 + l * .012) if (o.y + d.y * l < W.ground(o.x + d.x * l, o.z + d.z * l)) { for (let i = 0; i < 9; i++) { const m = (l0 + l) / 2; if (o.y + d.y * m < W.ground(o.x + d.x * m, o.z + d.z * m)) l = m; else l0 = m; } out.copy(o).addScaledVector(d, l); return true; } return false; };
   /* is the way free: hills all along, buildings too, except those right beside the target */
@@ -165,7 +167,7 @@
   };
   const podStep = (p, dt) => {
     const on = podOn(p), lk = G.look; if (G.podFull()) { if (on) PD.off = 0; else if ((PD.off += dt) > 1.6 || p.ground) G.podView(false); }
-    const full = G.podFull(); PD.live = !!p.T.laser && (on || full); PD.drift = false; if (!PD.live) { PD.at = null; PD.edge = PD.held = false; return; } if (!camUse(p)) PD.held = false; else if (full || p.lz) PD.held = true; G.podEye(p, pe); const z = p.lz && p.lz.alive ? p.lz : null, d = PD.dir;
+    const full = G.podFull(); PD.live = !!p.T.laser && (on || full); PD.drift = false; if (!PD.live) { PD.at = null; PD.edge = PD.held = false; if (p.T.laser) p.gt = null; return; } if (!camUse(p)) PD.held = false; else if (full || p.lz) PD.held = true; G.podEye(p, pe); const z = p.lz && p.lz.alive ? p.lz : null, d = PD.dir;
     const eye = G.auto && G.auto.ring && G.auto.eye; if (eye) { if (full && (lk.x || lk.y) && !z) G.auto.eye = false; else if (!z && (full || PD.held)) PD.at = PD.pt.copy(G.auto.ring); }      // the autopilot circles this point: the turret comes back to it until a finger moves it
     if (z) {      // on the target, and it stays there
       if (full && (lk.x || lk.y)) { PD.tug += Math.abs(lk.x) + Math.abs(lk.y); lk.x = lk.y = 0; if (PD.tug > .3) { PD.tug = -4; G.say('Laser acceso: premi LASER per spegnerlo e muovere la camera', 'info', 2.4); } }
@@ -191,7 +193,7 @@
   /* ---------- the television bomb. Its eye looks along the nose and picks nothing by itself: with its picture on the whole screen (view 'tv') a finger touches a point, and that point
      of the ground or of a building (p.tvp) is where the bomb will go. The point is lost when it leaves the eye's field or something hides it. Once dropped, the picture is the bomb's own ---------- */
   const TVC = Math.cos(20 * U.D2R), TE = { off: 0, out: 0, told: false, dir: new V3(0, 0, -1) }; G.TVFOV = 16; G.tvFull = () => G.view === 'tv';
-  const tvHas = p => !!p && p.alive && !p.ground && !!p.weapon && !!p.weapon.W.tv && !p.weapon.W.gps && !p.weapon.W.laser && p.weapon.n > 0, tvFly = () => !!G.tvBomb || !!(G.pip && G.pip.k === 'tv'); G.tvOn = p => tvHas(p) || !!p && p.alive && tvFly();
+  const tvHas = G.tvHas = p => !!p && p.alive && !p.ground && !!p.weapon && !!p.weapon.W.tv && !p.weapon.W.gps && !p.weapon.W.laser && p.weapon.n > 0, tvFly = () => !!G.tvBomb || !!(G.pip && G.pip.k === 'tv'); G.tvOn = p => tvHas(p) || !!p && p.alive && tvFly();
   G.tvView = on => { if (on === G.tvFull()) return; if (!on) { eyeOut(); return; } if (!G.tvOn(G.player)) return; eyeIn('tv'); TE.off = 0; if (!TE.told && !tvFly()) { TE.told = true; G.say('Tocca il punto dove mandare la bomba. Tocca il riquadro per uscire', 'info', 3.4); } };
   const sight = (o, d, hit) => {      // the ground, or the building standing in front of it, along d
     if (!ray(o, d, hit)) return false; const L = hit.distanceTo(o);
@@ -375,7 +377,7 @@
     else if (P.side === G.side) G.say(P.mine ? 'Il tuo pilota è stato recuperato' : 'Pilota recuperato', 'info');
   };
   /* a B-52 or Gia Lam has been hit: the plate with the state of the war comes up for a few seconds */
-  G.warShow = G.warB = G.warC = 0; G.warHit = (what, at) => { if (G.mode !== 'battaglia' || G.state !== 'play' || G.over) return; G.warShow = 4.5; if (at) G.warAt = at; if (what === 'b52' || what === 'base') G.warB = 1.6; else G.warC = 1.6; };      // the right half of the plate is the defenders' doing, the left one the Americans'
+  G.warShow = G.warB = G.warC = 0; G.warHit = what => { if (G.mode !== 'battaglia' || G.state !== 'play' || G.over) return; G.warShow = 4.5; if (what === 'b52' || what === 'base') G.warB = 1.6; else G.warC = 1.6; };      // the right half of the plate is the defenders' doing, the left one the Americans'
   G.onPlayerHit = d => { G.hurtFx = Math.min(1, G.hurtFx + .25 + d / 60); G.shake = Math.min(1.4, G.shake + d / 40); G.audio.hit(); if (navigator.vibrate) try { navigator.vibrate(25); } catch (e) { /* not allowed here */ } };
   /* the moment the wheels touch down at home the aircraft has everything again: fuel, ammunition, repairs, and for a B-52 one atomic bomb */
   G.onLand = (p, base) => {
@@ -503,6 +505,7 @@
   /* past the edge of the theatre the aircraft is turned round on the spot */
   const turnBack = p => {
     p.q.premultiply(cq.setFromAxisAngle(a.set(0, 1, 0), Math.PI)); p.dir.x *= -1; p.dir.z *= -1; p.vel.x *= -1; p.vel.z *= -1; if (p.att) p.att.h += Math.PI; p.basis(); p.sync(); p.prev.copy(p.pos); if (G.auto && G.auto.h !== undefined) G.auto.h = p.heading; if (G.auto) G.auto.s = 0; camSnap = true;
+    G.outT = 4; G.audio.deny();
   };
   const drive = dt => {
     const p = G.player, i = G.inp, c = p.ctrl, T = p.T; G.saving = false; G.lever(p, i.thr); c.yaw = i.yaw; calls(p); const gy = G.gyro && G.gyro.live ? G.gyro : null;

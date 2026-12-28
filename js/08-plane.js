@@ -236,14 +236,14 @@
       const k = Math.max(U.smooth(.955, .99, M) * (1 - U.smooth(1.01, 1.06, M)), this.crack), on = k > .02 && this.pos.distanceToSquared(G.camPos) < 4e6; if (on && !this.vapM) { this.vapM = cone(); this.vapM.scale.set(T.span * .56, T.span * .56, T.len * .5); this.vapM.position.z = T.len * .16; this.vapM.layers.mask = this.body.layers.mask; this.obj.add(this.vapM); } if (this.vapM) { this.vapM.visible = on; this.vapM.k = k * (.85 + .15 * Math.sin(this.age * 40)); this.vapM.t = this.age % 100; }
     }
 
-    /* on the wheels: engine against brakes and friction, nose-wheel steering, then the nose comes up, the wings
+    /* on the wheels: engine against brakes and friction (little on the paving, a lot on grass and sand), nose-wheel steering, then the nose comes up, the wings
        take the weight a little at a time, and the wheels leave the ground only when they carry all of it */
     roll(dt) {
       const T = this.T, c = this.ctrl, h = W.ground(this.pos.x, this.pos.z), v = this.speed; this.fall = 0; this.stalling = false; this.gload = 1; this.gearK = 1; this.gearDn = true; this.inv = false; this.ov = 0; this.w.set(0, 0, 0);
       if (T.heli) { this.pos.y = h + T.gear; this.vel.set(0, 0, 0); this.speed = 0; const A = this.att; A.p = A.r = A.y = 0; this.q.setFromAxisAngle(Y, -A.h); this.basis(); if (c.coll > .03 && this.rpm > .9) { this.ground = false; this.flown = true; this.vel.y = 1.2; this.pos.y += .06; if (this.safe > 100) this.safe = 5; } return; }
       if (this.player && T.navy && (this.arrest || W.deck(this.pos.x, this.pos.z))) { this.deck(dt); return; }
-      const nm = T.nose || .2, vs = v / T.vStall, auth = U.smooth(.6, .95, vs); this.nose = U.clamp(this.nose + (c.pitch > .05 ? Math.min(1, c.pitch) * (T.rot || .14) * auth : -.11) * dt, 0, nm); const L = Math.min(1.25, vs * vs * (.34 + .66 * this.nose / nm)), paved = Math.abs(this.pos.x - (W.nearBase(this.side, this.pos) || {}).x) < 52 || !!W.apron(this.pos.x, this.pos.z);
-      const th = (this.ab ? U.lerp(T.aMil, T.aAB, this.abk) : T.aMil * this.thr) * this.rpm * this.power * (T.gk || (T.big ? .95 : .37)), dr = .22 * (1 - Math.min(1, L)) + 4.5e-5 * v * v + (this.thr < .06 && v > 0 ? 2.2 : 0) + this.brk * 5.5 * (1 - Math.min(1, L) * .8);
+      const nm = T.nose || .2, vs = v / T.vStall, auth = U.smooth(.6, .95, vs); this.nose = U.clamp(this.nose + (c.pitch > .05 ? Math.min(1, c.pitch) * (T.rot || .14) * auth : -.11) * dt, 0, nm); const L = Math.min(1.25, vs * vs * (.34 + .66 * this.nose / nm)), paved = !!(W.skin(this.pos.x, this.pos.z) || W.deck(this.pos.x, this.pos.z));
+      const th = (this.ab ? U.lerp(T.aMil, T.aAB, this.abk) : T.aMil * this.thr) * this.rpm * this.power * (T.gk || (T.big ? .95 : .37)), dr = (paved ? .08 : 1.6) * (1 - Math.min(1, L)) + 4.5e-5 * v * v + (this.thr < .06 && v > 0 ? paved ? 1 : 2.6 : 0) + this.brk * 5.5 * (1 - Math.min(1, L) * .8);
       this.speed = Math.max(0, v + (th - dr) * dt); if (this.speed < .25 && th < dr) this.speed = 0; this.lift = L;
       const steer = U.clamp(c.roll + c.yaw, -1, 1) * U.clamp(v / 10, 0, 1) * U.lerp(.6, .045, U.clamp(v / 75, 0, 1)), hd = this.heading + steer * dt; this.q.setFromAxisAngle(Y, -hd).multiply(dq.setFromAxisAngle(a1.set(1, 0, 0), this.nose)); this.basis();
       this.dir.set(Math.sin(hd), 0, -Math.cos(hd)); this.vel.copy(this.dir).multiplyScalar(this.speed); this.pos.addScaledVector(this.vel, dt); this.pos.y = W.ground(this.pos.x, this.pos.z) + T.gear; this.lean = U.damp(this.lean || 0, steer * v * .012, 4, dt);

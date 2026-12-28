@@ -6,8 +6,8 @@
   /* ---------- weapons ---------- */
   /* run: how far the motor carries it, m of path flown (25 nm the radar ones, 5 nm the heat seekers, 20 km the LGM). Then it goes out and the missile falls */
   G.WPN = {
-    aim9: { name: 'AIM-9 Sidewinder', short: 'AIM-9', kind: 'ir', run: 5 * 1852, cone: 13 * D, aspect: 118 * D, min: 320, max: 3600, lock: .75, turn: .62, life: 10, mean: .74, spd: 560, dmg: 90, fuze: 15, gimbal: 42 * D, call: 'Fox Two!' },
-    k13: { name: 'K-13', short: 'K-13', kind: 'ir', run: 5 * 1852, cone: 12 * D, aspect: 52 * D, min: 320, max: 3100, lock: .95, turn: .52, life: 9.5, mean: .74, spd: 520, dmg: 85, fuze: 14, gimbal: 30 * D, call: 'Lancio K-13!' },
+    aim9: { name: 'AIM-9 Sidewinder', short: 'AIM-9', kind: 'ir', run: 5 * 1852 + 2000, cone: 13 * D, aspect: 118 * D, min: 320, max: 3600, lock: .75, turn: .62, life: 10, mean: .74, spd: 560, dmg: 90, fuze: 15, gimbal: 42 * D, call: 'Fox Two!' },
+    k13: { name: 'K-13', short: 'K-13', kind: 'ir', run: 5 * 1852 + 2000, cone: 12 * D, aspect: 52 * D, min: 320, max: 3100, lock: .95, turn: .52, life: 9.5, mean: .74, spd: 520, dmg: 85, fuze: 14, gimbal: 30 * D, call: 'Lancio K-13!' },
     aim7: { name: 'AIM-7 Sparrow', short: 'AIM-7', kind: 'radar', run: 25 * 1852, cone: 30 * D, min: 900, max: 11000, lock: 1.9, turn: .44, life: 17, mean: .6, spd: 720, dmg: 125, fuze: 19, gimbal: 58 * D, far: { life: 60, drag: .015 }, call: 'Fox One!' },
     /* today's: aim9x and r73 see all round a target, aim120 and r77 carry a radar of their own (active): they need no help after the launch, and sent off with no target they look for one by themselves, friend or foe */
     aim9x: { name: 'AIM-9X Sidewinder', short: 'AIM-9X', kind: 'ir', run: 5 * 1852, all: 1, sure: 1, cone: 24 * D, aspect: 180 * D, min: 260, max: 4600, lock: .5, turn: 1.05, life: 12, mean: .76, spd: 640, dmg: 100, fuze: 15, gimbal: 80 * D, call: 'Fox Two!' },

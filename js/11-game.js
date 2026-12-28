@@ -399,7 +399,7 @@
   G.toggleGear = () => {
     const p = G.player; if (!p || !p.alive || G.state !== 'play' || (p.T.heli && !p.T.rgear)) return; if (p.ground) { G.audio.deny(); G.say('Carrello bloccato: sei a terra', 'info', 1.8); return; }
     if (!p.gearDn && !p.T.heli && p.speed > p.T.vGear) { G.audio.deny(); G.say('Troppo veloce per il carrello: scendi sotto ' + Math.round(p.T.vGear * 3.6) + ' km/h', 'warn', 2.4); return; }
-    p.gearDn = !p.gearDn; gearT = 0; if (!p.gearDn) G.say('Carrello su', 'info', 1.6); G.audio.servo(1.7); if (navigator.vibrate) try { navigator.vibrate(20); } catch (e) { /* not allowed here */ }
+    p.gearDn = !p.gearDn; gearT = 0; G.audio.servo(1.7); if (navigator.vibrate) try { navigator.vibrate(20); } catch (e) { /* not allowed here */ }
   };
   G.shakeAt = (x, y, z, s) => { const d = Math.hypot(x - G.camPos.x, y - G.camPos.y, z - G.camPos.z); if (d < 700 * s) G.shake = Math.min(1.6, G.shake + s * .5 * (1 - d / (700 * s))); };
   G.onNuke = n => { const d = Math.hypot(n.x - G.camPos.x, n.y - G.camPos.y, n.z - G.camPos.z); const own = n.src === G.player; G.flash = Math.max(G.flash, U.clamp(1.25 - d / 26000, own ? .5 : 0, 1)); if (own) G.bombCam = null; if (G.opt.pip && n.src === G.player) G.pip = { k: 'nuke', n, t: 0, ang: Math.atan2(G.camPos.x - n.x, G.camPos.z - n.z) + .5 }; };

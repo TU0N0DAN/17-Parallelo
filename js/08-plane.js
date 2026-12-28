@@ -332,7 +332,7 @@
       const s = this.seek; if (w.W.kind === 'radar' && this.player) {      // a Sparrow leaves whenever it is told to, and flies to whatever the radar holds, now or later
         w.n--; G.fireMissile(this, w.k, s.state === 3 ? s.target : null);
       } else if (w.W.kind === 'ir' && this.player) {     // a heat seeker leaves at once; with nothing in its eye it goes straight on and is wasted
-        const t = s.state === 3 ? s.target : null; w.n--; G.fireMissile(this, w.k, t); if (!t) G.say(w.W.short + ' sprecato' + (s.why ? ': ' + s.why.toLowerCase().replace('aim', 'AIM').replace('k-13', 'K-13') : ''), 'warn', 2);
+        const t = s.state === 3 ? s.target : null; w.n--; G.fireMissile(this, w.k, t);
       } else if (w.W.cam) { w.n--; G.fireMissile(this, w.k, this.lz && this.lz.alive ? this.lz : null);      // the LGM needs no lock: the turret steers it
       } else if (w.W.tv && !w.W.laser && !w.W.gps && this.player && !this.tvp) {      // a television bomb with no point chosen goes to the middle of its picture
         w.n--; G.fireMissile(this, w.k, G.tvAim(this));

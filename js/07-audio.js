@@ -6,7 +6,8 @@
      The two American files are named after what they warn of: the names Vincenzo gave the recordings were swapped at his request */
   const FILE = { cerca: 'heatseeker', preso: 'heatseek-lock', mayday: 'mayday', mig: 'miglock', usLock: 'rwr-lock-alarm-usa', usMissile: 'rwr-missile-alarm-usa', scan: 'rwr-scan-alarm',
     dead: 'heatseeker-dead', launch1: 'launch-1', launch2: 'launch-2', laser: 'missile-laser', bomb: 'fischio-loop', airborne: 'airborne', pullUs: 'pullup-usaf', pullMig: 'pullup-mig', flareUs: 'flare-usa', flareMig: 'flare-mig', ejectMig: 'eject-mig', gearMig: 'gear-mig',
-    lockF16: 'lock-f16', lockMig: 'lock-mig', twsLock: 'tws-lock', twsShot: 'tws-launch', migMissile: 'rwr-missile-mig', r77: 'missile-launch-mig', broken: 'warning-f16' }, REC = {};
+    lockF16: 'lock-f16', lockMig: 'lock-mig', twsLock: 'tws-lock', twsShot: 'tws-launch', migMissile: 'rwr-missile-mig', r77: 'missile-launch-mig', broken: 'warning-f16',
+    flare: 'flareshot', trafUs: 'traffic-usa', trafMig: 'traffic-mig', bankUs: 'bank-angle-usa', aoaMig: 'aoa-mig', altUs: 'alt-usa', altMig: 'alt-mig', stallUs: 'stall-usa', stallMig: 'stall-mig' }, REC = {};
   /* seconds of silence between one round and the next of the voices that go on in a loop */
   const PAUSE = { flareUs: 3, flareMig: 3, ejectMig: 2 }, pad = (b, s) => { if (!s) return b; const q = C.createBuffer(b.numberOfChannels, b.length + Math.round(s * b.sampleRate), b.sampleRate); for (let i = 0; i < b.numberOfChannels; i++) q.getChannelData(i).set(b.getChannelData(i)); return q; };
   /* one shot of a recording, as many at once as are asked for */
@@ -62,7 +63,6 @@
     for (const [k, b, f] of [['vulcan', mkGun(100, 130, 240), 2600], ['gsh', mkGun(57, 85, 120), 1900], ['quad', mkGun(38, 110, 140), 2100], ['mini', mkGun(66, 150, 330), 3200], ['gau', mkGun(65, 62, 95), 1700]]) { const g = gain(0, master), l = filt('lowpass', f, .6, g); loop(b).connect(l); N[k] = { g, l, v: 0 }; }
     /* missile warning */
     S.warn = gain(0, master); S.wo = osc('square', 1450, filt('lowpass', 3200, .6, S.warn));
-    S.stall = gain(0, master); osc('sawtooth', 210, filt('lowpass', 900, .8, S.stall)); osc('sawtooth', 214, S.stall);
     if (C.state !== 'running') C.resume();
   };
   A.setVol = v => { A.vol = v; U.save('vol', v); if (C) to(master.gain, A.muted ? 0 : v, .03); };
@@ -100,8 +100,9 @@
   };
   /* the whistle of the player's falling bombs (all but LGB, JDAM, AGM-62 and KAB-500T). fischio-loop.wav is one steady note that repeats without a seam: only the code makes it sink.
      Each bomb keeps its own pitch (scarto) and the height it was let go from (ySgancio). Twelve at the most whistle at once, picked at random; one source for each voice, started once
-     and never again as long as the voice stays on its bomb. When a bomb lands its voice goes to another one still in the air */
-  const VOCI = 12, WH = [], sings = o => o.owner && o.owner.player && !o.rocket && (o.W.kind === 'bomb' || o.W.kind === 'nuke' || o.W.gps && o.k !== 'gbu31');
+     and never again as long as the voice stays on its bomb. When a bomb lands its voice goes to another one still in the air.
+     The sound comes from the bomb: fainter the farther it is, nothing from HEAR metres on (a voice is only given to a bomb near enough to be heard) */
+  const VOCI = 12, HEAR = 1000, WH = [], near = o => U.clamp(1 - o.pos.distanceTo(G.camPos) / HEAR, 0, 1), sings = o => o.owner && o.owner.player && !o.rocket && (o.W.kind === 'bomb' || o.W.kind === 'nuke' || o.W.gps && o.k !== 'gbu31');
   A.dropped = o => { o.scarto = .92 + Math.random() * .16; o.ySgancio = o.pos.y; };
   const pitch = o => {
     if (o.scarto === undefined) A.dropped(o); const ySuolo = G.W.ground(o.pos.x, o.pos.z) + (o.k === 'nuke' ? 360 : 0);      // the atomic bomb goes off above the ground
@@ -109,17 +110,17 @@
   };
   const hush = q => { to(q.g.gain, 0, .03); q.s.stop(C.currentTime + .2); };
   const whistle = paused => {
-    const r = REC.bomb; if (!r || !r.b) return; for (let i = WH.length - 1; i >= 0; i--) if (!G.bombs.includes(WH[i].o) && !G.missiles.includes(WH[i].o)) { hush(WH[i]); WH.splice(i, 1); }
+    const r = REC.bomb; if (!r || !r.b) return; for (let i = WH.length - 1; i >= 0; i--) if (!G.bombs.includes(WH[i].o) && !G.missiles.includes(WH[i].o) || !near(WH[i].o)) { hush(WH[i]); WH.splice(i, 1); }
     if (!paused && WH.length < VOCI) {
-      const wait = []; for (const l of [G.bombs, G.missiles]) for (const o of l) if (sings(o) && !WH.some(q => q.o === o)) wait.push(o);
+      const wait = []; for (const l of [G.bombs, G.missiles]) for (const o of l) if (sings(o) && near(o) && !WH.some(q => q.o === o)) wait.push(o);
       while (wait.length && WH.length < VOCI) { const o = wait.splice(Math.random() * wait.length | 0, 1)[0], g = gain(0, master), s = C.createBufferSource(); s.buffer = r.b; s.loop = true; s.playbackRate.value = pitch(o); s.connect(g); s.onended = () => g.disconnect(); s.start(0, Math.random() * r.b.duration); WH.push({ o, g, s }); }
     }
-    for (const q of WH) { to(q.g.gain, paused ? 0 : .3 / Math.sqrt(WH.length), .03); to(q.s.playbackRate, pitch(q.o), .03); }
+    for (const q of WH) { to(q.g.gain, paused ? 0 : .3 / Math.sqrt(WH.length) * near(q.o), .03); to(q.s.playbackRate, pitch(q.o), .03); }
   };
   A.release = () => { burst(brown, .16, 500, 120, .35); blip(170, .05, .08, 'triangle'); };
   A.hit = () => { burst(white, .13, 900, 240, .5, 'bandpass', 3); blip(U.rand(180, 320), .06, .12, 'sawtooth'); };
   A.tick = () => burst(white, .05, 3000, 1200, .12, 'bandpass', 2);
-  A.flare = () => { burst(white, .5, 1400, 500, .22, 'bandpass', .8); };
+  A.flare = () => { if (!C || play('flare', .6)) return; burst(white, .5, 1400, 500, .22, 'bandpass', .8); };
   A.click = () => blip(660, .035, .06, 'square');
   A.deny = () => { blip(196, .09, .09); blip(165, .13, .09, 'square', .1); };
   A.sel = () => { blip(520, .03, .06); blip(780, .04, .06, 'square', .045); };
@@ -148,7 +149,7 @@
   A.lose = () => [330, 294, 247, 196].forEach((f, i) => blip(f, .28, .1, 'square', i * .2));
 
   /* continuous sounds, called once per frame with the player's aircraft (or null) */
-  let beep = 0, wb = 0, puT = 0, flT = 0, gearUp = false, lkT = 0, miT = 0;
+  let beep = 0, wb = 0, puT = 0, flT = 0, gearUp = false, lkT = 0, miT = 0, bkT = 0, stT = 0, high = 0, who = null; const close = new Set();
   A.update = (p, dt, paused) => {
     if (!C) return;
     const live = p && p.alive && !paused, T = p && p.T, rpm = live ? p.rpm : 0, thr = live ? p.thr * rpm : 0, ab = live && p.ab ? 1 : 0, v = live ? U.clamp(p.speed / 400, 0, 1.2) : 0, inside = live && G.view === 'cabina', me = p && !p.alive && !paused ? G.me : null, fall = p && !p.alive && !paused && !me && p.wreck && !p.wreck.done && !p.wreck.idle ? p.wreck : null, heli = live && T.heli, gr = live && p.ground && !heli ? U.clamp(p.speed / 70, 0, 1) : 0;
@@ -195,13 +196,23 @@
     /* GEAR WARNING, VPAF and Iraq: once, on reaching the speed limit with the wheels out; again only after slowing down or pulling them up */
     { const out = live && !heli && !p.ground && p.side !== 'us' && p.gearK > .3; if (!out || p.speed < T.vGear * .9) gearUp = false; else if (p.speed >= T.vGear * .985 && !gearUp) { gearUp = true; once('gearMig', .75); } }
     /* PULL UP: over and over for as long as the warning is up (kept half a second, so that it does not start again at every flicker); one voice for the USAF, another for VPAF and Iraq */
-    puT = live && G.pullUp(p) ? .5 : live && !p.ground ? puT - dt : 0; rec('pullUs', puT > 0 && p.side === 'us' ? .75 : 0); rec('pullMig', puT > 0 && p.side !== 'us' ? .75 : 0);
+    const air = live && !p.ground, us = p && p.side === 'us'; puT = air && G.pullUp(p) ? .5 : air ? puT - dt : 0;
+    /* BANK ANGLE in its place while those words are up: its own voice for the USAF, AOA for VPAF and Iraq, said again until the wings come back */
+    bkT = air && G.bankAngle(p) ? .5 : air ? bkT - dt : 0; if (bkT > 0) once(us ? 'bankUs' : 'aoaMig', .75); else if (puT > 0 || !air) { rec('bankUs', 0); rec('aoaMig', 0); }
+    rec('pullUs', puT > 0 && bkT <= 0 && us ? .75 : 0); rec('pullMig', puT > 0 && bkT <= 0 && !us ? .75 : 0);
+    /* STALL: over and over until the stall is over */
+    stT = air && p.stalling ? .25 : air ? stT - dt : 0; rec('stallUs', stT > 0 && us ? .7 : 0); rec('stallMig', stT > 0 && !us ? .7 : 0);
+    if (p !== who || !p || !p.alive) { who = p; high = 0; close.clear(); }
+    /* ALT: once, on coming down to where GND shows on the glass (at least two seconds above it before it is said again) */
+    if (live) { if (p.agl >= G.GND) high += dt; else { if (high > 2 && air) once(us ? 'altUs' : 'altMig', .75); high = 0; } }
+    /* TRAFFIC: another aircraft in flight, friend or foe, nearer than 100 m: once for each approach (it has to get 150 m away first) */
+    if (!air) { if (!paused) close.clear(); } else for (const a of G.planes) if (a !== p) { const d = a.alive && !a.ground ? a.pos.distanceTo(p.pos) : 1e9; if (d > 150) close.delete(a); else if (d < 100 && !close.has(a)) { close.add(a); once(us ? 'trafUs' : 'trafMig', .8); } }
     /* engine hit: the alarm fills the cabin, loud at first, then it keeps going underneath */
     rec('mayday', live && p.mayday && !p.ground ? (p.mdT < 9 ? .5 : .2) * (inside ? 1.25 : .9) : 0);
     rec('ejectMig', live && p.mayday && !p.ground && !heli && p.side !== 'us' ? .8 : 0);      // and on their aircraft the voice that says to get out, two seconds between rounds
-    whistle(paused); to(S.stall.gain, live && p.stalling && !p.ground ? .05 : 0, .03);
+    whistle(paused);
     /* guns */
     for (const q in N) { let w = 0; for (const a of G.planes) if (a.alive && !paused) { if (a.firing && a.T.gun && a.T.gun.snd === q) w = Math.max(w, a === p ? (q === 'gsh' || q === 'gau' ? .75 : .62) : ear(a.pos.x, a.pos.y, a.pos.z)[1] * .42); if (a.turretOn && q === 'quad') w = Math.max(w, a === p ? .4 : ear(a.pos.x, a.pos.y, a.pos.z)[1] * .3); } if (w !== N[q].v) { N[q].v = w; to(N[q].g.gain, w, w ? .006 : .035); } }
   };
-  A.silence = () => { if (!C) return; for (const g of [E.out, E.rot, S.out, S.tone, S.stall, S.hp]) to(g.gain, 0, .05); for (const k in REC) rec(k, 0); for (const q of WH) to(q.g.gain, 0, .05); for (const q in N) { N[q].v = 0; to(N[q].g.gain, 0, .02); } };
+  A.silence = () => { if (!C) return; for (const g of [E.out, E.rot, S.out, S.tone, S.hp]) to(g.gain, 0, .05); for (const k in REC) rec(k, 0); for (const q of WH) to(q.g.gain, 0, .05); for (const q in N) { N[q].v = 0; to(N[q].g.gain, 0, .02); } };
 }

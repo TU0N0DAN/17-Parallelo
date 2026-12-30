@@ -12,11 +12,17 @@
     /* the other theatre: Iraq, desert from end to end */
     1991: { iraq: 1, op: 'Desert Storm', light: 'notte', tu: 'tu22', az: 40, el: 42, sun: [.27, .31, .43], sky: [.19, .22, .34], gnd: [.12, .11, .15], cloud: 0x33435f, hor: 0x33425c, fogSun: 0x66799a, zen: 0x070c20, fog: 6.4e-5, night: 1, sea: 0x3d6f93, riv: 0x6f7a80 },
     1998: { iraq: 1, op: 'Desert Fox', light: 'tramonto', tu: 'tu16', az: -112, el: 13, sun: [1.02, .64, .36], sky: [.45, .38, .46], gnd: [.32, .24, .2], cloud: 0xe8ac8a, hor: 0xe9ad7c, fogSun: 0xffd591, zen: 0x45507f, fog: 6.4e-5, night: .25, sea: 0x71708c, riv: 0x8d7d66 },
-    2003: { iraq: 1, op: 'Iraqi Freedom', light: 'giorno', tu: 'tu22', az: 145, el: 54, sun: [.76, .7, .57], sky: [.46, .5, .54], gnd: [.36, .31, .23], cloud: 0xf5efe2, hor: 0xe0d2b2, fogSun: 0xfbeec6, zen: 0x3f7fbd, fog: 6.2e-5, night: 0, sea: 0x2f8a92, riv: 0x5f7d72 }
+    2003: { iraq: 1, op: 'Iraqi Freedom', light: 'giorno', tu: 'tu22', az: 145, el: 54, sun: [.76, .7, .57], sky: [.46, .5, .54], gnd: [.36, .31, .23], cloud: 0xf5efe2, hor: 0xe0d2b2, fogSun: 0xfbeec6, zen: 0x3f7fbd, fog: 6.2e-5, night: 0, sea: 0x2f8a92, riv: 0x5f7d72 },
+    /* the third theatre: Ukraine in the middle of winter, snow from end to end and every water frozen */
+    2022: { snow: 1, op: TX('Kyiv, winter 1', 'Kiev, inverno 1'), light: 'giorno', tu: 'u_su25', az: 150, el: 28, sun: [.66, .62, .55], sky: [.45, .5, .58], gnd: [.36, .39, .44], cloud: 0xe9eff4, hor: 0xd3dfe8, fogSun: 0xf6ecd8, zen: 0x5c8fc0, fog: 6.6e-5, night: 0, sea: 0xb4cbd8, riv: 0xbdd0da },
+    2023: { snow: 1, op: TX('Kyiv, winter 2', 'Kiev, inverno 2'), light: 'tramonto', tu: 'u_su25', az: -112, el: 13, sun: [.92, .56, .36], sky: [.4, .38, .52], gnd: [.3, .28, .38], cloud: 0xe3aca2, hor: 0xe5ab94, fogSun: 0xffcf98, zen: 0x46548c, fog: 6.6e-5, night: .25, sea: 0xaebbd0, riv: 0xb5bfd0 },
+    2024: { snow: 1, op: TX('Kyiv, winter 3', 'Kiev, inverno 3'), light: 'notte', tu: 'u_su25', az: 40, el: 42, sun: [.2, .25, .36], sky: [.15, .19, .3], gnd: [.1, .12, .19], cloud: 0x3a4d6c, hor: 0x32486a, fogSun: 0x64809f, zen: 0x080e24, fog: 6.8e-5, night: 1, sea: 0x9db4cc, riv: 0xa5b8cc }
   };
-  /* what the fixed places are called in the two theatres; the map underneath is the same */
-  const THEATRE = [{ city: 'Gia Lâm', us: 'Nakhon Phanom', vp: 'Vinh', gl: 'Gia Lâm', foe: 'VPAF' }, { city: 'Baghdad', us: 'Al Jaber', vp: 'Tallil', gl: 'Al Rasheed', foe: 'IRAQ' }];
-  W.iraq = false; W.theatre = y => { const q = W.iraq = !!G.YEARS[y].iraq, n = W.names = THEATRE[q ? 1 : 0]; CITY.name = n.city; for (const k of BK) BASE[k].name = n[k]; return q; };
+  /* what the fixed places are called in the three theatres; the map underneath is the same */
+  const THEATRE = [{ city: 'Gia Lâm', us: 'Nakhon Phanom', vp: 'Vinh', gl: 'Gia Lâm', foe: 'VPAF' }, { city: 'Baghdad', us: 'Al Jaber', vp: 'Tallil', gl: 'Al Rasheed', foe: 'IRAQ' }, { city: TX('Kyiv', 'Kiev'), us: 'Belgorod', vp: 'Uman', gl: 'Boryspil', foe: 'UKRAINE' }];
+  /* which theatre a year belongs to: 0 Vietnam, 1 Iraq, 2 Ukraine. W.iraq and W.snow say the same of the one being flown; W.modern: jets of today on both sides */
+  G.theatreOf = y => G.YEARS[y].snow ? 2 : G.YEARS[y].iraq ? 1 : 0; W.th = 0; W.snow = W.modern = false;
+  W.iraq = false; W.theatre = y => { const q = W.th = G.theatreOf(y), n = W.names = THEATRE[q]; W.iraq = q === 1; W.snow = q === 2; W.modern = q > 0; CITY.name = n.city; for (const k of BK) BASE[k].name = n[k]; return q; };
 
   /* ---------- layout: a long strip of country, 27 km across and 68 from end to end, with coarser land all round it ---------- */
   const CELL = 160, OUT = 20, GR = 1.13; W.MID = -2750;     // MID: the z of the middle of the strip
@@ -93,7 +99,7 @@
   };
   const roll = seed => {
     const r = U.rng(seed * 7919 + 13), R = (a, b) => a + r() * (b - a), an = R(0, Math.PI);
-    gen = W.gen = { seed, r, o: Array.from({ length: 12 }, () => r() * 400), cx: R(8900, 10800), ca: R(1200, 3600), cb: R(400, 1300), mA: R(.5, 1.15), mF: R(5000, 7800), mS: R(.55, 1.5), mT: R(.36, .52), mB: R(.1, .7), mN: R(0, .6), hB: R(.55, 1.35), co: Math.cos(an), si: Math.sin(an), lakes: [], hue: r() * 900 | 0 }; if (W.iraq) { gen.mA *= .34; gen.hB *= .3; gen.mB *= .3; gen.mN *= .3; }
+    gen = W.gen = { seed, r, o: Array.from({ length: 12 }, () => r() * 400), cx: R(8900, 10800), ca: R(1200, 3600), cb: R(400, 1300), mA: R(.5, 1.15), mF: R(5000, 7800), mS: R(.55, 1.5), mT: R(.36, .52), mB: R(.1, .7), mN: R(0, .6), hB: R(.55, 1.35), co: Math.cos(an), si: Math.sin(an), lakes: [], hue: r() * 900 | 0 }; if (W.modern) { gen.mA *= .34; gen.hB *= W.snow ? .45 : .3; gen.mB *= .3; gen.mN *= .3; }
     PADS = FIXED.slice(); KARST = []; RIV = W.rivers = [];
     /* the big river always crosses the city, then wanders off as it likes */
     const C = CITY, A = BASE.us, V = BASE.vp, Z0 = W.MID - BZ, Z1 = W.MID + BZ;
@@ -129,13 +135,13 @@
     gen.column = place(-8000, 8500, V.z + 8500, A.z - 4500, 330, 190, 420, (x, z) => { const d = from(V, x, z); return d > W.FAR + 600 && d < 15500 && from(A, x, z) > 4500 && from(gen.trail, x, z) > 6800 && x < coast(z) - 900; });
     gen.fleet = { x: 0, z: R(C.z - 1500, C.z + 4500) }; gen.fleet.x = Math.min(14800, coast(gen.fleet.z) + R(2600, 4200));      // in the gulf, off Gia Lam
     /* the desert's own targets: oil fields, launchers, plants, bunkers */
-    gen.oil = []; gen.more = []; if (W.iraq) { const wide = (x, z) => x < coast(z) - 1300 && from(gen.fort, x, z) > 6800; for (const [z0, z1] of [[C.z - 6500, C.z - 1500], [-24500, -17500], [-15500, -8000], [-6500, 5500]]) gen.oil.push(place(-12500, 7500, z0, z1, 460, 380, 420, wide)); for (const [z0, z1] of [[C.z - 7000, C.z + 5500], [-23500, -12000], [-13000, -1500], [V.z - 3500, V.z + 5200]]) gen.more.push(place(-12800, 5500, z0, z1, 380, 320, 420, wide)); }
+    gen.oil = []; gen.more = []; if (W.modern) { const wide = (x, z) => x < coast(z) - 1300 && from(gen.fort, x, z) > 6800; if (W.iraq) for (const [z0, z1] of [[C.z - 6500, C.z - 1500], [-24500, -17500], [-15500, -8000], [-6500, 5500]]) gen.oil.push(place(-12500, 7500, z0, z1, 460, 380, 420, wide)); for (const [z0, z1] of [[C.z - 7000, C.z + 5500], [-23500, -12000], [-13000, -1500], [V.z - 3500, V.z + 5200]]) gen.more.push(place(-12800, 5500, z0, z1, 380, 320, 420, wide)); }
     const free = (x, z, m) => cityD(x, z) > 1.5 && W.riverDist(x, z) > m && !inPad(x, z, m + 900) && x < coast(z) - m - 400 && calm(x, z) > .25;
     for (let i = 0, n = 1 + r() * 6 | 0; i < n; i++) for (let t = 0; t < 40; t++) { const lx = R(-13000, 7000), lz = R(Z0 + 4000, Z1 - 5000), lr = R(260, 760); if (free(lx, lz, lr * 1.3)) { gen.lakes.push([lx, lz, lr]); break; } }
     /* limestone towers: always some at sea, now and then a group among the paddies */
     for (const [a, b] of [[C.z - 5000, V.z - 5000], [V.z - 2000, A.z]]) { const cz = R(a, b), sp = R(1600, 3400), n = 8 + r() * 15 | 0; for (let i = 0; i < n; i++) { const kz = cz + (r() + r() - 1) * sp, kx = coast(kz) + 900 + r() * 4200; if (Math.hypot(kx - gen.fleet.x, kz - gen.fleet.z) > 1500 && Math.hypot(kx - V.x, kz - V.z) > 3000) KARST.push([kx, kz, R(170, 400), R(190, 570), -46]); } }
     for (let g = 0, n = r() * 5 | 0; g < n; g++) for (let t = 0; t < 40; t++) { const kx = R(-12500, 6500), kz = R(Z0 + 4000, Z1 - 5000); if (!free(kx, kz, 1500)) continue; for (let i = 0, q = 4 + r() * 8 | 0; i < q; i++) KARST.push([kx + (r() - .5) * 2600, kz + (r() - .5) * 2600, R(150, 300), R(120, 330), 8]); break; }
-    if (W.iraq) { KARST.length = 0; gen.lakes.length = 0; }
+    if (W.modern) KARST.length = 0; if (W.iraq) gen.lakes.length = 0;
     /* the helicopters' own ship, off the southern coast and well away from the carrier; its place comes from separate dice */
     { const q = U.rng(seed * 131 + 7), z = 6500 + q() * 8000; gen.lha = { x: Math.min(14600, coast(z) + 2500 + q() * 900), z }; const l = gen.lha; KARST = KARST.filter(k => Math.hypot(k[0] - l.x, k[1] - l.z) > 1500); }
     /* three landing zones among the southern hills, for helicopters only */
@@ -172,12 +178,12 @@
   W.ground = (x, z) => Math.max(0, W.height(x, z) + W.skin(x, z), W.deck(x, z), W.lhaDeck(x, z));    // land, paving, water surface or deck
   W.isWater = (x, z) => W.height(x, z) < 0 && !W.deck(x, z) && !W.lhaDeck(x, z);
   /* where an aircraft belongs: the ship for those who fly from her, as long as she is afloat, otherwise the airfield */
-  W.homeOf = p => { if (p.T.heli) return W.heliHome(p.side, p.pos); const s = W.carrier; return p.naval && s && s.alive ? { x: s.x, z: s.z, y: DECK, name: 'Yankee Station', out: 0, ship: true } : W.nearBase(p.side, p.pos); };
+  W.homeOf = p => { if (p.T.heli) return W.heliHome(p.side, p.pos); const s = W.carrier; return p.naval && s && s.alive ? { x: s.x, z: s.z, y: DECK, name: W.placeName('Yankee Station'), out: 0, ship: true } : W.nearBase(p.side, p.pos); };
   /* the airfield of that side closest to a point: the North has two */
   W.nearBase = (side, q) => side === 'vp' && Math.abs(q.z - BASE.gl.z) < Math.abs(q.z - BASE.vp.z) ? BASE.gl : BASE[side];
 
   /* a helicopter has more places to go: the airfields, and for the Americans the landing zones and the LHA Carrier too */
-  W.heliHome = (side, q) => { let b = W.nearBase(side, q), d = Math.hypot(b.x - q.x, b.z - q.z); if (side === 'us') { const s = W.lha; for (const o of (gen ? gen.lz : []).concat(s && s.alive ? { x: s.x, z: s.z, y: LDECK, name: 'LHA Carrier', out: 0, ship: true } : [])) { const e = Math.hypot(o.x - q.x, o.z - q.z); if (e < d) { d = e; b = o; } } } return b; };
+  W.heliHome = (side, q) => { let b = W.nearBase(side, q), d = Math.hypot(b.x - q.x, b.z - q.z); if (side === 'us') { const s = W.lha; for (const o of (gen ? gen.lz : []).concat(s && s.alive ? { x: s.x, z: s.z, y: LDECK, name: W.placeName('LHA Carrier'), out: 0, ship: true } : [])) { const e = Math.hypot(o.x - q.x, o.z - q.z); if (e < d) { d = e; b = o; } } } return b; };
   W.lzAt = (x, z) => gen && gen.lz.find(o => Math.abs(x - o.x) < 190 && Math.abs(z - o.z) < 170);
   W.baseAt = (x, z) => { if (W.deck(x, z) || W.lhaDeck(x, z) || W.lzAt(x, z)) return 'us'; for (const s of BK) { const b = BASE[s]; if (Math.abs(x - b.x) < 1100 && Math.abs(z - b.z) < 1950) return b.side; } return null; };
   /* taxiways and flight line */
@@ -193,7 +199,7 @@
     const wr = G.mat({ gloss: 1, burnt: 1 }); decal.depthWrite = false; W.matGloss = () => gl; W.matWreck = () => wr; const dm = G.mat({ gloss: 1, double: true }); W.matDoor = () => dm; const rd = G.mat({ gloss: 1 }); rd.uniforms.uTint.value = .8; W.matRed = () => rd;      // enemies seen by the SR-71
 
     /* terrain in 8 by 18 chunks */
-    const CH = 26, chunks = [], pal = {
+    const CH = 26, chunks = [], grn = {
       pad: [0x7fae4b, 0x93ba58, 0xaebf5f, 0x6b9c46, 0xc6bb68, 0x5f9150, 0x8fae7a], jun: [0x3d7238, 0x33652f, 0x4a8040, 0x2f5c31, 0x44763a],
       mou: [0x5a7a48, 0x6a8350, 0x7b8a62, 0x8b8d78, 0x9a968a], sand: [0xdccb93, 0xd2be86], city: [0xb4a88e, 0xa79c84, 0xbdb097, 0x9d957f], bed: [0x8c7350, 0x7d6748], base: [0x9aa56a, 0xa3ad72, 0x8f9a62]
     };
@@ -201,9 +207,14 @@
       dune: [0xd9bd84, 0xd1b278, 0xe0c78f, 0xc9aa6e, 0xd6b67c, 0xceb07a, 0xdcc18c], jun: [0xc79f64, 0xbc935a, 0xcda86d, 0xb48a54, 0xc19a62], mou: [0x9c7852, 0x8f6d4a, 0xab8763, 0x7f6247, 0xb59473],
       sand: [0xe0d09c, 0xd6c48d], city: [0xc9b48c, 0xbfa97f, 0xd2bf98, 0xb8a379], bed: [0x9a8258, 0x8a744e], base: [0xc2a878, 0xcab183, 0xb89e6e], oasis: [0x98994f, 0x868d49, 0xb0a764]
     };
+    /* Ukraine: snow over everything. Fields still show as squares, forests as darker ground, the city as trodden grey */
+    const ice = {
+      pad: [0xe6ecf0, 0xdde5eb, 0xeff3f5, 0xd6dfe6, 0xe9eef0, 0xdfe5e4, 0xe3e6e2], jun: [0xc3ced4, 0xb9c5cb, 0xcbd5da, 0xb2bfc5, 0xc7d0d2], mou: [0xc9d2d8, 0xaeb8bf, 0xd9e0e5, 0x99a3aa, 0xe6ebee],
+      sand: [0xdce5ea, 0xd3dde3], city: [0xb4babf, 0xa9b0b6, 0xc3c9cd, 0x9ea5ab], bed: [0xa9bac4, 0x9fb1bc], base: [0xd2d9de, 0xc8d0d6, 0xdbe1e5]
+    };
     /* Iraq: dunes and bare rock, with a thread of green along the rivers */
     const dryCol = (x, h, z, ny, r, rd, P) => h < 1.5 ? P(dry.bed, r) : h < 7 && rd > 260 ? P(dry.sand, r) : cityD(x, z) < 1.04 ? P(dry.city, r) : inPad(x, z, 60) ? P(dry.base, r) : h > 420 || ny < .8 ? P(dry.mou, r) : rd < 230 && h < 40 && U.noise(x / 700 + gen.o[10], z / 700) > .42 ? P(dry.oasis, r) : h > 75 || ny < .975 ? P(dry.jun, r) : P(dry.dune, U.clamp(U.noise(x / 1300 + gen.o[10], z / 420 + gen.o[11]) * .8 + r * .25, 0, .99));
-    const triCol = (x, h, z, ny, i, j, t, rd) => {
+    const triCol = (x, h, z, ny, i, j, t, rd) => { const pal = W.snow ? ice : grn;
       const r = U.hash(i * 2 + t + gen.hue, j), P = (a, k) => a[Math.min(a.length - 1, k * a.length | 0)];
       if (W.iraq) return dryCol(x, h, z, ny, r, rd, P);
       if (h < 1.5) return P(pal.bed, r);
@@ -246,6 +257,8 @@
     /* land and clouds that the haze hides anyway are left out; how far that is depends on how high the eye is */
     W.haze = cam => {
       const a = Math.max(cam.y, 1) / 5200, far = 2.1 / (G.env.uFog.value * (1 - Math.exp(-a)) / a), off = s => Math.hypot(s.center.x - cam.x, s.center.z - cam.z) - s.radius;
+      const K = G.env.uCurve.value, sink = s => { if (s.y0 === undefined || s.y0 + s.y1 !== s.center.y) s.y0 = s.center.y; const x = s.center.x - cam.x, z = s.center.z - cam.z; s.y1 = -K * (x * x + z * z); s.center.y = s.y0 + s.y1; };      // on a round world far land lies lower: what decides if it is in the picture goes down with it
+      for (const c of chunks) for (const q of c.L) sink(q.g.boundingSphere); for (const m of beyond) sink(m.geometry.boundingSphere); for (const { mesh: m } of W.clouds) if (m.boundingSphere) sink(m.boundingSphere);
       for (const c of chunks) { const d = off(c.L[0].g.boundingSphere), near = d < 9000; c.L[0].m.visible = near; c.L[1].m.visible = !near && d < far; }
       for (const m of beyond) m.visible = off(m.geometry.boundingSphere) < far;
       for (const { mesh: m } of W.clouds) m.visible = !m.boundingSphere || off(m.boundingSphere) < far;
@@ -300,6 +313,7 @@
 
     /* burn (and dig) a circle of ground: nuclear craters */
     W.scorch = (x, z, r, depth) => {
+      setTimeout(() => { for (let i = 0; i < 26; i++) { const a = i * 2.39996, d = r * .6 * Math.sqrt((i + .5) / 26); G.fx.scorch(x + Math.cos(a) * d, z + Math.sin(a) * d, r * .1); } }, 0);      // the same black, hot patches a bomb leaves, many of them
       const i0 = idx(x - r * 1.1), i1 = idx(x + r * 1.1) + 1, j0 = idz(z - r * 1.1), j1 = idz(z + r * 1.1) + 1;
       if (depth) for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
         const d = Math.hypot(AX[i] - x, AZ[j] - z) / (r * .24); if (d < 1.35) { const k = j * NW + i; if (HT[k] > 0) HT[k] = Math.max(2, HT[k] - depth * (1 - Math.min(1, d) ** 2) + (d > .85 && d < 1.35 ? depth * .22 : 0)); }
@@ -323,7 +337,7 @@
     /* sea and rivers: one sheet at y=0 with moving facets */
     {
       const S = 72, ax = [...Array(S + 1)].map((_, i) => { const k = i / S * 2 - 1; return Math.sign(k) * (Math.abs(k) * 14000 + Math.max(0, Math.abs(k) - .6) ** 2 * 250000); });
-      ax.unshift(-1.5e5); ax.push(1.5e5); const az = [-1.6e5, -7e4]; for (let z = W.MID - 48000; z <= W.MID + 48000; z += 800) az.push(z); az.push(7e4, 1.6e5); const SZ = az.length - 1;
+      const FAR = [70000, 88000, 108000, 130000, 160000]; for (const v of FAR) { ax.unshift(-v); ax.push(v); } const az = [...FAR].reverse().map(v => W.MID - v); for (let z = W.MID - 48000; z <= W.MID + 48000; z += 800) az.push(z); az.push(...FAR.map(v => W.MID + v)); const SZ = az.length - 1;
       const g = new THREE.BufferGeometry(), p = [], riv = [], ix = [];
       const SX = ax.length - 1;
       for (let j = 0; j <= SZ; j++) for (let i = 0; i <= SX; i++) { p.push(ax[i], 0, az[j]); riv.push(0); }
@@ -332,12 +346,18 @@
       shore = () => { const a = g.attributes.aRiv; for (let j = 0, k = 0; j <= SZ; j++) for (let i = 0; i <= SX; i++, k++) { const x = ax[i], z = az[j], c = coast(z); a.array[k] = x > c + 1800 ? 0 : (1 - U.smooth(c - 1500, c + 1800, x)) * (1 - U.smooth(900, 2300, U.polyDist(RIV[0].p, x, z))); } a.needsUpdate = true; };
       W.uSea = { value: new THREE.Color() }; W.uRiv = { value: new THREE.Color() };
       const m = new THREE.Mesh(g, new THREE.ShaderMaterial({
-        uniforms: Object.assign({}, env, { uSea: W.uSea, uRiv: W.uRiv }),
+        uniforms: Object.assign({}, env, { uSea: W.uSea, uRiv: W.uRiv, uIce: W.uIce = { value: 0 } }),
         vertexShader: `attribute float aRiv;varying float vR;varying vec3 vW;void main(){vR=aRiv;vW=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.);}`,
-        fragmentShader: `${G.GLSL_LIT} ${G.GLSL_SENSE} ${G.GLSL_HAZE} uniform vec3 uSea,uRiv,uZen;uniform float uTime;varying float vR;varying vec3 vW;
+        fragmentShader: `${G.GLSL_LIT} ${G.GLSL_SENSE} ${G.GLSL_HAZE} uniform vec3 uSea,uRiv,uZen;uniform float uTime,uIce;varying float vR;varying vec3 vW;
         float h(vec2 p){return fract(sin(dot(p,vec2(41.3,289.1)))*43758.5);}
+        /* frozen over: plates of ice with snow blown on them, thin cracks and here and there a wider lead of dark water */
+        vec3 ice(vec2 p,float d){vec2 g=floor(p),f=fract(p);float a=9.,b=9.,id=0.;for(int y=-1;y<2;y++)for(int x=-1;x<2;x++){vec2 o=vec2(x,y),q=o+vec2(h(g+o),h(g+o+31.))-f;float e=dot(q,q);if(e<a){b=a;a=e;id=h(g+o+7.);}else if(e<b)b=e;}return vec3(sqrt(b)-sqrt(a),id,0.);}
         void main(){
           vec3 v=vW-cameraPosition;float d=length(v);v/=d;
+          if(uIce>.5){vec3 k=ice(vW.xz/340.,d);float w=.012+.075*step(.8,h(floor(vW.xz/2900.)))*(1.-vR),lead=1.-smoothstep(w,w+.012+d*6e-6,k.x);lead*=1.-.7*smoothstep(4000.,16000.,d);vec3 n=vec3(0.,1.,0.);
+            if(uHot>0.){vec3 s=mix(${G.senseV('ground')},${G.senseV('water')},lead)*relS(n,.8+.25*k.y);gl_FragColor=vec4(vec3(seen(s,vW)),1.);return;}
+            vec3 c=mix(mix(uSea,uRiv,vR)*(.86+.2*k.y),vec3(.95,.97,1.),.35*step(.55,fract(k.y*7.3)))*lit(n,vW);c=mix(c,uSea*.16+uFogCol*.1,lead*.85);
+            vec3 r=reflect(v,n);c+=uSunCol*pow(max(dot(r,uSun),0.),40.)*.35*(1.-lead);gl_FragColor=vec4(mix(c,fogC(vW),fogF(vW)),1.);return;}
           vec2 q=vW.xz/46.;vec2 i=floor(q),f=fract(q);if(f.x+f.y>1.)i+=57.;
           float a=h(i),b=h(i+9.);float t=uTime*(.7+a*.8);
           float fade=1.-smoothstep(1500.,9000.,d);
@@ -358,12 +378,12 @@
       const m = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 16), new THREE.ShaderMaterial({
         uniforms: env, side: THREE.BackSide, depthWrite: false, depthTest: false,
         vertexShader: `varying vec3 vD;void main(){vD=position;vec4 p=projectionMatrix*mat4(mat3(viewMatrix))*vec4(position*100.,1.);gl_Position=p.xyww;}`,
-        fragmentShader: `uniform vec3 uSun,uSunCol,uFogCol,uFogSun,uZen,uOrb;uniform float uNight,uHot,uLight;uniform vec2 uSkyV;varying vec3 vD;
+        fragmentShader: `uniform vec3 uSun,uSunCol,uFogCol,uFogSun,uZen,uOrb;uniform float uNight,uHot,uLight,uDip;uniform vec2 uSkyV;varying vec3 vD;
         float h(vec3 p){return fract(sin(dot(p,vec3(12.9,78.2,37.7)))*43758.5);}
         ${G.GLSL_STORM}
         void main(){vec3 d=normalize(vD);float s=max(dot(d,uSun),0.);
           vec3 hz=mix(uFogCol,uFogSun,s*s*s*.75);
-          float y=max(d.y,0.);vec3 c=mix(hz,uZen,1.-pow(1.-min(1.,y*1.25),2.6));
+          float y=max(d.y+uDip,0.)/(1.+uDip);vec3 c=mix(hz,uZen,1.-pow(1.-min(1.,y*1.25),2.6));
           float so=dot(d,uOrb),mo=max(-so,0.);so=max(so,0.);
           c+=mix(vec3(1.,.5,.18),vec3(1.,.92,.68),smoothstep(0.,.35,uOrb.y))*(smoothstep(.99935,.9996,so)*1.2+pow(so,420.)*.35+pow(so,28.)*.12)*smoothstep(-.1,-.02,uOrb.y);
           float up=smoothstep(-.02,.06,-uOrb.y),md=smoothstep(.99958,.99972,mo)*up;
@@ -389,6 +409,7 @@
       const ico = new THREE.IcosahedronGeometry(1, 1), g = new GB(), p = ico.attributes.position;
       for (let i = 0; i < p.count; i += 3) { const v = k => { const f = .86 + .28 * U.hash(Math.round(p.getX(i + k) * 90), Math.round(p.getY(i + k) * 90 + p.getZ(i + k) * 50)); return [p.getX(i + k) * f, p.getY(i + k) * f, p.getZ(i + k) * f]; }; g.tri(v(0), v(1), v(2), 0xffffff, [0, 0, 0]); }
       W.cloudU = { value: new THREE.Color(1, 1, 1) };
+      W.puffGeo = () => g.geo();
       const BAND = 8, cg = g.geo(), cm = G.mat({ cloud: W.cloudU }), L = W.clouds = Array.from({ length: BAND }, () => { const I = new G.Inst(cg, cm, 190, scene, G.SENSE.cloud); I.mesh.frustumCulled = true; return I; }), m = new M4();      // eight strips from north to south: those behind, or lost in the haze, are not drawn
       W.scatterClouds = () => {
         const rnd = gen.r, n0 = 40 + rnd() * 66 | 0, y0 = 1900 + rnd() * 1100; for (const I of L) I.mesh.count = 0; PUFF.length = 0;
@@ -407,12 +428,12 @@
     /* a new map from a seed: land, water, clouds, then everything that stands on it */
     let H0 = null;
     W.generate = (seed, year) => {
-      W.theatre(year); roll(seed); sculpt(); H0 = HT.slice(); W.setYear(year); shore(); W.scatterClouds(); W.clearBurns();
+      W.theatre(year); W.uIce.value = W.snow ? 1 : 0; roll(seed); sculpt(); H0 = HT.slice(); W.setYear(year); shore(); W.scatterClouds(); W.clearBurns();
       for (const c of chunks) { c.dirty = false; c.fill(true); } outer(); W.resetSites(); W.buildSites({ flat, inst, hot, decal, dbl });
     };
     /* the same map again: mend craters, stand everything up */
     W.reset = year => {
-      if (!!G.YEARS[year].iraq !== W.iraq) { W.generate(gen.seed, year); if (G.hud.makeMap) G.hud.makeMap(); return; }
+      if (G.theatreOf(year) !== W.th) { W.generate(gen.seed, year); if (G.hud.makeMap) G.hud.makeMap(); return; }
       W.setYear(year); W.clearBurns(); HT.set(H0);
       for (const c of chunks) if (c.dirty) { c.dirty = false; c.fill(true); }
       W.resetSites(); W.buildSites({ flat, inst, hot, decal, dbl });
@@ -428,24 +449,27 @@
     const b = new GB();                                 // palm
     b.beam([0, 0, 0], [.08, .82, 0], .05, 0x8a7350);
     for (let i = 0; i < 6; i++) { const w = i / 6 * U.TAU, c = Math.cos(w), s = Math.sin(w); b.tri([.08, .84, 0], [.08 + c * .28 - s * .1, .9, s * .28 + c * .1], [.08 + c * .52, .66, s * .52], 0x9fd05c); b.tri([.08, .84, 0], [.08 + c * .52, .66, s * .52], [.08 + c * .28 + s * .1, .9, s * .28 - c * .1], 0x86b84c); }
-    const mat = G.mat({ double: true });
+    const c = new GB();                                 // fir with snow on every tier
+    c.beam([0, 0, 0], [0, .2, 0], .07, 0x5a4636); for (const [y0, y1, R0] of [[.12, .5, .3], [.34, .74, .23], [.58, 1, .15]]) for (let i = 0; i < 6; i++) { const a0 = i / 6 * U.TAU, a1 = (i + 1) / 6 * U.TAU, P = (a, k) => [Math.cos(a) * R0 * k, y0 + (y1 - y0) * (1 - k), Math.sin(a) * R0 * k]; const t = .52, g = i % 2 ? 0x2f4f40 : 0x27453a, s = i % 2 ? 0xf3f7f9 : 0xe2eaef; c.tri(P(a0, 0), P(a1, t), P(a0, t), s, [0, y0, 0]); c.quad(P(a0, t), P(a1, t), P(a1, 1), P(a0, 1), g, [0, y0, 0]); }
+    const mat = G.mat({ double: true }), C = new G.Inst(c.geo(), mat, 2600, scene, G.SENSE.tree);
     const A = new G.Inst(up(a.geo()), mat, 2600, scene, G.SENSE.tree), B = new G.Inst(b.geo(), mat, 700, scene, G.SENSE.tree);
     const T = 300, R = 2300, m = new M4(), q = new Q(), s = new V3(), p = new V3(), Y = new V3(0, 1, 0), cols = [0x3f7a38, 0x4c8a40, 0x35692f, 0x5c9447];
     let li = 1e9, lj = 1e9;
     W.updateTrees = cam => {
       const ci = Math.round(cam.x / T), cj = Math.round(cam.z / T), far = cam.y > 2600;
-      if (far) { if (A.mesh.visible) { A.mesh.visible = B.mesh.visible = false; li = 1e9; } return; }
+      if (far) { if (A.mesh.visible || C.mesh.visible) { A.mesh.visible = B.mesh.visible = C.mesh.visible = false; li = 1e9; } return; }
       if (ci === li && cj === lj) return;
-      li = ci; lj = cj; A.mesh.visible = B.mesh.visible = true; A.mesh.count = B.mesh.count = 0;
+      li = ci; lj = cj; A.mesh.visible = B.mesh.visible = !W.snow; C.mesh.visible = W.snow; A.mesh.count = B.mesh.count = C.mesh.count = 0;
       const n = Math.ceil(R / T);
       for (let j = -n; j <= n; j++) for (let i = -n; i <= n; i++) {
         if (i * i + j * j > n * n) continue;
         for (let k = 0; k < 14; k++) {
           const gx = ci + i, gz = cj + j, h1 = U.hash(gx * 13 + k + gen.hue, gz * 7 - k * 5), h2 = U.hash(gx * 5 - k * 3, gz * 11 + k), x = (gx + h1 - .5) * T, z = (gz + h2 - .5) * T;
           const y = W.height(x, z); if (y < 3 || y > 900) continue;
-          const jungle = !W.iraq && y > 60; if (!jungle && k > 2) break; if (W.iraq && (y > 40 || RD[idz(z) * NW + idx(x)] > 330)) continue;      // in the desert, palms along the rivers and nothing else
+          const jungle = !W.iraq && (y > 60 || W.snow && U.noise(x / 1500 + gen.o[10], z / 1500 + gen.o[11]) > .6); if (!jungle && k > 2) break; if (W.iraq && (y > 40 || RD[idz(z) * NW + idx(x)] > 330)) continue;      // in the desert, palms along the rivers and nothing else
          
           if (cityD(x, z) < 1.05 || inPad(x, z, 90) || W.burnt(x, z)) continue;
+          if (W.snow) { const sc = 15 + h2 * 16; C.add(m.compose(p.set(x, y - .5, z), q.setFromAxisAngle(Y, h1 * 9), s.set(sc, sc, sc)), 0xffffff); continue; }
           const pal = !jungle && (W.iraq || h1 < .6), sc = (pal ? 19 : jungle ? 27 : 19) * (.75 + h2 * .6);
           m.compose(p.set(x, y - .5, z), q.setFromAxisAngle(Y, h1 * 9), s.set(pal ? sc : sc * 1.15, sc, pal ? sc : sc * 1.15));
           (pal ? B : A).add(m, pal ? 0xffffff : cols[(h2 * 97 | 0) % 4]);
@@ -460,19 +484,19 @@
   /* how deep inside a cloud a point is, 0 to 1 */
   const PUFF = []; W.inCloud = p => { let k = 0; if (p.y > 1500 && p.y < 4600) for (const c of PUFF) { const y = (p.y - c[1]) / (c[3] * .46), x = (p.x - c[0]) / c[3]; if (y > 1 || y < -1 || x > 1 || x < -1) continue; const z = (p.z - c[2]) / c[3], d = 1 - x * x - y * y - z * z; if (d > k) k = d; } return Math.min(1, k * 2.4); };
 
-  /* flat shadow thrown on the ground plane under an aircraft */
-  W.matShadow = () => shadowMat || (shadowMat = new THREE.ShaderMaterial({ transparent: true, depthFunc: THREE.LessDepth, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -12, uniforms: { uHot: G.env.uHot, uSun: G.env.uSun, uP: { value: new V3() }, uN: { value: new V3(0, 1, 0) }, uA: { value: .3 } },
-    vertexShader: 'uniform vec3 uSun,uP,uN;void main(){vec3 w=(modelMatrix*vec4(position,1.)).xyz;w-=uSun*dot(w-uP,uN)/max(dot(uSun,uN),.12);gl_Position=projectionMatrix*viewMatrix*vec4(w+uN*.5,1.);}', fragmentShader: 'uniform float uA,uHot;void main(){if(uHot>.5&&uHot<1.5)discard;gl_FragColor=vec4(.02,.04,.05,uA);}' }));
+  /* flat shadow thrown on the ground plane under an aircraft: two shades and nothing else, black for the aircraft and, uE metres wider and drawn just below it, grey for the border */
+  W.matShadow = () => shadowMat || (shadowMat = new THREE.ShaderMaterial({ transparent: true, depthFunc: THREE.LessDepth, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -12, uniforms: { uHot: G.env.uHot, uSun: G.env.uSun, uP: { value: new V3() }, uN: { value: new V3(0, 1, 0) }, uA: { value: 1 }, uE: { value: 0 } },
+    vertexShader: 'uniform vec3 uSun,uP,uN;uniform float uE;void main(){vec3 w=(modelMatrix*vec4(position,1.)).xyz;w-=uSun*dot(w-uP,uN)/max(dot(uSun,uN),.12);vec3 e=mat3(modelMatrix)*normal;e-=uN*dot(e,uN);float l=length(e);if(l>.05)w+=e/l*uE;gl_Position=projectionMatrix*viewMatrix*vec4(w+uN*(uE>0.?.35:.5),1.);}', fragmentShader: 'uniform float uA,uE,uHot;void main(){if(uHot>.5&&uHot<1.5)discard;gl_FragColor=uE>0.?vec4(.16,.17,.18,uA*.42):vec4(0.,0.,0.,uA*.78);}' }));
   let shadowMat = null;
 
   /* ---------- the sun, the moon and the hours. Time runs with G.time: the sun is up for a quarter of an hour, then the moon for a quarter of an hour. The year chosen says
      at what hour the war begins (day, sunset, night); colours go from one to the next with the height of the sun ---------- */
-  const DAY = 1800, BEGIN = { giorno: .11, tramonto: .462, notte: .6 }, HOURS = [[1967, 1968, 1972], [2003, 1998, 1991]], TRI = ['sun', 'sky', 'gnd'], HEX = ['cloud', 'hor', 'fogSun', 'zen', 'sea', 'riv'];
+  const DAY = 1800, BEGIN = { giorno: .11, tramonto: .462, notte: .6 }, HOURS = [[1967, 1968, 1972], [2003, 1998, 1991], [2022, 2023, 2024]], TRI = ['sun', 'sky', 'gnd'], HEX = ['cloud', 'hor', 'fogSun', 'zen', 'sea', 'riv'];
   let looks = null; const lk = y => { const c = G.YEARS[y], o = { fog: c.fog, night: c.night }; for (const k of TRI) o[k] = c[k]; for (const k of HEX) o[k] = new THREE.Color(c[k]); return o; };
   const mixC = new THREE.Color();
   W.daylight = t => {
     if (!looks) looks = HOURS.map(l => l.map(lk));
-    const e = G.env, [day, set, night] = looks[W.iraq ? 1 : 0], p = (BEGIN[G.YEARS[W.year].light] + t / DAY) % 1, az = (90 + 360 * p) * U.D2R, el = 55 * Math.sin(p * U.TAU), h = el * U.D2R;
+    const e = G.env, [day, set, night] = looks[W.th], p = (BEGIN[G.YEARS[W.year].light] + t / DAY) % 1, az = (90 + 360 * p) * U.D2R, el = 55 * Math.sin(p * U.TAU), h = el * U.D2R;
     e.uOrb.value.set(Math.sin(az) * Math.cos(h), Math.sin(h), -Math.cos(az) * Math.cos(h));
     const [a, b, k] = el >= 13 ? [set, day, U.clamp((el - 13) / 17, 0, 1)] : el >= -1 ? [set, set, 0] : [night, set, U.clamp((el + 9) / 8, 0, 1)];
     /* the light comes from the sun, and once it has gone down from the moon; at the change it is at its weakest, so nothing jumps */

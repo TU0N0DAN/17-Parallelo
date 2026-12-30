@@ -1,14 +1,14 @@
-/* Weather: sandstorms with their whirlwinds in Iraq, typhoons with lightning and tornadoes in Vietnam. Where each one is comes from the map's seed
+/* Weather: blizzards in Ukraine, sandstorms with their whirlwinds in Iraq, typhoons with lightning and tornadoes in Vietnam. Where each one is comes from the map's seed
    and the clock of the war, so that every phone in a multiplayer game flies under the same sky. Only lightning is each phone's own. */
 {
   const U = G.U, W = G.W, V3 = THREE.Vector3, env = G.env, fx = G.fx, M = G.meteo = { cells: [], twisters: [] };
-  const R = U.rand, H = () => W.iraq ? 2600 : 4200;                          // how high the storm reaches
+  const R = U.rand, H = () => W.snow ? 3200 : W.iraq ? 2600 : 4200;                          // how high the storm reaches
   let dealt = '';
   const deal = () => {
-    const key = W.gen.seed + '_' + W.iraq; if (key === dealt) return; dealt = key; const r = U.rng(W.gen.seed * 37 + (W.iraq ? 11 : 5));
+    const key = W.gen.seed + '_' + W.th; if (key === dealt) return; dealt = key; const r = U.rng(W.gen.seed * 37 + [5, 11, 23][W.th]);
     /* one over the south-east, one between Vinh and the city: away from the runways and from where a flight starts in the air */
     M.cells = [[6500, 9500, 11000, 15000], [-6500, 6500, -14000, -9000]].map(([c, d, a, b]) => ({ x0: c + r() * (d - c), z0: a + r() * (b - a), ax: 2000 + r() * 1000, az: 1500 + r() * 1000, w: .005 + r() * .003, ph: r() * 6.28, R: (W.iraq ? 4800 : 6000) + r() * 1200, x: 0, z: 0 }));
-    M.twisters = []; for (const c of M.cells) for (let i = 0; i < 2; i++) M.twisters.push({ c, a: r() * 6.28, d: .25 + r() * .4, w: (i ? -1 : 1) * (.006 + r() * .006), x: 0, z: 0, seed: r() * 6.28, h: W.iraq ? 1500 + r() * 500 : 2400 + r() * 600, puff: 0, mesh: null });
+    for (const q of M.twisters) if (q.mesh) { G.scene.remove(q.mesh); q.mesh.geometry.dispose(); q.mesh.material.dispose(); } M.twisters = []; if (!W.snow) for (const c of M.cells) for (let i = 0; i < 2; i++) M.twisters.push({ c, a: r() * 6.28, d: .25 + r() * .4, w: (i ? -1 : 1) * (.006 + r() * .006), x: 0, z: 0, seed: r() * 6.28, h: W.iraq ? 1500 + r() * 500 : 2400 + r() * 600, puff: 0, mesh: null });
   };
   const place = () => {
     deal(); const t = G.time || 0;
@@ -28,20 +28,18 @@
 
   /* ---------- what it does: buffeting inside, and the whirlwind takes hold of whoever flies into it ---------- */
   const dq = new THREE.Quaternion(), turn = (p, pitch, yaw, roll) => { if (p.T.heli && G.opt.volo !== 'libero') { p.att.p += pitch; p.att.h += yaw; p.att.r += roll; } else { p.q.multiply(dq.set(pitch / 2, -yaw / 2, -roll / 2, 1).normalize()); p.basis(); } };
-  let bolts = [], next = 3, hurtT = 0, was = 0, warned = 0, flash = 0;
+  let bolts = [], next = 3, hurtT = 0, flash = 0;
   const fly = dt => {
-    const p = G.player; if (!p || !p.alive || G.state !== 'play') { was = 0; return; }
+    const p = G.player; if (!p || !p.alive || G.state !== 'play') return;
     const k = M.inside(p.pos), t = G.time;
-    if (k > .15 && !was) { was = 1; G.say(W.iraq ? TX('Sandstorm', 'Tempesta di sabbia') : TX('You are inside the typhoon', 'Sei dentro il tifone'), 'warn', 3); } else if (k < .02) was = 0;
     if (p.ground) return;
     if (k > 0) {
       const n = (a, f) => U.noise(t * f, a) - .5;
       turn(p, n(3.1, 2.3) * k * .25 * dt, n(7.7, 1.4) * k * .14 * dt, n(12.9, 1.9) * k * 1.1 * dt); p.pos.y += n(19.3, 1.6) * k * 24 * dt; G.shake = Math.max(G.shake, .22 * k);
     }
-    hurtT -= dt; if (warned > 0) warned -= dt;
+    hurtT -= dt;
     for (const q of M.twisters) {
       const dx = p.pos.x - q.x, dz = p.pos.z - q.z, d = Math.hypot(dx, dz) || 1, y = p.pos.y - W.ground(q.x, q.z); if (y > q.h * 1.05) continue;
-      if (d < 1400 && warned <= 0) { warned = 20; G.say(TX('Tornado close!', 'Tornado vicino!'), 'danger', 3); }
       const s = 1 - d / (260 + 220 * U.clamp(y / q.h, 0, 1)); if (s <= 0) continue;
       p.pos.x += (-dz / d * 75 - dx / d * 20) * s * dt; p.pos.z += (dx / d * 75 - dz / d * 20) * s * dt; p.pos.y += 35 * s * dt; turn(p, 0, 1.3 * s * dt, 2.4 * s * dt); G.shake = Math.max(G.shake, .4 + s);
       if (hurtT <= 0) { hurtT = .4; p.hurt(4 + 10 * s, null, 'tornado'); }
@@ -60,9 +58,10 @@
 
   M.step = dt => {
     place(); fly(dt);
-    if (!W.iraq && (next -= dt) <= 0) { next = R(1, 5); strike(); }
+    if (!W.modern && (next -= dt) <= 0) { next = R(1, 5); strike(); }
     flash *= Math.exp(-9 * dt);
-    for (let i = bolts.length - 1; i >= 0; i--) { const b = bolts[i]; if ((b.t -= dt) <= 0) { bolts.splice(i, 1); continue; } if (b.t > .2 || b.t < .14) for (const [p, q, w] of b.l) fx.tracer(q[0], q[1], q[2], q[0] - p[0], q[1] - p[1], q[2] - p[2], 0xd8e4ff, w); }
+    for (let i = bolts.length - 1; i >= 0; i--) { const b = bolts[i]; if ((b.t -= dt) <= 0) { bolts.splice(i, 1); continue; } if (b.t > .2 || b.t < .14) for (const [p, q, w] of b.l) fx.tracer(q[0], q[1], q[2], q[0] - p[0], q[1] - p[1], q[2] - p[2], 0xd8e4ff, w, true); }
+    for (const b of bolts) { const [, q] = b.l[4]; fx.lamp(q[0], q[1], q[2], G.SENSE.BY_LIGHTNING[1], G.SENSE.BY_LIGHTNING[0] * Math.min(1, b.t / .2)); }
     /* what the whirlwind tears off the ground */
     for (const q of M.twisters) {
       if (Math.hypot(q.x - G.camPos.x, q.z - G.camPos.z) > 11000 || (q.puff -= dt) > 0) continue; q.puff = .09;
@@ -88,27 +87,40 @@
     });
     const e = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 1, 20, 24, true), m); e.frustumCulled = false; e.matrixAutoUpdate = false; G.scene.add(e); return e;
   };
-  const saved = [new THREE.Color(), new THREE.Color()];
+  /* the roof: big clouds sitting on top of each storm and moving with it, of its own colour, a little brighter */
+  const roofs = [], roofCol = { value: new THREE.Color() }; let roofed = '';
+  const roof = () => {
+    if (!M.cells.length) return; if (!roofs.length) { const m = G.mat({ cloud: roofCol }); for (let i = 0; i < 2; i++) { const I = new G.Inst(W.puffGeo(), m, 150, G.scene, G.SENSE.cloud); roofs.push(I); } }
+    if (roofed === dealt) return; roofed = dealt; const r = U.rng(W.gen.seed * 91 + 7), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), h = H();
+    M.cells.forEach((c, i) => { const I = roofs[i]; I.mesh.count = 0; const put = (d, a, s, y) => { q.setFromAxisAngle(UP, r() * 6.28); I.add(m4.compose(new V3(Math.cos(a) * d, h * y, Math.sin(a) * d), q, new V3(s, s * (.42 + r() * .16), s))); };
+      for (let k = 0; k < 46; k++) put(c.R * (.86 + r() * .16), k / 46 * 6.283 + r() * .1, 700 + r() * 600, .86 + r() * .16); for (let k = 0; k < 96; k++) put(c.R * .92 * Math.sqrt((k + .5) / 96), k * 2.39996, 900 + r() * 800, .93 + r() * .17); });
+  };
+  const UP = new V3(0, 1, 0), saved = [new THREE.Color(), new THREE.Color()];
   /* before the world is drawn; on: false in the menu */
   M.show = (on, cam) => {
     const S = [env.uStorm0.value, env.uStorm1.value];
-    if (!on) { for (const s of S) s.w = 0; for (const q of M.twisters) if (q.mesh) q.mesh.visible = false; return; }
+    if (!on) { for (const s of S) s.w = 0; for (const q of M.twisters) if (q.mesh) q.mesh.visible = false; for (const I of roofs) I.mesh.visible = false; return; }
     place(); const col = env.uStormCol.value, f = env.uFogCol.value, lum = U.clamp((f.r * .3 + f.g * .59 + f.b * .11) * 1.25, .2, 1.05);
-    col.setRGB(...(W.iraq ? [.78, .6, .38] : [.31, .36, .42])).multiplyScalar(lum); col.r += flash * .5; col.g += flash * .55; col.b += flash * .7; env.uStormH.value = H();
-    const thick = W.iraq ? .0011 : .0007;      // no vision sees through it
+    col.setRGB(...(W.snow ? [.8, .84, .9] : W.iraq ? [.78, .6, .38] : [.31, .36, .42])).multiplyScalar(lum); col.r += flash * .5; col.g += flash * .55; col.b += flash * .7; env.uStormH.value = H(); roof(); roofCol.value.copy(col).multiplyScalar(1.12); M.cells.forEach((c, i) => { const e = roofs[i].mesh; e.visible = true; e.matrix.setPosition(c.x, 0, c.z); e.matrixWorldNeedsUpdate = true; });
+    const thick = W.modern ? .0011 : .0007;      // no vision sees through it
     M.cells.forEach((c, i) => S[i].set(c.x, c.z, c.R, thick));
     for (const q of M.twisters) {
       if (!q.mesh) q.mesh = funnel(); const u = q.mesh.material.uniforms; u.uPos.value.set(q.x, W.ground(q.x, q.z) - 4, q.z); u.uH.value = q.h; u.uSeed.value = q.seed; u.uCol.value.setRGB(...(W.iraq ? [.62, .46, .27] : [.2, .23, .26])); q.mesh.visible = Math.hypot(q.x - cam.x, q.z - cam.z) < 30000;
     }
     /* under it the sun goes out, and lightning lights everything up for an instant */
     const k = M.inside(cam), sun = env.uSunCol.value, sky = env.uSky.value; saved[0].copy(sun); saved[1].copy(sky); M.lit = true;
-    sun.multiplyScalar(1 - (W.iraq ? .35 : .65) * k); sky.multiplyScalar(1 - (W.iraq ? .1 : .3) * k); sky.r += flash * .5; sky.g += flash * .55; sky.b += flash * .7;
+    sun.multiplyScalar(1 - (W.modern ? .35 : .65) * k); sky.multiplyScalar(1 - (W.modern ? .1 : .3) * k); sky.r += flash * .5; sky.g += flash * .55; sky.b += flash * .7;
   };
   M.hide = () => { if (!M.lit) return; M.lit = false; env.uSunCol.value.copy(saved[0]); env.uSky.value.copy(saved[1]); };
 
-  /* driving rain and blown sand across the screen. below: how far down the picture they may reach */
+  /* driving rain, blown sand and driven snow across the screen. below: how far down the picture they may reach */
   M.overlay = (X, w, h, below) => {
-    const k = M.inside(G.camPos); if (k < .08) return; const t = G.env.uTime.value, rain = !W.iraq, n = Math.round(110 * k), H1 = h * below;
+    const k = M.inside(G.camPos); if (k < .08) return; const t = G.env.uTime.value, rain = !W.modern, n = Math.round(110 * k), H1 = h * below;
+    if (W.snow) {                                       // flakes: the near ones big and fast, the far ones small and slow
+      X.save(); X.fillStyle = 'rgba(248,251,255,' + (.75 * k).toFixed(2) + ')'; X.beginPath();
+      for (let i = 0; i < n * 1.6; i++) { const v = .35 + U.hash(i, 3), s = 1 + v * 2.1, x = (U.hash(i, 1) + t * v * .95 + Math.sin(t * 1.7 + i) * .012) % 1 * w, y = (U.hash(i, 2) + t * v * .42) % 1 * H1; X.moveTo(x + s, y); X.ellipse(x, y, s * 1.7, s, .4, 0, 7); }
+      X.fill(); X.restore(); return;
+    }
     X.save(); X.beginPath();
     for (let i = 0; i < n; i++) {
       const a = U.hash(i, 1), b = U.hash(i, 2), v = .7 + .6 * U.hash(i, 3);

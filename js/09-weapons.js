@@ -30,11 +30,21 @@
     if (r) W.blast(x, y, z, r, 30, own); fx.glow(x, y + 1, z, 0, 0, 0, 5, 12, .1, 0xfff0c0, 1); fx.glow(x, y + 1.5, z, 0, 3, 0, 4, 8, .22, 0xff8a30, .9); if (++shN % 3 === 0) G.audio.boom(x, y, z, .12);
     if (wet) fx.puff(x, 1, z, 0, R(14, 24), 0, 1, 3, .7, 0xe6eef0, 0xc8d6da, { grav: 28 }); else { fx.puff(x, y + 1.5, z, R(-3, 3), R(4, 9), R(-3, 3), 1.6, R(5, 8), R(.8, 1.4), 0x5b5043, 0x8d8271, { drag: 1.3 }); if (r) fx.dirt(x, y, z); }
   };
+  /* a missile in the way of the player's rounds goes off there and then. One that is flown elsewhere (ghost): whoever flies it is told */
+  const strikeM = (x0, y0, z0, x1, y1, z1, own, rad) => {
+    for (let i = G.missiles.length - 1; i >= 0; i--) {
+      const m = G.missiles[i]; if (m.owner === own || m.shot) continue; a.set(x0, y0, z0); c.set(x1 - x0, y1 - y0, z1 - z0); const t = U.clamp(b.copy(m.pos).sub(a).dot(c) / (c.lengthSq() + 1e-6), 0, 1); if (a.addScaledVector(c, t).distanceToSquared(m.pos) > rad * rad) continue;
+      G.stats.hits++; G.hitMark = .16; m.shot = true; if (m.ghost) { G.net.shotDown(m); return true; } G.burstM(m, i); return true;
+    }
+    return false;
+  };
+  G.shotDown = mid => { const m = G.missiles.find(o => o.mid === mid && !o.ghost); if (m) G.burstM(m); };      // somebody on another phone has hit it
+  G.burstM = (m, i = G.missiles.indexOf(m)) => { if (i < 0) return; fx.boom(m.pos.x, m.pos.y, m.pos.z, .5, 'mis'); if (G.tvBomb === m) G.tvBomb = null; off(i, 't'); };
   G.stepBullets = dt => {
     for (let i = 0; i < B.n; i++) {
       B.t[i] -= dt; B.age[i] += dt; if (B.t[i] <= 0) { kill(i--); continue; }
-      const x0 = B.x[i], y0 = B.y[i], z0 = B.z[i], x1 = x0 + B.vx[i] * dt, y1 = y0 + B.vy[i] * dt, z1 = z0 + B.vz[i] * dt, own = B.own[i]; let gone = false;
-      for (const p of G.planes) {
+      const x0 = B.x[i], y0 = B.y[i], z0 = B.z[i], x1 = x0 + B.vx[i] * dt, y1 = y0 + B.vy[i] * dt, z1 = z0 + B.vz[i] * dt, own = B.own[i]; let gone = !!own.player && G.missiles.length > 0 && strikeM(x0, y0, z0, x1, y1, z1, own, 4 + B.age[i] * 1.6);
+      if (!gone) for (const p of G.planes) {
         if (!p.alive || !fair(own, p)) continue;
         if (strikes(p, x0, y0, z0, x1, y1, z1, own.player ? 1.4 + B.age[i] * 1.6 : .25)) { fx.sparks(p.pos.x + R(-2, 2), p.pos.y + R(-1, 1), p.pos.z + R(-2, 2), p.vel.x, p.vel.y, p.vel.z); if (own.player) { G.stats.hits++; G.hitMark = .16; } p.hurt(B.dmg[i], own, 'cannone'); if (B.ex[i]) shell(p.pos.x, p.pos.y, p.pos.z, 0, own); gone = true; break; }
       }
@@ -49,6 +59,7 @@
   G.drawBullets = () => { for (let i = 0; i < B.n; i++) { const k = Math.min(.026, B.age[i]); fx.tracer(B.x[i], B.y[i], B.z[i], B.vx[i] * k, B.vy[i] * k, B.vz[i] * k, B.col[i], .55); } for (const q of SH) fx.tracer(q.x, q.y, q.z, q.vx * .03, q.vy * .03, q.vz * .03, q.c, .95); };
 
   /* ---------- missiles ---------- */
+  const HUNT = 8 * U.D2R, GND = 50;
   G.fireMissile = (p, k, target, at) => {
     const K = G.WPN[k], m = { k, W: K, owner: p, side: p.side, target, t: 0, pos: new V3(), prev: new V3(), dir: new V3(), lost: 0, fooled: false, sam: !!at };
     m.sa = !at && !!p.player && K.kind === 'radar' && !K.active; const far = !at && !!p.player && K.kind === 'radar' && K.far; m.life = far ? far.life : K.life; m.drag = far ? far.drag : .075; if (!at && p.player && K.kind === 'ir') { m.life = 18; m.drag = .03; }
@@ -62,9 +73,8 @@
     m.prev.copy(m.pos); m.obj = new THREE.Mesh(G.store(k), W.matGloss()); m.obj.sense = K.tv ? G.SENSE.bomb : G.SENSE.missile; m.obj.scale.setScalar(at ? 1 : 1.35); G.scene.add(m.obj); if (at) G.launches.push({ x: at.x, z: at.z, side: p.side, t: 0, m, to: target });
     m.small = k === 'strela' || k === 'chap'; m.obj.scale.setScalar(at && !m.small ? 1 : 1.35); m.trail = fx.missileTrail(!!at, at && !m.small); if (at) for (let i = 0; i < (m.small ? 4 : 9); i++) fx.puff(at.x + R(-3, 3), at.y - 3, at.z + R(-3, 3), R(-16, 16), R(1, 7), R(-16, 16), 3, R(9, 16), R(1.2, 2.4), 0xcfc4ae, 0xe2dccd, { drag: 1.6 }); G.missiles.push(m);
     if (K.gps) { const c = W.city, near = !c.dead && Math.hypot(target.pos.x - c.x, target.pos.z - c.z) < 5500; m.target = { pos: target.pos.clone(), vel: new V3(), alive: true }; m.nav = { to: target.pos.clone(), e: new V3(), d: new V3(R(-1, 1), 0, R(-1, 1)).normalize(), at: Math.random() < (near ? .45 : .15) ? R(2, 14) : 1e9, till: 0 }; if (target.L) G.zoneTag(m, target); }      // around the city the enemy jams the satellites
-    if (K.tv) { G.audio.release(); if (p.player && !K.gps && !K.laser) G.tvBomb = m; } else if (m.t < 0 && !K.cam) { if (p.player) G.audio.release(); } else if (p.player || (p.pos && p.pos.distanceTo(G.camPos) < 1500)) G.audio.missile(m, !p.player);
-    if (p.player) { G.stats.missiles++; if (K.kind !== 'ir' && K.kind !== 'radar') G.say(K.call, 'radio'); if (K.cam) G.camMark(p, m); }
-    if (target && target.player) G.say(at ? TX('SAM launch ', 'Lancio SAM ') + K.short + (K.kind === 'radar' ? TX('! Break and dive below 100 m', '! Rompi e scendi sotto 100 m') : TX('! Break and drop flares', '! Rompi e lancia i flare')) : K.kind === 'radar' ? TX('Radar missile inbound: dive below 100 m', 'Missile radar in arrivo: scendi sotto 100 m') : TX('Missile inbound!', 'Missile in arrivo!'), 'danger');
+    if (K.tv) { G.audio.release(); if (p.player && !K.gps && !K.laser) { G.tvBomb = m; m.tag = 'TV ' + (p.tvN = (p.tvN || 0) + 1); m.locked = !!p.tvp; } } else if (m.t < 0 && !K.cam) { if (p.player) G.audio.release(); } else if (p.player || (p.pos && p.pos.distanceTo(G.camPos) < 1500)) G.audio.missile(m, !p.player);
+    if (p.player) { G.stats.missiles++; if (K.kind !== 'ir' && K.kind !== 'radar' && !K.cam) G.say(K.call, 'radio'); if (K.cam) G.camMark(p, m); }
     if (G.net.on) G.net.fired(m); return m;
   };
   /* the player's own Sparrows and Sidewinders: of those that hit, 65 in 100 bring a fighter down at once and the second always does; a bomber takes three, at most four */
@@ -87,17 +97,19 @@
       if (m.t < 0) m.fall += 9.8 * dt; else if (K.laser && !m.target && m.t > .22) { /* in the dark: see below */ } else if (K.cam) { if (!m.out) m.speed = U.damp(m.speed, m.v1, 1.7, dt); } else if (K.tv) m.speed = U.clamp(m.speed - (m.dir.y * 9.8 + m.speed * m.speed * 6e-5) * dt, 130, 330); else if (m.t < (m.sam ? 5 : 2.4)) m.speed = U.damp(m.speed, m.v1, m.sam ? .8 : 1.7, dt); else m.speed -= m.speed * (m.sam ? .03 : m.drag) * dt;
       /* the motor: while it burns the speed never drops under six tenths of the most it reached; at the end of its range it goes out and the missile falls, following nothing (the LGM exactly like an unguided bomb) */
       if (m.run !== undefined && m.t >= 0) { if (!m.out) { if (m.t > 2.4) m.speed = Math.max(m.speed, m.v1 * .6); if ((m.run += m.speed * dt) > K.run) { m.out = m.t; m.target = null; } } else { const d = Math.exp(-.02 * dt); if (K.cam) { a.copy(m.dir).multiplyScalar(m.speed); a.x *= d; a.z *= d; } else a.copy(m.dir).multiplyScalar(m.speed * Math.exp(-.12 * dt)); a.y -= GR * dt; m.speed = a.length(); m.dir.copy(a).divideScalar(m.speed); if (m.t - m.out > 90) m.life = 0; } }
+      if (m.tag && K.tv && !m.nav) m.nosig = G.meteo.inside(m.pos) > .3 || G.meteo.inside(m.owner.pos) > .3;      // no television picture through a storm
+      if (m.way) { m.dir.lerp(m.way, 1 - Math.exp(-5 * dt)).normalize(); }
       let g = m.target; if (g && !g.alive && !K.tv) g = m.target = null;      // the television bomb goes on to the place it was shown
       /* GPS and inertial platform: where it believes the coordinates are. With the satellites jammed the error grows by itself, once they are back it goes away */
       if (m.nav) { const n = m.nav, me = m.owner.player; if (!n.till && m.t > n.at) { n.till = m.t + R(10, 45); n.at = 1e9; if (me) G.say((m.tag || K.short) + TX(': GPS jammed, continuing on inertial', ': GPS disturbato, continua con l’inerziale'), 'warn', 3); } if (n.till && m.t < n.till) { n.v = (n.v || .8) + .5 * dt; n.e.addScaledVector(n.d, n.v * dt); } else { if (n.till) { n.till = 0; n.v = 0; if (me) G.say((m.tag || K.short) + TX(': GPS regained', ': GPS ritrovato'), 'info', 2.4); } n.e.multiplyScalar(Math.exp(-.7 * dt)); } g.pos.copy(n.to).add(n.e); g.pos.y = Math.max(n.to.y, W.ground(g.pos.x, g.pos.z)); }
       if (K.cam) g = m.target = m.out ? null : G.camAim(m);             // the point settled when it was fired (G.camMark)
       /* semi-active laser: it follows the light, wherever it comes from, and nothing else. In the dark it falls like any other bomb (fall, below) */
       if (K.laser) { const z = G.glint(m.side, m.pos, m.dir, .9, null, 14000, m.target); if (z) { m.dark = 0; m.lit = true; g = m.target = z; } else if ((m.dark = (m.dark || 0) + dt) > .35) { if (m.lit !== false) { m.lit = false; if (m.owner.player && !m.told) G.say(m.js > .1 ? TX('LGB: laser disrupted by the storm', 'LGB: laser disturbato dalla tempesta') : TX('LGB: laser lost, falling unguided', 'LGB: laser interrotto, cade senza guida'), 'warn', 3); m.told = m.js > .1; } g = m.target = null; } }
-      if (!g && K.laser && m.t > .22) { a.copy(m.dir).multiplyScalar(m.speed); const d = Math.exp(-.02 * dt); a.x *= d; a.z *= d; a.y -= GR * dt; m.speed = a.length(); m.dir.copy(a).divideScalar(m.speed); } else if (!g && K.tv && m.t > .22) { m.dir.y -= 9.8 / m.speed * dt; m.dir.normalize(); }
-      /* a radar of its own (AIM-120, R-77): with nothing to follow it looks ahead by itself and goes for whatever aircraft it finds first. The player's does not tell friend from foe */
+      if (!g && K.laser && m.t > .22) { a.copy(m.dir).multiplyScalar(m.speed); const d = Math.exp(-.02 * dt); a.x *= d; a.z *= d; a.y -= GR * dt; m.speed = a.length(); m.dir.copy(a).divideScalar(m.speed); } else if (!g && K.tv && !m.way && m.t > .22) { m.dir.y -= 9.8 / m.speed * dt; m.dir.normalize(); }
+      /* a radar of its own (AIM-120, R-77): with nothing to follow it looks ahead by itself, in a narrow cone (HUNT), and goes for the aircraft nearest to its axis. The player's does not tell friend from foe */
       if (K.active && !g && !m.out && !m.dud && m.t > .6 && (m.hunt = (m.hunt || 0) - dt) < 0) {
-        m.hunt = .2; let s = 1e9; for (const p of G.planes) { if (!p.alive || p.ground || p.gone || p === m.owner || !fair(m.owner, p) || G.inClutter(p)) continue; a.copy(p.pos).sub(m.pos); const d = a.length(), an = Math.acos(U.clamp(a.dot(m.dir) / d, -1, 1)), k = d * (1 + an * 2); if (d < 9300 && an < K.cone && k < s && !G.meteo.jam(m.pos, p.pos, p.id) && W.los(m.pos, p.pos)) { s = k; g = p; } }
-        if (g) { m.target = g; m.lost = 0; if (m.risk !== undefined) { m.free = true; m.risk = .2; m.luck = Math.random(); } if (g.player) G.say(TX('Radar missile inbound: dive below 100 m', 'Missile radar in arrivo: scendi sotto 100 m'), 'danger'); }
+        m.hunt = .2; let s = 1e9; for (const p of G.planes) { if (!p.alive || p.ground || p.gone || p === m.owner || !fair(m.owner, p) || G.inClutter(p)) continue; a.copy(p.pos).sub(m.pos); const d = a.length(), an = Math.acos(U.clamp(a.dot(m.dir) / d, -1, 1)); if (d < 9300 && an < HUNT && an < s && !G.meteo.jam(m.pos, p.pos, p.id) && W.los(m.pos, p.pos)) { s = an; g = p; } }      // of several, the one nearest to the middle of the cone
+        if (g) { m.target = g; m.lost = 0; if (m.risk !== undefined) { m.free = true; m.risk = .2; m.luck = Math.random(); } }
       }
       /* a storm in between shakes what follows a laser */
       if ((K.laser || K.cam) && (m.jt = (m.jt || 0) - dt) < 0) { m.jt = .2; const o = m.target || m.owner; m.js = G.meteo.through(m.pos, o.pos); }
@@ -112,6 +124,8 @@
       /* the player's AIM-120 and R-77 are certain to hit only if the LOCK is kept to the end with the dot always inside the circle (ASE). Dot outside: 20 in 100 miss, LOCK or no LOCK. LOCK left with the dot inside: 10 in 100.
          A target found by itself: 20 in 100 */
       if (g && m.risk !== undefined && !m.free) { const o = m.owner; if (o.alive && o.lock === g) { if (G.offNose(o, g) > G.ASE) m.risk = .2; } else { m.free = true; m.risk = Math.max(m.risk, .1); } }
+      /* right down on the ground (GND metres) the heat of the earth hides the engine: three times out of four the head goes for the ground behind the aircraft. One try for each missile */
+      if (g && K.kind === 'ir' && !m.fooled && !m.duped && (g.player || g.human) && g.alive && g.agl <= GND && !g.ground && m.t > .4) { m.duped = true; if (Math.random() < .75) { const d = g.pos.distanceTo(m.pos), k = U.clamp(d * .5, 70, 200) / Math.max(1, g.speed); a.copy(g.pos).addScaledVector(g.vel, -k); a.y = W.ground(a.x, a.z); g = m.target = { pos: a.clone(), vel: new V3(), alive: true, t: 0 }; m.fooled = true; } }
       if (g && m.t > .22) {
         a.copy(g.pos).sub(m.pos); const d = a.length(); a.divideScalar(d); if (m.luck < m.risk && d < Math.max(400, m.speed * .7)) { m.dud = true; m.dir.y += .12; m.dir.normalize(); }
         if (m.dud) g = m.target = null;      // it has missed: straight on until the motor goes out
@@ -124,7 +138,7 @@
       if (m.t < 0) m.pos.addScaledVector(m.dv, dt); else m.pos.addScaledVector(m.dir, m.speed * dt); if (m.fall) { m.pos.y -= m.fall * dt; if (m.t >= 0) m.fall *= Math.exp(-3 * dt); }
       if (g && m.t >= 0) {                                // closest approach during this step
         const px = g.prev || g.pos; a.copy(m.prev).sub(px); b.copy(m.pos).sub(g.pos).sub(a); const s = U.clamp(-a.dot(b) / (b.lengthSq() + 1e-6), 0, 1), d = a.addScaledVector(b, s).length();
-        if (d < K.fuze + (g.T ? g.T.len * .1 : 0) && s < 1 || d < 4) { m.pos.copy(g.pos).add(a); burst(m); if (m.fooled) { g.alive = false; g.t = 99; } off(i); continue; }
+        if (d < K.fuze + (g.T ? g.T.len * .1 : 0) && s < 1 || d < 4) { m.pos.copy(g.pos).add(a); burst(m); if (m.fooled || (K.kind === 'ir' && !g.T)) { g.alive = false; g.t = 99; } off(i); continue; }
         if (g.T && !m.fooled) g.threat = g.threat ? Math.min(g.threat, d) : d;
       }
       const h = W.ground(m.pos.x, m.pos.z); if (K.kind === 'agm' && m.t > .3 && (m.pos.y < h || (m.pos.y < h + 150 && W.hitAt(m.pos.x, m.pos.y, m.pos.z, 1)))) { m.pos.y = Math.max(h, m.pos.y); burst(m); off(i); continue; }
@@ -202,24 +216,80 @@
   G.crash = (x, z, plane, y) => {
     const wet = W.isWater(x, z), hit = (plane && plane.struck) || W.hitAt(x, y, z, 2);
     if (wet && !hit) { const s = plane && plane.T.big ? 3.4 : 2.1; fx.plunge(x, z, s); G.audio.splash(x, 0, z, s); if (G.shakeAt) G.shakeAt(x, 0, z, s * .4); return; }      // the sea closes over it: no fire
-    const h = Math.max(W.ground(x, z), hit ? y : 0), K = G.WPN.mk82; fx.boom(x, h, z, wet ? 1.3 : K.boom, wet ? 'air' : 'bomb'); W.blast(x, h, z, 42, K.dmg, null); if (!W.isWater(x, z)) fx.fire(x, h + 2, z, 1.1, 45);
+    const h = Math.max(W.ground(x, z), hit ? y : 0), K = G.WPN.mk82; fx.boom(x, h, z, wet ? 1.3 : K.boom, wet ? 'air' : 'bomb'); W.blast(x, h, z, 42, K.dmg, null); if (!W.isWater(x, z)) fx.fire(x, h + 2, z, 1.1, BURN);
     for (const p of G.planes) if (p.alive && p !== plane) { const d = Math.hypot(p.pos.x - x, p.pos.y - h, p.pos.z - z); if (d < 42) p.hurt(K.dmg * .6 * (1 - d / 42), null, 'schegge'); }
   };
 
-  /* ---------- falling wrecks and crews under canopies ---------- */
+  /* ---------- wrecks. An aircraft that is shot down breaks in three (nose, tail with one wing, the other wing); each piece falls on its own, can be flown into, and burns for BURN seconds from when it comes to rest.
+     Whole ones (left by their pilot, or with the engine dead) break when they hit the ground or when the fire reaches the tanks (fuse) ---------- */
+  const BURN = 30, cuts = {}; let wreckM = null;
+  const cut = p => {
+    const id = p.type + (p.livery ? 1 : 0); if (cuts[id]) return cuts[id]; const M = G.model(p.type, p.livery), src = [[M.body, 0, 0, 0]]; if (M.wingR) src.push([M.wingR, ...M.pivot], [M.wingL, -M.pivot[0], M.pivot[1], M.pivot[2]]);
+    const T = p.T, B = M.body.boundingBox || (M.body.computeBoundingBox(), M.body.boundingBox), zc = B.min.z + (B.max.z - B.min.z) * .42, xc = T.heli ? 1e9 : Math.min(T.span * .1, 3) + .2, out = [0, 1, 2].map(() => ({ P: [], N: [], C: [] }));
+    for (const [e, x, y, z] of src) {
+      const A = e.attributes, I = e.index, n = I ? I.count : A.position.count, cs = A.color ? A.color.itemSize : 4;
+      for (let t = 0; t < n; t += 3) {
+        const v = [0, 1, 2].map(k => I ? I.getX(t + k) : t + k), X = v.reduce((s, k) => s + A.position.getX(k), 0) / 3 + x, Z = v.reduce((s, k) => s + A.position.getZ(k), 0) / 3 + z, o = out[X > xc ? 2 : Z < zc ? 0 : 1];
+        for (const k of v) { o.P.push(A.position.getX(k) + x, A.position.getY(k) + y, A.position.getZ(k) + z); o.N.push(A.normal.getX(k), A.normal.getY(k), A.normal.getZ(k)); if (A.color) for (let c = 0; c < cs; c++) o.C.push(A.color.array[k * cs + c]); }
+      }
+      if (e.attributes.color) { out.cs = cs; out.CA = e.attributes.color; }
+    }
+    if (T.heli) { const o = out[1], P = out[2]; const cutZ = zc + (B.max.z - zc) * .45; for (const k of ['P', 'N', 'C']) P[k] = []; const Q0 = { P: [], N: [], C: [] }; for (let t = 0; t < o.P.length / 9; t++) { const z = (o.P[t * 9 + 2] + o.P[t * 9 + 5] + o.P[t * 9 + 8]) / 3, d = z > cutZ ? P : Q0; d.P.push(...o.P.slice(t * 9, t * 9 + 9)); d.N.push(...o.N.slice(t * 9, t * 9 + 9)); d.C.push(...o.C.slice(t * 3 * out.cs, (t + 1) * 3 * out.cs)); } out[1] = Q0; }
+    return cuts[id] = out.map(o => {
+      const c = [0, 0, 0], n = o.P.length / 3; if (!n) return null; for (let k = 0; k < o.P.length; k++) c[k % 3] += o.P[k] / n; let R0 = 0; for (let k = 0; k < o.P.length; k++) { o.P[k] -= c[k % 3]; } for (let k = 0; k < n; k++) R0 = Math.max(R0, Math.hypot(o.P[k * 3], o.P[k * 3 + 1], o.P[k * 3 + 2]));
+      const e = new THREE.BufferGeometry(), CA = out.CA; e.setAttribute('position', new THREE.BufferAttribute(new Float32Array(o.P), 3)); e.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(o.N), 3)); if (CA) e.setAttribute('color', new THREE.BufferAttribute(new CA.array.constructor(o.C), out.cs, CA.normalized)); e.boundingSphere = new THREE.Sphere(new V3(), R0); return { e, c, r: R0 };
+    });
+  };
+  /* low: it hit the ground. from: the whole wreck that breaks up, if there is one; otherwise the aircraft itself */
+  G.shatter = (p, low, from) => {
+    const T = p.T, at = from ? from.pos : p.pos, v = from ? from.vel : p.vel, o = from ? from.o.quaternion : p.q; if (low && W.isWater(at.x, at.z) && !W.hitAt(at.x, at.y, at.z, 2)) return; wreckM = wreckM || G.mat({ gloss: 1, burnt: 1, double: true });
+    cut(p).forEach((k, i) => {
+      if (!k) return; const m = new THREE.Mesh(k.e, wreckM), s = T.big ? .35 : 1, far = p.pos.distanceToSquared(G.camPos) > 1.6e7, w = { piece: i + 1, o: m, pos: new V3(...k.c).applyQuaternion(o).add(at), vel: v.clone().multiplyScalar(low ? .22 : .86), w: new V3(R(-1.6, 1.6) * s, R(-1.2, 1.2) * s, R(-2.6, 2.6) * s), t: 0, big: T.big, plane: p, len: Math.max(3, k.r * 1.6), r: Math.max(1.5, k.r * .62), rest: 0, low, done: low };
+      a.set(...k.c).applyQuaternion(o).normalize(); w.vel.addScaledVector(a, low ? R(6, 14) : R(9, 20)); if (low) { w.vel.y = R(9, 17); w.pos.y = Math.max(w.pos.y, W.ground(w.pos.x, w.pos.z) + w.r); } m.quaternion.copy(o); m.position.copy(w.pos); m.frustumCulled = true; G.burn(m, G.SENSE.wreck); G.scene.add(m);
+      w.smoke = far && i ? { push() { /* too far to be worth it */ }, end() { /* nothing to end */ } } : fx.trail({ w0: T.big ? 4 : 2, w1: T.big ? 20 : 11, life: 8, col: 0x1d1a18, a: .8, gap: .16 }); if (!i) { p.wreck = w; w.noEj = low; } G.wrecks.push(w);
+    });
+    const l = G.wrecks.filter(w => w.piece && w.done); for (let i = 0; i < l.length - 24; i++) scrap(l[i]);
+  };
+  const scrap = w => { G.scene.remove(w.o); w.smoke.end(); const i = G.wrecks.indexOf(w); if (i >= 0) G.wrecks.splice(i, 1); w.done = true; };
   G.stepWrecks = dt => {
     for (let i = G.wrecks.length - 1; i >= 0; i--) {
-      const w = G.wrecks[i]; if (w.idle) continue; w.t += dt; w.vel.y -= (w.cold && w.t < 7 ? 3.5 : w.crit && w.t < 7 ? 5 : 12.5) * dt; w.vel.multiplyScalar(Math.exp(-.07 * dt)); w.pos.addScaledVector(w.vel, dt); q.set(w.w.x * dt / 2, w.w.y * dt / 2, w.w.z * dt / 2, 1).normalize(); w.o.quaternion.multiply(q); w.o.position.copy(w.pos);
-      const s = w.big ? 2.7 : 1.15; if (!w.cold) { w.smoke.push(w.pos.x, w.pos.y, w.pos.z, dt); a.set(0, 0, w.len * .22).applyQuaternion(w.o.quaternion).add(w.pos); fx.spot(a.x, a.y, a.z, R(4, 5.4) * s, 0xff7a24, R(.4, .62), G.SENSE.fire);   // the fire sits in the tail, the airframe stays readable
-      if (Math.random() < dt * 60) { const k = R(-.25, .45) * w.len; a.set(R(-.12, .12) * w.len, 0, k).applyQuaternion(w.o.quaternion).add(w.pos); fx.puff(a.x, a.y, a.z, w.vel.x * .8, w.vel.y * .8, w.vel.z * .8, R(1.6, 2.8) * s, .6, R(.3, .55), 0xffd060, 0xe04a16, { glow: 1, drag: 1.2, row: G.SENSE.fire }); }
-      if (Math.random() < dt * 16) fx.puff(w.pos.x, w.pos.y, w.pos.z, w.vel.x * .25, w.vel.y * .25, w.vel.z * .25, 2.2 * s, R(6, 9) * s, R(1.6, 2.8), 0x1f1c1a, 0x4b4744, { drag: 1.2 }); }
-      if (w.pos.y < W.ground(w.pos.x, w.pos.z) + 1 || W.hitAt(w.pos.x, w.pos.y, w.pos.z, 2) || w.t > 60) { G.scene.remove(w.o); w.smoke.end(); G.wrecks.splice(i, 1); w.done = true; G.crash(w.pos.x, w.pos.z, w.plane, w.pos.y); }
+      const w = G.wrecks[i]; if (!w || w.idle) continue; w.t += dt;
+      if (w.rest > 0) { if ((w.rest -= dt) <= 0) { scrap(w); continue; } }
+      else {
+        w.vel.y -= (w.cold && w.t < 7 ? 3.5 : w.crit && w.t < 7 ? 5 : 12.5) * dt; w.vel.multiplyScalar(Math.exp(-(w.piece && !w.done ? .22 : .07) * dt)); w.pos.addScaledVector(w.vel, dt); q.set(w.w.x * dt / 2, w.w.y * dt / 2, w.w.z * dt / 2, 1).normalize(); w.o.quaternion.multiply(q); w.o.position.copy(w.pos);
+        const s = w.big ? 2.7 : 1.15, f = w.piece ? .45 : 1; if (!w.cold) { w.smoke.push(w.pos.x, w.pos.y, w.pos.z, dt); a.set(0, 0, w.piece ? 0 : w.len * .22).applyQuaternion(w.o.quaternion).add(w.pos); fx.spot(a.x, a.y, a.z, R(4, 5.4) * s * (w.piece ? .8 : 1), 0xff7a24, R(.4, .62), G.SENSE.fire);   // the fire sits in the tail, the airframe stays readable
+          if (Math.random() < dt * 60 * f) { const k = R(-.25, .45) * w.len; a.set(R(-.12, .12) * w.len, 0, k).applyQuaternion(w.o.quaternion).add(w.pos); fx.puff(a.x, a.y, a.z, w.vel.x * .8, w.vel.y * .8, w.vel.z * .8, R(1.6, 2.8) * s, .6, R(.3, .55), 0xffd060, 0xe04a16, { glow: 1, drag: 1.2, row: G.SENSE.fire }); }
+          if (Math.random() < dt * 16 * f) fx.puff(w.pos.x, w.pos.y, w.pos.z, w.vel.x * .25, w.vel.y * .25, w.vel.z * .25, 2.2 * s, R(6, 9) * s, R(1.6, 2.8), 0x1f1c1a, 0x4b4744, { drag: 1.2 }); }
+        const h = W.ground(w.pos.x, w.pos.z), wall = W.hitAt(w.pos.x, w.pos.y, w.pos.z, 2);
+        if (!w.piece) {
+          if (w.fuse && w.t > w.fuse && w.pos.y > h + 40) { w.plane.wreck = null; fx.boom(w.pos.x, w.pos.y, w.pos.z, w.big ? 1.6 : 1, 'mis'); G.shatter(w.plane, false, w); scrap(w); if (!w.plane.wreck) w.plane.wreck = w; continue; }
+          if (w.pos.y < h + 1 || wall || w.t > 60) { G.crash(w.pos.x, w.pos.z, w.plane, w.pos.y); G.shatter(w.plane, true, w); scrap(w); continue; }
+        } else if (w.pos.y < h + w.r * .35 || wall || w.t > 90) {
+          if (w.t > 90) { scrap(w); continue; } if (W.isWater(w.pos.x, w.pos.z) && !wall) { fx.plunge(w.pos.x, w.pos.z, w.big ? 1.6 : 1); if (w.pos.distanceTo(G.camPos) < 2500) G.audio.splash(w.pos.x, 0, w.pos.z, 1); scrap(w); continue; }
+          if (!w.done) { w.done = true; if (!w.low) { if (w.piece === 1) G.crash(w.pos.x, w.pos.z, w.plane, w.pos.y); else { fx.boom(w.pos.x, Math.max(h, w.pos.y), w.pos.z, w.big ? .6 : .35, 'bomb'); W.blast(w.pos.x, Math.max(h, w.pos.y), w.pos.z, 14, 60, null); } } }
+          if (!wall) w.pos.y = Math.max(w.pos.y, h + w.r * .35); if (wall) { w.vel.x *= -.2; w.vel.z *= -.2; w.pos.y += .5; if (w.vel.y < 0) w.vel.y *= -.2; } else if (w.vel.y < -7 || (w.hop = (w.hop || 0) + 1) < 2) { w.vel.y = Math.abs(w.vel.y) * .22; w.vel.x *= .4; w.vel.z *= .4; w.w.multiplyScalar(.5); } else { w.vel.set(0, 0, 0); w.w.set(0, 0, 0); w.rest = BURN; w.o.position.copy(w.pos); fx.fire(w.pos.x, h + 1, w.pos.z, w.big ? .9 : .55, BURN); w.smoke.end(); w.smoke = { push() { /* it lies still */ }, end() { /* ended already */ } }; }
+        }
+      }
+      if (w.piece) for (const p of G.planes) if (p.alive && !p.mirror && p !== w.plane && !(p.safe > 0) && !p.gone && Math.abs(p.pos.x - w.pos.x) < 60 && Math.abs(p.pos.z - w.pos.z) < 60 && near(p, w.pos, w.r)) { p.struck = true; p.die(null, 'scontro'); }
+    }
+    bump();
+  };
+  /* does something as big as r, at that point, touch the aircraft: fuselage and wings, as two boxes along its axes */
+  const near = (p, at, r) => { const T = p.T; b.copy(at).sub(p.pos).applyQuaternion(q2.copy(p.q).conjugate()); const x = Math.abs(b.x), y = Math.abs(b.y), z = Math.abs(b.z), h = T.len * .07 + 1; return y < h + r && (x < T.len * .07 + 1 + r && z < T.len * .5 + r || x < (T.heli ? 3 : T.span * .5) + r && z < T.len * .14 + r); };
+  const q2 = new THREE.Quaternion();
+  /* two aircraft that touch: both are lost. Each phone answers for its own. The computer's, on the same side, keep out of each other's way */
+  const bump = () => {
+    const l = G.planes; for (let i = 0; i < l.length; i++) {
+      const p = l[i]; if (!p.alive || p.ground || p.gone || p.safe > 0) continue; for (let j = i + 1; j < l.length; j++) {
+        const e = l[j]; if (!e.alive || e.ground || e.gone || e.safe > 0 || Math.abs(p.pos.x - e.pos.x) > 70 || Math.abs(p.pos.y - e.pos.y) > 30 || Math.abs(p.pos.z - e.pos.z) > 70) continue; if (p.side === e.side && !(p.player || p.human) && !(e.player || e.human)) continue; if (p.ai && p.ai.role === 'rescue' && p.side === e.side || e.ai && e.ai.role === 'rescue' && p.side === e.side) continue;
+        if (!near(p, e.pos, e.T.len * .16) && !near(e, p.pos, p.T.len * .16)) continue; if (!p.mirror) { p.safe = 0; p.die(null, 'scontro'); } if (!e.mirror) { e.safe = 0; e.die(null, 'scontro'); } if (!p.alive) break;
+      }
     }
   };
 
   /* ---------- anti-aircraft: heavy guns with time-fused shells, radar-laid quads, heat-seeking launchers, big missile sites ---------- */
   G.AA = {
-    aaa: { rng: 3700, vp: 'S-60', us: 'M55' }, zsu: { rng: 2500, vp: 'ZSU-23-4', us: 'M163' }, ir: { rng: 4300, vp: 'Strela', us: 'Chaparral' }, sam: { rng: 9200, scan: 15000, hold: 3, vp: 'S-75', us: 'HAWK' }, gbr: { vp: 'GBR', us: 'GBR' }      // the radar of a group of SAMs searches out to 15 km, locks from 9.2 km in; its launchers fire only after 3 seconds of lock
+    aaa: { rng: 3700, vp: 'S-60', us: 'M55' }, zsu: { rng: 2500, vp: 'ZSU-23-4', us: 'M163' }, ir: { rng: 4300, vp: 'Strela', us: 'Stinger' }, sam: { rng: 9200, scan: 15000, hold: 3, vp: 'S-75', us: 'HAWK' }, gbr: { vp: 'GBR', us: 'GBR' }      // the radar of a group of SAMs searches out to 15 km, locks from 9.2 km in; its launchers fire only after 3 seconds of lock
   };
   /* does a radar on the ground see that point? Hills in between hide it: looked at every 400 m or so */
   G.groundSees = (g, p) => { const dx = p.x - g.x, dy = p.y - g.y, dz = p.z - g.z, n = U.clamp(Math.ceil(Math.hypot(dx, dz) / 400), 6, 64); for (let i = 1; i < n; i++) { const t = i / n; if (g.y + dy * t < W.ground(g.x + dx * t, g.z + dz * t) - 4) return false; } return true; };
@@ -231,12 +301,13 @@
   };
   const hotGun = g => { const b = g.s.parts[2]; b.I.burn(b.i, G.SENSE.barrel); };      // for the visions: the barrels stay hot for a while
   const shoot = (g, t, d, err) => {                        // a shell that bursts where the gunner thinks the target will be
-    const v = 980, tof = d / v, s = 62 * err; a.copy(t.pos).addScaledVector(t.vel, tof).add(b.set(R(-s, s), R(-s, s) * .7, R(-s, s))).sub(c.set(g.x, g.y, g.z)); const l = a.length(), T = l / v; a.multiplyScalar(1 / T); SH.push({ x: g.x, y: g.y, z: g.z, vx: a.x, vy: a.y, vz: a.z, t: T, side: g.side, c: g.side === 'us' ? 0xffa04a : 0x9dff8a }); fx.glow(g.x + a.x * .008, g.y + a.y * .008, g.z + a.z * .008, 0, 0, 0, 6, 12, .09, 0xffc070, 1, G.SENSE.flash); hotGun(g); G.audio.aaa(g.x, g.y, g.z);
+    const v = 980, tof = d / v, s = 62 * err; a.copy(t.pos).addScaledVector(t.vel, tof).add(b.set(R(-s, s), R(-s, s) * .7, R(-s, s))).sub(c.set(g.x, g.y, g.z)); const l = a.length(), T = l / v; a.multiplyScalar(1 / T); SH.push({ x: g.x, y: g.y, z: g.z, vx: a.x, vy: a.y, vz: a.z, t: T, side: g.side, c: g.side === 'us' && !W.snow ? 0xffa04a : 0x9dff8a }); fx.glow(g.x + a.x * .008, g.y + a.y * .008, g.z + a.z * .008, 0, 0, 0, 6, 12, .09, 0xffc070, 1, G.SENSE.flash); hotGun(g); G.audio.aaa(g.x, g.y, g.z);
   };
   const stepShells = dt => {
     for (let i = SH.length - 1; i >= 0; i--) { const q = SH[i]; q.x += q.vx * dt; q.y += q.vy * dt; q.z += q.vz * dt; q.t -= dt; if (q.t > 0) continue; SH.splice(i, 1); fx.boom(q.x, q.y, q.z, 1, 'flak'); for (const p of G.planes) if (p.alive && p.side !== q.side) { const e = Math.hypot(p.pos.x - q.x, p.pos.y - q.y, p.pos.z - q.z) - p.T.len * .15; if (e < 52) p.hurt(10 * (1 - Math.max(0, e) / 60), { side: q.side, name: 'AAA' }, 'contraerea'); } }
   };
   const firer = (g, n) => ({ site: g, side: g.side, name: 'SAM ' + n, alive: true, seek: {} });
+  const tailOn = (g, p) => (p.pos.x - g.x) * p.f.x + (p.pos.y - g.y) * p.f.y + (p.pos.z - g.z) * p.f.z > 0;      // a heat seeker on the ground too needs the engine in sight: the rear half of the aircraft
   G.stepGuns = dt => {
     stepShells(dt); const L = G.level, on = G.groundFire;
     for (const g of W.guns) {
@@ -244,18 +315,18 @@
       if (g.kind === 'gbr') { if (g.look <= 0) samLook(g, G.AA.sam); if (g.t) g.hold += dt; }
       else if (g.kind === 'sam') { const r = g.radar && g.radar.s.alive ? g.radar : null; g.t = r ? r.t : null; g.hold = r && r.t ? r.hold : 0; }      // without its radar a launcher is dead weight
       else if (g.look <= 0) {                              // pick the nearest thing in reach
-        g.look = R(.4, .6); let best = 1e9; g.t = null; if (on) for (const p of G.planes) if (p.alive && p.side !== g.side && !p.ground && !(p.ai && p.ai.role === 'rescue')) { const d = Math.hypot(p.pos.x - g.x, p.pos.y - g.y, p.pos.z - g.z); if (d < K.rng && d < best && (g.kind !== 'ir' || (d > 550 && p.agl > 45))) { best = d; g.t = p; } }
+        g.look = R(.4, .6); let best = 1e9; g.t = null; if (on) for (const p of G.planes) if (p.alive && p.side !== g.side && !p.ground && !(p.ai && p.ai.role === 'rescue')) { const d = Math.hypot(p.pos.x - g.x, p.pos.y - g.y, p.pos.z - g.z); if (d < K.rng && d < best && (g.kind !== 'ir' || (d > 550 && p.agl > 45 && tailOn(g, p)))) { best = d; g.t = p; } }
       }
       const t = g.t && g.t.alive ? g.t : null; if (t) { a.copy(t.pos).sub(b.set(g.x, g.y, g.z)); const yw = Math.atan2(a.x, -a.z), el = Math.atan2(a.y, Math.hypot(a.x, a.z)); g.yaw += U.clamp(U.wrap(yw - g.yaw), -dt * 1.5, dt * 1.5); g.el += U.clamp(U.clamp(el, .05, 1.45) - g.el, -dt, dt); g.on = Math.abs(U.wrap(yw - g.yaw)) < .16; } else { g.yaw = U.wrap(g.yaw + dt * (g.kind === 'gbr' ? 1.6 : g.kind === 'sam' && !(g.radar && g.radar.s.alive) ? 0 : .22) * g.dir); g.el += U.clamp(.5 - g.el, -dt * .3, dt * .3); g.on = false; }
       if (g.kind === 'gbr' || !t || !g.on || g.cd > 0 || (g.kind === 'sam' && g.hold < K.hold)) continue; const d = a.length(), err = t.player || t.human ? L.flak : 1.5; b.set(g.x, g.y, g.z);
       if (g.kind === 'sam' || g.kind === 'ir') { if (G.net.client) continue;      // a guest is told by the host
         const big = g.kind === 'sam', at = big ? 'samAt' : 'irAt'; g.cd = (big ? (g.side === 'us' ? R(26, 40) : R(17, 28)) : R(13, 22)) / L.sam; if (t.age < (t[at] || (big ? 11 : 6))) { g.cd = R(1, 3); continue; }
-        if (W.los(b, t.pos)) { t[at] = t.age + R(11, 17) / L.sam; b.y += big ? 3 : 1; G.fireMissile(firer(g, K[g.side]), big ? (g.side === 'vp' ? 'sam' : 'hawk') : (g.side === 'vp' ? 'strela' : 'chap'), t, b); if (g.fired) g.fired(); } continue;
+        if (W.los(b, t.pos) && (big || tailOn(g, t))) { t[at] = t.age + R(11, 17) / L.sam; b.y += big ? 3 : 1; G.fireMissile(firer(g, K[g.side]), big ? (g.side === 'vp' || W.snow ? 'sam' : 'hawk') : (g.side === 'vp' || W.snow ? 'strela' : 'chap'), t, b); if (g.fired) g.fired(); } continue;
       }
       if (g.kind === 'aaa' && t.agl > 330) { g.burst++; g.cd = g.burst % 5 ? .24 : R(1.4, 2.8); if (d < K.rng) shoot(g, t, d, err); continue; }
       /* streams of tracer at anything low */
       if (d > 2600) continue; const zs = g.kind === 'zsu'; g.burst++; g.cd = g.burst % (zs ? 26 : 16) ? (zs ? .05 : .085) : R(1.1, 2.4); const tt = d / 860, s = (zs ? .0068 : .0095) * err; a.copy(t.pos).addScaledVector(t.vel, tt).sub(b).normalize(); a.x += R(-s, s); a.y += R(-s, s); a.z += R(-s, s); a.multiplyScalar(860); const o = zs ? ((g.burst & 1) * 2 - 1) * .7 : 0;
-      G.bullet(g.x + Math.cos(g.yaw) * o, g.y, g.z + Math.sin(g.yaw) * o, a.x, a.y, a.z, 3.1, g, zs ? 3.6 : 4, g.side === 'us' ? 0xffa04a : 0x7dff8a); if (g.burst % 3 === 0) { fx.glow(g.x + a.x * .006, g.y + a.y * .006, g.z + a.z * .006, 0, 0, 0, 3, 6, .06, 0xffd080, 1, G.SENSE.flash); hotGun(g); } if (g.burst % 8 === 1) G.audio.aaa(g.x, g.y, g.z, zs);
+      G.bullet(g.x + Math.cos(g.yaw) * o, g.y, g.z + Math.sin(g.yaw) * o, a.x, a.y, a.z, 3.1, g, zs ? 3.6 : 4, g.side === 'us' && !W.snow ? 0xffa04a : 0x7dff8a); if (g.burst % 3 === 0) { fx.glow(g.x + a.x * .006, g.y + a.y * .006, g.z + a.z * .006, 0, 0, 0, 3, 6, .06, 0xffd080, 1, G.SENSE.flash); hotGun(g); } if (g.burst % 8 === 1) G.audio.aaa(g.x, g.y, g.z, zs);
     }
   };
   G.resetWeapons = () => { B.n = 0; for (const m of G.missiles) { G.scene.remove(m.obj); } for (const w of G.wrecks) { G.scene.remove(w.o); w.smoke.end(); } SH.length = 0; if (G.clearPilots) G.clearPilots(); G.launches.length = G.missiles.length = G.bombs.length = G.flares.length = G.wrecks.length = 0; G.bombCam = G.tvBomb = null; };

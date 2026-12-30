@@ -54,7 +54,8 @@
 
   /* ---------- tracers ---------- */
   const TC = 820; let tGeo, tn = 0;
-  fx.tracer = (x, y, z, dx, dy, dz, c, w) => { if (tn >= TC) return; const A = tGeo.attributes, h = hex(c); A.aA.setXYZ(tn, x, y, z); A.aB.setXYZ(tn, x - dx, y - dy, z - dz); A.aC.setXYZW(tn, h[0], h[1], h[2], w); tn++; };
+  /* bolt: lightning, for the visions */
+  fx.tracer = (x, y, z, dx, dy, dz, c, w, bolt) => { if (tn >= TC) return; const A = tGeo.attributes, h = hex(c); A.aA.setXYZ(tn, x, y, z); A.aB.setXYZ(tn, x - dx, y - dy, z - dz); A.aC.setXYZW(tn, h[0], h[1], h[2], bolt ? -w : w); tn++; };
 
   /* ---------- ribbons ---------- */
   const RV = 24000, trails = []; let rGeo, rn = 0, ri = 0;
@@ -72,13 +73,13 @@
   fx.missileTrail = (sam, big) => fx.trail({ w0: big ? 2.4 : 1.1, w1: big ? 11 : 5.5, life: sam ? 26 : 10, n: sam ? 200 : 62, col: 0xf2efe8, a: .75, gap: .1 });
 
   /* ---------- ground rings and scorch marks ---------- */
-  const NC = 90, SC = 420; let nGeo, sMesh, nn = 0, sN = 0; const N = [];
+  const NC = 90, SC = 420; let nGeo, sMesh, sInst, nn = 0, sN = 0; const N = [];
   fx.ring = (x, y, z, r0, r1, life, c, a, w = .16) => { if (N.length < NC) N.push({ x, y, z, r0, r1, life, t: 0, c: hex(c), a, w }); };
   const m4 = new THREE.Matrix4(), q4 = new THREE.Quaternion(), v1 = new V3(), v2 = new V3(), UP = new V3(0, 1, 0);
   fx.scorch = (x, z, r) => {
     const y = W.height(x, z); if (y < .5) return; const e = 14;
     v1.set(W.height(x - e, z) - W.height(x + e, z), 2 * e, W.height(x, z - e) - W.height(x, z + e)).normalize();
-    q4.setFromUnitVectors(UP, v1); m4.compose(v2.set(x, y + .9, z), q4, v1.set(r, 1, r * R(.8, 1.2))); sMesh.setMatrixAt(sN % SC, m4); sN++; sMesh.count = Math.min(sN, SC); sMesh.instanceMatrix.needsUpdate = true;
+    q4.setFromUnitVectors(UP, v1); m4.compose(v2.set(x, y + .9, z), q4, v1.set(r, 1, r * R(.8, 1.2))); const i = sN++ % SC; sInst.mesh.count = Math.min(sN, SC); sInst.set(i, m4); sInst.burn(i, S.hotspot, true);
   };
 
   fx.init = scene => {
@@ -90,11 +91,11 @@
       `uniform float uHot;varying vec4 vC;varying vec2 vU;void main(){float d=length(vU);if(d>1.)discard;float a=1.-d;a=a*a*(1.+a*1.6);if(uHot>0.){float f=1.-d*d;gl_FragColor=vec4(vC.rgb*f*f,1.);return;}gl_FragColor=vec4((vC.rgb+a*a*.35)*a*vC.a,1.);}`), 6);
     tGeo = quadGeo(); tGeo.setAttribute('aA', IBA(TC, 3)); tGeo.setAttribute('aB', IBA(TC, 3)); tGeo.setAttribute('aC', IBA(TC, 4));
     fx.uPx = { value: 1 / 400 };
-    add(tGeo, addMat(`uniform float uPx;uniform vec2 uAsp;attribute vec3 aA,aB;attribute vec4 aC;varying vec3 vC;varying float vY;
-      void main(){vec4 a=projectionMatrix*viewMatrix*vec4(aA,1.),b=projectionMatrix*viewMatrix*vec4(aB,1.);a.w=max(a.w,.01);b.w=max(b.w,.01);
+    add(tGeo, addMat(`uniform float uPx;uniform vec2 uAsp;attribute vec3 aA,aB;attribute vec4 aC;varying vec3 vC;varying float vY,vB;
+      void main(){vB=step(aC.a,0.);vec4 a=projectionMatrix*viewMatrix*vec4(aA,1.),b=projectionMatrix*viewMatrix*vec4(aB,1.);a.w=max(a.w,.01);b.w=max(b.w,.01);
       vec2 d=(a.xy/a.w-b.xy/b.w)*uAsp;d=length(d)>1e-5?normalize(d):vec2(1.,0.);vec4 p=position.y>0.?a:b;
-      p.xy+=vec2(-d.y,d.x)/uAsp*position.x*max(uPx*1.5,aC.a/p.w)*p.w;vC=aC.rgb;vY=position.y*.5+.5;gl_Position=p;}`,
-      `uniform float uHot;varying vec3 vC;varying float vY;void main(){if(uHot>0.){gl_FragColor=vec4(vec3((uHot<1.5?${sv('tracer')}.x:${sv('tracer')}.y)*min(1.,.25+vY)),1.);return;}gl_FragColor=vec4(mix(vC,vec3(1.),vY*vY*.5)*(.25+vY),1.);}`, { uniforms: Object.assign({ uPx: fx.uPx, uAsp: fx.uAsp = { value: new THREE.Vector2(1, 1) } }, env) }), 7);
+      p.xy+=vec2(-d.y,d.x)/uAsp*position.x*max(uPx*1.5,abs(aC.a)/p.w)*p.w;vC=aC.rgb;vY=position.y*.5+.5;gl_Position=p;}`,
+      `uniform float uHot;varying vec3 vC;varying float vY,vB;void main(){if(uHot>0.){if(vB>.5){gl_FragColor=vec4(vec3(uHot<1.5?${sv('lightning')}.x:${sv('lightning')}.y),1.);return;}gl_FragColor=vec4(vec3((uHot<1.5?${sv('tracer')}.x:${sv('tracer')}.y)*min(1.,.25+vY)),1.);return;}gl_FragColor=vec4(mix(vC,vec3(1.),vY*vY*.5)*(.25+vY),1.);}`, { uniforms: Object.assign({ uPx: fx.uPx, uAsp: fx.uAsp = { value: new THREE.Vector2(1, 1) } }, env) }), 7);
     rGeo = new THREE.BufferGeometry(); for (const [k, n] of [['position', 3], ['aT', 3], ['aS', 1], ['aC', 4], ['aK', 1]]) { const a = new THREE.BufferAttribute(new Float32Array(RV * n), n); a.setUsage(THREE.DynamicDrawUsage); rGeo.setAttribute(k, a); }
     const rx = new THREE.BufferAttribute(new Uint16Array(RV * 3), 1); rx.setUsage(THREE.DynamicDrawUsage); rGeo.setIndex(rx);
     add(rGeo, new THREE.ShaderMaterial({
@@ -109,7 +110,7 @@
       fragmentShader: `varying vec2 vU;varying vec4 vC;varying float vW;void main(){float d=length(vU);float a=smoothstep(1.-vW,1.-vW*.12,d)*(1.-smoothstep(.985,1.,d));if(a<.01)discard;gl_FragColor=vec4(vC.rgb,a*vC.a);}`
     }), 4);
     const dg = new G.GB(); for (let i = 0; i < 9; i++) { const a = i / 9 * U.TAU, b = (i + 1) / 9 * U.TAU, r = k => .8 + .2 * U.hash(k, 5); dg.tri([0, 0, 0], [Math.cos(a) * r(i), 0, Math.sin(a) * r(i)], [Math.cos(b) * r((i + 1) % 9), 0, Math.sin(b) * r((i + 1) % 9)], 0x3a3026, [0, -9, 0]); }
-    const sm = G.mat({ offset: -3, sense: 'road' }); sm.depthWrite = false; sMesh = new THREE.InstancedMesh(dg.geo(), sm, SC); sMesh.count = 0; sMesh.frustumCulled = false; sMesh.renderOrder = 1; scene.add(sMesh);
+    const sm = G.mat({ offset: -3, sense: 'ground' }); sm.depthWrite = false; sInst = new G.Inst(dg.geo(), sm, SC, scene, S.ground); sMesh = sInst.mesh; sMesh.renderOrder = 1;
     initNuke(scene, add);
   };
 
@@ -182,7 +183,7 @@
     return n;
   };
   /* the big conventional bombs: k is their size against the atomic one, .3 or .6. No mushroom, only a tall pile of smoke and debris that goes straight up. Whatever stands within
-     k times the atomic bomb's reach goes down; aircraft get off more lightly (air) */
+     k times the atomic bomb's reach goes down (a piece of an objective takes three hits, one or two of the biggest); aircraft get off more lightly (air) */
   const towers = [], TN = 90, TM = 8, tb = Array.from({ length: TN }, (_, i) => ({ sk: i < 22, a: U.hash(i, 3) * U.TAU, c: i < 22 ? U.hash(i, 7) : (i - 22) / (TN - 22), d: U.hash(i, 11), e: U.hash(i, 17) }));
   fx.tower = (x, y, z, k, src) => {
     const g = W.ground(x, z), n = { x, y: g + 60 * k, z, g, k, air: k * .5, t: 0, src, hit: new Set(), list: [] }, q = k * 10;
@@ -200,7 +201,7 @@
       fx.lamp(n.x, n.y + 160 * k, n.z, 6000 * k, S.BY_EXPLOSION[0] * Math.exp(-t * 1.2));
       fx.spot(n.x, n.y + 200 * k, n.z, 1500 * k * Math.exp(-t * 1.6), 0xffb060, .9 * Math.exp(-t * 1.5));
       const r1 = 345 * t + 420 * k * (1 - Math.exp(-t * 2.5)); n.r = r1; if (r1 < 4600 * k) { fx.ring(n.x, n.g + 8, n.z, r1, r1, .001, 0xfff2dc, .5 * (1 - r1 / (4600 * k)), .08); if (G.nukeFront) G.nukeFront(n, r1); }
-      while (n.list.length && n.list[n.list.length - 1][0] < r1) { const [d, s] = n.list.pop(); if (!s.alive) continue; if (d < KR * k) W.kill(s, n.src, s.obj || s.kind === 'span' ? false : Math.random() > .3 ? 'soft' : false); else W.hurt(s, 95 * (1 - (d - KR * k) / (700 * k)), n.src); }
+      while (n.list.length && n.list[n.list.length - 1][0] < r1) { const [d, s] = n.list.pop(); if (!s.alive) continue; if (d < KR * k) { if (s.obj && s.obj.kind !== 'città' && s.obj.kind !== 'nave') W.hurt(s, s.max * .34 * Math.max(1, k / .3), n.src); else W.kill(s, n.src, s.obj || s.kind === 'span' ? false : Math.random() > .3 ? 'soft' : false); } else W.hurt(s, 95 * (1 - (d - KR * k) / (700 * k)), n.src); }
       const H = k * (260 + 3100 * (1 - Math.exp(-t / 7))), fade = 1 - U.smooth(L * .62, L, t), wet = W.isWater(n.x, n.z);
       for (const b of tb) {
         const a = b.a + t * .03; let px, py, pz, s, heat;
@@ -228,7 +229,7 @@
       fx.lamp(n.x, n.y + 160 * k, n.z, 6000 * k, S.BY_EXPLOSION[0] * Math.exp(-t * 1.5));
       fx.spot(n.x, n.y + 160 * k, n.z, 1300 * k * Math.exp(-t * 1.8), 0xffb060, .9 * Math.exp(-t * 1.8));
       const r1 = 345 * t + 420 * k * (1 - Math.exp(-t * 2.5)); n.r = r1; if (r1 < 1800 * k) { if (low) fx.ring(n.x, n.g + 8, n.z, r1, r1, .001, 0xfff2dc, .45 * (1 - r1 / (1800 * k)), .08); if (G.nukeFront) G.nukeFront(n, r1); }
-      while (n.list.length && n.list[n.list.length - 1][0] < r1) { const [d, s] = n.list.pop(); if (!s.alive) continue; if (d < KR * k) W.kill(s, n.src, s.obj || s.kind === 'span' ? false : Math.random() > .3 ? 'soft' : false); else W.hurt(s, 95 * (1 - (d - KR * k) / (700 * k)), n.src); }
+      while (n.list.length && n.list[n.list.length - 1][0] < r1) { const [d, s] = n.list.pop(); if (!s.alive) continue; if (d < KR * k) { if (s.obj && s.obj.kind !== 'città' && s.obj.kind !== 'nave') W.hurt(s, s.max * .34 * Math.max(1, k / .3), n.src); else W.kill(s, n.src, s.obj || s.kind === 'span' ? false : Math.random() > .3 ? 'soft' : false); } else W.hurt(s, 95 * (1 - (d - KR * k) / (700 * k)), n.src); }
       const rr = k * (400 * (1 - Math.exp(-t * 3)) + 130 * (1 - Math.exp(-t / 4))), cy = n.y + k * (190 + 170 * (1 - Math.exp(-t / 5))), fade = 1 - U.smooth(L * .5, L, t), a = t * .05, ca = Math.cos(a), sa = Math.sin(a);
       for (const b of bb) {
         const h = U.clamp(Math.exp(-t / (.5 + 1.8 * k)) * (1.15 - b.d * .35), 0, 1); cA.setHex(wet ? b.d < .5 ? 0xc3d2d6 : 0xe2eaec : b.d < .35 ? 0x57493a : b.d < .7 ? 0x7b6c59 : 0x93867a); cB.setHex(b.e < .5 ? 0xff8a30 : 0xffc05a); col.copy(cA).lerp(cB, h);

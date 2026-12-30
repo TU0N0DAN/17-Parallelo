@@ -21,14 +21,14 @@
   G.bail = p => { if (list.length > 18 || p.mirror) return; add(p.side, false, p.pos.clone().add(new V3(R(-5, 5), 5, R(-5, 5))), p.vel.clone().multiplyScalar(.35), 'fall', true); };
 
   /* ---------- the player pulls both handles ---------- */
-  G.canEject = () => { const p = G.player; return !!p && G.state === 'play' && !p.T.heli && !G.me && (p.alive || (p.wreck && !p.wreck.done)); };
+  G.canEject = () => { const p = G.player; return !!p && G.state === 'play' && !p.T.heli && !G.me && (p.alive || (p.wreck && !p.wreck.done && !p.wreck.noEj)); };
   G.eject = () => {
     if (!G.canEject()) return false; const p = G.player, w = p.alive ? null : p.wreck, o = w ? w.o.quaternion : p.q, up = new V3(0, 1, 0).applyQuaternion(o), at = a.set(...p.T.eye).applyQuaternion(o).add(w ? w.pos : p.pos).clone(), v = (w ? w.vel : p.vel).clone();
     if (up.y < .15) up.lerp(Y, .75).normalize();          // the seat rights itself a little when fired upside down
     v.multiplyScalar(.92).addScaledVector(up, 24).addScaledVector(Y, 8); const P = G.me = add(p.side, true, at, v, 'seat'); P.up = up; P.q = o.clone(); P.o.quaternion.copy(P.q);
     for (let i = 0; i < 7; i++) fx.puff(at.x, at.y, at.z, p.vel.x * .6 + R(-9, 9), p.vel.y * .6 + R(0, 12), p.vel.z * .6 + R(-9, 9), 1, R(3, 6), R(.6, 1.2), 0xe9e6dd, 0xb9b5ac, { drag: 1.5 }); G.audio.eject(); if (navigator.vibrate) try { navigator.vibrate([60, 40, 120]); } catch (e) { /* not allowed here */ }
-    if (p.alive) { p.safe = 0; p.die(null, 'eject'); } else G.mark('deaths', -1);      // out before the wreck blew up: the point lost with the aircraft comes back
-    G.deadT = 1e6; G.say(TX('Out! Seat ejected', 'Fuori! Seggiolino espulso'), 'danger', 2.4); G.say(TX('Pause to fly another aircraft', 'Pausa per volare con un altro aereo'), 'info', 6); G.ejects = 0; return true;
+    if (p.alive) { p.safe = 0; p.die(null, 'eject'); } else G.mark('deaths', -1); G.stats.ejects++; G.mark('ejects');      // out before the wreck blew up: the point lost with the aircraft comes back
+    G.deadT = 1e6; G.say(TX('Out! Seat ejected', 'Fuori! Seggiolino espulso'), 'danger', 2.4); G.ejects = 0; return true;
   };
 
   /* the player moves on to another aircraft: his man stays where he is, for a helicopter to find */
@@ -53,13 +53,15 @@
       } else if (P.ph === 'terra') {
         P.wait += dt; P.sm -= dt; if (P.sm < 0 && P.pos.distanceToSquared(G.camPos) < 6e7) { P.sm = .16; const c = P.side === 'us' ? 0xf07a2a : 0x46c06a; const near = G.camPos.distanceToSquared(P.pos) < 6400; fx.puff(P.pos.x + 13, P.pos.y - .5, P.pos.z - 9, R(1.5, 3), R(3, 6), R(-1.4, 0), .5, near ? R(2, 3.4) : R(6, 10), near ? R(2, 3) : R(3.4, 5), c, c, { drag: .25 }); } P.body.rotation.z = Math.sin(P.t * 5) * .05;
         if (P.wait > (P.player ? 1e9 : P.mine ? 600 : 400)) { drop(i); continue; } P.o.position.copy(P.pos); continue;
-      } else if (P.ph === 'bordo') { if (!P.h || !P.h.alive) { if (P.h && !P.h.alive) { P.h = null; P.ph = 'fall'; P.early = true; P.o.visible = true; P.chute.visible = false; P.vel.set(0, 2, 0); P.t = 0; if (P.player) G.say(TX('Helicopter shot down!', 'Elicottero abbattuto!'), 'danger'); } continue; } P.pos.copy(P.h.pos); continue; }
+      } else if (P.ph === 'casa') continue; else if (P.ph === 'bordo') { if (!P.h || !P.h.alive) { if (P.h && !P.h.alive) { P.h = null; P.ph = 'fall'; P.early = true; P.saved = false; P.o.visible = true; P.chute.visible = false; P.vel.set(0, 2, 0); P.t = 0; if (P.player) G.say(TX('Helicopter shot down!', 'Elicottero abbattuto!'), 'danger'); } continue; } P.pos.copy(P.h.pos); continue; }
       P.pos.addScaledVector(P.vel, dt); P.o.position.copy(P.pos); if (P.pos.y < W.ground(P.pos.x, P.pos.z) + .92) land(P);
     }
   };
   const drop = i => { G.scene.remove(list[i].o); list.splice(i, 1); }; G.clearPilots = () => { while (list.length) drop(0); G.me = null; };
   const board = (P, h) => { P.ph = 'bordo'; P.h = h; P.o.visible = false; h.crew++; if (G.net.on) G.net.boarded(P, h); };
-  const save = (P, why) => { P.saved = true; const i = list.indexOf(P); if (i >= 0) drop(i); if (G.onSaved) G.onSaved(P, why); };
+  /* the player himself, put down by the helicopter: he stands beside it, and it is time for another aircraft */
+  const arrive = P => { const h = P.h, x = h ? h.pos.x + 7 : P.pos.x, z = h ? h.pos.z + 3 : P.pos.z; P.saved = true; P.ph = 'casa'; P.h = null; P.pos.set(x, W.ground(x, z) + .92, z); P.vel.set(0, 0, 0); P.o.visible = true; P.o.position.copy(P.pos); P.o.quaternion.identity(); P.chute.visible = P.seat.visible = false; P.body.geometry = man(P.side, false); if (G.onHome) G.onHome(P); }; G.arrive = arrive;
+  const save = (P, why) => { if (G.net.on) G.net.saved(P); if (P.player) { arrive(P); return; } P.saved = true; const i = list.indexOf(P); if (i >= 0) drop(i); if (G.onSaved) G.onSaved(P, why); };
 
   /* ---------- the player flying the rescue ---------- */
   G.pickup = 0; G.stepRescue = dt => {
@@ -80,12 +82,14 @@
   };
   const Pilot = class {                                   // go out, land beside the man, bring him home
     constructor(p, P) { p.ai = this; this.p = p; p.rush = 1.5; this.role = 'rescue'; this.skill = .5; this.P = P; this.t = 0; this.st = 'go'; this.home = W.BASE[p.side].pad; }
+    /* where he takes his passenger: the nearest place of ours, airfield, forward base, landing zone or carrier */
+    near() { const p = this.p, B = W.BASE[p.side], l = [B.pad, post0(p.side, p.pos)]; if (p.side === 'us') { for (const o of W.gen.lz) l.push(o.pads[0]); const c = W.cat(), k = W.lhaPad(3); if (c) l.push([c.x + 8, c.z + 70]); if (k) l.push([k.x, k.z]); } else if (W.BASE.gl && W.BASE.gl.side === p.side && W.BASE.gl.pad) l.push(W.BASE.gl.pad); return l.reduce((a, b) => Math.hypot(a[0] - p.pos.x, a[1] - p.pos.z) <= Math.hypot(b[0] - p.pos.x, b[1] - p.pos.z) ? a : b); }
     update(dt) {
-      const p = this.p, P = this.P, [hx, hz] = this.home; p.trigger = false; this.t += dt; p.ctrl.brake = 0; if (p.threat && p.threat < 1200 && p.flCd <= 0) p.flare();
-      if (p.ground && this.st !== 'fine') { p.eng = true; p.ctrl.coll = this.hold > 0 ? 0 : .6; if (this.hold > 0) { this.hold -= dt; if (this.hold <= 0 && this.st === 'go' && P.ph === 'terra') { board(P, p); if (P.player) { P.saved = true; G.onSaved(P, 'soccorso'); } const n = list.find(o => o.ph === 'terra' && o.side === p.side && !o.taken && Math.hypot(o.pos.x - p.pos.x, o.pos.z - p.pos.z) < 5000); if (n && p.crew < p.T.seats) { n.taken = this; this.P = n; } else this.st = 'casa'; } } return; }
+      const p = this.p, P = this.P; if (this.st === 'casa' && !this.sure) { this.sure = true; if (p.crew && !this.alert) this.home = this.near(); } const [hx, hz] = this.home; p.trigger = false; this.t += dt; p.ctrl.brake = 0; if (p.threat && p.threat < 1200 && p.flCd <= 0) p.flare();
+      if (p.ground && this.st !== 'fine') { p.eng = true; p.ctrl.coll = this.hold > 0 ? 0 : .6; if (this.hold > 0) { this.hold -= dt; if (this.hold <= 0 && this.st === 'go' && P.ph === 'terra') { board(P, p); if (P.player) G.onSaved(P, 'soccorso'); const n = list.find(o => o.ph === 'terra' && o.side === p.side && !o.taken && Math.hypot(o.pos.x - p.pos.x, o.pos.z - p.pos.z) < 5000); if (n && p.crew < p.T.seats) { n.taken = this; this.P = n; } else this.st = 'casa'; } } return; }
       if (this.st === 'go') {
-        if (P.ph !== 'terra' && P.ph !== 'chute' && P.ph !== 'fall') { this.st = 'casa'; return; } const wet = P.water, d = G.heliTo(p, P.pos.x + 5, P.pos.z + 5, 60, dt); if (d > 130 && p.agl < 26) { p.ctrl.pitch = p.ctrl.roll = 0; p.ctrl.coll = 1; } if (d < 130) { const low = d < 24 && P.ph === 'terra'; G.heliTo(p, P.pos.x + 5, P.pos.z + 5, low ? (wet ? 6 : 1) : 26, 0, .5); if (low) { p.ctrl.coll = U.clamp(p.ctrl.coll, -.5, 1); if (wet && p.agl < 10) { this.wk = (this.wk || 0) + dt; if (this.wk > 3) { this.wk = 0; board(P, p); if (P.player) { P.saved = true; G.onSaved(P, 'soccorso'); } this.st = 'casa'; } } } } this.hold = 2.6;
-      } else if (this.st === 'casa') { const d = G.heliTo(p, hx, hz, 70, dt); if (this.alert && d < 1800 && p.pos.distanceTo(G.camPos) > 4000) { for (const o of list.filter(o => o.h === p)) if (!o.player) save(o, 'soccorso'); p.gone = true; return; } if (d > 130 && p.agl < 26) { p.ctrl.pitch = p.ctrl.roll = 0; p.ctrl.coll = 1; } if (d < 110) { G.heliTo(p, hx, hz, d < 14 ? 1 : 30, 0, .5); if (d < 14) p.ctrl.coll = Math.max(p.ctrl.coll, -.5); } if (d < 40 && p.agl < 8) { this.st = 'fine'; this.t = 0; for (const o of list.filter(o => o.h === p)) if (!o.player) save(o, 'soccorso'); } }
+        if (P.ph !== 'terra' && P.ph !== 'chute' && P.ph !== 'fall') { this.st = 'casa'; return; } const wet = P.water, d = G.heliTo(p, P.pos.x + 5, P.pos.z + 5, 60, dt); if (d > 130 && p.agl < 26) { p.ctrl.pitch = p.ctrl.roll = 0; p.ctrl.coll = 1; } if (d < 130) { const low = d < 24 && P.ph === 'terra'; G.heliTo(p, P.pos.x + 5, P.pos.z + 5, low ? (wet ? 6 : 1) : 26, 0, .5); if (low) { p.ctrl.coll = U.clamp(p.ctrl.coll, -.5, 1); if (wet && p.agl < 10) { this.wk = (this.wk || 0) + dt; if (this.wk > 3) { this.wk = 0; board(P, p); if (P.player) G.onSaved(P, 'soccorso'); this.st = 'casa'; } } } } this.hold = 2.6;
+      } else if (this.st === 'casa') { const d = G.heliTo(p, hx, hz, 70, dt); if (this.alert && d < 1800 && p.pos.distanceTo(G.camPos) > 4000) { for (const o of list.filter(o => o.h === p)) save(o, 'soccorso'); p.gone = true; return; } if (d > 130 && p.agl < 26) { p.ctrl.pitch = p.ctrl.roll = 0; p.ctrl.coll = 1; } if (d < 110) { G.heliTo(p, hx, hz, d < 14 ? 1 : 30, 0, .5); if (d < 14) p.ctrl.coll = Math.max(p.ctrl.coll, -.5); } if (d < 40 && p.agl < 8) { this.st = 'fine'; this.t = 0; for (const o of list.filter(o => o.h === p)) save(o, 'soccorso'); } }
       else { p.ctrl.coll = p.ground ? 0 : -.4; p.ctrl.pitch = p.ctrl.roll = 0; if (this.t > 6 && !(G.me && G.me.h === p)) p.gone = true; }
     }
   };

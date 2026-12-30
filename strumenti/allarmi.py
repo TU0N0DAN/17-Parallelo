@@ -29,3 +29,8 @@ for f, a, b in (('tws-lock', 2.4, 3.3), ('tws-launch', 1.1, 1.62)):
 # STALL: in loop. USA: tre giri uguali da 2,0333 s, basta il taglio esatto. MIG: suono continuo, la fine sfuma nell'inizio per 40 ms
 if H('stall-usa'): x, sr = rd('stall-usa.wav'); wr('stall-usa.wav', fade(x[:int(6.1 * sr)], 40, 100), sr, .9)
 if H('stall-mig'): x, sr = rd('stall-mig.wav'); n = int(.04 * sr); e = len(x) - n; t = np.linspace(0, np.pi / 2, n); y = x[:e].copy(); y[:n] = x[:n] * np.sin(t) + x[e:] * np.cos(t); wr('stall-mig.wav', y, sr, .9)
+
+# PULL UP nuovi (dicembre 2026): USA come PULL UP NEW, la pausa dell'inizio va in fondo; MIG un giro esatto, com'e'. GBreath: respiro del blackout, com'e'
+if H('pull-up-usa'): x, sr = rd('pull-up-usa.wav'); n = int(.22 * sr); wr('pullup-usaf.wav', np.concatenate([fade(x[n:], 60, 200), x[:n] * 0]), sr, .9)
+if H('pull-up-mig'): x, sr = rd('pull-up-mig.wav'); wr('pullup-mig.wav', x, sr, .9)
+if H('gbreath'): x, sr = rd('gbreath.wav'); wr('gbreath.wav', x, sr, .9)

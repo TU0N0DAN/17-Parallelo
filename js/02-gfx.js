@@ -9,17 +9,19 @@
      HEAT e FLIR mostrano HEAT; IRNV mostra GLOW + REFLECT x luce che arriva (massimo 100). Essere un bersaglio non conta mai. */
   const S = G.SENSE = {
     /* fuoco e luci */
-    explosion: [100, 100, .3], flare: [100, 100, .3], sun: [100, 100, 0], burner: [100, 90, .3], motor: [100, 90, .3],      // burner: postbruciatore; motor: motore dei missili e dei razzi
-    flash: [90, 80, .3], fire: [90, 70, .3], wreck: [90, 70, .3], exhaust: [80, 20, .3], tracer: [70, 90, .3],              // flash: vampa delle armi; wreck: relitto appena colpito; exhaust: scarico normale
-    lamp: [70, 100, .3], beam: [0, 80, 0], nav: [40, 80, .3], window: [30, 60, .3],                                         // lamp e beam: riflettore e fascio; nav: luci di pista, ponte e piazzole; window: finestre accese
+    explosion: [100, 100, .3], lightning: [100, 100, .3], flare: [100, 100, .3], sun: [100, 100, 0], burner: [100, 90, .3], motor: [100, 90, .3],      // burner: postbruciatore; motor: motore dei missili e dei razzi
+    flash: [90, 80, .3], fire: [90, 70, .3], wreck: [90, 70, .3], exhaust: [80, 60, .3], tracer: [70, 90, .3],              // flash: vampa delle armi; wreck: relitto appena colpito; exhaust: scarico normale; lightning: fulmini (accendono anche nuvole e terreno intorno)
+    lamp: [70, 100, .3], beam: [0, 80, 0], nav: [40, 80, .3], window: [60, 60, .3],                                        // lamp e beam: riflettore e fascio; nav: luci di pista, ponte e piazzole; window: finestre accese
     /* mezzi e persone */
-    barrel: [70, 0, .6], vehicle: [65, 0, .6], person: [60, 0, .3], missile: [50, 0, .6], plane: [40, 0, .6],               // barrel: canna che ha appena sparato; vehicle: mezzi accesi, AAA e SAM
-    ship: [35, 0, .6], boat: [28, 0, .6], parked: [25, 0, .6], bomb: [15, 0, .6], chute: [20, 0, .3],                       // parked: fermi e spenti, relitti ormai freddi; bomb: bombe in caduta o appese
+    barrel: [85, 0, .8], aaa: [60, 0, .8], radar: [65, 0, .8], vehicle: [75, 0, .8], person: [60, 0, .3], missile: [50, 0, .6], plane: [40, 0, .6],               // barrel: canna che ha appena sparato; aaa: contraerea e artiglieria; radar: i GBR; vehicle: mezzi accesi
+    ship: [35, 0, .6], boat: [28, 0, .6], parked: [45, 0, .8], bomb: [15, 0, .6], chute: [20, 0, .3],                       // parked: fermi e spenti, relitti ormai freddi; bomb: bombe in caduta o appese
     /* terreno e cielo */
-    building: [30, 0, .3], water: [25, 0, .1], road: [24, 0, .3], ground: [20, 0, .3], tree: [18, 0, .3],
+    building: [45, 0, .6], water: [25, 0, .1], road: [24, 0, .3], ground: [20, 0, .3], hotspot: [90, 0, .3], tree: [18, 0, .3],
     smoke: [25, 0, .7], cloud: [10, 0, .7], contrail: [10, 0, .7], moon: [5, 80, 0], star: [0, 40, 0], nightSky: [0, 5, 0], daySky: [0, 80, 0],
     /* luce che arriva: di notte (luna) e di giorno; poi quella vicina [quanta ne aggiunge, fin dove in metri] e cala con la distanza */
     MOONLIGHT: 50, DAYLIGHT: 100, BY_EXPLOSION: [100, 500], BY_FLARE: [100, 700], BY_SEARCHLIGHT: [100, 800],              // BY_EXPLOSION: metri per un'esplosione di grandezza 1 (Mk 82 e simili), le altre in proporzione
+    HOTSPOT_SECONDS: 60,   // hotspot: terra colpita da un'esplosione; torna uguale al terreno dopo questi secondi
+    BY_LIGHTNING: [100, 9000],
     COOLING: 60,           // secondi perché relitti e canne tornino freddi
     SMOKE_HIDES: .2,       // quanto il fumo copre in HEAT e FLIR (0 niente, 1 tutto); in IRNV copre sempre
     RELIEF: .35            // chiaroscuro delle forme, più o meno attorno al valore (0: tinta piatta)
@@ -28,6 +30,7 @@
 
   const u = v => ({ value: v });
   const env = G.env = {
+    uCurve: u(0), uDip: u(0),                                                 // the roundness of the world: how much things sink with the square of the distance, and how far below the level the horizon goes (G.roundness)
     uOrb: u(new V3(0, 1, 0)),                                                 // where the sun is; the moon is straight opposite
     uSun: u(new V3(.4, .7, .3).normalize()), uSunCol: u(new Color()), uSky: u(new Color()), uGnd: u(new Color()),
     uFogCol: u(new Color()), uFogSun: u(new Color()), uZen: u(new Color()), uFog: u(6e-5),
@@ -35,6 +38,20 @@
     uLight: u(1), uSkyV: u(new THREE.Vector2()), uClock: u(1e3), uLamp: u(Array.from({ length: 8 }, () => new V4(0, 0, 0, 0))), uLampI: u(new Float32Array(8)),      // for the visions: light coming in, the sky, seconds of play, the nearest strong lights (fx.lamp)
     uStorm0: u(new V4(0, 0, 0, 0)), uStorm1: u(new V4(0, 0, 0, 0)), uStormCol: u(new Color()), uStormH: u(3000)      // the two storms: x, z, radius, thickness (06b-meteo)
   };
+
+  /* The higher the eye, the rounder the world: every material lowers what it draws by uCurve x distance squared, in the last step only, so light, fog and the war itself stay on a flat map.
+     It is done here, once, for whatever material is made: the HUD does the same sum in proj (12-hud). Views that aim at the ground (laser, TV, GUN) are drawn flat */
+  { const Old = THREE.ShaderMaterial, bend = 'uniform float uCurve;vec4 bendV(vec3 p,float w){vec2 d=p.xz-cameraPosition.xz;p.y-=uCurve*dot(d,d);return vec4(p,w);}\n';
+    THREE.ShaderMaterial = class extends Old {
+      constructor(o) {
+        if (o && o.vertexShader) {
+          const v = o.vertexShader.replace(/modelViewMatrix\s*\*\s*vec4\(position,\s*1\.\)/g, 'viewMatrix*bendV((modelMatrix*vec4(position,1.)).xyz,1.)').replace(/viewMatrix\s*\*\s*vec4\(/g, 'viewMatrix*bendV(').replace(/viewMatrix\s*\*\s*w;/g, 'viewMatrix*bendV(w.xyz,1.);');
+          if (v !== o.vertexShader) { o = Object.assign({}, o, { vertexShader: bend + v }); if (o.uniforms !== env) o.uniforms = Object.assign(o.uniforms || {}, { uCurve: env.uCurve }); }
+        }
+        super(o);
+      }
+    }; }
+  G.roundness = (y, flat) => { const k = flat ? 0 : G.U.smooth(1200, 15000, y); env.uCurve.value = k / 8.4e5; env.uDip.value = Math.sin(Math.atan(Math.sqrt(4 * Math.max(0, y) * env.uCurve.value))) * k; };
 
   /* a storm is an upright cylinder of murk: what counts is how much of the line of sight runs inside it */
   const STORM = G.GLSL_STORM = `
@@ -73,11 +90,11 @@
   float litS(vec3 w){float l=uLight;for(int i=0;i<8;i++){float r=uLamp[i].w;if(r<=0.)break;float k=max(0.,1.-distance(w,uLamp[i].xyz)/r);l+=uLampI[i]*k*k;}return l;}
   float sense(vec3 s,vec3 w){return uHot<1.5?s.x:min(1.,s.y+s.z*litS(w));}`, HAZE = G.GLSL_HAZE = `
   float relS(vec3 n,float c){return 1.+${f3(S.RELIEF)}*(max(dot(n,uSun),0.)*.7+c*.6-.72);}
-  float hazeS(vec3 w){vec3 c=${v3('cloud')};float s=stormTo(w);return uHot<1.5?mix(uSkyV.x,c.x,s):mix(uSkyV.y,c.y+c.z*uLight,s);}
+  float hazeS(vec3 w){vec3 c=${v3('cloud')};float s=stormTo(w);return uHot<1.5?mix(uSkyV.x,c.x,s):mix(uSkyV.y,c.y+c.z*(s>0.?litS(w):uLight),s);}
   float seen(vec3 s,vec3 w){return mix(sense(s,w),hazeS(w),fogF(w));}`;
   /* what an object is: a row of the table on the mesh (o.sense), or on the material; instances carry their own. burn: just hit or just fired, it cools down by itself */
   const KIND = `attribute vec3 aSense,aBurn;uniform vec3 uSense,uBurn;
-  vec3 kind(){vec3 s=uSense,b=uBurn;if(s.x<0.){s=aSense;b=aBurn;}if(b.x>0.)s.xy=mix(s.xy,b.xy,exp(-3.*(uClock-b.z)/${f3(S.COOLING)}));return s;}`;
+  vec3 kind(){vec3 s=uSense,b=uBurn;if(s.x<0.){s=aSense;b=aBurn;}if(b.x>0.)s.xy=b.y<0.?vec2(mix(s.x,b.x,pow(max(0.,1.-(uClock-b.z)/${f3(S.HOTSPOT_SECONDS)}),1.6)),s.y):mix(s.xy,b.xy,exp(-3.*(uClock-b.z)/${f3(S.COOLING)}));return s;}`;
   const kindOf = (m, row) => { m.onBeforeRender = (r, s, c, g, o) => { if (!env.uHot.value) return; const k = o.sense || S[row], b = o.burn, e = m.uniforms; if (g.attributes.aSense) e.uSense.value.x = -1; else e.uSense.value.set(k[0] / 100, k[1] / 100, k[2]); if (b) e.uBurn.value.set(b[0] / 100, b[1] / 100, b[2]); else e.uBurn.value.x = 0; m.uniformsNeedUpdate = true; }; return m; };
   G.burn = (o, row) => { const b = [row[0], row[1], env.uClock.value]; o.traverse(e => { if (e.isMesh) e.burn = b; }); };
   /* fire and lights: in the visions the strongest wins instead of adding up, so that nothing goes past its own value */
@@ -286,7 +303,8 @@
     }
     /* what it is for the visions, a row of G.SENSE; burn: heated up this instant */
     sense(i, r) { const a = this.mesh.geometry.attributes.aSense; a.setXYZ(i, r[0] / 100, r[1] / 100, r[2]); a.needsUpdate = true; }
-    burn(i, r) { const a = this.mesh.geometry.attributes.aBurn; a.setXYZ(i, r[0] / 100, r[1] / 100, env.uClock.value); a.needsUpdate = true; }
+    /* ground true: a hot patch, which goes back to exactly what it was */
+    burn(i, r, ground) { const a = this.mesh.geometry.attributes.aBurn; a.setXYZ(i, r[0] / 100, ground ? -1 : r[1] / 100, env.uClock.value); a.needsUpdate = true; }
     add(mtx, col = 0xffffff) {
       const i = this.mesh.count; if (i >= this.cap) return -1;
       this.mesh.count++; this.mesh.setMatrixAt(i, mtx); this.color(i, col); this.mesh.instanceMatrix.needsUpdate = true; return i;

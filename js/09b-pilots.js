@@ -21,13 +21,13 @@
   G.bail = p => { if (list.length > 18 || p.mirror) return; add(p.side, false, p.pos.clone().add(new V3(R(-5, 5), 5, R(-5, 5))), p.vel.clone().multiplyScalar(.35), 'fall', true); };
 
   /* ---------- the player pulls both handles ---------- */
-  G.canEject = () => { const p = G.player; return !!p && G.state === 'play' && !p.T.heli && !G.me && (p.alive || (p.wreck && !p.wreck.done && !p.wreck.noEj)); };
+  G.canEject = () => { const p = G.player; return !!p && G.state === 'play' && !p.T.heli && !G.me && p.alive; };      // once she is lost it is too late
   G.eject = () => {
-    if (!G.canEject()) return false; const p = G.player, w = p.alive ? null : p.wreck, o = w ? w.o.quaternion : p.q, up = new V3(0, 1, 0).applyQuaternion(o), at = a.set(...p.T.eye).applyQuaternion(o).add(w ? w.pos : p.pos).clone(), v = (w ? w.vel : p.vel).clone();
+    if (!G.canEject()) return false; const p = G.player, o = p.q, up = new V3(0, 1, 0).applyQuaternion(o), at = a.set(...p.T.eye).applyQuaternion(o).add(p.pos).clone(), v = p.vel.clone();
     if (up.y < .15) up.lerp(Y, .75).normalize();          // the seat rights itself a little when fired upside down
     v.multiplyScalar(.92).addScaledVector(up, 24).addScaledVector(Y, 8); const P = G.me = add(p.side, true, at, v, 'seat'); P.up = up; P.q = o.clone(); P.o.quaternion.copy(P.q);
     for (let i = 0; i < 7; i++) fx.puff(at.x, at.y, at.z, p.vel.x * .6 + R(-9, 9), p.vel.y * .6 + R(0, 12), p.vel.z * .6 + R(-9, 9), 1, R(3, 6), R(.6, 1.2), 0xe9e6dd, 0xb9b5ac, { drag: 1.5 }); G.audio.eject(); if (navigator.vibrate) try { navigator.vibrate([60, 40, 120]); } catch (e) { /* not allowed here */ }
-    if (p.alive) { p.safe = 0; p.die(null, 'eject'); } else G.mark('deaths', -1); G.stats.ejects++; G.mark('ejects');      // out before the wreck blew up: the point lost with the aircraft comes back
+    p.safe = 0; p.die(null, 'eject'); G.stats.ejects++; G.mark('ejects');      // out before the wreck blew up: the point lost with the aircraft comes back
     G.deadT = 1e6; G.say(TX('Out! Seat ejected', 'Fuori! Seggiolino espulso'), 'danger', 2.4); G.ejects = 0; return true;
   };
 

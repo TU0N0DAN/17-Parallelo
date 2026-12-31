@@ -35,6 +35,7 @@
     uSun: u(new V3(.4, .7, .3).normalize()), uSunCol: u(new Color()), uSky: u(new Color()), uGnd: u(new Color()),
     uFogCol: u(new Color()), uFogSun: u(new Color()), uZen: u(new Color()), uFog: u(6e-5),
     uBlast: u(new V4(0, 0, 0, 0)), uBlastCol: u(new Color(1, .8, .5)), uTime: u(0), uNight: u(0), uHot: u(0),     // uHot: 0 the normal picture, 1 every material writes its HEAT in grey, 2 its brightness for the IRNV; 14-main turns the grey into colours
+    uPxA: u(.002),                                                            // how wide an angle one pixel of the picture covers (G.grain): what gets smaller than that fades into the ground (FAR)
     uLight: u(1), uSkyV: u(new THREE.Vector2()), uClock: u(1e3), uLamp: u(Array.from({ length: 8 }, () => new V4(0, 0, 0, 0))), uLampI: u(new Float32Array(8)),      // for the visions: light coming in, the sky, seconds of play, the nearest strong lights (fx.lamp)
     uStorm0: u(new V4(0, 0, 0, 0)), uStorm1: u(new V4(0, 0, 0, 0)), uStormCol: u(new Color()), uStormH: u(3000)      // the two storms: x, z, radius, thickness (06b-meteo)
   };
@@ -96,10 +97,17 @@
   const KIND = `attribute vec3 aSense,aBurn;uniform vec3 uSense,uBurn;
   vec3 kind(){vec3 s=uSense,b=uBurn;if(s.x<0.){s=aSense;b=aBurn;}if(b.x>0.)s.xy=b.y<0.?vec2(mix(s.x,b.x,pow(max(0.,1.-(uClock-b.z)/${f3(S.HOTSPOT_SECONDS)}),1.6)),s.y):mix(s.xy,b.xy,exp(-3.*(uClock-b.z)/${f3(S.COOLING)}));return s;}`;
   const kindOf = (m, row) => { m.onBeforeRender = (r, s, c, g, o) => { if (!env.uHot.value) return; const k = o.sense || S[row], b = o.burn, e = m.uniforms; if (g.attributes.aSense) e.uSense.value.x = -1; else e.uSense.value.set(k[0] / 100, k[1] / 100, k[2]); if (b) e.uBurn.value.set(b[0] / 100, b[1] / 100, b[2]); else e.uBurn.value.x = 0; m.uniformsNeedUpdate = true; }; return m; };
+  /* the skin of an aircraft also moves and breaks: o.ctl, how far each control surface is turned (sines: right and left aileron, right and left tail, rudder, left rudder); o.lost, what has come off (1 right wing, 2 left wing, 4 fin); o.holes, how riddled she is (0 to 1) */
+  const STILL = new Float32Array(6), limbs = m => { const f = m.onBeforeRender; m.onBeforeRender = (r, s, c, g, o) => { f(r, s, c, g, o); const e = m.uniforms; e.uCtl.value = o.ctl || STILL; e.uLost.value = o.lost || 0; e.uHoles.value = o.holes || 0; m.uniformsNeedUpdate = true; }; return m; };
   G.burn = (o, row) => { const b = [row[0], row[1], env.uClock.value]; o.traverse(e => { if (e.isMesh) e.burn = b; }); };
   /* fire and lights: in the visions the strongest wins instead of adding up, so that nothing goes past its own value */
   G.glowing = m => { m.blendEquation = THREE.MaxEquation; m.blendSrc = m.blendDst = THREE.OneFactor; m.onBeforeRender = () => { m.blending = env.uHot.value ? THREE.CustomBlending : THREE.AdditiveBlending; }; return m; };
   const base = extra => Object.assign({}, env, extra);
+  /* seen from high up a house is smaller than a pixel: which one the pixel shows changes at every frame, and walls and roofs a metre apart are beyond what the depth buffer can tell, so the city boils. From three
+     pixels down to one and a half, whatever stands on the ground (Inst.gnd gives it the colour of the ground right under it) sinks and takes that colour, and is then left out; roads (their width is in the alpha of their colour, in 64ths of a metre) grow transparent */
+  const FAR = `attribute vec3 aGnd; uniform float uPxA;
+  float farI(vec3 w,vec3 s){if(aGnd.x<0.)return 0.;float z=max(s.x,s.z);if(z<3.)z=14.;return 1.-smoothstep(1.3,3.,z/(distance(w,cameraPosition)*uPxA));}`;
+  G.grain = (c, h) => { env.uPxA.value = 2 * Math.tan(c.fov / 2 * Math.PI / 180) / Math.max(1, h); };
   G.LIT = LIT; G.baseU = base;
 
   /* flat: vertex colours (and instance colours). gloss: colour alpha is a fake metal reflection. */
@@ -107,6 +115,12 @@
   ${LIT} ${SENSE} ${HAZE} ${KIND}
   attribute vec4 color;
   varying vec3 vC; varying vec4 vW;
+  #ifdef USE_INSTANCING
+  ${FAR}
+  #endif
+  #ifdef ROAD
+  uniform float uPxA; varying float vR;
+  #endif
   #ifdef CLOUD
   uniform vec3 uCloud; uniform float uVeil;
   #endif
@@ -114,19 +128,34 @@
   uniform vec3 uZen; uniform float uTint;
   #endif
   #ifdef SKIN
-  attribute vec4 aPaint,aSkin; varying vec3 vA,vB; varying vec4 vT,vS;
+  attribute vec4 aPaint,aSkin,aCtl; uniform float uCtl[6],uLost; varying vec3 vA,vB; varying vec4 vT,vS; varying float vU;
   #endif
   void main(){
     vec4 p=vec4(position,1.);vec3 n=normal;
+    #ifdef SKIN
+    /* aCtl: which way this corner goes when its surface turns, and in w the surface (1 to 6) plus ten times the part it is lost with (1 right wing, 2 left, 3 fin) */
+    if(aCtl.w>0.){
+      int k=int(aCtl.w+.5),part=k/10,ch=k-part*10,gone=int(uLost+.5);
+      if(part==1&&gone%2==1||part==2&&(gone/2)%2==1||part==3&&gone/4==1){gl_Position=vec4(2.,2.,2.,1.);return;}
+      if(ch>0){float s=uCtl[ch-1];p.xyz+=aCtl.xyz*s;if(ch<5)n+=vec3(0.,-n.z,n.y)*s;else n+=vec3(n.z,0.,-n.x)*(ch>5?-s:s);n=normalize(n);}
+    }
+    #endif
     #ifdef USE_INSTANCING
+    float fa=farI(instanceMatrix[3].xyz,vec3(length(instanceMatrix[0].xyz),0.,length(instanceMatrix[2].xyz)));if(fa>=1.){gl_Position=vec4(2.,2.,2.,1.);return;}p.y*=1.-fa;
     p=instanceMatrix*p;n=mat3(instanceMatrix)*n;
     #endif
     vec4 w=modelMatrix*p;n=normalize(mat3(modelMatrix)*n);
     vec3 c=color.rgb;
+    #ifdef ROAD
+    vR=color.a>0.?smoothstep(.5,1.6,color.a*64./(distance(w.xyz,cameraPosition)*uPxA)):1.;
+    #endif
     #ifdef USE_INSTANCING_COLOR
     c*=instanceColor;
     #endif
     vec3 o=c*lit(n,w.xyz);
+    #ifdef USE_INSTANCING
+    if(fa>0.)o=mix(o,aGnd*lit(vec3(0.,1.,0.),w.xyz),fa);
+    #endif
     #ifdef CLOUD
     o=mix(uCloud*(.72+.28*n.y)+c*lit(n,w.xyz)*.24,uStormCol,uVeil);
     #endif
@@ -147,6 +176,9 @@
     #ifdef SKIN
     /* the paint is a picture, looked up pixel by pixel: from here go only the two halves of the sum above, what multiplies the colour (vA) and what is added to it (vB) */
     vT=aPaint;vS=aSkin;vC=c;
+    #ifdef CAMO
+    vU=normal.y;
+    #endif
     if(uHot>0.){vA=kind();vB=vec3(relS(n,0.),hazeS(w.xyz),0.);vW=vec4(w.xyz,fogF(w.xyz));}
     else{float g=gl*.62,f=1.-fogF(w.xyz);vA=lit(n,w.xyz)*(1.-g)+e*g;vB=e*.18*g+sp;
       #ifdef BURNT
@@ -161,43 +193,58 @@
     }else{vW=vec4(0.);vC=mix(o,fogC(w.xyz),fogF(w.xyz));}
     gl_Position=projectionMatrix*viewMatrix*w;
   }`;
-  const frag = `uniform float uHot; ${SENSE} varying vec3 vC;varying vec4 vW;void main(){if(uHot>1.5){gl_FragColor=vec4(vec3(mix(min(1.,vC.x+vC.y*litS(vW.xyz)),vC.z,vW.w)),1.);return;}gl_FragColor=vec4(vC,1.);}`;
+  const frag = `uniform float uHot; ${SENSE} varying vec3 vC;varying vec4 vW;
+  #ifdef ROAD
+  varying float vR;
+  #else
+  #define vR 1.
+  #endif
+  void main(){if(uHot>1.5){gl_FragColor=vec4(vec3(mix(min(1.,vC.x+vC.y*litS(vW.xyz)),vC.z,vW.w)),vR);return;}gl_FragColor=vec4(vC,vR);}`;
   /* the skin of an aircraft: its colour comes from the triangle or, with CAMO, from the camouflage; over it goes the national marking, painted on the same surface. Both pictures are drawn in 04-models (G.paintTex) */
   const skinFrag = `uniform float uHot; uniform sampler2D uMark; ${SENSE}
   #ifdef CAMO
-  uniform sampler2D uCam; uniform vec3 uPal[4];
+  uniform sampler2D uCam; uniform vec3 uPal[4]; uniform vec4 uBelly; varying float vU;      // uBelly: the colour of what looks down, and whether there is one
   #endif
+  uniform float uHoles;
   varying vec3 vC,vA,vB;varying vec4 vW,vT,vS;
+  float hh(vec2 p){return fract(sin(dot(p,vec2(41.3,289.1)))*43758.5453);}
+  /* bullet holes: one at most in each square of the skin, where chance puts it. The more she is damaged, the more squares have theirs, and a hole once made stays where it is */
+  vec3 riddle(vec3 c){
+    vec2 q=vT.xy*8.5,i=floor(q);if(hh(i+3.7)>uHoles*.62)return c;
+    float s=.055+.06*hh(i+9.1);vec2 d=q-i-vec2(.3)-.4*vec2(hh(i+1.3),hh(i+5.9));float a=atan(d.y,d.x),r=length(d)*(1.+.16*sin(a*5.+hh(i)*6.)+.1*sin(a*3.+hh(i+2.)*6.));
+    c=mix(c,vec3(.13,.12,.11),.55*smoothstep(s*2.9,s*1.1,r));c=mix(c,vec3(.72,.73,.72),smoothstep(s*1.75,s*1.45,r)*step(.35,fract(a*2.7+hh(i+7.))));return mix(c,vec3(.015),smoothstep(s*1.12,s*.95,r));}
   void main(){
     vec3 c=vC;
     #ifdef CAMO
-    vec3 k=texture2D(uCam,vT.xy).rgb;c=mix(c,mix(mix(mix(uPal[0],uPal[1],k.r),uPal[2],k.g),uPal[3],k.b),vS.w);
+    vec3 k=texture2D(uCam,vT.xy).rgb;c=mix(c,mix(mix(mix(mix(uPal[0],uPal[1],k.r),uPal[2],k.g),uPal[3],k.b),uBelly.rgb,uBelly.w*step(vU,-.34)),vS.w);
     #endif
     vec2 q=vT.zw;vec4 m=texture2D(uMark,(vS.xy+clamp(q,-1.,1.)*.5+.5)*vec2(.25,.5))*vS.z*step(max(abs(q.x),abs(q.y)),1.);
-    c=c*(1.-m.a)+m.rgb;
+    c=c*(1.-m.a)+m.rgb;if(uHoles>0.&&vS.w>.5)c=riddle(c);
     if(uHot>0.){float r=vB.x+${f3(S.RELIEF * .6)}*dot(c,vec3(.3,.59,.11));gl_FragColor=vec4(vec3(mix(min(1.,uHot<1.5?vA.x*r:vA.y+vA.z*r*litS(vW.xyz)),vB.y,vW.w)),1.);return;}
     gl_FragColor=vec4(c*vA+vB,1.);
   }`;
   const uKind = () => ({ uSense: u(new V3()), uBurn: u(new V3()) });
   G.mat = (o = {}) => { const m = kindOf(new THREE.ShaderMaterial({
-    uniforms: base(Object.assign(uKind(), o.gloss ? { uTint: u(0) } : o.cloud ? { uCloud: o.cloud, uVeil: o.veil || u(0) } : {}, o.skin)), vertexShader: vert, fragmentShader: o.skin ? skinFrag : frag,
-    defines: Object.assign({}, o.gloss && { GLOSS: 1 }, o.cloud && { CLOUD: 1 }, o.burnt && { BURNT: 1 }, o.skin && { SKIN: 1 }, o.skin && o.skin.uCam && { CAMO: 1 }),
+    uniforms: base(Object.assign(uKind(), o.gloss ? { uTint: u(0) } : o.cloud ? { uCloud: o.cloud, uVeil: o.veil || u(0) } : {}, o.skin && { uCtl: u(STILL), uLost: u(0), uHoles: u(0) }, o.skin)), vertexShader: vert, fragmentShader: o.skin ? skinFrag : frag,
+    defines: Object.assign({}, o.gloss && { GLOSS: 1 }, o.cloud && { CLOUD: 1 }, o.burnt && { BURNT: 1 }, o.road && { ROAD: 1 }, o.skin && { SKIN: 1 }, o.skin && o.skin.uCam && { CAMO: 1 }),
     side: o.double ? THREE.DoubleSide : THREE.FrontSide,
     polygonOffset: !!o.offset, polygonOffsetFactor: o.offset || 0, polygonOffsetUnits: (o.offset || 0) * 4
-  }), o.sense || (o.gloss ? 'plane' : o.cloud ? 'cloud' : 'ground')); if (o.skin) Object.assign(m.defaultAttributeValues, { aPaint: [0, 0, 9, 9], aSkin: [0, 0, 0, 0] }); return m; };      // pieces without a skin of their own: no marking, no camouflage
+  }), o.sense || (o.gloss ? 'plane' : o.cloud ? 'cloud' : 'ground')); if (o.road) { m.blending = THREE.CustomBlending; m.blendSrc = THREE.SrcAlphaFactor; m.blendDst = THREE.OneMinusSrcAlphaFactor; m.blendSrcAlpha = THREE.ZeroFactor; m.blendDstAlpha = THREE.OneFactor; }      // blended, yet still drawn in its turn among the solid things
+    if (o.skin) { limbs(m); Object.assign(m.defaultAttributeValues, { aPaint: [0, 0, 9, 9], aSkin: [0, 0, 0, 0], aCtl: [0, 0, 0, 0] }); } return m; };      // pieces without a skin of their own: no marking, no camouflage
 
   /* buildings: same light, plus a window grid worked out from the instance size */
   G.matWindows = () => kindOf(new THREE.ShaderMaterial({
     uniforms: base(uKind()),
-    vertexShader: `${LIT} ${SENSE} ${HAZE} ${KIND}
+    vertexShader: `${LIT} ${SENSE} ${HAZE} ${KIND} ${FAR}
     attribute vec4 color; attribute float aLive; uniform float uNight;
     varying vec3 vC; varying vec3 vL; varying vec3 vF; varying float vK; varying float vS; varying vec3 vN; varying vec4 vW; varying vec4 vQ;
     void main(){
-      vec4 p=instanceMatrix*vec4(position,1.);vec3 n=normalize(mat3(instanceMatrix)*normal);
-      vec4 w=modelMatrix*p;
       vec3 s=vec3(length(instanceMatrix[0].xyz),length(instanceMatrix[1].xyz),length(instanceMatrix[2].xyz));
+      float fa=farI(instanceMatrix[3].xyz,s);if(fa>=1.){gl_Position=vec4(2.,2.,2.,1.);return;}
+      vec4 p=instanceMatrix*vec4(position.x,position.y*(1.-fa),position.z,1.);vec3 n=normalize(mat3(instanceMatrix)*normal);
+      vec4 w=modelMatrix*p;
       vL=(position+vec3(.5,0.,.5))*s;vN=abs(normal);
-      vC=color.rgb*instanceColor*lit(n,w.xyz);
+      vC=color.rgb*instanceColor*lit(n,w.xyz);if(fa>0.)vC=mix(vC,aGnd*lit(vec3(0.,1.,0.),w.xyz),fa);
       vK=fogF(w.xyz);vF=fogC(w.xyz);
       vS=aLive*(1.-smoothstep(900.+1800.*uNight,2600.+3600.*uNight,length(w.xyz-cameraPosition)))*step(n.y,.5);
       vW=vQ=vec4(0.);if(uHot>0.){vec3 s=kind();s.z*=relS(n,.5);vW=vec4(w.xyz,hazeS(w.xyz));vQ=vec4(min(1.,s.x*relS(n,.5)),s.yz,0.);}
@@ -222,9 +269,9 @@
   const hex = h => [(h >> 16 & 255) / 255, (h >> 8 & 255) / 255, (h & 255) / 255];
   G.hex = hex;
   class GB {
-    constructor(paint) { this.p = []; this.c = []; this.k = []; this.paint = paint || null; this.ox = 0; this.oy = 0; this.oz = 0; this.t = null; this.marks = []; }
+    constructor(paint) { this.p = []; this.c = []; this.k = []; this.paint = paint || null; this.ox = 0; this.oy = 0; this.oz = 0; this.t = null; this.v = null; this.half = 0; this.marks = []; }
     /* an aircraft: every corner also keeps where it falls in the camouflage (metres, two numbers), and geo() works out where it falls in the national markings (this.marks) */
-    skinned() { this.t = []; return this; }
+    skinned() { this.t = []; this.v = []; return this; }
     /* col: 0xrrggbb, or a part name handed to paint(part,x,y,z,nx,ny,nz) which returns [hex, gloss] or hex */
     tri(a, b, c, col, ref) {
       let ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
@@ -238,6 +285,7 @@
       if (Array.isArray(k)) { g = k[1]; k = k[0]; }
       const r = hex(k);
       for (const q of [a, b, c]) { this.p.push(q[0] + this.ox, q[1] + this.oy, q[2] + this.oz); this.c.push(r[0], r[1], r[2], g); }
+      if (this.v) for (const q of [a, b, c]) if (q.d) this.v.push(...q.d); else this.v.push(0, 0, 0, 0);      // d: how this corner moves with its control surface (surf)
       /* laid flat on the side the triangle faces most, unless the corner brings its own place along the skin (q[3], see loft) */
       if (this.t) { const X = Math.abs(nx), Y = Math.abs(ny), Z = Math.abs(nz); for (const q of [a, b, c]) if (a.length > 3) this.t.push(q[3], q[2]); else if (Y >= X && Y >= Z) this.t.push(q[0], q[2]); else if (X >= Z) this.t.push(q[1], q[2]); else this.t.push(q[0], q[1]); }
     }
@@ -286,7 +334,15 @@
     }
     /* wing or fin through stations [x, y, zLE, chord, thickness]; t is the thickness direction */
     surf(st, col, o = {}) {
-      const t = o.t || [0, 1, 0], cuts = o.cuts || [0, .32, .7, 1], th = [0, 1, .62, 0];
+      const t = o.t || [0, 1, 0], cuts = o.cuts || [0, .32, .7, 1], th = [0, 1, .62, 0], first = st[0], last = st[st.length - 1], wide = Math.abs(last[0] - first[0]), flat = Math.abs(t[0]) < .5;
+      /* the control surfaces of an aircraft: the back of the outer half of the wing, the back of the tail (or all of it: slab), the back of the fin. at: how a corner goes when its surface turns (KIND of the axis: the hinge; positive: down, or right) */
+      const HB = this.half * .46, HE = this.half * .94, kind = !this.v || !this.half ? 0 : col === 'wing' && flat && wide >= 1.4 ? 1 : col === 'tail' && wide >= 1 ? 3 : col === 'fin' && last[1] - first[1] > .9 ? 5 : 0, slab = kind === 3 && this.slab, hz = first[2] + first[3] * .58;
+      if (kind === 1) for (const x of [HB, HE]) for (let i = 0; i < st.length - 1; i++) if (x > st[i][0] + .05 && x < st[i + 1][0] - .05) { const k = (x - st[i][0]) / (st[i + 1][0] - st[i][0]); st = st.slice(); st.splice(i + 1, 0, st[i].map((v, j) => v + (st[i + 1][j] - v) * k)); break; }
+      const swing = (p, A, B) => {
+        let d; if (slab) d = [0, hz - p[2], p[1] - first[1]];
+        else { const h = s => [s[0], s[1], s[2] + s[3] * cuts[2]], a = h(A), b = h(B), e = b.map((v, j) => v - a[j]), l = Math.hypot(...e), r = p.map((v, j) => v - a[j]); d = [e[1] * r[2] - e[2] * r[1], e[2] * r[0] - e[0] * r[2], e[0] * r[1] - e[1] * r[0]].map(v => v / l); if (kind === 5 ? d[0] < 0 : d[1] > 0) d = d.map(v => -v); }
+        p.d = [d[0], d[1], d[2], kind]; return p;
+      };
       const pt = (s, k, sd) => {
         const f = th[k] * s[4] / 2 * sd;
         return [s[0] + t[0] * f, s[1] + t[1] * f, s[2] + s[3] * cuts[k] + t[2] * f];
@@ -297,16 +353,22 @@
           const A = a.map((v, j) => v + (b[j] - v) * q / sub), B = a.map((v, j) => v + (b[j] - v) * (q + 1) / sub);
           const ref = [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2, (A[2] + B[2]) / 2 + (A[3] + B[3]) / 4];
           for (let k = 0; k < 3; k++) for (const sd of [1, -1]) {
-            const c = [pt(A, k, sd), pt(B, k, sd), pt(B, k + 1, sd), pt(A, k + 1, sd)];
+            const c = [pt(A, k, sd), pt(B, k, sd), pt(B, k + 1, sd), pt(A, k + 1, sd)], moves = slab || kind === 1 && k === 2 && A[0] > HB - .01 && B[0] < HE + .01 || kind > 1 && k === 2;
+            if (slab) c.forEach(p => swing(p)); else if (moves) { swing(c[2], A, B); swing(c[3], A, B); }
             const m = [ref[0] - t[0] * sd * 5, ref[1] - t[1] * sd * 5, ref[2] - t[2] * sd * 5];
             this.quad(...c, col, m);
+          }
+          /* the ends of an aileron, and those of the gap it leaves; and the bare end of what stays if the wing breaks there */
+          if (kind === 1) {
+            for (const [s, out] of [[A, -1], [B, 1]]) if (Math.abs(s[0] - (out < 0 ? HB : HE)) < .01) { const T3 = () => [pt(s, 2, 1), pt(s, 2, -1), pt(s, 3, 1)], r = [s[0] - out * 9, s[1], s[2] + s[3] * .8], q = T3(); swing(q[2], A, B); this.tri(...q, 0x33383b, r); if (A[0] > HB - .01 && B[0] < HE + .01) { const f = T3(); this.tri(...f, 0x2b2f31, [s[0] + out * 9, r[1], r[2]]); } }
+            if (Math.abs(A[0] - HB) < .01) { const r = [A[0] - 9, A[1], A[2] + A[3] * .4]; for (const [a, b, c] of [[[0, 1], [1, 1], [1, -1]], [[1, 1], [2, 1], [1, -1]], [[1, -1], [2, 1], [2, -1]], [[2, 1], [3, 1], [2, -1]]]) this.tri(pt(A, ...a), pt(A, ...b), pt(A, ...c), 0x2b2723, r); }
           }
         }
       }
       if (!o.openTip) {
-        const s = st[st.length - 1], p = st[st.length - 2], ref = [p[0], p[1], s[2] + s[3] / 2];
-        this.quad(pt(s, 0, 1), pt(s, 1, 1), pt(s, 2, 1), pt(s, 3, 1), col, ref);
-        this.quad(pt(s, 0, 1), pt(s, 1, -1), pt(s, 2, -1), pt(s, 3, 1), col, ref);
+        const s = st[st.length - 1], p = st[st.length - 2], ref = [p[0], p[1], s[2] + s[3] / 2], q = (k, sd) => { const v = pt(s, k, sd); return slab || kind > 1 && k === 3 ? swing(v, p, s) : v; };
+        this.quad(q(0, 1), q(1, 1), q(2, 1), q(3, 1), col, ref);
+        this.quad(q(0, 1), q(1, -1), q(2, -1), q(3, 1), col, ref);
       }
     }
     /* run f once as given and once mirrored in x */
@@ -316,11 +378,12 @@
       for (let i = p0; i < p1; i += 9) for (const k of [0, 2, 1]) this.p.push(2 * this.ox - this.p[i + k * 3], this.p[i + k * 3 + 1], this.p[i + k * 3 + 2]);
       const c1 = this.c.length;
       for (let i = c0; i < c1; i += 12) for (const k of [0, 2, 1]) for (let j = 0; j < 4; j++) this.c.push(this.c[i + k * 4 + j]);
+      if (this.v) for (let i = p0 / 3; i < p1 / 3; i += 3) for (const k of [0, 2, 1]) { const o = (i + k) * 4, w = this.v[o + 3]; this.v.push(-this.v[o], this.v[o + 1], this.v[o + 2], w ? w + 1 : 0); }
       if (this.t) for (let i = p0 / 3; i < p1 / 3; i += 3) for (const k of [0, 2, 1]) this.t.push(-this.t[(i + k) * 2], this.t[(i + k) * 2 + 1]);
     }
     /* skip: part names to leave out */
     geo(skip) {
-      let P = this.p, C = this.c, K = this.k, T = this.t; if (skip) { P = []; C = []; K = []; T = this.t && []; this.k.forEach((k, i) => { if (skip.includes(k)) return; K.push(k); for (let e = 0; e < 9; e++) P.push(this.p[i * 9 + e]); for (let e = 0; e < 12; e++) C.push(this.c[i * 12 + e]); if (T) for (let e = 0; e < 6; e++) T.push(this.t[i * 6 + e]); }); }
+      let P = this.p, C = this.c, K = this.k, T = this.t, V = this.v; if (skip) { P = []; C = []; K = []; T = this.t && []; V = this.v && []; this.k.forEach((k, i) => { if (skip.includes(k)) return; K.push(k); for (let e = 0; e < 9; e++) P.push(this.p[i * 9 + e]); for (let e = 0; e < 12; e++) C.push(this.c[i * 12 + e]); if (T) for (let e = 0; e < 6; e++) T.push(this.t[i * 6 + e]); if (V) for (let e = 0; e < 12; e++) V.push(this.v[i * 12 + e]); }); }
       const g = new THREE.BufferGeometry(), n = P.length, nr = new Float32Array(n);
       for (let i = 0; i < n; i += 9) {
         const ux = P[i + 3] - P[i], uy = P[i + 4] - P[i + 1], uz = P[i + 5] - P[i + 2], vx = P[i + 6] - P[i], vy = P[i + 7] - P[i + 1], vz = P[i + 8] - P[i + 2];
@@ -330,9 +393,19 @@
       g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(P), 3));
       g.setAttribute('normal', new THREE.BufferAttribute(nr, 3));
       g.setAttribute('color', new THREE.BufferAttribute(new Uint8Array(C.map(v => Math.round(v * 255))), 4, true));
-      if (T) { this.skin(g, P, nr, K, T); g.part = K; }
+      if (T) { this.skin(g, P, nr, K, T); g.part = K; if (this.half) this.limbs(g, P, K, V); }
       g.computeBoundingSphere();
       return g;
+    }
+    /* what goes with each half of the wing and with the fin when they come off: ten times 1, 2 or 3 in aCtl.w. Whatever hangs out there goes too */
+    limbs(g, P, K, V) {
+      const n = K.length, f = [1e9, -1e9, 1e9, -1e9, 1e9, -1e9], mid = (i, e) => (P[i * 9 + e] + P[i * 9 + e + 3] + P[i * 9 + e + 6]) / 3, ch = i => Math.max(V[i * 12 + 3], V[i * 12 + 7], V[i * 12 + 11]), HB = this.half * .46 + .01;
+      for (let i = 0; i < n; i++) if (ch(i) > 4) for (let k = 0; k < 9; k += 3) { const x = Math.abs(P[i * 9 + k]), y = P[i * 9 + k + 1], z = P[i * 9 + k + 2]; f[0] = Math.min(f[0], x); f[1] = Math.max(f[1], x); f[2] = Math.min(f[2], y); f[3] = Math.max(f[3], y); f[4] = Math.min(f[4], z); f[5] = Math.max(f[5], z); }
+      for (let i = 0; i < n; i++) {
+        const x = mid(i, 0), y = mid(i, 1), z = mid(i, 2), c = ch(i), X = Math.abs(x), fin = f[3] > 0 && (K[i] === 'fin' ? c > 4 || y > f[2] + .1 : y > f[2] + .42 * (f[3] - f[2]) && X > f[0] - .6 && X < f[1] + .6 + (K[i] === 'tail' ? 9 : 0) && z > f[4] - .3 && z < f[5] + 1.5), part = fin ? 3 : c === 1 || c === 2 ? c : X > HB && K[i] !== 'tail' && K[i] !== 'fin' ? x > 0 ? 1 : 2 : 0;
+        if (part) for (let k = 3; k < 12; k += 4) V[i * 12 + k] += part * 10;
+      }
+      g.setAttribute('aCtl', new THREE.BufferAttribute(new Float32Array(V), 4));
     }
     /* the two numbers of the camouflage, then the national markings: each is thrown straight onto the painted surface under it, however that is bent, and becomes part of it. A triangle carries one marking at most */
     skin(g, P, N, K, T) {
@@ -365,8 +438,10 @@
       const m = this.mesh = new THREE.InstancedMesh(geo, mat, cap);
       m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3).fill(1), 3);
       m.count = 0; m.frustumCulled = false; m.matrixAutoUpdate = false;
-      this.cap = cap; scene.add(m); this.row = row; if (!geo.attributes.aSense) for (const k of ['aSense', 'aBurn']) geo.setAttribute(k, new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3)); for (let i = 0; i < cap; i++) this.sense(i, row);
+      this.cap = cap; scene.add(m); this.row = row; if (!geo.attributes.aGnd) geo.setAttribute('aGnd', new THREE.InstancedBufferAttribute(new Float32Array(cap * 3).fill(-1), 3)); if (!geo.attributes.aSense) for (const k of ['aSense', 'aBurn']) geo.setAttribute(k, new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3)); for (let i = 0; i < cap; i++) this.sense(i, row);
     }
+    /* the colour of the ground it stands on: from afar it fades into that */
+    gnd(i, c) { if (i < 0 || !c) return; const a = this.mesh.geometry.attributes.aGnd; a.setXYZ(i, c[0], c[1], c[2]); a.needsUpdate = true; }
     /* what it is for the visions, a row of G.SENSE; burn: heated up this instant */
     sense(i, r) { const a = this.mesh.geometry.attributes.aSense; a.setXYZ(i, r[0] / 100, r[1] / 100, r[2]); a.needsUpdate = true; }
     /* ground true: a hot patch, which goes back to exactly what it was */

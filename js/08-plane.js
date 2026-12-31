@@ -149,14 +149,14 @@
       this.fl = T.ab ? T.eng.map(p => { const e = flame(); e.position.set(...p); e.visible = false; e.renderOrder = 5; O.add(e); return e; }) : [];
       this.hung = this.wpn.map(w => { const s = storeGeo(type, w.k); if (!s) return null; const g = new THREE.BufferGeometry(); g.setAttribute('position', s.P); g.setAttribute('normal', s.N); g.setAttribute('color', s.C); g.boundingSphere = new THREE.Sphere(new V3(), 30); const e = add(g); e.sense = G.SENSE.bomb; e.per = s.n; e.cap = s.max; return e; });
       const sm = W.matShadow(); this.shade = new THREE.Mesh(M.body, sm); this.shade.frustumCulled = false; this.shade.renderOrder = 1; this.shade.visible = false; this.gp = new V3(); this.gn = new V3(0, 1, 0); O.add(this.shade); const rim = this.rim = new THREE.Mesh(M.body, sm); rim.frustumCulled = rim.visible = false; rim.renderOrder = 2; O.add(rim);
-      const tone = e => () => { sm.uniforms.uP.value.copy(this.gp); sm.uniforms.uN.value.copy(this.gn); sm.uniforms.uA.value = this.ga; sm.uniforms.uE.value = e ? .45 + this.agl * .006 : 0; sm.uniformsNeedUpdate = true; }; this.shade.onBeforeRender = tone(0); this.rim.onBeforeRender = tone(1);
+      const tone = e => () => { sm.uniforms.uP.value.copy(this.gp); sm.uniforms.uN.value.copy(this.gn); sm.uniforms.uA.value = this.ga; sm.uniforms.uE.value = e ? .45 + this.agl * .006 : 0; sm.uniforms.uLost.value = this.body.lost; sm.uniformsNeedUpdate = true; }; this.shade.onBeforeRender = tone(0); this.rim.onBeforeRender = tone(1);
       this.trails = [1, -1].map(s => ({ s, t: fx.trail({ w0: .25, w1: 1.1, life: T.big ? 1.6 : .9, vapour: 1, col: 0xffffff, a: .5, gap: .035 }) }));
       if (T.smoke) this.soot = T.eng.map(p => fx.trail({ w0: .7, w1: T.big ? 4.2 : 3, life: T.big ? 4 : 2.6, col: 0x35322f, a: T.big ? .4 : .34, gap: .1 })).filter((t, i) => i < (this.player ? 8 : 4) || t.end()).slice(0, T.big ? 8 : 2);
       if (this.player) O.traverse(e => { if (e !== this.shade && e !== this.rim) e.layers.set(1); });   // own aircraft sits on its own layer, so the pilot's eye can leave it out
       G.scene.add(O); G.planes.push(this);
     }
     load() {
-      const T = this.T; this.hp = T.hp; this.dmg = { el: 0, ai: 0, ru: 0, sa: 0, sr: 0 }; this.mayday = false; this.mdT = 0; this.tvN = 0; this.downed = null; this.ammo = T.gun ? T.gun.n : 0; this.flares = T.flares; this.chaffs = Math.ceil(T.flares / 2); this.fuel = 1; this.wpn = G.wpnOf(T, this.fit, this.cam).map(([k, n]) => ({ k, n, max: n, W: G.WPN[k] })); this.wi = this.wi || 0;   // wi -1: weapons safe
+      const T = this.T; this.hp = T.hp; this.dmg = { el: 0, ai: 0, ru: 0, sa: 0, sr: 0, wing: 0, fin: 0 }; if (this.hung) for (const e of this.hung) if (e && e.whole) { e.geometry = e.whole; e.cap = e.cap0; e.whole = null; } this.mayday = false; this.mdT = 0; this.tvN = 0; this.downed = null; this.ammo = T.gun ? T.gun.n : 0; this.flares = T.flares; this.chaffs = T.flares; this.fuel = 1; this.wpn = G.wpnOf(T, this.fit, this.cam).map(([k, n]) => ({ k, n, max: n, W: G.WPN[k] })); this.wi = this.wi || 0;   // wi -1: weapons safe
     }
     place(x, y, z, hdg, speed) {
       this.pos.set(x, y, z); this.q.setFromAxisAngle(Y, -hdg); this.basis(); this.dir.copy(this.f); this.speed = speed === undefined ? this.T.vMil * .85 : speed; this.vel.copy(this.dir).multiplyScalar(this.speed); this.prev.copy(this.pos); this.att = { h: hdg, p: 0, r: 0, y: 0 }; this.sync(); return this;
@@ -166,7 +166,7 @@
     get climb() { return Math.asin(U.clamp(this.f.y, -1, 1)); }
     get heading() { return Math.atan2(this.f.x, -this.f.z); }
     get agl() { return this.pos.y - W.ground(this.pos.x, this.pos.z); }
-    pitchMax() { const vr = this.speed / this.T.vCorner; return this.T.pitch * (vr < 1 ? Math.max(.1, vr) ** 1.1 : 1 / vr ** .85) * (this.hp < this.T.hp * .3 ? .8 : 1); }
+    pitchMax() { const vr = this.speed / this.T.vCorner; return this.T.pitch * (vr < 1 ? Math.max(.1, vr) ** 1.1 : 1 / vr ** .85) * (this.hp < this.T.hp * .3 ? .8 : 1) * (this.dmg.wing ? .62 : 1); }
     get weapon() { return this.wi < 0 || this.cannon ? undefined : this.wpn[this.wi]; }
     /* the player's one trigger fires what is selected: cannon true, or nothing else on board, means the gun */
     get gunSel() { return !!this.T.gun && this.wi >= 0 && (this.cannon || !this.wpn.length); }
@@ -203,10 +203,10 @@
       const T = this.T, H = T.heli, c = this.ctrl, v = this.vel, A = this.att, lift = U.smooth(.5, .92, this.rpm), sn = Math.sin(A.h), cs = Math.cos(A.h), hold = this.player && G.auto && G.auto.heli ? G.auto : null; let fw = v.x * sn - v.z * cs, sd = v.x * cs + v.z * sn, vy = v.y;
       const k = U.smooth(10, 42, Math.abs(fw)), idle = !hold && Math.abs(c.pitch) + Math.abs(c.roll) < .06, E = r => 1 - Math.exp(-r * dt);
       A.p += ((hold ? hold.p : c.pitch * (c.pitch < 0 ? .42 : .34) + (idle ? U.clamp(fw * .005, -.09, .14) : 0)) * lift - A.p) * E(3); A.r += ((hold ? hold.r : c.roll * U.lerp(.2, .8, k)) * lift - A.r) * E(3.4);
-      A.y += ((U.lerp(c.roll * H.yaw, Math.tan(A.r) * g0 * 2.4 / Math.max(22, Math.abs(fw)), k) + c.yaw * H.yaw) * lift + (lift < .3 ? .8 : 0) - A.y) * E(3.6); A.h = U.wrap(A.h + A.y * dt);
+      A.y += ((U.lerp(c.roll * H.yaw, Math.tan(A.r) * g0 * 2.4 / Math.max(22, Math.abs(fw)), k) * (this.mayday ? 0 : 1) + c.yaw * H.yaw * this.whirl) * lift + (lift < .3 ? .8 : 0) - A.y) * E(3.6); A.h = U.wrap(A.h + A.y * dt);
       fw += (-Math.tan(A.p) * g0 * lift - Math.tan(.42) * g0 / (H.v * H.v * (this.rush || 1) ** 2) * fw * Math.abs(fw) - (idle ? U.clamp(fw * .3, -2.4, 2.4) : 0)) * dt; sd += (Math.tan(A.r) * g0 * .6 * (1 - k * .85) * lift - sd * (.55 + 1.7 * k)) * dt;
       const cush = Math.max(0, this.agl - T.gear), hang = this.player && T.rgear && this.gearK < .95 && cush < 3 && this.eng ? (3 - cush) * 1.6 : -99, ct = Math.max(hang, c.coll > 0 ? c.coll * H.up : Math.max(c.coll * H.dn, -1.5 - cush * .28)), spin = this.eng ? 1 : U.smooth(.12, .4, this.rpm); vy += (U.clamp((ct - vy) * 1.5, -7, 8) * lift + (1 - lift) * U.clamp((U.lerp(-34, -13, spin) - vy) * .8, -g0, 6)) * dt;
-      if (this.top) vy += (-9 - vy) * E(1.5); const s2 = Math.sin(A.h), c2 = Math.cos(A.h); v.set(s2 * fw + c2 * sd, vy, -c2 * fw + s2 * sd); this.pos.addScaledVector(v, dt); this.speed = v.length(); this.gload = 1; this.stalling = !!this.top; this.fall = 0; if (this.pos.y > T.ceil) this.pos.y = U.lerp(this.pos.y, T.ceil, .03);
+      if (this.top) vy += (-9 - vy) * E(1.5); const s2 = this.mayday ? sn : Math.sin(A.h), c2 = this.mayday ? cs : Math.cos(A.h); v.set(s2 * fw + c2 * sd, vy, -c2 * fw + s2 * sd); this.pos.addScaledVector(v, dt); this.speed = v.length(); this.gload = 1; this.stalling = !!this.top; this.fall = 0; if (this.pos.y > T.ceil) this.pos.y = U.lerp(this.pos.y, T.ceil, .03);      // spinning, she keeps going where she was going
       this.q.setFromAxisAngle(Y, -A.h).multiply(dq.setFromAxisAngle(a1.set(1, 0, 0), A.p * .55)).multiply(dq.setFromAxisAngle(a1.set(0, 0, 1), -A.r * .9)); this.basis(); if (this.speed > 4) this.dir.copy(v).divideScalar(this.speed); else this.dir.copy(this.f);
       if (this.player && this.rpm > .5) G.shake = Math.max(G.shake, .05 + .14 * U.smooth(5, 9, fw) * U.smooth(16, 11, fw));      // the shudder of translational lift
       const h = W.ground(this.pos.x, this.pos.z), agl = this.pos.y - h; this.legs(dt); if (this.settle(agl, h, Math.abs(A.p) < .3 && Math.abs(A.r) < .3)) return;
@@ -237,9 +237,9 @@
       a1.set(0, sg, 0).applyQuaternion(dq.copy(q).conjugate()); a2.set(-Math.sin(r1) * Math.cos(p1), Math.cos(r1) * Math.cos(p1), -Math.sin(p1)); if (hold) { a1.set(0, 1, 0).applyQuaternion(dq); a2.copy(hold.up); } const ct0 = U.clamp(a1.dot(a2), -1, 1); a3.crossVectors(a2, a1); const sl = a3.length(), an = Math.atan2(sl, ct0); if (sl > 1e-5) a3.multiplyScalar(Math.min(an * 3.3, 2.5) / sl); else a3.set(0, 0, 0);
       const F = T.flip || [2.3, 1.8], ov = this.ov, au = .12 + .88 * lift; a3.multiplyScalar(1 - ov); a3.x += c.oy * F[1] * .85 * ov; a3.z -= c.ox * F[0] * .85 * ov; w.x += (a3.x * au - w.x) * E(6); w.y = 0; w.z += (a3.z * au - w.z) * E(6);
       /* turning on the spot when slow, a banked turn when fast */
-      const calm = U.smooth(.35, .8, up), bk = U.clamp(this.bank, -.85, .85) / .9; A.y += (((U.lerp(c.roll * H.yaw, Math.tan(bk) * g0 * 2.4 / Math.max(22, Math.abs(fw)), k) + c.yaw * H.yaw) * calm + c.roll * H.yaw * .6 * U.smooth(.35, .8, -up)) * lift * (1 - ov) + (lift < .3 ? .8 : 0) - A.y) * E(3.6);
+      const calm = U.smooth(.35, .8, up), bk = U.clamp(this.bank, -.85, .85) / .9; A.y += (((U.lerp(c.roll * H.yaw, Math.tan(bk) * g0 * 2.4 / Math.max(22, Math.abs(fw)), k) * (this.mayday ? 0 : 1) + c.yaw * H.yaw * this.whirl) * calm + c.roll * H.yaw * .6 * U.smooth(.35, .8, -up)) * lift * (1 - ov) + (lift < .3 ? .8 : 0) - A.y) * E(3.6);
       q.multiply(dq.set(w.x * dt / 2, 0, w.z * dt / 2, 1).normalize()).premultiply(dq.setFromAxisAngle(Y, -A.y * dt)).normalize(); this.basis(); const f = this.f, u = this.u, free = ov < .25 && Math.abs(f.y) < .86; A.h = free ? Math.atan2(f.x, -f.z) : U.wrap(A.h + A.y * dt);
-      const pa = Math.asin(U.clamp(f.y, -1, 1)), B = U.smooth(.8, .5, u.y), s2 = Math.sin(A.h), c2 = Math.cos(A.h); { const t = A.y * dt * calm, x = v.x, z = v.z, ct = Math.cos(t), st = Math.sin(t); v.x = x * ct - z * st; v.z = x * st + z * ct; } fw = v.x * s2 - v.z * c2; sd = v.x * c2 + v.z * s2;
+      const pa = Math.asin(U.clamp(f.y, -1, 1)), B = U.smooth(.8, .5, u.y), s2 = Math.sin(A.h), c2 = Math.cos(A.h); { const t = this.mayday ? 0 : A.y * dt * calm, x = v.x, z = v.z, ct = Math.cos(t), st = Math.sin(t); v.x = x * ct - z * st; v.z = x * st + z * ct; } fw = v.x * s2 - v.z * c2; sd = v.x * c2 + v.z * s2;
       /* the pull: exactly the weight with the lever in the middle, almost nothing at the bottom. Close to the ground, right side up, the air it presses down softens the descent */
       const KV = .6, cush = Math.max(0, this.agl - T.gear), spin = this.eng ? 1 : U.smooth(.12, .4, this.rpm); let P = g0 * (1 + .05 * k) + (c.coll > 0 ? c.coll * H.up * KV : c.coll * g0 * .8);
       if (u.y > .6 && this.eng) { let lo = -1.5 - cush * .28; if (T.rgear && this.gearK < .95 && cush < 3) lo = Math.max(lo, (3 - cush) * 1.6); if (vy < lo) P += Math.min((lo - vy) * 2.5, 14) * U.smooth(.6, .85, u.y); }
@@ -257,7 +257,7 @@
       const T = this.T, c = this.ctrl, w = this.w, v = this.speed, vr = v / T.vCorner;
       /* just off the runway (off from 0 to 1): stick, thrust and flight path pass little by little from the wheels to the air, sooner if she is already well up */
       if (this.off < 1) this.off = Math.min(1, Math.max(this.off + dt / (T.big ? 8 : 6), (this.agl - T.gear) / 60)); const fr = U.smooth(0, 1, this.off), pm = this.pitchMax() * U.lerp(.3, 1, fr);
-      const k = 1 - Math.exp(-T.resp * dt), tp = this.top ? 0 : U.clamp(c.pitch, -1, 1) * (c.pitch >= 0 ? 1 : .6) * pm, tr = U.clamp(c.roll, -1, 1) * T.roll * U.lerp(.3, 1, fr) * U.clamp(.25 + vr * .85, 0, 1.12) * (this.mayday ? Math.min(3, .5 + this.mdT * .1) : 1), ty = U.clamp(c.yaw, -1, 1) * T.yaw * U.clamp(vr, .2, 1);
+      const k = 1 - Math.exp(-T.resp * dt), tp = this.top ? 0 : U.clamp(c.pitch, -1, 1) * (c.pitch >= 0 ? 1 : .6) * pm, tr = U.clamp(c.roll, -1, 1) * T.roll * U.lerp(.3, 1, fr) * U.clamp(.25 + vr * .85, 0, 1.12) * this.whirl, ty = U.clamp(c.yaw, -1, 1) * T.yaw * U.clamp(vr, .2, 1);
       /* the player's rudder: the nose drifts to one side of the way she is really going (slip, 10 degrees at most, as fast as T.yaw), while the way itself turns by a third of that. Let go and the nose comes back, keeping only the little that was turned */
       /* with the gun selected she rolls round the way she is going, a few degrees under the nose, and not round the nose: the nose draws a circle, and the rounds already in the air, and with them the gun funnel, curl away to the side as in the F-16's sight */
       let yr = ty, sl = 0; if (this.player) { const s0 = this.slip || 0, M = .175; sl = this.slip = s0 + (U.clamp(c.yaw, -1, 1) * M - s0) * (1 - Math.exp(-T.yaw * U.clamp(vr, .2, 1) / M * dt)); yr = ty / 3 + (dt > 0 ? (sl - s0) / dt : 0); if (this.gunSel && !this.mayday) yr -= w.z * CONE; }
@@ -265,7 +265,7 @@
       this.q.multiply(dq.set(w.x * dt / 2, w.y * dt / 2, w.z * dt / 2, 1).normalize());
       this.basis(); const f = this.f, u = this.u;
       /* trimmed 1 g of lift against gravity: a banked aircraft turns by itself and lets its nose sink */
-      const L = U.clamp((v / T.vStall) ** 2, 0, 1); a1.copy(u).multiplyScalar(L).sub(Y); a1.addScaledVector(f, -a1.dot(f)); a2.crossVectors(f, a1); const ga = a2.length();
+      const L = U.clamp((v / T.vStall / (this.dmg.wing ? 1.3 : 1)) ** 2, 0, 1); a1.copy(u).multiplyScalar(L).sub(Y); a1.addScaledVector(f, -a1.dot(f)); a2.crossVectors(f, a1); const ga = a2.length();
       if (ga > 1e-5) this.q.premultiply(dq.setFromAxisAngle(a2.multiplyScalar(1 / ga), ga * g0 * G.GK / Math.max(v, 40) * dt));
       /* at the ceiling (peak): the nose falls towards the ground, from any attitude */
       if (this.top && this.climb > -.3) { a2.crossVectors(f, Y).negate(); const s = a2.length(); if (s > .05) a2.divideScalar(s); else a2.copy(this.r).negate(); this.q.premultiply(dq.setFromAxisAngle(a2, (T.big ? .28 : .5) * dt)); this.basis(); }
@@ -274,7 +274,7 @@
       const alt = this.pos.y, hurt = this.hp < T.hp * .3 ? .82 : 1, th = (this.ab ? U.lerp(T.aMil, T.aAB, this.abk) : T.aMil * this.thr) * this.rpm * U.clamp(1.12 - alt / 17000, T.thin || .35, 1.05) * hurt * this.power * U.lerp(T.gk || (T.big ? .95 : .37), 1, fr), dens = U.clamp(1.05 - alt / 21000, .45, 1.05);
       /* thin air: past the speed of plain thrust the drag falls away with height, just enough for the top speed to be the real one */
       const kd = T.aMil / (T.vMil * T.vMil), lim = U.lerp(T.vLow, T.vTop, U.smooth(0, 10000, alt)), ease = this.player || T.ab ? U.lerp(1, T.aAB * U.clamp(1.12 - alt / 17000, T.thin || .35, 1.05) / (kd * dens * lim * lim * (T.recon ? 1.09 : 1)), T.ab ? U.smooth(T.vMil, T.vMil * 1.15, v) : U.smooth(T.vMil * .85, T.vMil * .97, v)) : 1;
-      const drag = kd * ease * v * v * dens * (1 + this.gearK * .5) + T.ki * w.x * w.x + this.gearK * (v > 150 ? (v - 150) * .035 : 0) + this.brk * (1.5 + 10 * (v / 250) ** 2) + this.bay * .9 * (v / 230) ** 2;
+      const drag = kd * ease * v * v * dens * (1 + this.gearK * .5 + (this.dmg.wing ? .55 : 0) + (this.dmg.fin ? .12 : 0)) + T.ki * w.x * w.x + this.gearK * (v > 150 ? (v - 150) * .035 : 0) + this.brk * (1.5 + 10 * (v / 250) ** 2) + this.bay * .9 * (v / 230) ** 2;
       this.speed = Math.max(25, v + (th - drag - g0 * U.lerp(this.dir.y, f.y, fr) * .9) * dt); if (this.speed > lim) this.speed = Math.max(lim, this.speed - (8 + (this.speed - lim) * .5) * dt);
       if (this.player && this.gearK > .03 && this.speed > T.vGear) this.speed = Math.max(T.vGear, Math.min(this.speed, v - 14 * dt));      // wheels in the wind: no faster than this until they are up
       /* flight path follows the nose with a little slip */
@@ -374,12 +374,28 @@
       this.q.setFromAxisAngle(Y, -hd).multiply(dq.setFromAxisAngle(a1.set(1, 0, 0), this.nose)); this.basis();
     }
 
-    /* what a hit can break on the player's aircraft: seldom the engine, and then it is an emergency; more often a control surface */
+    /* what a hit can break on the player's aircraft: seldom the engine, and only when the hit leaves less than half of the health: then it is an emergency; more often a control surface */
+    /* how fast an aircraft in MAYDAY turns by itself: half the usual rate at first, three times after 25 seconds. Aircraft roll, helicopters spin */
+    get whirl() { return this.mayday ? Math.min(3, .5 + this.mdT * .1) : 1; }
     get power() { return this.mayday ? (this.T.eng.length > 1 ? .62 : .5) : 1; }
     breakUp(d, how, by) {
       const T = this.T, f = d / T.hp, D = this.dmg, h = !!T.heli, gun = how === 'cannone' || how === 'contraerea';
-      if (!this.mayday && Math.random() < Math.min(.35, f * (gun ? .8 : 1.4))) { this.critical(by); return; }
-      if (Math.random() > Math.min(.65, f * 3.6)) return; const l = ['el', 'ai', 'ru'].filter(k => D[k] < 1); if (!l.length) return; this.jam(U.pick(l));
+      if (!this.mayday && this.hp < T.hp * .5 && Math.random() < Math.min(.25, f * (gun ? .55 : 1))) { this.critical(by); return; }
+      if (Math.random() > Math.min(.65, f * 3.6)) return; const l = ['el', 'ai', 'ru'].filter(k => D[k] < 1 || !h && !this.ground && (k === 'ai' && !D.wing || k === 'ru' && !D.fin && T.base !== 'b2' && T.base !== 's70')); if (!l.length) return; const k = U.pick(l); if (D[k] < 1) this.jam(k); else this.shed(k);
+    }
+    /* hit again where the control was already gone: the half wing on that side comes off, or the fin with its rudder (see limp and fly for what is left of the flying) */
+    shed(k) {
+      const D = this.dmg, T = this.T; if (k === 'ai') D.wing = D.sa || 1; else D.fin = 1; this.strip(); G.scrapOf(this, k === 'ai' ? D.wing : 0); G.shake = Math.min(1.6, G.shake + 1.1); G.audio.wire(); G.audio.broken(this);
+      if (this.player) G.say(k === 'ai' ? D.wing > 0 ? TX('Right wing torn off', 'Ala destra staccata') : TX('Left wing torn off', 'Ala sinistra staccata') : TX('Rudder torn off', 'Timone staccato'), 'heavy', 4);
+    }
+    /* what hung under the lost half wing goes with it */
+    strip() {
+      const s = this.dmg.wing, T = this.T, x = T.swing ? 2 : T.span / 2 * .46; if (!s || T.bay) return;
+      this.hung.forEach((e, i) => {
+        if (!e || e.whole) return; const all = MOUNT[T.base][this.wpn[i].k], on = [...Array(e.cap).keys()].filter(j => all[j][0] * s < x); if (on.length === e.cap) return; const w = this.wpn[i], g = new THREE.BufferGeometry(), o = e.geometry;
+        for (const k of ['position', 'normal', 'color']) { const a = o.attributes[k], z = a.itemSize * e.per, A = new a.array.constructor(z * on.length); on.forEach((j, q) => A.set(a.array.subarray(j * z, j * z + z), q * z)); g.setAttribute(k, new THREE.BufferAttribute(A, a.itemSize, a.normalized)); }
+        g.boundingSphere = o.boundingSphere; e.whole = o; e.cap0 = e.cap; w.n = w.W.kind === 'rocket' ? Math.floor(w.n * on.length / e.cap) : on.filter(j => j < w.n).length; e.geometry = g; e.cap = on.length;
+      });
     }
     critical(by) { this.mayday = true; if (by && !this.downed) G.onMayday(this, by); this.mdT = 0; this.mdRoll = Math.random() < .5 ? -1 : 1; this.ab = false; G.auto = null; if (this.ground) G.say('ENGINE', 'danger', 6);      // in the air no banner: the alarm and the red lights of the cockpit say it
       G.shake = Math.min(1.6, G.shake + .9); G.audio.radio(); G.audio.broken(this); }
@@ -389,7 +405,10 @@
     }
     /* the controls as they arrive at the surfaces: less travel, and a pull to one side to be held against */
     limp() { const D = this.dmg, c = this.ctrl, air = this.ground ? 0 : 1; if (D.el) c.pitch *= 1 - .6 * D.el; if (D.ai) c.roll = U.clamp(c.roll * (1 - .6 * D.ai) + D.sa * .07 * D.ai * air, -1, 1); if (D.ru) c.yaw = U.clamp(c.yaw * (1 - .7 * D.ru) + D.sr * .22 * D.ru * air, -1, 1);
-      if (this.mayday && air && !this.T.heli) { c.roll = this.mdRoll; c.pitch = c.yaw = c.brake = 0; } }      // out of control: full roll to one side, faster and faster (tr in fly: half the usual rate at first, three times after 25 seconds), until she hits or the pilot ejects
+      /* half a wing gone: she rolls to that side by herself, and it takes nearly the whole stick the other way to hold her level. No fin: the nose wanders from side to side and drags the wings along, and the rudder pedals do nothing */
+      if (D.wing && air) { c.roll = U.clamp(c.roll * 1.25 + D.wing * .42 * U.clamp(this.speed / this.T.vCorner, .6, 1.1), -1, 1); c.yaw = U.clamp(c.yaw + D.wing * .12, -1, 1); }
+      if (D.fin && air) { const s = Math.sin(this.age * 1.9 + this.id), k = U.noise(this.age * .45, this.id) * 2 - 1; c.yaw = U.clamp(s * .55 + k * .6, -1, 1); c.roll = U.clamp(c.roll + (s * .18 + k * .2), -1, 1); }
+      if (this.mayday && air) if (this.T.heli) c.yaw = this.mdRoll; else { c.roll = this.mdRoll; c.pitch = c.yaw = c.brake = 0; } }      // a helicopter spins round its mast in the same way (hover, loose). Out of control: full roll to one side, faster and faster (tr in fly: half the usual rate at first, three times after 25 seconds), until she hits or the pilot ejects
 
     /* guns, bombs, tail turret, flares */
     arms(dt) {
@@ -459,9 +478,9 @@
       if (this.player) G.audio.flare(); return true;
     }
     /* a cloud of chaff: every radar that holds this aircraft lets go of it, and for as long as the cloud lasts (G.CHAFF, 09-weapons) none can take it again; radar missiles on their way go for the cloud. No use against heat seekers */
-    chaff() { if (this.chaffs <= 0 || this.ground || G.chaffed(this)) return false; this.chaffs--; G.dropChaff(this); if (G.net.on) G.net.chaffed(this); return true; }
-    /* the CM key: a pair of flares, and chaff too unless the last cloud is still up */
-    cm() { const f = this.flare(), c = this.chaff(); if (c && !f) G.audio.flare(); return f || c; }
+    chaff() { if (this.chaffs <= 0 || this.ground) return false; this.chaffs--; this.flCd = .45; G.dropChaff(this); if (G.net.on) G.net.chaffed(this); return true; }
+    /* the CM key, and the computer's pilots: every time a pair of flares and a cloud of chaff together, whether the last cloud is still up or not */
+    cm() { if (this.flCd > 0) return false; const f = this.flare(), c = this.chaff(); if (c && !f && this.player) G.audio.flare(); return f || c; }
 
     /* what the missile heads can see */
     seeker(dt) {
@@ -511,7 +530,7 @@
       else if (how === 'schianto' || this.ground || this.agl < 12) { G.scene.remove(this.obj); G.crash(p.x, p.z, this, p.y); G.shatter(this, true); }
       else {
         const whole = out || crit; this.crit = !!crit; if (!out) fx.boom(p.x, p.y, p.z, crit ? .3 : how === 'esploso' || how === 'scontro' ? (T.big ? 2.4 : 1.6) : .75, 'mis'); for (let i = 0; i < (whole ? 0 : T.big ? 9 : 5); i++) fx.puff(p.x + R(-3, 3), p.y + R(-2, 2), p.z + R(-3, 3), this.vel.x * .5 + R(-26, 26), this.vel.y * .5 + R(-8, 26), this.vel.z * .5 + R(-26, 26), R(.7, 1.6), .5, R(1.6, 3), 0x2c2a28, 0x1c1b1a, { grav: 16, drag: .25 });
-        if (!whole) { G.scene.remove(this.obj); G.shatter(this, false); if (how === 'esploso' && this.wreck) this.wreck.noEj = true; }      // the explosion breaks her in three
+        if (!whole) { G.scene.remove(this.obj); G.shatter(this, false); }      // the explosion breaks her in three
         else {
           if (!cold) G.burn(this.obj, G.SENSE.wreck); this.obj.visible = true; this.body.visible = true;
           for (const e of [this.disc, this.holdM]) if (e) e.visible = false; const w = { o: this.obj, pos: p.clone(), vel: this.vel.clone().multiplyScalar(.88), crit, w: crit ? new V3(-.05, 0, R(.9, 1.7) * (Math.random() < .5 ? -1 : 1)) : cold ? new V3(R(-.09, -.03), 0, R(.1, .26) * (Math.random() < .5 ? -1 : 1)) : T.heli ? new V3(R(-.2, .2), R(3.4, 5.2), R(-.3, .3)) : T.big ? new V3(R(-.12, .02), R(-.12, .12), R(.25, .6) * (Math.random() < .5 ? -1 : 1)) : new V3(R(-.7, .1), R(-.4, .4), R(1.4, 3.6) * (Math.random() < .5 ? -1 : 1)), t: 0, big: T.big, plane: this, len: T.len, cold, fuse: crit ? R(2, 4.5) : 0 };
@@ -537,14 +556,20 @@
       { /* shadow: where the sun's ray through the aircraft meets the ground, and the slope there */
         const S = G.env.uSun.value, h = this.agl; this.shade.visible = h < 700 && p.distanceToSquared(G.camPos) < 9e6; if (this.shade.visible) { const k = Math.min(h / Math.max(.2, S.y), 1500), x = p.x - S.x * k, z = p.z - S.z * k, y = W.ground(x, z), e = 9; this.gp.set(x, y, z); this.gn.set(W.ground(x - e, z) - W.ground(x + e, z), 2 * e, W.ground(x, z - e) - W.ground(x, z + e)).normalize(); this.ga = Math.min(1, (700 - h) / 200); } this.rim.visible = this.shade.visible;
       }
+      /* the control surfaces: the player's go where stick and pedals are, broken or not; on the others they are read back from how the aircraft turns. Everything else on her skin: what has come off, and the bullet holes */
+      if (!T.heli) {
+        const c = this.ctrl, w = this.w, me = this.player && !this.mirror, D = this.dmg, S = this.ctl || (this.ctl = new Float32Array(6)), e = 1 - Math.exp(-13 * dt), ro = U.clamp(me ? c.roll : -w.z / T.roll * 1.6, -1, 1), pi = U.clamp(me ? c.pitch : w.x / T.pitch * 1.5, -1, 1), ya = U.clamp(me ? c.yaw : -w.y / T.yaw, -1, 1), el = T.notail ? 1 : 0;
+        [ro * -.4 - pi * .34 * el, ro * .4 - pi * .34 * el, -pi * .3 - ro * .1, -pi * .3 + ro * .1, ya * .42, -ya * .42].forEach((v, i) => { S[i] += (U.clamp(v, -.45, .45) - S[i]) * e; });
+        const lost = D.wing || D.fin ? (D.wing > 0 ? 1 : D.wing ? 2 : 0) | (D.fin ? 4 : 0) : 0, holes = far ? 0 : U.clamp(1 - this.hp / T.hp, 0, 1); for (const m of this.wR ? [this.body, this.wR, this.wL] : [this.body]) { m.ctl = S; m.lost = lost; m.holes = holes; }
+      } else this.body.holes = far ? 0 : U.clamp(1 - this.hp / T.hp, 0, 1);
       if (this.wR) { const want = U.smooth(150, 330, this.speed); this.sweep = U.damp(this.sweep, want, 1.4, dt); this.wR.rotation.y = -this.sweep * .96; this.wL.rotation.y = this.sweep * .96; }
-      if (this.props) this.props.forEach((e, i) => e.rotation.z += dt * this.rpm * (i & 1 ? 23 : -23));
+      const off = x => x * this.dmg.wing > T.span * .23; if (this.props) this.props.forEach((e, i) => { e.rotation.z += dt * this.rpm * (i & 1 ? 23 : -23); e.visible = !off(e.position.x); });      // off: an engine that went with its wing
       for (const e of this.bk) { e.visible = this.brk > .03 && !far; if (e.visible) e.quaternion.setFromAxisAngle(e.ax, e.max * this.brk); }
       this.hung.forEach((e, i) => { if (!e) return; const q = this.wpn[i], n = q.W.kind === 'rocket' ? e.cap : T.bay ? Math.ceil(q.n * e.cap / q.max) : Math.min(q.n, e.cap); e.visible = n > 0 && !far && (!T.bay || (this.bay > .02 && (i === Math.max(0, this.wi)))); e.geometry.setDrawRange(0, n * e.per); });
-      for (const e of this.fl) { e.visible = this.ab && !far; if (e.visible) { const s = T.ab * R(.85, 1.1); e.scale.set(s, s, s * R(3.6, 5) * (.4 + .6 * this.abk)); } }
-      { const dusk = G.env.uNight.value > .5; if (this.ab || ((dusk || G.seeing) && this.rpm > .4)) for (const o of T.eng) { this.at(o, a1); fx.spot(a1.x, a1.y, a1.z, this.ab ? 1.75 * T.ab : 1.2, this.ab ? 0xff8a3c : 0xff7a3a, this.ab ? .5 : dusk ? .3 : 0, this.ab ? G.SENSE.burner : G.SENSE.exhaust); } }
-      const vap = this.gload > (T.big ? 1.9 : 5.2) && p.y < 7000; for (const t of this.trails) { const sp = T.swing ? U.lerp(9.3, 5, this.sweep) : T.span / 2; this.at([t.s * sp, T.big ? .6 : 0, T.len * .16], a1); t.t.push(a1.x, a1.y, a1.z, dt, vap); }
-      if (this.soot) this.soot.forEach((t, i) => { this.at(T.eng[i], a1); t.push(a1.x + this.f.x * -3, a1.y + this.f.y * -3, a1.z + this.f.z * -3, dt, !this.ab && this.thr * this.rpm > .35); });
+      for (const e of this.fl) { e.visible = this.ab && !far && !off(e.position.x); if (e.visible) { const s = T.ab * R(.85, 1.1); e.scale.set(s, s, s * R(3.6, 5) * (.4 + .6 * this.abk)); } }
+      { const dusk = G.env.uNight.value > .5; if (this.ab || ((dusk || G.seeing) && this.rpm > .4)) for (const o of T.eng) { if (off(o[0])) continue; this.at(o, a1); fx.spot(a1.x, a1.y, a1.z, this.ab ? 1.75 * T.ab : 1.2, this.ab ? 0xff8a3c : 0xff7a3a, this.ab ? .5 : dusk ? .3 : 0, this.ab ? G.SENSE.burner : G.SENSE.exhaust); } }
+      const vap = this.gload > (T.big ? 1.9 : 5.2) && p.y < 7000; for (const t of this.trails) { const sp = (T.swing ? U.lerp(9.3, 5, this.sweep) : T.span / 2) * (t.s === this.dmg.wing ? .46 : 1); this.at([t.s * sp, T.big ? .6 : 0, T.len * .16], a1); t.t.push(a1.x, a1.y, a1.z, dt, vap); }
+      if (this.soot) this.soot.forEach((t, i) => { this.at(T.eng[i], a1); t.push(a1.x + this.f.x * -3, a1.y + this.f.y * -3, a1.z + this.f.z * -3, dt, !this.ab && this.thr * this.rpm > .35 && !off(T.eng[i][0])); });
       const h = this.mayday ? Math.min(.27, this.hp / T.hp) : this.hp / T.hp; if (h < .55) { this.smokeCd -= dt; if (this.smokeCd < 0) { this.smokeCd = far ? .12 : .05; this.at([0, 0, T.len * .3], a1); fx.puff(a1.x, a1.y, a1.z, this.vel.x * .25, this.vel.y * .25 + 2, this.vel.z * .25, T.big ? 1.6 : .9, T.big ? 7 : 4.2, h < .28 ? 1.7 : 1.1, h < .28 ? 0x24211f : 0x8a8784, h < .28 ? 0x55514d : 0xc2c0bc, { drag: 2 }); if (h < .28) fx.puff(a1.x, a1.y, a1.z, this.vel.x * .6, this.vel.y * .6, this.vel.z * .6, 1.4, .5, .28, 0xffc050, 0xd8441a, { glow: 1, row: G.SENSE.fire }); } }
     }
     /* the wheels: they turn with the ground speed (slowed for the eye at high speed, or they would seem to stand still, but always faster the faster she goes), jump on the

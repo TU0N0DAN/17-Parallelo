@@ -438,7 +438,7 @@
   /* the moment the wheels touch down at home the aircraft has everything again: fuel, ammunition, repairs, and for a B-52 one atomic bomb */
   G.onLand = (p, base) => {
     if (!p.player) return; p.gearDn = true; if (base !== p.side) { G.say(base ? TX('This is an enemy base: take off again', 'Questa è una base nemica: riparti') : TX('On the ground. Resupply is at your base', 'A terra. Il rifornimento è alla tua base'), 'info', 2.6); return; }
-    const T = p.T, used = p.hp < T.hp * .995 || p.fuel < .97 || p.ammo < (T.gun ? T.gun.n : 0) || p.flares < T.flares || p.chaffs < T.flares / 2 || p.wpn.some(w => w.n < w.max); if (!used) { G.say(TX('Landed', 'Atterrato'), 'good', 2); return; }
+    const T = p.T, used = p.hp < T.hp * .995 || p.fuel < .97 || p.ammo < (T.gun ? T.gun.n : 0) || p.flares < T.flares || p.chaffs < T.flares || p.wpn.some(w => w.n < w.max); if (!used) { G.say(TX('Landed', 'Atterrato'), 'good', 2); return; }
     p.load(); p.resetSeek(); for (const [i, w] of p.wpn.entries()) if (p.wi < 0 && !T.big && i === 0 && w.n) p.wi = 0; const nk = p.wpn.find(w => w.k === 'nuke'); G.say(nk ? TX('Fully resupplied, with ', 'Rifornito di tutto, con ') + nk.n + ' NUKE' : TX('Resupplied: fuel, weapons and repairs', 'Rifornito: carburante, armi e riparazioni'), 'good', 4); G.audio.sel(); G.audio.servo(.7);
   };
   /* the undercarriage lever */
@@ -470,7 +470,7 @@
       }
     } else if (G.mode === 'duello' && G.player && G.player.alive && G.player.flown && G.player.agl > 200) {
       if (!G.planes.some(p => p.alive && p.side !== G.side)) { G.waveT -= dt; if (G.waveT <= 0) { G.wave++; G.waveT = 5; const n = Math.min(4, 1 + (G.wave / 2 | 0)), p = G.player, us = G.side === 'us'; if (G.wave > 1) { p.load(); G.stats.score += 150 * (G.wave - 1); G.say(TX('Wave cleared: rearmed and repaired', 'Ondata superata: riarmato e riparato'), 'good'); } for (let i = 0; i < n; i++) { const an = p.heading + R(-.5, .5), D = 5200 + i * 500, x = U.clamp(p.pos.x + Math.sin(an) * D, 3000 - W.BX, W.BX - 3000), z = U.clamp(p.pos.z - Math.cos(an) * D, W.MID - W.BZ + 3000, W.MID + W.BZ - 3000); const t = W.modern ? (us ? aMig() : aFox()) : us ? (i % 2 ? aMig() : 'mig21') : (i % 3 === 2 ? 'f105' : 'f4'), e = spawn(t, us ? 'vp' : 'us', [x, over(x, z, 1900) + R(0, 700), z], an + Math.PI, 260, { role: 'fighter' }); if (t === 'f105') e.wi = 1; } G.say(TX('Wave ', 'Ondata ') + G.wave + ': ' + n + (n > 1 ? TX(' enemies', ' nemici') : TX(' enemy', ' nemico')), 'radio'); } }
-    } else if (G.mode === 'libero' && G.player && G.player.alive) { const p = G.player; for (const w of p.wpn) if (w.n <= 0) { w.t = (w.t || 0) + dt; if (w.t > 2.5) { w.n = w.max; w.t = 0; } } if (p.ammo <= 0 && p.T.gun) p.ammo = p.T.gun.n; if (p.flares <= 0) p.flares = p.T.flares; if (p.chaffs <= 0) p.chaffs = Math.ceil(p.T.flares / 2); if (!G.planes.some(e => e.alive && e.side !== G.side)) { G.waveT -= dt; if (G.waveT <= 0) { G.waveT = 8; drones(); } } }
+    } else if (G.mode === 'libero' && G.player && G.player.alive) { const p = G.player; for (const w of p.wpn) if (w.n <= 0) { w.t = (w.t || 0) + dt; if (w.t > 2.5) { w.n = w.max; w.t = 0; } } if (p.ammo <= 0 && p.T.gun) p.ammo = p.T.gun.n; if (p.flares <= 0) p.flares = p.T.flares; if (p.chaffs <= 0) p.chaffs = p.T.flares; if (!G.planes.some(e => e.alive && e.side !== G.side)) { G.waveT -= dt; if (G.waveT <= 0) { G.waveT = 8; drones(); } } }
   };
   /* a battle (or the war, WAR.done) is decided: say so, count to five and go on, while whoever is flying goes on flying. After an atomic bomb there is a moment to look at it first */
   const finish = G.finish = win => { if (G.over || (G.net.client && G.net.wait())) return; G.over = win; if (G.net.on) G.net.finished(win); G.overT = fx.nukes.some(n => n.t < 12) ? 10 : 5.4; G.overN = 0; if (win === G.side) { G.stats.score += WAR.done ? 1500 : 500; G.audio.win(); } else if (win !== 'fine') G.audio.lose(); if ((inWar() || inAir()) && win === G.side) mark(WAR.done ? 'last' : 'battles'); if (G.onEnd) G.onEnd(); };
@@ -560,10 +560,9 @@
   const calls = p => {
     if (!p.ground || p.T.heli || p.arrest) return; const T = p.T, v = p.speed; if (p.call === 0 && p.eng) { p.call = 1; } else if (p.call === 1 && p.rpm > .97) { p.call = 2; if (G.inp.thr < .7) G.say(T.ab ? TX('Engines ready: throttle all the way up', 'Motori pronti: manetta tutta avanti') : TX('Engines ready: full throttle', 'Motori pronti: manetta al massimo'), 'info', 3); }
   };
-  /* past the edge of the theatre everything goes black and white (H.zone, 12-hud) and the clock starts: STRAY seconds, then the aircraft explodes. It stands still while she is no longer heading out, so that whoever has turned round
-     in time gets home. outT: how long she has been out, 0 inside */
+  /* past the edge of the theatre everything goes black and white (H.zone, 12-hud) and the clock starts: STRAY seconds, then the aircraft explodes. Only coming back inside the border stops it. outT: how long she has been out, 0 inside */
   G.STRAY = 10; G.outT = 0; const zone = (p, dt) => {
-    if (!p || !p.alive || !W.out(p.pos.x, p.pos.z, 700)) { G.outT = 0; return; } if (!G.outT) G.audio.deny(); const [x, z] = W.inward(p.pos.x, p.pos.z), dx = p.pos.x - x, dz = p.pos.z - z; if (!G.outT || dx * p.vel.x + dz * p.vel.z > .3 * Math.hypot(dx, dz) * p.speed) G.outT += dt;
+    if (!p || !p.alive || !W.out(p.pos.x, p.pos.z, 700)) { G.outT = 0; return; } if (!G.outT) G.audio.deny(); G.outT += dt;
     if (G.outT >= G.STRAY) { G.outT = 0; p.safe = 0; p.strayed = true; p.die(null, 'esploso'); }
   };
   const drive = dt => {

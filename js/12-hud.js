@@ -2,10 +2,12 @@
 {
   const U = G.U, W = G.W, V3 = THREE.Vector3, D = U.D2R, H = G.hud = {}, v = new V3(), w = new V3();
   const FONT = '"B612 Mono", ui-monospace, Menlo, Consolas, monospace';
-  /* the head-up display is of one green, that of LOCK under a heat seeker, on both sides, warnings and all, and nothing of it has a shadow or an outline. What stands on things in the world keeps the colour that tells whose they are, with a thin outline so that it can be read on the sky and on the ground:
+  /* the head-up display is of one colour: green on western aircraft, amber on the MiGs and all the others built in the East (hue), warnings and all, and nothing of it has a shadow or an outline. What stands on things in the world keeps the colour that tells whose they are, with a thin outline so that it can be read on the sky and on the ground:
      enemies red (FOE), ours blue (OWN), what is to be destroyed on the ground and their bases amber (TGT), the battle's star yellow (STAR), what is ours on the ground pale green (HOME), our men to be picked up violet (MEN). The other names say what a mark of the display is about: whoever is to have a colour of its own again gets it here.
      SCR: what is a screen of its own and not the head-up display (radar, ground radar, map of the coordinates) keeps its colours */
-  const LAWN = '#7cfc00', RED = LAWN, LOCKC = LAWN, CANARY = LAWN, AMB = LAWN, GRN = LAWN, col = { ink: LAWN, dim: LAWN }, SCR = { red: '#ff5b45', amb: '#ffbe3d', grn: '#7dffa0' };
+  const WEST = '#7cfc00', EAST = '#fcae1e', col = { ink: WEST, dim: WEST }; let LAWN = WEST, RED = WEST, LOCKC = WEST, CANARY = WEST, AMB = WEST, GRN = WEST;
+  const hue = () => { const p = G.player, c = p && !p.west ? EAST : WEST; if (c === LAWN) return; LAWN = RED = LOCKC = CANARY = AMB = GRN = col.ink = col.dim = c; document.body.classList.toggle('east', c === EAST); };
+  const SCR = { red: '#ff5b45', amb: '#ffbe3d', grn: '#7dffa0' };
   const FOE = '#ff0000', MID = '#ff8a00', OWN = '#2257f0', TGT = '#ffbe3d', STAR = '#ffd400', HOME = '#7dffa0', MEN = '#c25bff', edge = c => c === OWN ? 'rgba(226,236,255,.6)' : GL ? 'rgba(4,16,10,.5)' : 'rgba(8,14,18,.62)';
   const thrEl = document.getElementById('thr-r');
   /* GL: set while the drawing goes on the combiner glass of the cockpit (H.glass) instead of the whole screen: w0 and h0 are then the glass, in the same pixels as the screen; f: pixels for a tangent of 1; n: 0 from the seat, 1 up close, when the names come up too */
@@ -90,14 +92,14 @@
   /* the head-up display proper. g, from the cockpit: o a corner of the glass, x and y its sides, e the eye, all in the cabin's axes; q turns the world into them; wd and ht its size in metres, d its distance, n how close the head is.
      size() is given the size the drawing will have on the screen and answers with the canvas to draw on */
   let aimIn = false; H.glass = (cam, dt, isTouch, g, size) => {
-    const p = G.player, was = [X, w0, h0, cx, cy, S], f = foc(cam), k = f / g.d; touch = isTouch; naut = p.west; aimIn = false;
+    const p = G.player, was = [X, w0, h0, cx, cy, S], f = foc(cam), k = f / g.d; hue(); touch = isTouch; naut = p.west; aimIn = false;
     try {
       w0 = g.wd * k; h0 = g.ht * k; const [c, sc] = size(w0, h0); X = c; GL = LG = g; g.f = f; g.u = w0 / WIDE; g.m = 660 * g.u; cx = w0 / 2; cy = h0 / 2; S = U.clamp(w0 / 350, .62, 1.1);
       X.setTransform(1, 0, 0, 1, 0, 0); X.clearRect(0, 0, X.canvas.width, X.canvas.height); X.setTransform(sc, 0, 0, sc, 0, 0); X.save(); X.beginPath(); X.rect(0, 0, w0, h0); X.clip(); X.lineJoin = X.lineCap = 'round'; symbols(p, cam, dt, 'cabina'); X.restore();
     } finally { GL = null; [X, w0, h0, cx, cy, S] = was; }
   };
   H.draw = (cam, dt, isTouch) => {
-    X.setTransform(dpr, 0, 0, dpr, 0, 0); X.clearRect(0, 0, w0, h0); const p = G.player; touch = isTouch; if (!p || G.state === 'menu') return;
+    X.setTransform(dpr, 0, 0, dpr, 0, 0); X.clearRect(0, 0, w0, h0); const p = G.player; hue(); touch = isTouch; if (!p || G.state === 'menu') return;
     S = U.clamp(I.k * .9, .8, 1.3); naut = p.west; cx = w0 / 2; cy = h0 * G.midY; X.lineJoin = 'round'; X.lineCap = 'round'; cam.updateMatrixWorld();
     const view = G.viewNow, live = p.alive && (G.state === 'play'); const fogK = W.inCloud(cam.position); if (fogK > .02 && view !== 'mirino') { const nv = G.nvOn, l = G.SENSE.cloud[2] * G.env.uLight.value, c = nv === 'ir' ? { r: .16 * l, g: .06 + .8 * l, b: .18 * l } : nv === 'bn' ? { r: .16, g: .16, b: .16 } : nv ? { r: .02, g: .06, b: .3 } : G.env.uFogCol.value; X.fillStyle = `rgba(${c.r * 255 | 0},${c.g * 255 | 0},${c.b * 255 | 0},${fogK * .86})`; X.fillRect(0, 0, w0, h0); }
     if (p.alive && view !== 'mirino' && view !== 'tv' && view !== 'laser') G.meteo.overlay(X, w0, h0, view === 'cabina' ? .6 : 1);
@@ -479,7 +481,7 @@
     for (const [m, q] of shots) if (now - q.t > 2.6 || m.out || !G.missiles.includes(m)) shots.delete(m);
   };
   const RL = .16;      // the allowed-error circle of the LOCK, against the height of the scope
-  let vp = false; const PH = a => `rgba(${vp ? '255,160,55' : '124,252,0'},${a})`, loc = new V3(), qi = new THREE.Quaternion();
+  let vp = false; const PH = a => `rgba(${vp ? '252,174,30' : '124,252,0'},${a})`, loc = new V3(), qi = new THREE.Quaternion();
   /* drawn on the glass and, larger, on the instrument panel; z is the size of its lettering */
   const scopeOn = H.scopeOn = (X, p, x, y, wd, ht, z) => {
     vp = !p.west; const N = G.radarOf(p), on = p.radar && p.rpm > .3, now = G.env.uTime.value, px = wd * .06, X0 = x + px, Y1 = y + ht - px, w = wd - 2 * px, h = ht - 2 * px, at = az => X0 + w * (az + 1) / 2, up = r => Y1 - h * r, ln = z * .1, tx = (s, u, v, al = 'left', c = PH(.85)) => { X.font = '700 ' + z + 'px ' + FONT; X.textAlign = al; X.fillStyle = c; X.fillText(s, u, v); };
@@ -526,7 +528,7 @@
   const warnOn = H.warnOn = (X, p, x, y, r) => {
     vp = !p.west; if (p.type === 'mig21') return spoOn(X, p, x, y, r); const h = p.heading, spot = o => { const dx = o.x - p.pos.x, dz = o.z - p.pos.z, an = Math.atan2(dx, -dz) - h; return [Math.sin(an), -Math.cos(an)]; }, ms = performance.now(); X.beginPath(); X.arc(x, y, r, 0, 7); X.fillStyle = vp ? 'rgba(26,13,3,.82)' : 'rgba(4,20,11,.82)'; X.fill(); X.lineWidth = r * .05; X.strokeStyle = PH(.7); X.stroke(); X.beginPath(); for (const q of [.33, .66]) { X.moveTo(x + r * q, y); X.arc(x, y, r * q, 0, 7); } X.lineWidth = Math.max(.7, r * .025); X.strokeStyle = PH(.25); X.stroke();
     for (const q of G.rwr) { if (q.lock && ms % 260 < 100) continue; const [ix, iy] = q.lock ? spot(q.at.pos || q.at) : [Math.sin(q.an), -Math.cos(q.an)], l = r * (.4 + .54 * U.clamp(q.s, 0, 1)); X.beginPath(); X.moveTo(x + ix * r * .16, y + iy * r * .16); X.lineTo(x + ix * l, y + iy * l); X.lineWidth = r * (q.lock ? .12 : .07); X.strokeStyle = PH(q.lock ? 1 : .85); if (q.sam) X.setLineDash([r * .12, r * .08]); X.stroke(); X.setLineDash([]); }
-    for (const l of G.launches) if (l.to === p) { const [ix, iy] = spot(l), d = Math.min(1, Math.hypot(l.x - p.pos.x, l.z - p.pos.z) / 7400) * r * .84; X.beginPath(); X.arc(x + ix * d, y + iy * d, r * .16, 0, 7); X.lineWidth = r * .075; X.strokeStyle = vp ? '#ff8c1e' : LAWN; X.stroke(); }      // where a missile meant for us has left the ground
+    for (const l of G.launches) if (l.to === p) { const [ix, iy] = spot(l), d = Math.min(1, Math.hypot(l.x - p.pos.x, l.z - p.pos.z) / 7400) * r * .84; X.beginPath(); X.arc(x + ix * d, y + iy * d, r * .16, 0, 7); X.lineWidth = r * .075; X.strokeStyle = LAWN; X.stroke(); }      // where a missile meant for us has left the ground
     if ((ms / 120 | 0) % 2) for (const m of G.missiles) if (m.target === p) { const [ix, iy] = spot(m.pos), l = Math.min(1, m.pos.distanceTo(p.pos) / 7400) * r * .9; X.beginPath(); X.arc(x + ix * l, y + iy * l, r * .09, 0, 7); X.fillStyle = '#fff'; X.fill(); }
     X.fillStyle = PH(.95); X.beginPath(); X.moveTo(x, y - r * .17); X.lineTo(x + r * .11, y + r * .14); X.lineTo(x - r * .11, y + r * .14); X.fill();
   };

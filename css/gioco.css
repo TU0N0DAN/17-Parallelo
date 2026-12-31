@@ -92,7 +92,7 @@ body:not(.fly) :is(#pad,#thr,#b-pause,#look,#b-gyro,#eject,#b-radar,#b-gear),bod
 #pad #b-lock{right:calc(11*var(--u));top:var(--rk);width:calc(38*var(--u));height:calc(38*var(--u));border:1.5px solid rgba(8,12,14,.7);background:rgba(206,30,20,.86);color:#fff}#pad #b-lock b{font:700 calc(12.5*var(--u))/1 var(--text)}
 #pad #b-lock:is(.on,.held){background:#ff3a26;border-color:#fff}
 #pad .pl.on{background:var(--hud);color:#10201a;text-shadow:none}
-/* figures over the keys: what the trigger will fire. They are of the head-up display: its green (LAWN in 12-hud), no shadow */
+/* figures over the keys: what the trigger will fire. They are of the head-up display: its colour (LAWN in 12-hud; body.east: aircraft built in the East), no shadow */
 .rd{color:#7cfc00;font:700 calc(14*var(--u))/1 var(--text);letter-spacing:.03em;white-space:nowrap;pointer-events:none}
 #n-wpn{right:calc(118*var(--u));width:calc(70*var(--u));display:flex;justify-content:center;bottom:calc(77*var(--u))}
 /* the trigger is not a key: a red crosshair with a dot, and all its square is pressed */
@@ -136,7 +136,8 @@ body:not(.tilt) #b-gyro{display:none}.tilt:not(.gmap) #log{top:calc(var(--t) + 6
 #b-radar{position:absolute;z-index:6;touch-action:none;border-radius:6px}
 #gmap{position:absolute;z-index:3;display:none;touch-action:none;border-radius:4px;cursor:crosshair}body.fly.gmap:not(.down) #gmap{display:block}#pad #b-des{display:none;right:calc(194*var(--u));bottom:calc(50*var(--u));width:calc(88*var(--u))}.des:not(.down) #pad #b-des{display:block}.gmap #log{top:auto;bottom:calc(var(--b) + 86*var(--u))}#pad #b-des[data-m=laser]{background:rgba(150,30,24,.8)}#pad #b-des[data-m=laser][aria-pressed=true]{background:#ff3a26;color:#fff}#pad #b-des[data-m=gps]{background:rgba(20,104,96,.82)}#pad #b-des[data-m=gps][aria-pressed=true]{background:rgba(24,150,84,.95)}
 #pip{position:absolute;z-index:3;display:none;border:2px solid #7cfc00}
-#pip.las{border-color:#fff}
+body.east .rd{color:#fcae1e}body.east #pip{border-color:#fcae1e}
+#pip.las,body.east #pip.las{border-color:#fff}
 body.fly.haspip:not(.down) #pip{display:block}
 #after{position:absolute;z-index:5;left:0;right:0;bottom:calc(18*var(--u) + var(--b));display:none;justify-content:center;gap:calc(10*var(--u))}
 #after button{min-width:calc(132*var(--u));min-height:calc(48*var(--u));padding:0 calc(18*var(--u));background:var(--deep);font-weight:700}

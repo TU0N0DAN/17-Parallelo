@@ -113,7 +113,7 @@
     }
     const put = (k, x, y, z, w, h, d, col, ang = 0, o = {}) => {
       const p = Object.assign({ I: I[k], p: new V3(x, y, z), q: new Q().setFromAxisAngle(Y, ang), s: new V3(w, h, d) }, o);
-      p.i = p.I.add(T.m.compose(p.p, p.q, p.s), col); if (k === 'scud') p.I.sense(p.i, G.SENSE.parked); if (k === 'bld') p.live = 1; return p;
+      p.i = p.I.add(T.m.compose(p.p, p.q, p.s), col); p.I.gnd(p.i, W.tint(x, z)); if (k === 'scud') p.I.sense(p.i, G.SENSE.parked); if (k === 'bld') p.live = 1; return p;
     };
     /* simple solid block; returns the structure */
     const block = (k, x, z, w, h, d, col, o = {}) => {
@@ -123,7 +123,7 @@
     };
 
     /* flat overlays: roads, runways, aprons */
-    const ov = new GB(), strip = (x0, z0, x1, z1, w, col, dy = .5, step = 60) => {
+    const ov = new GB(), strip = (x0, z0, x1, z1, w, col, dy = .5, step = 60) => { col = [col, w / 64];
       const L = Math.hypot(x1 - x0, z1 - z0), n = Math.max(1, Math.ceil(L / step)), nx = -(z1 - z0) / L * w / 2, nz = (x1 - x0) / L * w / 2; let p = null;
       for (let i = 0; i <= n; i++) {
         const t = i / n, x = U.lerp(x0, x1, t), z = U.lerp(z0, z1, t), a = [x + nx, gy(x + nx, z + nz) + dy, z + nz], b = [x - nx, gy(x - nx, z - nz) + dy, z - nz];

@@ -157,7 +157,7 @@
     }
   };
 
-  /* ---------- chaff: strips of foil that hang in the air. Each release leaves three false contacts on the radars for G.CHAFF seconds. Only the player's aircraft, and those of the other real players, carry it ---------- */
+  /* ---------- chaff: strips of foil that hang in the air. Each release leaves three false contacts on the radars for G.CHAFF seconds ---------- */
   G.CHAFF = 5; G.chaffed = p => !!p.cloud && p.cloud.alive; let chN = 0;
   G.dropChaff = p => {
     for (const s of [0, -1, 1]) { const o = { chaff: true, id: 9e5 + ++chN, own: p, side: p.side, pos: p.at([s * 3, 0, p.T.len * .5], new V3()), vel: p.vel.clone().multiplyScalar(s ? .5 : .3).addScaledVector(p.r, s * R(45, 80)).addScaledVector(p.u, R(-12, 18)), prev: new V3(), t: 0, alive: true }; o.prev.copy(o.pos); G.chaffs.push(o); if (!s) p.cloud = o; }
@@ -196,7 +196,7 @@
   G.fireRocket = (p, w) => {
     const K = w.W, s = w.n & 1 ? 1 : -1, d = new V3().copy(p.f), o = { k: 'rkt', W: K, owner: p, t: 0, pos: new V3(), vel: new V3(), dir: d, rocket: true }, z = p.T.heli ? .002 : .007; d.x += R(-z, z); d.y += R(-z, z); d.z += R(-z, z); d.normalize();
     p.at([s * (p.type === 'huey' ? 2.02 : p.type === 'f5' ? 2.85 : 2.42), -.75, -1.6], o.pos); kick(p, d, o); o.trail = fx.trail({ w0: .5, w1: 3.4, life: 1.8, col: 0x151311, a: .8, gap: .04 }); G.bombs.push(o); if (G.net.on) G.net.dropped(o);
-    fx.glow(o.pos.x, o.pos.y, o.pos.z, p.vel.x, p.vel.y, p.vel.z, 3, 7, .12, 0xffc070, 1, G.SENSE.flash); if (p.player || p.pos.distanceTo(G.camPos) < 1200) G.audio.rocket(!p.player); if (p.player) G.stats.missiles++;
+    fx.glow(o.pos.x, o.pos.y, o.pos.z, p.vel.x, p.vel.y, p.vel.z, 3, 7, .12, 0xffc070, 1, G.SENSE.flash); if (p.player || p.pos.distanceTo(G.camPos) < 1200) G.audio.rocket(!p.player, o); if (p.player) G.stats.missiles++;
   };
   /* the gunship's shells: laid on a point of the ground, allowing for the way the aircraft is moving and for their own fall */
   G.fireShell = (p, k, to, miss = 1) => {
@@ -241,30 +241,43 @@
   const BURN = 30, cuts = {};
   const cut = p => {
     const M = G.model(p.type, p.livery), id = M.body.uuid; if (cuts[id]) return cuts[id]; const src = [[M.body, 0, 0, 0]]; if (M.wingR) src.push([M.wingR, ...M.pivot], [M.wingL, -M.pivot[0], M.pivot[1], M.pivot[2]]);
-    const T = p.T, B = M.body.boundingBox || (M.body.computeBoundingBox(), M.body.boundingBox), zc = B.min.z + (B.max.z - B.min.z) * .42, xc = T.heli ? 1e9 : Math.min(T.span * .1, 3) + .2, out = [0, 1, 2].map(() => ({ P: [], N: [], C: [], A: [], S: [] }));
+    const T = p.T, B = M.body.boundingBox || (M.body.computeBoundingBox(), M.body.boundingBox), zc = B.min.z + (B.max.z - B.min.z) * .42, xc = T.heli ? 1e9 : Math.min(T.span * .1, 3) + .2, out = [0, 1, 2].map(() => ({ P: [], N: [], C: [], A: [], S: [], K: [] }));
     for (const [e, x, y, z] of src) {
       const A = e.attributes, I = e.index, n = I ? I.count : A.position.count, cs = A.color ? A.color.itemSize : 4;
       for (let t = 0; t < n; t += 3) {
         const v = [0, 1, 2].map(k => I ? I.getX(t + k) : t + k), X = v.reduce((s, k) => s + A.position.getX(k), 0) / 3 + x, Z = v.reduce((s, k) => s + A.position.getZ(k), 0) / 3 + z, o = out[X > xc ? 2 : Z < zc ? 0 : 1];
-        for (const k of v) { o.P.push(A.position.getX(k) + x, A.position.getY(k) + y, A.position.getZ(k) + z); o.N.push(A.normal.getX(k), A.normal.getY(k), A.normal.getZ(k)); if (A.color) for (let c = 0; c < cs; c++) o.C.push(A.color.array[k * cs + c]); for (let c = 0; c < 4; c++) { o.A.push(A.aPaint.array[k * 4 + c]); o.S.push(A.aSkin.array[k * 4 + c]); } }
+        for (const k of v) { o.P.push(A.position.getX(k) + x, A.position.getY(k) + y, A.position.getZ(k) + z); o.N.push(A.normal.getX(k), A.normal.getY(k), A.normal.getZ(k)); if (A.color) for (let c = 0; c < cs; c++) o.C.push(A.color.array[k * cs + c]); for (let c = 0; c < 4; c++) { o.A.push(A.aPaint.array[k * 4 + c]); o.S.push(A.aSkin.array[k * 4 + c]); o.K.push(A.aCtl ? A.aCtl.array[k * 4 + c] : 0); } }
       }
       if (e.attributes.color) { out.cs = cs; out.CA = e.attributes.color; }
     }
-    if (T.heli) { const o = out[1], P = out[2]; const cutZ = zc + (B.max.z - zc) * .45; for (const k in P) P[k] = []; const Q0 = { P: [], N: [], C: [], A: [], S: [] }; for (let t = 0; t < o.P.length / 9; t++) { const z = (o.P[t * 9 + 2] + o.P[t * 9 + 5] + o.P[t * 9 + 8]) / 3, d = z > cutZ ? P : Q0; d.P.push(...o.P.slice(t * 9, t * 9 + 9)); d.N.push(...o.N.slice(t * 9, t * 9 + 9)); d.C.push(...o.C.slice(t * 3 * out.cs, (t + 1) * 3 * out.cs)); d.A.push(...o.A.slice(t * 12, t * 12 + 12)); d.S.push(...o.S.slice(t * 12, t * 12 + 12)); } out[1] = Q0; }
+    if (T.heli) { const o = out[1], P = out[2]; const cutZ = zc + (B.max.z - zc) * .45; for (const k in P) P[k] = []; const Q0 = { P: [], N: [], C: [], A: [], S: [], K: [] }; for (let t = 0; t < o.P.length / 9; t++) { const z = (o.P[t * 9 + 2] + o.P[t * 9 + 5] + o.P[t * 9 + 8]) / 3, d = z > cutZ ? P : Q0; d.P.push(...o.P.slice(t * 9, t * 9 + 9)); d.N.push(...o.N.slice(t * 9, t * 9 + 9)); d.C.push(...o.C.slice(t * 3 * out.cs, (t + 1) * 3 * out.cs)); d.A.push(...o.A.slice(t * 12, t * 12 + 12)); d.S.push(...o.S.slice(t * 12, t * 12 + 12)); } out[1] = Q0; }
     return cuts[id] = out.map(o => {
       const c = [0, 0, 0], n = o.P.length / 3; if (!n) return null; for (let k = 0; k < o.P.length; k++) c[k % 3] += o.P[k] / n; let R0 = 0; for (let k = 0; k < o.P.length; k++) { o.P[k] -= c[k % 3]; } for (let k = 0; k < n; k++) R0 = Math.max(R0, Math.hypot(o.P[k * 3], o.P[k * 3 + 1], o.P[k * 3 + 2]));
-      const e = new THREE.BufferGeometry(), CA = out.CA; e.setAttribute('position', new THREE.BufferAttribute(new Float32Array(o.P), 3)); e.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(o.N), 3)); if (CA) e.setAttribute('color', new THREE.BufferAttribute(new CA.array.constructor(o.C), out.cs, CA.normalized)); e.setAttribute('aPaint', new THREE.BufferAttribute(new Float32Array(o.A), 4)); e.setAttribute('aSkin', new THREE.BufferAttribute(new Uint8Array(o.S), 4)); e.boundingSphere = new THREE.Sphere(new V3(), R0); return { e, c, r: R0 };
+      const e = new THREE.BufferGeometry(), CA = out.CA; e.setAttribute('position', new THREE.BufferAttribute(new Float32Array(o.P), 3)); e.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(o.N), 3)); if (CA) e.setAttribute('color', new THREE.BufferAttribute(new CA.array.constructor(o.C), out.cs, CA.normalized)); e.setAttribute('aPaint', new THREE.BufferAttribute(new Float32Array(o.A), 4)); e.setAttribute('aSkin', new THREE.BufferAttribute(new Uint8Array(o.S), 4)); if (o.K.length * 3 === o.P.length * 4) e.setAttribute('aCtl', new THREE.BufferAttribute(new Float32Array(o.K), 4)); e.boundingSphere = new THREE.Sphere(new V3(), R0); return { e, c, r: R0 };
     });
   };
   /* low: it hit the ground. from: the whole wreck that breaks up, if there is one; otherwise the aircraft itself */
   G.shatter = (p, low, from) => {
     const T = p.T, at = from ? from.pos : p.pos, v = from ? from.vel : p.vel, o = from ? from.o.quaternion : p.q; if (low && W.isWater(at.x, at.z) && !W.hitAt(at.x, at.y, at.z, 2)) return; const wreckM = G.matSkin(p.paint, 'burnt');      // the same paint, scorched
     cut(p).forEach((k, i) => {
-      if (!k) return; const m = new THREE.Mesh(k.e, wreckM), s = T.big ? .35 : 1, far = p.pos.distanceToSquared(G.camPos) > 1.6e7, w = { piece: i + 1, o: m, pos: new V3(...k.c).applyQuaternion(o).add(at), vel: v.clone().multiplyScalar(low ? .22 : .86), w: new V3(R(-1.6, 1.6) * s, R(-1.2, 1.2) * s, R(-2.6, 2.6) * s), t: 0, big: T.big, plane: p, len: Math.max(3, k.r * 1.6), r: Math.max(1.5, k.r * .62), rest: 0, low, done: low };
-      a.set(...k.c).applyQuaternion(o).normalize(); w.vel.addScaledVector(a, low ? R(6, 14) : R(9, 20)); if (low) { w.vel.y = R(9, 17); w.pos.y = Math.max(w.pos.y, W.ground(w.pos.x, w.pos.z) + w.r); } m.quaternion.copy(o); m.position.copy(w.pos); m.frustumCulled = true; G.burn(m, G.SENSE.wreck); G.scene.add(m);
-      w.smoke = far && i ? { push() { /* too far to be worth it */ }, end() { /* nothing to end */ } } : fx.trail({ w0: T.big ? 4 : 2, w1: T.big ? 20 : 11, life: 8, col: 0x1d1a18, a: .8, gap: .16 }); if (!i) { p.wreck = w; w.noEj = low; } G.wrecks.push(w);
+      if (!k || i === 2 && p.dmg.wing > 0) return; const m = new THREE.Mesh(k.e, wreckM), s = T.big ? .35 : 1, far = p.pos.distanceToSquared(G.camPos) > 1.6e7, w = { piece: i + 1, o: m, pos: new V3(...k.c).applyQuaternion(o).add(at), vel: v.clone().multiplyScalar(low ? .22 : .86), w: new V3(R(-1.6, 1.6) * s, R(-1.2, 1.2) * s, R(-2.6, 2.6) * s), t: 0, big: T.big, plane: p, len: Math.max(3, k.r * 1.6), r: Math.max(1.5, k.r * .62), rest: 0, low, done: low };
+      a.set(...k.c).applyQuaternion(o).normalize(); w.vel.addScaledVector(a, low ? R(6, 14) : R(9, 20)); if (low) { w.vel.y = R(9, 17); w.pos.y = Math.max(w.pos.y, W.ground(w.pos.x, w.pos.z) + w.r); } m.quaternion.copy(o); m.position.copy(w.pos); m.frustumCulled = true; m.lost = p.body.lost; m.holes = 1; G.burn(m, G.SENSE.wreck); G.scene.add(m);
+      w.smoke = far && i ? { push() { /* too far to be worth it */ }, end() { /* nothing to end */ } } : fx.trail({ w0: T.big ? 4 : 2, w1: T.big ? 20 : 11, life: 8, col: 0x1d1a18, a: .8, gap: .16 }); if (!i) p.wreck = w; G.wrecks.push(w);
     });
     const l = G.wrecks.filter(w => w.piece && w.done); for (let i = 0; i < l.length - 24; i++) scrap(l[i]);
+  };
+  /* half a wing (side: 1 right, -1 left) or the fin (0) torn off in flight: it falls away by itself */
+  const bits = {}; G.scrapOf = (p, side) => {
+    const M = G.model(p.type, p.livery), T = p.T, id = M.body.uuid + side; let k = bits[id];
+    if (!k) {
+      const L = M.wingR && side ? [side > 0 ? M.wingR : M.wingL, M.pivot[0] * side, M.pivot[1], M.pivot[2]] : [M.body, 0, 0, 0], A = L[0].attributes, want = side > 0 ? 1 : side ? 2 : 3, o = { position: [], normal: [], color: [], aPaint: [], aSkin: [] }, c = [0, 0, 0]; if (!A.aCtl) return;
+      for (let i = 0; i < A.position.count; i++) if ((A.aCtl.array[i * 4 + 3] + .5) / 10 >> 0 === want) for (const n in o) for (let e = 0; e < A[n].itemSize; e++) o[n].push(A[n].array[i * A[n].itemSize + e] + (n === 'position' ? L[e + 1] : 0));
+      const n = o.position.length / 3; if (!n) return; o.position.forEach((v, i) => { c[i % 3] += v / n; }); let r = 0; for (let i = 0; i < n; i++) { for (let e = 0; e < 3; e++) o.position[i * 3 + e] -= c[e]; r = Math.max(r, Math.hypot(...o.position.slice(i * 3, i * 3 + 3))); }
+      const g = new THREE.BufferGeometry(); for (const n in o) g.setAttribute(n, new THREE.BufferAttribute(new A[n].array.constructor(o[n]), A[n].itemSize, A[n].normalized)); g.boundingSphere = new THREE.Sphere(new V3(), r); k = bits[id] = { g, c, r };
+    }
+    const m = new THREE.Mesh(k.g, G.matSkin(p.paint, 'door')), w = { piece: 4, o: m, pos: new V3(...k.c).applyQuaternion(p.q).add(p.pos), vel: p.vel.clone().multiplyScalar(.8).addScaledVector(p.r, side * 9).addScaledVector(p.u, R(3, 9)), w: new V3(R(-2, 2), R(-2, 2), (side || 1) * R(3, 6)), t: 0, big: false, plane: p, len: k.r, r: Math.max(1, k.r * .4), rest: 0, low: false, done: true };
+    m.quaternion.copy(p.q); m.position.copy(w.pos); m.holes = .8; G.scene.add(m); w.smoke = fx.trail({ w0: .8, w1: 5, life: 5, col: 0x3a3633, a: .6, gap: .12 }); G.wrecks.push(w);
+    for (let i = 0; i < 14; i++) fx.puff(w.pos.x, w.pos.y, w.pos.z, w.vel.x + R(-22, 22), w.vel.y + R(-16, 16), w.vel.z + R(-22, 22), .5, .3, R(.5, 1.6), 0x8b8f8c, 0x4a4d4c, { drag: .6, grav: 9 });
   };
   const scrap = w => { G.scene.remove(w.o); w.smoke.end(); const i = G.wrecks.indexOf(w); if (i >= 0) G.wrecks.splice(i, 1); w.done = true; };
   G.stepWrecks = dt => {

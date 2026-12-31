@@ -195,7 +195,7 @@
   W.build = scene => {
     const env = G.env; let shore = null;
     W.scene = scene;
-    const flat = W.matFlat = G.mat({}), inst = G.mat({}), hot = inst, decal = G.mat({ offset: -3, sense: 'road' }), dbl = G.mat({ double: true }), gl = G.mat({ gloss: 1 });
+    const flat = W.matFlat = G.mat({}), inst = G.mat({}), hot = inst, decal = G.mat({ offset: -3, sense: 'road', road: 1 }), dbl = G.mat({ double: true }), gl = G.mat({ gloss: 1 });
     const wr = G.mat({ gloss: 1, burnt: 1 }); decal.depthWrite = false; W.matGloss = () => gl; W.matWreck = () => wr; const dm = G.mat({ gloss: 1, double: true }); W.matDoor = () => dm; const rd = G.mat({ gloss: 1 }); rd.uniforms.uTint.value = .8; W.matRed = () => rd;      // enemies seen by the SR-71
 
     /* terrain in 8 by 18 chunks */
@@ -253,6 +253,8 @@
     };
     const mk = (ci, cj) => { const L = [sheet(ci, cj, 1), sheet(ci, cj, 2)]; chunks.push({ ci, cj, L, fill: paint => { for (const q of L) q.fill(paint); } }); };
     for (let j = 0; j < NZ / CH; j++) for (let i = 0; i < NX / CH; i++) mk(i, j);
+    /* the colour of the ground at a point, as it was painted; nothing on the water or off the map */
+    W.tint = (x, z) => { const i = U.clamp(idx(x), 0, NX - 1), j = U.clamp(idz(z), 0, NZ - 1); if (HT[j * NW + i] < 1.5) return null; const c = chunks[(j / CH | 0) * (NX / CH) + (i / CH | 0)], a = c && c.L[0].g.attributes.color.array, o = ((j % CH) * CH + i % CH) * 24; return a && [a[o] / 255, a[o + 1] / 255, a[o + 2] / 255]; };
 
     /* land and clouds that the haze hides anyway are left out; how far that is depends on how high the eye is */
     W.haze = cam => {
@@ -485,8 +487,8 @@
   const PUFF = []; W.inCloud = p => { let k = 0; if (p.y > 1500 && p.y < 4600) for (const c of PUFF) { const y = (p.y - c[1]) / (c[3] * .46), x = (p.x - c[0]) / c[3]; if (y > 1 || y < -1 || x > 1 || x < -1) continue; const z = (p.z - c[2]) / c[3], d = 1 - x * x - y * y - z * z; if (d > k) k = d; } return Math.min(1, k * 2.4); };
 
   /* flat shadow thrown on the ground plane under an aircraft: two shades and nothing else, black for the aircraft and, uE metres wider and drawn just below it, grey for the border */
-  W.matShadow = () => shadowMat || (shadowMat = new THREE.ShaderMaterial({ transparent: true, depthFunc: THREE.LessDepth, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -12, uniforms: { uHot: G.env.uHot, uSun: G.env.uSun, uP: { value: new V3() }, uN: { value: new V3(0, 1, 0) }, uA: { value: 1 }, uE: { value: 0 } },
-    vertexShader: 'uniform vec3 uSun,uP,uN;uniform float uE;void main(){vec3 w=(modelMatrix*vec4(position,1.)).xyz;w-=uSun*dot(w-uP,uN)/max(dot(uSun,uN),.12);vec3 e=mat3(modelMatrix)*normal;e-=uN*dot(e,uN);float l=length(e);if(l>.05)w+=e/l*uE;gl_Position=projectionMatrix*viewMatrix*vec4(w+uN*(uE>0.?.35:.5),1.);}', fragmentShader: 'uniform float uA,uE,uHot;void main(){if(uHot>.5&&uHot<1.5)discard;gl_FragColor=uE>0.?vec4(.16,.17,.18,uA*.42):vec4(0.,0.,0.,uA*.78);}' }));
+  W.matShadow = () => shadowMat || (shadowMat = new THREE.ShaderMaterial({ transparent: true, depthFunc: THREE.LessDepth, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -12, uniforms: { uHot: G.env.uHot, uSun: G.env.uSun, uP: { value: new V3() }, uN: { value: new V3(0, 1, 0) }, uA: { value: 1 }, uE: { value: 0 }, uLost: { value: 0 } },
+    vertexShader: 'attribute vec4 aCtl;uniform vec3 uSun,uP,uN;uniform float uE,uLost;void main(){int k=int(aCtl.w+.5)/10,g=int(uLost+.5);if(k==1&&g%2==1||k==2&&(g/2)%2==1||k==3&&g/4==1){gl_Position=vec4(2.,2.,2.,1.);return;}vec3 w=(modelMatrix*vec4(position,1.)).xyz;w-=uSun*dot(w-uP,uN)/max(dot(uSun,uN),.12);vec3 e=mat3(modelMatrix)*normal;e-=uN*dot(e,uN);float l=length(e);if(l>.05)w+=e/l*uE;gl_Position=projectionMatrix*viewMatrix*vec4(w+uN*(uE>0.?.35:.5),1.);}', fragmentShader: 'uniform float uA,uE,uHot;void main(){if(uHot>.5&&uHot<1.5)discard;gl_FragColor=uE>0.?vec4(.16,.17,.18,uA*.42):vec4(0.,0.,0.,uA*.78);}' }));
   let shadowMat = null;
 
   /* ---------- the sun, the moon and the hours. Time runs with G.time: the sun is up for a quarter of an hour, then the moon for a quarter of an hour. The year chosen says
@@ -505,6 +507,7 @@
     for (const [n, q] of [['uSunCol', 'sun'], ['uSky', 'sky'], ['uGnd', 'gnd']]) { const x = a[q], y = b[q], g = q === 'sun' ? f : 1; e[n].value.setRGB(U.lerp(x[0], y[0], k) * g, U.lerp(x[1], y[1], k) * g, U.lerp(x[2], y[2], k) * g); }
     for (const [u, q] of [[W.cloudU, 'cloud'], [e.uFogCol, 'hor'], [e.uFogSun, 'fogSun'], [e.uZen, 'zen'], [W.uSea, 'sea'], [W.uRiv, 'riv']]) u.value.copy(mixC.copy(a[q]).lerp(b[q], k));
     e.uFog.value = U.lerp(a.fog, b.fog, k); e.uNight.value = U.lerp(a.night, b.night, k);
+    { const d = 1 - .2 * U.smooth(.5, 1, e.uNight.value); if (d < 1) for (const u of [e.uSunCol, e.uSky, e.uGnd, W.cloudU, e.uFogCol, e.uFogSun, e.uZen, W.uSea, W.uRiv]) u.value.multiplyScalar(d); }      // the depth of the night
   };
   W.setYear = y => { W.year = y; W.daylight(0); };
 }

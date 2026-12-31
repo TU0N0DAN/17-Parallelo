@@ -195,6 +195,17 @@
       c.fill('evenodd');
     });
   }, { wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping }))(G.opt && (G.opt.gfx === 'bassa' || G.opt.gfx === 'retro') ? 512 : 1024));
+  /* the patterns of the other real liveries, in the same three layers, drawn dot by dot on a square that repeats without a join. wave: big soft-edged patches, sprayed by hand. splinter: long pieces with straight edges. digital: small squares, thicker towards the middle of each patch */
+  const PAT = (() => {
+    const wrap = (a, n) => ((a % n) + n) % n, noise = (x, y, n, s) => { const i = Math.floor(x), j = Math.floor(y), f = U.smooth(0, 1, x - i), g = U.smooth(0, 1, y - j), h = (a, b) => U.hash(wrap(a, n) + s * 37 + 3, wrap(b, n) + s * 91 + 7); return U.lerp(U.lerp(h(i, j), h(i + 1, j), f), U.lerp(h(i, j + 1), h(i + 1, j + 1), f), g); };
+    const cells = Array.from({ length: 15 }, (_, i) => [U.hash(i + 61, 5), U.hash(i + 17, 83), U.hash(i + 29, 41) * Math.PI, i % 3]);
+    return {
+      wave: (x, y) => { const q = x + .035 * Math.sin(y * 4 * Math.PI), f = s => noise(q * 3, y * 3, 3, s) * .72 + noise(q * 6, y * 6, 6, s + 4) * .28; return [f(1) > .53, f(2) > .6, 0]; },
+      splinter: (x, y) => { let b = 9, k = 0; for (const [u, v, r, c] of cells) for (const X of [-1, 0, 1]) for (const Y of [-1, 0, 1]) { const dx = x - u - X, dy = y - v - Y, e = dx * Math.cos(r) + dy * Math.sin(r), g = dy * Math.cos(r) - dx * Math.sin(r), d = Math.max(Math.abs(e) * .42 + Math.abs(g) * .25, Math.abs(g) * 1.15); if (d < b) { b = d; k = c; } } return [k === 1, k === 2, 0]; },
+      digital: (x, y) => { const n = 44, i = Math.floor(x * n), j = Math.floor(y * n), r = (U.hash(i + 301, j + 77) - .5) * .13, f = s => noise(i / n * 5, j / n * 5, 5, s) + r; return [f(1) > .52, f(2) > .58, f(3) > .69]; }
+    };
+  })(), patT = {};
+  const patTex = k => k === 'leaf' ? G.camTex() : patT[k] || (patT[k] = sheet(512, 512, c => { const n = 512, q = c.createImageData(n, n), d = q.data, f = PAT[k]; for (let y = 0, i = 0; y < n; y++) for (let x = 0; x < n; x++, i += 4) { const v = f((x + .5) / n, (y + .5) / n); d[i] = v[0] ? 255 : 0; d[i + 1] = v[1] ? 255 : 0; d[i + 2] = v[2] ? 255 : 0; d[i + 3] = 255; } c.putImageData(q, 0, 0); }, { wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping }));
   /* the liveries that can be chosen besides the aircraft's own (number 0), two for each theatre: name, then ground, leaves, more leaves, branches */
   const ERDL = [
     [['ERDL green', 'ERDL verde', 0x98a463, 0x55703c, 0x6d4f34, 0x1c1e1a], ['ERDL brown', 'ERDL bruna', 0xbda57c, 0x73553a, 0x4e6139, 0x1e1c19]],
@@ -204,10 +215,26 @@
   G.liveries = (th = G.W.th) => ERDL[th].map(([en, it, ...c]) => ({ name: TX(en, it), c }));
   /* the paints of the two MiG-21 (T.kits), the same in every theatre: 3 white, 4 the green of Vietnam. An aircraft with versions has only theirs; paintOf: from the livery that was chosen to what matSkin wants */
   const PAINTS = { 3: [0xf6f7f5, 0xf1f3f2, 0xfafbf9, 0xeceff0], 4: ERDL[0][0].slice(2) };
-  G.camsOf = T => T.kits ? Object.keys(T.kits).map(Number) : [0, 1, 2]; G.paintOf = (T, cam) => T.kits ? G.kitOf(T, cam).paint : cam; G.paints = i => PAINTS[i] || G.liveries()[i - 1].c;
-  /* the material of the skin. cam: 0 the aircraft's own colours, 1 and 2 the liveries of the theatre, 3 and 4 the paints above; how: '' whole, 'door' seen from both sides, 'burnt' a wreck */
+  /* the liveries copied from the real ones, the same in every theatre, each only on the aircraft that wore it (or its close relatives): number (up to 15, 13b-net), name, pattern, ground colour and those of the three layers, belly (0: like the rest), aircraft */
+  const REAL = {}; for (const [i, en, it, tex, c, belly, on] of [
+    [5, 'Southeast Asia', 'Sud-est asiatico', 'wave', [0xb59466, 0x5d7146, 0x37492f, 0], 0xc6c7c0, 'a4 f5 b52 ac130'],
+    [6, 'Grey over white', 'Grigia e bianca', 'wave', [0x9fa5a6, 0xa6acac, 0x989e9f, 0], 0xf2f2ec, 'f4 a4 tu16 tu95 tu22'],
+    [7, 'Aggressor blue', 'Aggressor blu', 'wave', [0x8fb3c9, 0x5c86a6, 0x33546f, 0], 0xb9c6cc, 'f16 f15 f18 f5 a4'],
+    [8, 'Arctic splinter', 'Splinter artica', 'splinter', [0xe4e8e9, 0x8d979d, 0x2c3135, 0], 0xb3bbbf, 'f16 f18 f35 su57'],
+    [9, 'Desert', 'Deserto', 'wave', [0xceb387, 0x9c7a50, 0x6e6444, 0], 0xb4bfc3, 'f16 f15 f18 f5 a4 a10 ah1 huey mig17 mig29k su25 mi24 mi4 tu16 tu22'],
+    [10, 'Have Glass', 'Have Glass', 'wave', [0x53585c, 0x565b5f, 0x4f5458, 0], 0x60666a, 'f16 f15 f22 f35 f117 f111 ac130 b52 s70'],
+    [11, 'European One', 'European One', 'wave', [0x46533c, 0x35443a, 0x3b3f41, 0], 0, 'f4 f16 f105 a10 b52 ac130 f111 huey ah1'],
+    [12, 'Pixel grey', 'Pixel grigia', 'digital', [0xc4cacd, 0x98a1a6, 0x6c757b, 0x474f56], 0xb9c1c5, 'mig29k su25 su57 f16 mi24'],
+    [13, 'Flanker blue', 'Blu Flanker', 'wave', [0x9dbccb, 0x6b90a8, 0x8499a3, 0], 0xb5cad4, 'su57 s70 mig29k su25 mig17'],
+    [14, 'Fulcrum green', 'Verde Fulcrum', 'wave', [0x98a08d, 0x66735c, 0x7e8a78, 0], 0xadbcc2, 'mig29k mig17 mi24 mi4'],
+    [15, 'Afghanistan', 'Afghanistan', 'wave', [0xb79d6b, 0x5c6c3d, 0x86744a, 0], 0x93b4c4, 'su25 mi24 mi4 mig17']
+  ]) { PAINTS[i] = c; REAL[i] = { name: TX(en, it), tex, belly, on: new Set(on.split(' ')) }; }
+  const own = Object.keys(REAL).map(Number), PLAIN = new Set(['sr71', 'b2']);      // these two only have the colours they are born with
+  G.camsOf = T => T.kits ? Object.keys(T.kits).map(Number) : PLAIN.has(T.base) ? [0] : [0, 1, 2, ...own.filter(i => REAL[i].on.has(T.base))]; G.paintOf = (T, cam) => T.kits ? G.kitOf(T, cam).paint : cam; G.paints = i => PAINTS[i] || G.liveries()[i - 1].c;
+  G.camName = (T, i, th) => T.kits ? T.kits[i].name : REAL[i] ? REAL[i].name : i ? G.liveries(th)[i - 1].name : 'Standard';
+  /* the material of the skin. cam: 0 the aircraft's own colours, 1 and 2 the liveries of the theatre, 3 and more the paints above; how: '' whole, 'door' seen from both sides, 'burnt' a wreck */
   const skins = {};
-  G.matSkin = (cam = 0, how = '') => { const L = cam ? { c: G.paints(cam) } : null, id = (L ? (cam > 2 ? 'k' : G.W.th) + '' + cam : '') + how; return skins[id] || (skins[id] = G.mat({ gloss: 1, double: !!how, burnt: how === 'burnt', skin: Object.assign({ uMark: { value: G.markTex() } }, L && { uCam: { value: G.camTex() }, uPal: { value: L.c.map(h => new V3(...G.hex(h))) } }) })); };
+  G.matSkin = (cam = 0, how = '') => { const L = cam ? { c: G.paints(cam) } : null, id = (L ? (cam > 2 ? 'k' : G.W.th) + '' + cam : '') + how; return skins[id] || (skins[id] = G.mat({ gloss: 1, double: !!how, burnt: how === 'burnt', skin: Object.assign({ uMark: { value: G.markTex() } }, L && { uCam: { value: patTex(REAL[cam] ? REAL[cam].tex : 'leaf') }, uBelly: { value: REAL[cam] && REAL[cam].belly ? new THREE.Vector4(...G.hex(REAL[cam].belly), 1) : new THREE.Vector4() }, uPal: { value: L.c.map(h => new V3(...G.hex(h))) } }) })); };
 
   /* national markings: only noted down here (where, facing where, which way is up, how big). The model builder paints them into the skin that lies there (GB.skin) */
   let nat = '';
@@ -615,15 +642,16 @@
     const n = 16, P = (x, q, i) => [x, Math.cos(i / n * U.TAU) * q, Math.sin(i / n * U.TAU) * q];
     for (const s of [-1, 1]) { const c = s * .2 * k, x0 = c - .15 * k, x1 = c + .15 * k, o = [c, 0, 0]; for (let i = 0; i < n; i++) { g.quad(P(x0, r, i), P(x1, r, i), P(x1, r, i + 1), P(x0, r, i + 1), i % 4 ? 0x1b1c1d : 0x3a3c3d, o); for (const x of [x0, x1]) { g.quad(P(x, r, i), P(x, r * .6, i), P(x, r * .6, i + 1), P(x, r, i + 1), 0x202122, o); g.tri([x, 0, 0], P(x, r * .6, i), P(x, r * .6, i + 1), i % 4 < 2 ? 0xc9cdce : 0x55595b, o); } } }
   };
-  const cache = {};
+  const cache = {}, HINGED = new Set(['a4', 'mig17', 'a10', 'su25', 'b52', 'tu16', 'tu95', 'ac130', 'f117']);      // a tail plane with elevators; on the others the whole tail plane turns
   /* nv: the same aircraft in the Navy's white */
   G.model = (type, nv) => {
     const key = nv && type === 'f4' ? 'f4n' : G.W.iraq && G.TYPES[type].side === 'vp' ? type + 'q' : type, shape = G.TYPES[type].base; if (cache[key]) return cache[key];
-    const T = G.TYPES[type], mk = (f, off = true, skip, skin) => { const g = new GB(); g.nv = nv; if (skin) { g.skinned(); g.tile = 7.5 * U.clamp(Math.max(T.len, (T.span || 0) * .6) / 16, .8, 3); } if (off) g.oz = -T.cg; nat = T.nat || ''; f(g); nat = ''; const o = g.geo(skip); o.shared = true; return o; };      // tile: metres covered by one square of camouflage
+    const T = G.TYPES[type], mk = (f, off = true, skip, skin) => { const g = new GB(); g.nv = nv; if (skin) { g.skinned(); if (skin === 1 && !T.heli) { g.half = off ? T.span / 2 : 7.5; g.slab = !HINGED.has(shape); } g.tile = 7.5 * U.clamp(Math.max(T.len, (T.span || 0) * .6) / 16, .8, 3); } if (off) g.oz = -T.cg; nat = T.nat || ''; f(g); nat = ''; const o = g.geo(skip); o.shared = true; return o; };      // tile: metres covered by one square of camouflage
     /* open: the airframe without its canopy, as the pilot sees it from the seat */
+    T.notail = !T.heli && ['f117', 'b2', 's70', 'sr71'].includes(shape);      // the elevators are on the wing
     const m = cache[key] = { body: mk(g => SHAPE[shape](g), true, T.bay && ['bay'], 1), get open() { return this._o || (this._o = mk(g => SHAPE[shape](g), true, T.bay ? ['glass', 'frame', 'bay'] : ['glass', 'frame'], 1)); }, gear: mk(g => { g.paint = metal(0xaaaaaa); gearOf(g, T); }, false) };
     { const r = (T.big ? 1.15 : .72) / 2, G1 = {}; m.wheels = T.heli ? [] : legsOf(T).map(([x, z, k]) => ({ at: [x, r - T.gear, z], r, g: G1[k] || (G1[k] = mk(g => { g.paint = metal(0xaaaaaa); wheelOf(g, r, k); }, false)) })); }
-    if (T.swing) { m.wingR = mk(SHAPE.f111wing, false, 0, 1); m.wingL = mk(g => { SHAPE.f111wing(g); const flip = (l, n) => { for (let i = 0; i < l.length; i += 3 * n) { for (const k of [0, n, 2 * n]) l[i + k] *= -1; for (let q = 0; q < n; q++) { const t = l[i + n + q]; l[i + n + q] = l[i + 2 * n + q]; l[i + 2 * n + q] = t; } } }; flip(g.p, 3); flip(g.t, 2); }, false, 0, 1); m.pivot = [2.05, .55, 12.3 - T.cg]; }
+    if (T.swing) { m.wingR = mk(SHAPE.f111wing, false, 0, 1); m.wingL = mk(g => { SHAPE.f111wing(g); const flip = (l, n) => { for (let i = 0; i < l.length; i += 3 * n) { for (const k of [0, n, 2 * n]) l[i + k] *= -1; for (let q = 0; q < n; q++) { const t = l[i + n + q]; l[i + n + q] = l[i + 2 * n + q]; l[i + 2 * n + q] = t; } } }; flip(g.p, 3); flip(g.t, 2); flip(g.v, 4); for (let i = 3; i < g.v.length; i += 4) if (g.v[i]) g.v[i]++; }, false, 0, 1); m.pivot = [2.05, .55, 12.3 - T.cg]; }
     if (T.hook) m.hook = mk(g => { const L = T.hook[2], n = 6; for (let i = 0; i < n; i++) g.beam([0, 0, L * i / n], [0, 0, L * (i + 1) / n], .11, i & 1 ? 0x15181a : 0xf4f4ee); g.box(0, .02, L, .34, .2, .26, 0x2a2d2f); }, false);      // striped, hinged under the tail
     if (T.props) m.prop = mk(g => { g.paint = metal(0xc6ccce); g.loft([[-1.1, 0, .1, .1], [-.5, 0, .75, .75], [.1, 0, 1.05, 1.05]], 8, 'body'); for (let i = 0; i < 4; i++) { const a = i / 4 * U.TAU, c = Math.cos(a), s = Math.sin(a), n = [-s, c]; const P = (r, w, z) => [c * r + n[0] * w, s * r + n[1] * w, z]; const B = T.pr || 2.75; for (const [q, z] of T.pr ? [[0, -.3]] : [[0, -.35], [.785, .05]]) { const C = Math.cos(a + q), S = Math.sin(a + q), K = (r, w, zz) => [C * r - S * w, S * r + C * w, zz]; g.quad(K(.4, -.13, z), K(B, -.17, z), K(B, .17, z + .12), K(.4, .13, z + .12), 'prop', [0, 0, z - 4]); g.quad(K(.4, -.13, z), K(B, -.17, z), K(B, .17, z + .12), K(.4, .13, z + .12), 'prop', [0, 0, z + 4]); } } }, false);
     if (T.heli) {

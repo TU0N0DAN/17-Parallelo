@@ -38,7 +38,10 @@
       if (this.jt < 0) { this.jt = R(.6, 1.4); this.jink.set(R(-1, 1), R(-1, 1), R(-1, 1)); }
       if (!this.away) { this.leave(dt); return; }
       /* decoys */
-      if (p.threat && p.threat < 1500 && p.flCd <= 0 && Math.random() < dt * (.7 + this.skill * 2.2)) p.flare();
+      if (p.threat && p.threat < 1500 && p.flCd <= 0) {
+        const m = G.missiles.find(q => q.target === p && !q.fooled), rad = m && m.W.kind === 'radar';      // against a radar missile one chance for each: the greener the pilot, the more often the chaff leaves too late
+        if (rad && !m.cmT) m.cmT = Math.random() < .2 + this.skill * .35 ? R(300, 1300) : -1; if (rad ? p.threat < m.cmT && !G.chaffed(p) : Math.random() < dt * (.7 + this.skill * 2.2)) p.cm();
+      }
       if (this.role === 'bomber') p.T.broad ? this.gunship(dt) : this.bomb(dt); else this.fight(dt);
     }
     /* roll down the runway, rotate, climb away straight before joining the fight */

@@ -389,7 +389,10 @@
     breakUp(d, how, by) {
       const T = this.T, f = d / T.hp, D = this.dmg, h = !!T.heli, gun = how === 'cannone' || how === 'contraerea';
       if (!this.mayday && this.hp < T.hp * .5 && Math.random() < Math.min(.25, f * (gun ? .55 : 1))) { this.critical(by); return; }
-      if (Math.random() > Math.min(.65, f * 3.6)) return; const l = ['el', 'ai', 'ru'].filter(k => D[k] < 1 || !h && !this.ground && (k === 'ai' && !D.wing || k === 'ru' && !D.fin && T.base !== 'b2' && T.base !== 's70')); if (!l.length) return; const k = U.pick(l); if (D[k] < 1) this.jam(k); else this.shed(k);
+      const l = ['el', 'ai', 'ru'].filter(k => D[k] < 1 || !h && !this.ground && (k === 'ai' && !D.wing || k === 'ru' && !D.fin && T.base !== 'b2' && T.base !== 's70')); if (!l.length) return;
+      /* a part comes off only when the hit leaves less than 60% of the health, and then 20% more often than a control jams */
+      const off = l.filter(k => D[k] >= 1), jam = l.filter(k => D[k] < 1), q = Math.min(.65, f * 3.6) / l.length, x = Math.random(), po = this.hp < T.hp * .6 ? q * off.length * 1.2 : 0;
+      if (x < po) this.shed(U.pick(off)); else if (x < po + q * jam.length) this.jam(U.pick(jam));
     }
     /* hit again where the control was already gone: the half wing on that side comes off, or the fin with its rudder (see limp and fly for what is left of the flying) */
     shed(k) {

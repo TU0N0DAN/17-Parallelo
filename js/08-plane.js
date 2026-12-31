@@ -156,7 +156,7 @@
       G.scene.add(O); G.planes.push(this);
     }
     load() {
-      const T = this.T; this.hp = T.hp; this.dmg = { el: 0, ai: 0, ru: 0, sa: 0, sr: 0, wing: 0, fin: 0 }; if (this.hung) for (const e of this.hung) if (e && e.whole) { e.geometry = e.whole; e.cap = e.cap0; e.whole = null; } this.mayday = false; this.mdT = 0; this.tvN = 0; this.downed = null; this.ammo = T.gun ? T.gun.n : 0; this.flares = T.flares; this.chaffs = T.flares; this.fuel = 1; this.wpn = G.wpnOf(T, this.fit, this.cam).map(([k, n]) => ({ k, n, max: n, W: G.WPN[k] })); this.wi = this.wi || 0;   // wi -1: weapons safe
+      const T = this.T; this.hp = T.hp; this.dmg = { el: 0, ai: 0, ru: 0, sa: 0, sr: 0, wing: 0, fin: 0 }; if (this.hung) for (const e of this.hung) if (e && e.whole) { e.geometry = e.whole; e.cap = e.cap0; e.whole = null; } this.mayday = false; this.mdT = 0; this.tvN = 0; this.downed = null; this.ammo = T.gun ? T.gun.n : 0; this.flares = T.flares; this.chaffs = Math.ceil(T.flares / 2); this.fuel = 1; this.wpn = G.wpnOf(T, this.fit, this.cam).map(([k, n]) => ({ k, n, max: n, W: G.WPN[k] })); this.wi = this.wi || 0;   // wi -1: weapons safe
     }
     place(x, y, z, hdg, speed) {
       this.pos.set(x, y, z); this.q.setFromAxisAngle(Y, -hdg); this.basis(); this.dir.copy(this.f); this.speed = speed === undefined ? this.T.vMil * .85 : speed; this.vel.copy(this.dir).multiplyScalar(this.speed); this.prev.copy(this.pos); this.att = { h: hdg, p: 0, r: 0, y: 0 }; this.sync(); return this;
@@ -478,9 +478,9 @@
       if (this.player) G.audio.flare(); return true;
     }
     /* a cloud of chaff: every radar that holds this aircraft lets go of it, and for as long as the cloud lasts (G.CHAFF, 09-weapons) none can take it again; radar missiles on their way go for the cloud. No use against heat seekers */
-    chaff() { if (this.chaffs <= 0 || this.ground) return false; this.chaffs--; this.flCd = .45; G.dropChaff(this); if (G.net.on) G.net.chaffed(this); return true; }
-    /* the CM key, and the computer's pilots: every time a pair of flares and a cloud of chaff together, whether the last cloud is still up or not */
-    cm() { if (this.flCd > 0) return false; const f = this.flare(), c = this.chaff(); if (c && !f && this.player) G.audio.flare(); return f || c; }
+    chaff() { if (this.chaffs <= 0 || this.ground || G.chaffed(this)) return false; this.chaffs--; G.dropChaff(this); if (G.net.on) G.net.chaffed(this); return true; }
+    /* the CM key, and the computer's pilots: a pair of flares, and chaff too unless the last cloud is still up */
+    cm() { const f = this.flare(), c = this.chaff(); if (c && !f && this.player) G.audio.flare(); return f || c; }
 
     /* what the missile heads can see */
     seeker(dt) {

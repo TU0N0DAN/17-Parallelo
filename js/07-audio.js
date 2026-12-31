@@ -7,7 +7,7 @@
   const FILE = { cerca: 'heatseeker', preso: 'heatseek-lock', mayday: 'mayday', mig: 'miglock', usLock: 'rwr-lock-alarm-usa', usMissile: 'rwr-missile-alarm-usa', scan: 'rwr-scan-alarm',
     dead: 'heatseeker-dead', launch1: 'launch-1', launch2: 'launch-2', laser: 'missile-laser', bomb: 'fischio-loop', airborne: 'airborne', pullUs: 'pullup-usaf', pullMig: 'pullup-mig', flareUs: 'flare-usa', flareMig: 'flare-mig', ejectMig: 'eject-mig', gearMig: 'gear-mig',
     lockF16: 'lock-f16', lockMig: 'lock-mig', twsLock: 'tws-lock', twsShot: 'tws-launch', migMissile: 'rwr-missile-mig', stinger: 'stinger-mig', r77: 'missile-launch-mig', broken: 'warning-f16',
-    flare: 'flareshot', trafUs: 'traffic-usa', trafMig: 'traffic-mig', bankUs: 'bank-angle-usa', aoaMig: 'aoa-mig', altUs: 'alt-usa', altMig: 'alt-mig', stallUs: 'stall-usa', stallMig: 'stall-mig', gbreath: 'gbreath', breath: 'breath' }, REC = {};
+    flare: 'flareshot', trafUs: 'traffic-usa', trafMig: 'traffic-mig', bankUs: 'bank-angle-usa', aoaMig: 'aoa-mig', altUs: 'alt-usa', altMig: 'alt-mig', stallUs: 'stall-usa', stallMig: 'stall-mig', gbreath: 'gbreath', breath: 'breath', boom: 'sonic-boom' }, REC = {};
   /* seconds of silence between one round and the next of the voices that go on in a loop */
   const PAUSE = { flareUs: 3, flareMig: 3, ejectMig: 2 }, pad = (b, s) => { if (!s) return b; const q = C.createBuffer(b.numberOfChannels, b.length + Math.round(s * b.sampleRate), b.sampleRate); for (let i = 0; i < b.numberOfChannels; i++) q.getChannelData(i).set(b.getChannelData(i)); return q; };
   /* a recording made quieter than the one it took the place of, brought back to the same loudness: the new whistle of the bombs is 3.7 dB under the first */
@@ -161,7 +161,9 @@
   A.cat = () => { burst(white, 2.2, 1500, 5200, .5, 'bandpass', .5); burst(brown, 2, 260, 900, 1.1); burst(brown, .4, 1300, 100, 1.2, 'lowpass', .5, 2.3); };
   /* a wire running out under load, and the double crack of an aircraft going through the speed of sound */
   A.wire = () => { burst(white, 1.5, 2600, 500, .5, 'bandpass', 4); burst(brown, .5, 900, 90, 1.3); burst(brown, 1.9, 420, 120, .8); };
-  A.sonic = (v, w = 0) => { for (const d of [0, .13]) { burst(brown, .8, 1500, 45, 3 * v, 'lowpass', .8, w + d); burst(white, .16, 5200, 500, 1.3 * v, 'lowpass', .5, w + d); } burst(brown, 3.8, 300, 35, 2 * v, 'lowpass', .6, w + .18); burst(brown, 2.6, 130, 30, 1.4 * v, 'lowpass', .7, w + .5, .6); };
+  /* the sonic boom is Vincenzo's recording; the synthesised one of before is kept (synthBoom) and sounds if the file is missing */
+  A.sonic = v => { if (!C) return; const r = REC.boom; if (r && r.b) play('boom', Math.min(1.3, v * 1.15)); else synthBoom(v); };
+  const synthBoom = (v, w = 0) => { for (const d of [0, .13]) { burst(brown, .8, 1500, 45, 3 * v, 'lowpass', .8, w + d); burst(white, .16, 5200, 500, 1.3 * v, 'lowpass', .5, w + d); } burst(brown, 3.8, 300, 35, 2 * v, 'lowpass', .6, w + .18); burst(brown, 2.6, 130, 30, 1.4 * v, 'lowpass', .7, w + .5, .6); };
   A.chute = () => { burst(brown, .4, 1300, 160, .9); for (let i = 0; i < 4; i++) burst(white, .16, 900, 300, .16, 'bandpass', 1, .22 + i * .13); };
   let laa = 0; A.aaa = (x, y, z, light) => { if (C) still(x, y, z, () => aaa(x, y, z, light)); }; const aaa = (x, y, z, light) => { const [d, g] = ear(x, y, z), now = C.currentTime; if (g < .02 || now - laa < .07) return; laa = now; const w = Math.min(3, d / 340); if (light) burst(white, .26, 1700, 500, g * .5, 'bandpass', .8, w); else { burst(brown, .4, 1500, 90, g * 1.5, 'lowpass', .5, w); burst(white, .1, 3000, 700, g * .4, 'bandpass', .7, w); } };
   A.tock = n => blip(n > 1 ? 440 : 660, .09, .1);

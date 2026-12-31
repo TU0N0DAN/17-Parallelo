@@ -479,8 +479,8 @@
         if (Math.random() < .3) { m.target = G.flares[G.flares.length - 1]; m.fooled = true; } }
       if (this.player) G.audio.flare(); return true;
     }
-    /* a cloud of chaff: every radar that holds this aircraft lets go of it, and for as long as the cloud lasts (G.CHAFF, 09-weapons) none can take it again; radar missiles on their way go for the cloud. No use against heat seekers */
-    chaff() { if (this.chaffs <= 0 || this.ground || G.chaffed(this)) return false; this.chaffs--; G.dropChaff(this); if (G.net.on) G.net.chaffed(this); return true; }
+    /* a cloud of chaff: six times in ten (G.BREAK, 09-weapons) every radar that holds this aircraft lets go of it, and for as long as the cloud lasts (G.CHAFF) none can take it again; radar missiles on their way go for the cloud. No use against heat seekers */
+    chaff() { if (this.chaffs <= 0 || this.ground || G.cloudUp(this)) return false; this.chaffs--; G.dropChaff(this); if (G.net.on) G.net.chaffed(this); return true; }
     /* the CM key, and the computer's pilots: a pair of flares, and chaff too unless the last cloud is still up */
     cm() { const f = this.flare(), c = this.chaff(); if (c && !f && this.player) G.audio.flare(); return f || c; }
 

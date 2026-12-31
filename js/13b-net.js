@@ -35,7 +35,7 @@
   N.died = (v, by, how, crit) => { if (!v.mirror) { const h = v.lastHit; emit(['k', nid(v), ref(by || v.downed || (h && v.age - h.t < 25 ? h.by : null)), how || '', crit ? 1 : 0, h ? h.how || '' : '']); } };
   N.mayday = (v, by) => { if (!v.mirror) emit(['m', nid(v), ref(by), v.lastHit ? v.lastHit.how || '' : '']); }; N.nick = () => nick(); N.shotDown = m => { if (m.mid) emit(['y', m.mid]); };
   N.flared = p => { if (!p.mirror) emit(['a', nid(p)]); };
-  N.chaffed = p => { if (!p.mirror) emit(['c', nid(p)]); };
+  N.chaffed = p => { if (!p.mirror) emit(['c', nid(p), p.cloud.works ? 1 : 0]); };
   N.fired = m => { if (m.ghost || !ours(m.owner)) return; m.mid = base + ++seq; const t = m.target; emit(['f', m.mid, m.k, ref(m.owner), t && t.T ? nid(t) : 0, m.sam ? 1 : 0, r1(m.pos.x), r1(m.pos.y), r1(m.pos.z), r4(m.dir.x), r4(m.dir.y), r4(m.dir.z), r1(m.speed), r2(m.t)]); };
   N.ended = (m, how) => { if (m.mid && !m.ghost) emit(['z', m.mid, r1(m.pos.x), r1(m.pos.y), r1(m.pos.z), how || 'b']); };
   N.dropped = o => { if (o.owner && !o.owner.mirror) emit(['b', o.k, nid(o.owner), r1(o.pos.x), r1(o.pos.y), r1(o.pos.z), r1(o.vel.x), r1(o.vel.y), r1(o.vel.z), o.rocket ? [r4(o.dir.x), r4(o.dir.y), r4(o.dir.z), o.line ? 1 : 0] : 0]); };
@@ -92,7 +92,7 @@
     k: (e, i) => { const v = ids.get(e[1]); if (v && v.mirror && v.alive && (N.client || v.own === i)) { v.safe = 0; if (e[5]) v.lastHit = { by: deref(e[2]), t: v.age, how: String(e[5]).slice(0, 16) }; v.die(deref(e[2]), e[3] || undefined, !!e[4]); emitOn(e, i); } },
     m: (e, i) => { const v = ids.get(e[1]), by = deref(e[2]); if (v && by && v.mirror && v.alive && (N.client || v.own === i)) { v.mayday = true; if (e[3]) v.lastHit = { by, t: v.age, how: String(e[3]).slice(0, 16) }; G.onMayday(v, by); emitOn(e, i); } },
     a: (e, i) => { const v = ids.get(e[1]); if (v && v.mirror && v.alive) { v.flares = 9; v.flCd = 0; v.flare(); emitOn(e, i); } },
-    c: (e, i) => { const v = ids.get(e[1]); if (v && v.mirror && v.alive) { v.cloud = null; G.dropChaff(v); emitOn(e, i); } },
+    c: (e, i) => { const v = ids.get(e[1]); if (v && v.mirror && v.alive) { v.cloud = null; G.dropChaff(v, !!e[2]); emitOn(e, i); } },
     f: (e, i) => {
       const [, mid, k, own, tg, sam, x, y, z, dx, dy, dz, sp, t] = e, K = Object.prototype.hasOwnProperty.call(G.WPN, k) && G.WPN[k]; if (!K || G.missiles.length > 90) return; const o = deref(own), g = tg ? ids.get(tg) || null : null; if (!o) return;
       const m = { ghost: true, from: i, mid, k, W: K, owner: o, side: o.side, target: g, t: num(t), idle: 0, pos: new V3(num(x), num(y), num(z)), prev: new V3(), at: new V3(num(x), num(y), num(z)), e: new V3(), dir: new V3(num(dx, 1), num(dy, 1), num(dz, 1)), speed: num(sp, 3e3), lost: 0, fooled: false, sam: !!sam, small: k === 'strela' || k === 'chap' }, big = m.sam && !m.small; if (m.dir.lengthSq() < .5) m.dir.set(0, 1, 0);

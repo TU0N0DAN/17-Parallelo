@@ -158,11 +158,13 @@
   };
 
   /* ---------- chaff: strips of foil that hang in the air. Each release leaves three false contacts on the radars for G.CHAFF seconds ---------- */
-  G.CHAFF = 5; G.chaffed = p => !!p.cloud && p.cloud.alive; let chN = 0;
-  G.dropChaff = p => {
-    for (const s of [0, -1, 1]) { const o = { chaff: true, id: 9e5 + ++chN, own: p, side: p.side, pos: p.at([s * 3, 0, p.T.len * .5], new V3()), vel: p.vel.clone().multiplyScalar(s ? .5 : .3).addScaledVector(p.r, s * R(45, 80)).addScaledVector(p.u, R(-12, 18)), prev: new V3(), t: 0, alive: true }; o.prev.copy(o.pos); G.chaffs.push(o); if (!s) p.cloud = o; }
+  G.CHAFF = 5; G.BREAK = .6; G.cloudUp = p => !!p.cloud && p.cloud.alive; G.chaffed = p => G.cloudUp(p) && p.cloud.works; let chN = 0;      // cloudUp: the last cloud is still in the air; chaffed: and it has broken the radars' LOCK, which happens BREAK of the times
+  G.dropChaff = (p, works = Math.random() < G.BREAK) => {
+    for (const s of [0, -1, 1]) { const o = { chaff: true, id: 9e5 + ++chN, own: p, side: p.side, pos: p.at([s * 3, 0, p.T.len * .5], new V3()), vel: p.vel.clone().multiplyScalar(s ? .5 : .3).addScaledVector(p.r, s * R(45, 80)).addScaledVector(p.u, R(-12, 18)), prev: new V3(), t: 0, alive: true }; o.prev.copy(o.pos); G.chaffs.push(o); if (!s) { o.works = works; p.cloud = o; } }
+    if (works) {
     for (const m of G.missiles) if (!m.ghost && m.target === p && m.W.kind === 'radar') { m.target = p.cloud; m.fooled = true; }
-    for (const g of W.guns) if (g.kind === 'gbr' && g.t === p) { g.t = null; g.hold = 0; }
+      for (const g of W.guns) if (g.kind === 'gbr' && g.t === p) { g.t = null; g.hold = 0; }
+    }
     for (let i = 0; i < 16; i++) fx.puff(p.cloud.pos.x + R(-3, 3), p.cloud.pos.y + R(-2, 2), p.cloud.pos.z + R(-3, 3), p.vel.x * .3 + R(-14, 14), p.vel.y * .3 + R(-9, 9), p.vel.z * .3 + R(-14, 14), .5, R(2, 4), R(1.4, 2.6), 0xf4f7fa, 0xaab4bc, { drag: 1.8 });
   };
   G.stepChaff = dt => {

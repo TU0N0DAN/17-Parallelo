@@ -40,7 +40,7 @@
       /* decoys */
       if (p.threat && p.threat < 1500 && p.flCd <= 0) {
         const m = G.missiles.find(q => q.target === p && !q.fooled), rad = m && m.W.kind === 'radar';      // against a radar missile one chance for each: the greener the pilot, the more often the chaff leaves too late
-        if (rad && !m.cmT) m.cmT = Math.random() < .2 + this.skill * .35 ? R(300, 1300) : -1; if (rad ? p.threat < m.cmT && !G.chaffed(p) : Math.random() < dt * (.7 + this.skill * 2.2)) p.cm();
+        if (rad && !m.cmT) m.cmT = Math.random() < .2 + this.skill * .35 ? R(300, 1300) : -1; if (rad ? p.threat < m.cmT && !G.chaffed(p) : Math.random() < dt * (.7 + this.skill * 2.2)) { p.cm(); if (rad) m.cmT = -1; }
       }
       if (this.role === 'bomber') p.T.broad ? this.gunship(dt) : this.bomb(dt); else this.fight(dt);
     }

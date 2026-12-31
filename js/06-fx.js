@@ -76,7 +76,21 @@
   const NC = 90, SC = 420; let nGeo, sMesh, sInst, nn = 0, sN = 0; const N = [];
   fx.ring = (x, y, z, r0, r1, life, c, a, w = .16) => { if (N.length < NC) N.push({ x, y, z, r0, r1, life, t: 0, c: hex(c), a, w }); };
   const m4 = new THREE.Matrix4(), q4 = new THREE.Quaternion(), v1 = new V3(), v2 = new V3(), UP = new V3(0, 1, 0);
+  /* the one stain a big explosion leaves, as wide as its power: a single patch laid on the land, not many small ones */
+  const BIG = [], BIGN = 16; let bMat, bScene;
+  const unstain = i => { const b = BIG[i]; bScene.remove(b.m); b.m.geometry.dispose(); BIG.splice(i, 1); };
+  const hot = () => [S.hotspot[0], -100, env.uClock.value];      // as G.Inst.burn with ground: goes back to exactly what it was
+  fx.stain = (x, z, r) => {
+    for (let i = BIG.length - 1; i >= 0; i--) if (Math.hypot(BIG[i].x - x, BIG[i].z - z) <= r - BIG[i].r * .5) unstain(i);      // covered by the new one
+    const g = new G.GB(), NR = U.clamp(r / 25 | 0, 4, 20), NA = U.clamp(r / 8 | 0, 18, 56), P = [];
+    for (let j = 0; j <= NR; j++) { P.push([]); for (let i = 0; i < NA; i++) { const a = i / NA * U.TAU, d = r * j / NR * (j === NR ? .85 + .15 * U.hash(i, 5) : 1), px = x + Math.cos(a) * d, pz = z + Math.sin(a) * d; P[j].push([px, W.height(px, pz) + 1.8, pz]); } }
+    for (let j = 0; j < NR; j++) for (let i = 0; i < NA; i++) { const k = (i + 1) % NA; for (const t of [[P[j][i], P[j + 1][i], P[j + 1][k]], [P[j][i], P[j + 1][k], P[j][k]]]) if (t.every(v => v[1] > 2.3)) g.tri(t[0], t[1], t[2], 0x3a3026, [x, -1e5, z]); }      // nothing on the water
+    if (!g.p.length) return;
+    const m = new THREE.Mesh(g.geo(), bMat); m.frustumCulled = false; m.matrixAutoUpdate = false; m.renderOrder = 1.5; m.burn = hot(); bScene.add(m);
+    BIG.push({ x, z, r, m, t: env.uClock.value }); if (BIG.length > BIGN) unstain(0);
+  };
   fx.scorch = (x, z, r) => {
+    if (BIG.some(b => env.uClock.value - b.t < 12 && Math.hypot(b.x - x, b.z - z) < b.r)) return;      // what blows up inside it in the same moment is part of it
     const y = W.height(x, z); if (y < .5) return; const e = 14;
     v1.set(W.height(x - e, z) - W.height(x + e, z), 2 * e, W.height(x, z - e) - W.height(x, z + e)).normalize();
     q4.setFromUnitVectors(UP, v1); m4.compose(v2.set(x, y + .9, z), q4, v1.set(r, 1, r * R(.8, 1.2))); const i = sN++ % SC; sInst.mesh.count = Math.min(sN, SC); sInst.set(i, m4); sInst.burn(i, S.hotspot, true);
@@ -111,6 +125,7 @@
     }), 4);
     const dg = new G.GB(); for (let i = 0; i < 9; i++) { const a = i / 9 * U.TAU, b = (i + 1) / 9 * U.TAU, r = k => .8 + .2 * U.hash(k, 5); dg.tri([0, 0, 0], [Math.cos(a) * r(i), 0, Math.sin(a) * r(i)], [Math.cos(b) * r((i + 1) % 9), 0, Math.sin(b) * r((i + 1) % 9)], 0x3a3026, [0, -9, 0]); }
     const sm = G.mat({ offset: -3, sense: 'ground' }); sm.depthWrite = false; sInst = new G.Inst(dg.geo(), sm, SC, scene, S.ground); sMesh = sInst.mesh; sMesh.renderOrder = 1;
+    bScene = scene; bMat = G.mat({ offset: -3, sense: 'ground' }); bMat.depthWrite = false;
     initNuke(scene, add);
   };
 
@@ -224,7 +239,7 @@
     const A = kGeo.attributes;
     for (let q = balls.length - 1; q >= 0; q--) {
       const n = balls[q], k = n.k, t0 = n.t, L = 5 + 14 * k; n.t += dt; const t = n.t; if (t > L) { balls.splice(q, 1); continue; } const wet = W.isWater(n.x, n.z), low = n.y - n.g < KR * k;
-      if (t0 < .2 && t >= .2 && low && !wet && !W.burnt(n.x, n.z)) { W.scorch(n.x, n.z, 1100 * k, 0); W.burn(n.x, n.z, 1000 * k); }      // once for each place: the shells keep falling on the same one
+      if (t0 < .2 && t >= .2 && low && !wet) { if (!W.burnt(n.x, n.z)) { W.scorch(n.x, n.z, 1100 * k, 0); W.burn(n.x, n.z, 1000 * k); } else fx.stain(n.x, n.z, 1100 * k * .65); }      // the crater once for each place; shells falling on the same one heat its stain again
       const li = 2.6 * k * Math.exp(-t * 2); if (li > env.uBlast.value.w) { env.uBlast.value.set(n.x, n.y + 160 * k, n.z, li); env.uBlastCol.value.setRGB(1, .72, .4); }
       fx.lamp(n.x, n.y + 160 * k, n.z, 6000 * k, S.BY_EXPLOSION[0] * Math.exp(-t * 1.5));
       fx.spot(n.x, n.y + 160 * k, n.z, 1300 * k * Math.exp(-t * 1.8), 0xffb060, .9 * Math.exp(-t * 1.8));
@@ -329,5 +344,5 @@
     }
     rGeo.setDrawRange(0, q); dirty(rGeo.index, q); for (const k of ['position', 'aT', 'aS', 'aC', 'aK']) dirty(b[k], v);
   };
-  fx.reset = () => { P.n = L.n = 0; booms.length = lamps.length = F.length = N.length = trails.length = fires.length = nukes.length = towers.length = balls.length = 0; tn = 0; sN = 0; if (sMesh) sMesh.count = 0; env.uBlast.value.w = 0; if (ball) ball.visible = shell.visible = false; };
+  fx.reset = () => { P.n = L.n = 0; booms.length = lamps.length = F.length = N.length = trails.length = fires.length = nukes.length = towers.length = balls.length = 0; tn = 0; sN = 0; if (sMesh) sMesh.count = 0; while (BIG.length) unstain(0); env.uBlast.value.w = 0; if (ball) ball.visible = shell.visible = false; };
 }

@@ -108,7 +108,7 @@
   attribute vec4 color;
   varying vec3 vC; varying vec4 vW;
   #ifdef CLOUD
-  uniform vec3 uCloud;
+  uniform vec3 uCloud; uniform float uVeil;
   #endif
   #ifdef GLOSS
   uniform vec3 uZen; uniform float uTint;
@@ -128,7 +128,7 @@
     #endif
     vec3 o=c*lit(n,w.xyz);
     #ifdef CLOUD
-    o=uCloud*(.72+.28*n.y)+c*lit(n,w.xyz)*.24;
+    o=mix(uCloud*(.72+.28*n.y)+c*lit(n,w.xyz)*.24,uStormCol,uVeil);
     #endif
     #ifdef GLOSS
     float gl=color.a;
@@ -180,7 +180,7 @@
   }`;
   const uKind = () => ({ uSense: u(new V3()), uBurn: u(new V3()) });
   G.mat = (o = {}) => { const m = kindOf(new THREE.ShaderMaterial({
-    uniforms: base(Object.assign(uKind(), o.gloss ? { uTint: u(0) } : o.cloud ? { uCloud: o.cloud } : {}, o.skin)), vertexShader: vert, fragmentShader: o.skin ? skinFrag : frag,
+    uniforms: base(Object.assign(uKind(), o.gloss ? { uTint: u(0) } : o.cloud ? { uCloud: o.cloud, uVeil: o.veil || u(0) } : {}, o.skin)), vertexShader: vert, fragmentShader: o.skin ? skinFrag : frag,
     defines: Object.assign({}, o.gloss && { GLOSS: 1 }, o.cloud && { CLOUD: 1 }, o.burnt && { BURNT: 1 }, o.skin && { SKIN: 1 }, o.skin && o.skin.uCam && { CAMO: 1 }),
     side: o.double ? THREE.DoubleSide : THREE.FrontSide,
     polygonOffset: !!o.offset, polygonOffsetFactor: o.offset || 0, polygonOffsetUnits: (o.offset || 0) * 4

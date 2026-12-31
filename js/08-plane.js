@@ -2,6 +2,7 @@
 {
   const U = G.U, W = G.W, fx = G.fx, V3 = THREE.Vector3, Q = THREE.Quaternion, R = U.rand, g0 = 9.81;
   const a1 = new V3(), a2 = new V3(), a3 = new V3(), dq = new Q(), Y = new V3(0, 1, 0);
+  const CONE = .08;                                     // 4.6 degrees between the nose and the axis she rolls round (see fly)
 
   /* stores hung under the wings: positions in firing order, last one drawn goes first */
   const hold = (xs, ys, zs) => { const o = []; for (const y of ys) for (const z of zs) for (const x of xs) o.push([x, y, z]); return o; };
@@ -133,9 +134,9 @@
       this.speed = T.vMil * .8; this.thr = .85; this.ab = false; this.abk = 1; this.eng = true; this.rpm = 1; this.brk = 0; this.fall = 0; this.gload = 1; this.ctrl = { pitch: 0, roll: 0, yaw: 0, brake: 0, over: 0, ox: 0, oy: 0 };
       this.alive = true; this.ground = false; this.gearK = 0; this.safe = o.safe || 0; this.age = 0; this.trigger = false; this.firing = false; this.turretOn = false; this.gAcc = 0; this.tAcc = 0;
       this.seek = { kind: null, state: 0, target: null, t: 0, why: '' }; this.target = null; this.threat = 0; this.dropping = false; this.dAcc = 0; this.flCd = 0; this.lastHit = null; this.smokeCd = 0; this.sweep = 0; this.stalling = false; this.fuel = 1; this.bay = 0; this.nose = 0; this.nr = 0; this.off = 1; this.tko = 0; this.radar = !!(T.scope || T.gscope); this.glock = this.gpick = null; this.glockT = this.glockOut = 0; this.rr = 25; this.lock = null; this.lockT = 0; this.lockOut = 0; this.bore = false; this.gt = null; this.aimDir = null; this.crew = 0; this.gearDn = true; this.inv = false; this.ov = 0; this.gust = 0; this.spin = Math.random() * 6; this.ctrl.coll = 0;
-      this.name = o.name || T.name; this.player = !!o.player; this.cannon = false; this.naval = false; this.arrest = null; this.fit = o.fit; this.load();
+      this.name = o.name || T.name; this.player = !!o.player; this.cannon = false; this.naval = false; this.arrest = null; this.fit = o.fit; this.cam = G.camsOf(T).includes(o.cam) ? o.cam : 0; this.load();
       /* model */
-      this.livery = T.navy === 2 || !!o.navy; this.cam = o.cam || 0; const M = G.model(type, this.livery), mat = W.matGloss(), skin = G.matSkin(this.cam), O = this.obj = new THREE.Group(); this.tint = 0; O.matrixAutoUpdate = true;
+      this.livery = T.navy === 2 || !!o.navy; const M = G.model(type, this.livery), mat = W.matGloss(), skin = G.matSkin(this.cam), O = this.obj = new THREE.Group(); this.tint = 0; O.matrixAutoUpdate = true;
       const add = (g, m = mat) => { const e = new THREE.Mesh(g, m); O.add(e); return e; };
       this.body = add(M.body, skin); this.gearM = add(M.gear); this.gearM.visible = false; this.gearM.renderOrder = 2; if (T.heli) this.body.renderOrder = 2;      // after the paving, which would be painted over them
       this.wh = M.wheels.map(w => { const e = new THREE.Mesh(w.g, mat); e.position.set(...w.at); e.renderOrder = 2; this.gearM.add(e); return { e, at: w.at[1], r: w.r, y: 0, v: 0 }; }); this.back0 = Math.max(0, ...M.wheels.map(w => w.at[2])); this.turn = this.rv = this.hop = this.hopV = this.bob = this.vyAir = 0;
@@ -155,7 +156,7 @@
       G.scene.add(O); G.planes.push(this);
     }
     load() {
-      const T = this.T; this.hp = T.hp; this.dmg = { el: 0, ai: 0, ru: 0, sa: 0, sr: 0 }; this.mayday = false; this.mdT = 0; this.tvN = 0; this.downed = null; this.ammo = T.gun ? T.gun.n : 0; this.flares = T.flares; this.fuel = 1; this.wpn = G.wpnOf(T, this.fit).map(([k, n]) => ({ k, n, max: n, W: G.WPN[k] })); this.wi = this.wi || 0;   // wi -1: weapons safe
+      const T = this.T; this.hp = T.hp; this.dmg = { el: 0, ai: 0, ru: 0, sa: 0, sr: 0 }; this.mayday = false; this.mdT = 0; this.tvN = 0; this.downed = null; this.ammo = T.gun ? T.gun.n : 0; this.flares = T.flares; this.fuel = 1; this.wpn = G.wpnOf(T, this.fit, this.cam).map(([k, n]) => ({ k, n, max: n, W: G.WPN[k] })); this.wi = this.wi || 0;   // wi -1: weapons safe
     }
     place(x, y, z, hdg, speed) {
       this.pos.set(x, y, z); this.q.setFromAxisAngle(Y, -hdg); this.basis(); this.dir.copy(this.f); this.speed = speed === undefined ? this.T.vMil * .85 : speed; this.vel.copy(this.dir).multiplyScalar(this.speed); this.prev.copy(this.pos); this.att = { h: hdg, p: 0, r: 0, y: 0 }; this.sync(); return this;
@@ -251,7 +252,8 @@
       if (this.off < 1) this.off = Math.min(1, Math.max(this.off + dt / (T.big ? 8 : 6), (this.agl - T.gear) / 60)); const fr = U.smooth(0, 1, this.off), pm = this.pitchMax() * U.lerp(.3, 1, fr);
       const k = 1 - Math.exp(-T.resp * dt), tp = U.clamp(c.pitch, -1, 1) * (c.pitch >= 0 ? 1 : .6) * pm, tr = U.clamp(c.roll, -1, 1) * T.roll * U.lerp(.3, 1, fr) * U.clamp(.25 + vr * .85, 0, 1.12) * (this.mayday ? Math.min(3, .5 + this.mdT * .1) : 1), ty = U.clamp(c.yaw, -1, 1) * T.yaw * U.clamp(vr, .2, 1);
       /* the player's rudder: the nose drifts to one side of the way she is really going (slip, 10 degrees at most, as fast as T.yaw), while the way itself turns by a third of that. Let go and the nose comes back, keeping only the little that was turned */
-      let yr = ty, sl = 0; if (this.player) { const s0 = this.slip || 0, M = .175; sl = this.slip = s0 + (U.clamp(c.yaw, -1, 1) * M - s0) * (1 - Math.exp(-T.yaw * U.clamp(vr, .2, 1) / M * dt)); yr = ty / 3 + (dt > 0 ? (sl - s0) / dt : 0); }
+      /* with the gun selected she rolls round the way she is going, a few degrees under the nose, and not round the nose: the nose draws a circle, and the rounds already in the air, and with them the gun funnel, curl away to the side as in the F-16's sight */
+      let yr = ty, sl = 0; if (this.player) { const s0 = this.slip || 0, M = .175; sl = this.slip = s0 + (U.clamp(c.yaw, -1, 1) * M - s0) * (1 - Math.exp(-T.yaw * U.clamp(vr, .2, 1) / M * dt)); yr = ty / 3 + (dt > 0 ? (sl - s0) / dt : 0); if (this.gunSel && !this.mayday) yr -= w.z * CONE; }
       w.x += (tp - w.x) * k; if (this.player) w.y = -yr; else w.y += (-ty - w.y) * k; w.z += (-tr - w.z) * k;
       this.q.multiply(dq.set(w.x * dt / 2, w.y * dt / 2, w.z * dt / 2, 1).normalize());
       this.basis(); const f = this.f, u = this.u;

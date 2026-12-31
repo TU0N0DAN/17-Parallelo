@@ -129,7 +129,7 @@
     }
   }
   /* the marks on what is held. Chosen on the radar with Select: a square; held by the radar (LOCK, BORE): a rhombus inside that square and LOCK under it, blinking until the lock is complete. Held by a heat seeker: a square with
-     LOCK under it, blinking; once the missile is on its way to it a rhombus comes up inside the square, the square blinks and LOCK stands still */
+     LOCK over it, blinking; once the missile is on its way to it the two diagonals of the square make an X, the square keeps blinking and the word goes */
   const half = e => Math.max(12 * S, e.T ? U.clamp(e.T.span * 460 / Math.max(A.z, 60), 7, 60) : 0), rhomb = r => { X.moveTo(A.x, A.y - r); X.lineTo(A.x + r, A.y); X.lineTo(A.x, A.y + r); X.lineTo(A.x - r, A.y); X.closePath(); };
   const lockW = (x, y) => { X.font = '400 ' + (GL ? Math.max(9, Math.round(14 * S)) : Math.round(14 * S)) + 'px "Helvetica Neue", -apple-system, "Segoe UI Light", sans-serif'; X.textAlign = 'center'; const e = X.measureText('LOCK').width / 2 + 3; X.clearRect(x - e, y - 12 * S, 2 * e, 14 * S); X.fillStyle = LAWN; X.fillText('LOCK', x, y); };      // the lines of the sight and the flight data make room for the word
   /* held by a heat seeker, on the rail or on its way: its marks stand in place of the radar's */
@@ -137,8 +137,8 @@
   function marksOf(p, cam) {
     const s = p.seek, mine = G.missiles.filter(m => m.owner === p && m.W.kind === 'ir' && m.target && m.target.alive && !m.fooled && !m.out), hot = s.kind === 'ir' && s.state === 3 && s.target && !p.ground ? s.target : null, on = performance.now() % 500 < 250;
     for (const t of new Set([hot, ...mine.map(m => m.target)])) {
-      if (!t) continue; proj(t.pos, cam, A); if (!(A.z > 0)) continue; const r = half(t), shot = mine.some(m => m.target === t); if (!shot || on) path(() => X.rect(A.x - r, A.y - r, 2 * r, 2 * r), LAWN, 1.6); if (shot) path(() => rhomb(r), LAWN, 1.6);
-      if (shot || on) lockW(A.x, A.y - r - 5 * S);      // over the square: the distance is written under it
+      if (!t) continue; proj(t.pos, cam, A); if (!(A.z > 0)) continue; const r = half(t), shot = mine.some(m => m.target === t); if (!shot || on) path(() => X.rect(A.x - r, A.y - r, 2 * r, 2 * r), LAWN, 1.6); if (shot) path(() => { X.moveTo(A.x - r, A.y - r); X.lineTo(A.x + r, A.y + r); X.moveTo(A.x + r, A.y - r); X.lineTo(A.x - r, A.y + r); }, LAWN, 1.6);
+      else if (on) lockW(A.x, A.y - r - 5 * S);      // over the square: the distance is written under it
     }
     if (p.ground || !p.scope) return; const L = p.lock && p.lock.alive ? p.lock : null, t = L || (G.tgtLock && p.target && p.target.alive && G.contacts.has(p.target) ? p.target : null); if (!t || warm(p, t)) return;
     proj(t.pos, cam, A); if (!(A.z > 0)) return; const r = half(t); path(() => X.rect(A.x - r, A.y - r, 2 * r, 2 * r), FOE, 1.8); if (L && (p.lockT >= G.ACQ || performance.now() % 240 < 130)) { path(() => rhomb(r), FOE, 1.8); lockW(A.x, lockY(r)); }      // LOCK under the target, the distance under LOCK
@@ -504,13 +504,17 @@
      9 o'clock. It gives no distance. Slow blink: a radar searching (yellow far off, orange close) or holding us (red, with the steady tone). Fast red: a radar missile on its way.
      Heat seekers it cannot hear */
   const SPO = [[0, 1], [1], [1, 3], [3], [2, 3], [2], [0, 2], [0]];
-  const spoOn = (X, p, x, y, r) => {
-    const ms = performance.now(), L = [0, 0, 0, 0], lamp = (an, v) => { for (const i of SPO[(Math.round(an / (Math.PI / 4)) % 8 + 8) % 8]) L[i] = Math.max(L[i], v); }, to = o => Math.atan2(o.x - p.pos.x, p.pos.z - o.z) - p.heading;
+  const spoL = H.spo = p => {      // its four lamps: 0 off, 1 a radar far away, 2 near, 3 LOCK, 4 missile
+    const L = [0, 0, 0, 0], lamp = (an, v) => { for (const i of SPO[(Math.round(an / (Math.PI / 4)) % 8 + 8) % 8]) L[i] = Math.max(L[i], v); }, to = o => Math.atan2(o.x - p.pos.x, p.pos.z - o.z) - p.heading;
     for (const q of G.rwr) lamp(q.lock ? to(q.at.pos || q.at) : q.an, q.lock ? 3 : q.s > .5 ? 2 : 1);
-    for (const m of G.missiles) if (m.target === p && !m.fooled && m.W.kind === 'radar') lamp(to(m.pos), 4);
+    for (const m of G.missiles) if (m.target === p && !m.fooled && m.W.kind === 'radar') lamp(to(m.pos), 4); return L;
+  };
+  const spoLit = H.spoLit = v => { const ms = performance.now(); return v > 0 && (v === 4 ? ms % 180 < 90 : ms % 640 < 420) ? v === 1 ? '#ffe14a' : v === 2 ? '#ff9a1e' : '#ff3b26' : null; };
+  const spoOn = (X, p, x, y, r) => {
+    const L = spoL(p);
     X.beginPath(); X.arc(x, y, r, 0, 7); X.fillStyle = 'rgba(26,13,3,.82)'; X.fill(); X.lineWidth = r * .05; X.strokeStyle = PH(.7); X.stroke();
     X.beginPath(); [[0, -.62], [.07, -.3], [.44, .2], [.09, .2], [.09, .36], [.24, .52], [-.24, .52], [-.09, .36], [-.09, .2], [-.44, .2], [-.07, -.3]].forEach(([u, v], i) => X[i ? 'lineTo' : 'moveTo'](x + u * r, y + v * r)); X.closePath(); X.fillStyle = PH(.55); X.fill();
-    L.forEach((v, i) => { const u = x + (i % 2 ? .58 : -.58) * r, w = y + (i > 1 ? .5 : -.5) * r, on = v > 0 && (v === 4 ? ms % 180 < 90 : ms % 640 < 420), c = v === 1 ? '#ffe14a' : v === 2 ? '#ff9a1e' : '#ff3b26'; X.beginPath(); X.arc(u, w, r * .19, 0, 7); X.fillStyle = on ? c : 'rgba(255,160,55,.1)'; X.fill(); X.lineWidth = r * .05; X.strokeStyle = on ? '#fff2d0' : PH(.4); X.stroke(); });
+    L.forEach((v, i) => { const u = x + (i % 2 ? .58 : -.58) * r, w = y + (i > 1 ? .5 : -.5) * r, c = spoLit(v), on = !!c; X.beginPath(); X.arc(u, w, r * .19, 0, 7); X.fillStyle = on ? c : 'rgba(255,160,55,.1)'; X.fill(); X.lineWidth = r * .05; X.strokeStyle = on ? '#fff2d0' : PH(.4); X.stroke(); });
   };
   const warnOn = H.warnOn = (X, p, x, y, r) => {
     vp = !p.west; if (p.type === 'mig21') return spoOn(X, p, x, y, r); const h = p.heading, spot = o => { const dx = o.x - p.pos.x, dz = o.z - p.pos.z, an = Math.atan2(dx, -dz) - h; return [Math.sin(an), -Math.cos(an)]; }, ms = performance.now(); X.beginPath(); X.arc(x, y, r, 0, 7); X.fillStyle = vp ? 'rgba(26,13,3,.82)' : 'rgba(4,20,11,.82)'; X.fill(); X.lineWidth = r * .05; X.strokeStyle = PH(.7); X.stroke(); X.beginPath(); for (const q of [.33, .66]) { X.moveTo(x + r * q, y); X.arc(x, y, r * q, 0, 7); } X.lineWidth = Math.max(.7, r * .025); X.strokeStyle = PH(.25); X.stroke();

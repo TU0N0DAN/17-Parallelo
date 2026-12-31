@@ -62,7 +62,7 @@
   const take = (l, t, own) => {
     const id = l[0], T = Object.prototype.hasOwnProperty.call(G.TYPES, l[1]) && G.TYPES[l[1]]; if (!T || typeof id !== 'number') return; let p = ids.get(id), fresh = false; if (p && (!p.mirror || !p.alive)) return; const b = l[2] | 0;
     if (!p) {
-      p = new G.Plane(l[1], { navy: !!(b & 1024) && T.navy !== 2, cam: Math.min(2, b >> 12 & 3), fit: l[27] || undefined, name: T.name }); p.mirror = true; p.nid = id; ids.set(id, p); p.update = fly; p.human = !!(b & 128); p.own = own; p.ai = { role: p.human ? 'umano' : String(l[26] || ''), update() { /* flown elsewhere */ } }; if (typeof l[25] === 'string') p.nick = l[25].slice(0, 14);
+      p = new G.Plane(l[1], { navy: !!(b & 1024) && T.navy !== 2, cam: b >> 12 & 3, fit: l[27] || undefined, name: T.name }); p.mirror = true; p.nid = id; ids.set(id, p); p.update = fly; p.human = !!(b & 128); p.own = own; p.ai = { role: p.human ? 'umano' : String(l[26] || ''), update() { /* flown elsewhere */ } }; if (typeof l[25] === 'string') p.nick = l[25].slice(0, 14);
       p.net = { t: 0, p: new V3(), v: new V3(), a: new V3(), w: new V3(), q: new Q(), e: new V3(), b, gk: 0, bay: 0 }; p.gearK = num(l[19]); p.bay = num(l[20]); fresh = true;
       if (p.human) { if (N.host && p.type === G.vip()) for (const e of G.planes) if (e.type === p.type && !e.mirror && e.ai && e.ai.role !== 'drone') e.gone = true; if (!known.has(p.nick)) { known.add(p.nick); G.say(p.nick + TX(' is flying for ', ' vola con ') + G.sideName(p.side), 'radio', 3.5); } }
     }

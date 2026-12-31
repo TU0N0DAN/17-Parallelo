@@ -505,7 +505,7 @@
   let gearT = 0; const gears = dt => {
     const p = G.player; if (!p || !p.alive || p.ground || (p.T.heli && !p.T.rgear)) return; const T = p.T;
     if (p.gearDn) { gearT += dt; if (p.speed > (T.heli ? 30 : T.vGear * .85) && gearT > 14 && T.heli && p.agl > 160) { gearT = -22; G.say(TX('Gear still down: press GEAR to raise it', 'Carrello ancora fuori: premi GEAR per chiuderlo'), 'warn', 3); } return; }
-    if (T.heli) { if (p.agl - T.gear < 4.5 && p.ctrl.coll < 0 && (gearT -= dt) < 0) { gearT = 5; G.say(TX('Gear up: press GEAR to land', 'Carrello su: premi GEAR per atterrare'), 'warn', 2.6); G.audio.deny(); } return; }
+    if (T.heli) { if (p.agl - T.gear < 4.5 && p.ctrl.coll < 0 && (gearT -= dt) < 0) { gearT = 5; G.audio.deny(); } return; }
 
   };
 
@@ -658,21 +658,22 @@
 
   /* ---------- main camera ---------- */
   G.GUNFOV = 26; G.PODFOV = 24; let camSnap = true; const cq = new Q(), cp = new V3(), look = new V3(); G.sight = { pos: new V3(), t: 0, ok: false }; let orb = 0, lens = 60, zm = 1;
-  /* PASS-BY: the camera stands still ahead of the aircraft, off to one side, and turns to keep it in the middle while it comes, goes by and leaves; then it moves ahead again, on the other side. It never rides along, so from there our own
-     sound has its Doppler too (07-audio). The place is where the turn being flown will take the aircraft in a couple of seconds; it changes also when a hill gets in between. FB.cut: the camera has just jumped (07-audio) */
-  const FB = G.passby = { c: new V3(), v: new V3(), acc: new V3(), s: 1, t: 0, hid: 0, lead: 0, cut: false }, fw = new V3(), fs = new V3();
+  /* PASS-BY: the camera stands still ahead of the aircraft, well off to one side, and turns to keep it in the middle while it comes, goes by and leaves. It never rides along and never moves ahead again by itself, so from there our own sound
+     has its Doppler too (07-audio). A finger moves the camera round the aircraft, and there it stays. The place is where the turn being flown will take the aircraft in a few seconds. FB.cut: the camera has just been placed (07-audio) */
+  const FB = G.passby = { c: new V3(), s: 1, cut: false }, fw = new V3(), fs = new V3();
+  const fbFloor = p => Math.max(W.ground(FB.c.x, FB.c.z) + (p.ground ? 2.5 : 8), p.ground ? p.pos.y + .5 : -1e6);
   const fbPut = p => {
-    const v = p.vel, sp = v.length(), size = Math.max(p.T.len, p.T.span || 0), slow = sp < 12; FB.lead = U.clamp(sp * 2.2, size * 1.6, 1300); let best = null; FB.s = -FB.s; FB.t = FB.hid = 0; FB.cut = true;
-    for (const k of [1, .6, .35]) for (const s of [FB.s, -FB.s]) {
-      if (best) break; const d = Math.max(size * 1.6, FB.lead * k), t = slow ? 0 : d / sp; fw.copy(slow ? p.f : v).addScaledVector(FB.acc, t); fs.set(-fw.z, 0, fw.x); if (fs.lengthSq() < fw.lengthSq() * .02) fs.copy(p.r); fs.normalize();
-      if (slow) FB.c.copy(p.pos).addScaledVector(p.f, d); else FB.c.copy(p.pos).addScaledVector(v, t).addScaledVector(FB.acc, t * t / 2);
-      FB.c.addScaledVector(fs, s * (size * .8 + 14)); FB.c.y = Math.max(FB.c.y - size * .25 - 3, W.ground(FB.c.x, FB.c.z) + (p.ground ? 2.5 : 8), p.ground ? p.pos.y + .5 : -1e6); if (G.groundSees(FB.c, p.pos)) { best = k; FB.s = s; FB.lead = d; }
+    const v = p.vel, sp = v.length(), size = Math.max(p.T.len, p.T.span || 0), slow = sp < 12, lead = U.clamp(sp * 3.5, size * 4, 2200); FB.s = -FB.s; FB.cut = true;
+    let best = false; for (const k of [1, .6, .35]) for (const s of [FB.s, -FB.s]) {
+      if (best) break; const d = Math.max(size * 4, lead * k); fw.copy(slow ? p.f : v); fs.set(-fw.z, 0, fw.x); if (fs.lengthSq() < fw.lengthSq() * .02) fs.copy(p.r); fs.normalize();
+      FB.c.copy(p.pos).addScaledVector(fw.normalize(), d).addScaledVector(fs, s * (size * 5 + 60)); FB.c.y = Math.max(FB.c.y - size * .5, fbFloor(p)); if (G.groundSees(FB.c, p.pos)) { best = true; FB.s = s; }
     }
   };
-  const fbStep = (p, dt, snap) => {
-    const sp = p.vel.length(), size = Math.max(p.T.len, p.T.span || 0); if (snap) { FB.acc.set(0, 0, 0); FB.v.copy(p.vel); } else if (dt > 0) { fw.copy(p.vel).sub(FB.v).divideScalar(dt); if (fw.length() < 150) FB.acc.lerp(fw, 1 - Math.exp(-4 * dt)); FB.v.copy(p.vel); }
-    FB.t += dt; fs.copy(p.pos).sub(FB.c); const d = fs.length(), away = fs.dot(p.vel) > 0; FB.hid = G.groundSees(FB.c, p.pos) ? 0 : FB.hid + dt;
-    if (snap || d > (away ? U.clamp(sp * 2.8, size * 4, 1700) : FB.lead * 1.3 + 150) || FB.hid > .6 && FB.t > 1.5) fbPut(p);
+  const fbStep = (p, lk, snap) => {
+    if (snap) fbPut(p); else if (lk.x || lk.y) {      // the drag turns the camera round the aircraft, at the distance it is at
+      fs.copy(FB.c).sub(p.pos); const d = fs.length(), az = Math.atan2(fs.x, fs.z) - lk.x, el = U.clamp(Math.asin(U.clamp(fs.y / (d || 1), -1, 1)) - lk.y, -1.3, 1.45); FB.c.set(p.pos.x + Math.sin(az) * Math.cos(el) * d, p.pos.y + Math.sin(el) * d, p.pos.z + Math.cos(az) * Math.cos(el) * d); FB.c.y = Math.max(FB.c.y, fbFloor(p));
+    }
+    lk.x = lk.y = 0;
   };
   const gz = new V3(); G.camera = (c, dt) => {
     G.gaze = null;
@@ -697,7 +698,7 @@
       }
       else if (v === 'mirino') {
         p.at([0, -T.len * .08, -T.len * .2], c.position); const s = G.sight.pos; look.lerp(s, camSnap ? 1 : 1 - Math.exp(-9 * dt)); const d = c.position.distanceTo(look); a.copy(p.vel).setY(0).normalize(); c.up.copy(a); c.lookAt(look); fov = U.clamp(2 * Math.atan(900 / d) / U.D2R, 18, 64); c.up.set(0, 1, 0);
-      } else if (v === 'passby') { lk.x = lk.y = 0; fbStep(p, dt, snap); c.position.copy(FB.c); c.lookAt(p.pos); const near = Math.max(p.T.len, p.T.span || 0) * .8 + 14; fov = U.clamp(62 * Math.min(1, near / Math.max(1, c.position.distanceTo(p.pos))) ** .6, 7, 62); }      // far away the lens closes, but not all the way: it still grows as it comes
+      } else if (v === 'passby') { fbStep(p, lk, snap); c.position.copy(FB.c); c.lookAt(p.pos); const near = Math.max(p.T.len, p.T.span || 0) * 4 + 20; fov = U.clamp(62 * Math.min(1, near / Math.max(1, c.position.distanceTo(p.pos))) ** .6, 7, 62); }      // far away the lens closes, but not all the way: it still grows as it comes
       else if (v === 'esterna') { if (idle) orb += dt * .4; const r = T.cam[0] * 1.25 * back, o = orb - G.look.x, e = U.clamp(.3 - G.look.y, -1.2, 1.4); cp.set(p.pos.x + Math.sin(o) * Math.cos(e) * r, p.pos.y + Math.sin(e) * r, p.pos.z + Math.cos(o) * Math.cos(e) * r); cp.y = Math.max(cp.y, W.ground(cp.x, cp.z) + 6); c.position.copy(cp); c.lookAt(p.pos); }
       else {
         /* free flight: the camera rolls with the aircraft all the way round; assisted: it banks less */

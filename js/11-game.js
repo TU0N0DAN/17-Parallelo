@@ -481,7 +481,7 @@
   let gearT = 0; const gears = dt => {
     const p = G.player; if (!p || !p.alive || p.ground || (p.T.heli && !p.T.rgear)) return; const T = p.T;
     if (p.gearDn) { gearT += dt; if (p.speed > (T.heli ? 30 : T.vGear * .85) && gearT > 14 && T.heli && p.agl > 160) { gearT = -22; G.say(TX('Gear still down: press GEAR to raise it', 'Carrello ancora fuori: premi GEAR per chiuderlo'), 'warn', 3); } return; }
-    if (T.heli) { if (p.agl - T.gear < 4.5 && p.ctrl.coll < 0 && (gearT -= dt) < 0) { gearT = 5; G.say(TX('Gear up: press GEAR to land', 'Carrello su: premi GEAR per atterrare'), 'warn', 2.6); G.audio.deny(); } return; }
+    if (T.heli) { if (p.agl - T.gear < 4.5 && p.ctrl.coll < 0 && (gearT -= dt) < 0) { gearT = 5; G.audio.deny(); } return; }
 
   };
 

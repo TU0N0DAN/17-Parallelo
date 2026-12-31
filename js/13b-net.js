@@ -8,7 +8,7 @@
   const N = G.net, U = G.U, W = G.W, fx = G.fx, ui = G.ui, V3 = THREE.Vector3, Q = THREE.Quaternion, R = U.rand, $ = id => document.getElementById(id), body = document.body, esc = ui.esc, FWD = new V3(0, 0, -1), a = new V3(), dq = new Q();
   const MAX = 6, RATE = 1 / 15, SITE = 'https://tu0n0dan.github.io/17-Parallelo/', APP = 'tu0n0dan.github.io/17-parallelo', now = () => performance.now() / 1000;
   /* the same version on both sides, or the two games would not mean the same things */
-  const VER = (() => { let h = 3; for (const c of JSON.stringify([Object.keys(G.TYPES), Object.keys(G.WPN), G.YEARS, 'battaglie', 9])) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0; return 'a' + h.toString(36); })();
+  const VER = (() => { let h = 3; for (const c of JSON.stringify([Object.keys(G.TYPES), Object.keys(G.WPN), G.YEARS, 'battaglie', 10])) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0; return 'a' + h.toString(36); })();
   /* on: a game with others is being played. host, client: which of the two we are. me: 0 the host, 1 to 5 the others */
   Object.assign(N, { on: false, host: false, client: false, joined: null, me: 0, dormant: false });
   let link = null, seq = 0, base = 0, sendT = 0, off = 0, best = 1e9, pingT = 0, pings = 0, rx = 0, quiet = 0, beat = 0, ticks = 0, hit = null, raw = false, ids = new Map(), q = [], hurtS = new Map(), hurtS0 = new Map(), toldAt = new Map(), peers = new Map(), crew = new Map(), srv = null, known = new Set();
@@ -84,6 +84,17 @@
   };
   const drop = (m, i = G.missiles.indexOf(m)) => { G.scene.remove(m.obj); m.trail.end(); if (i >= 0) G.missiles.splice(i, 1); };
 
+  /* ---------- chat: its key under Pause, beside the map's. What ends with ! goes to everybody, the rest only to one's own side (everybody's phone gets it, the other side's does not show it).
+     Each message goes away after CHAT ms, so that nothing stays on the picture; the line where one writes closes by itself after as long without a letter, and keeps what was written ---------- */
+  const CHAT = 10000, box = document.createElement('div'), form = document.createElement('form'), key4 = document.createElement('button'), pen = document.createElement('input'); let shutC = 0;
+  box.id = 'chat'; box.setAttribute('role', 'log'); form.id = 'chat-f'; form.hidden = true; form.autocomplete = 'off'; form.append(pen); Object.assign(pen, { id: 'chat-t', type: 'text', maxLength: 120, autocomplete: 'off', enterKeyHint: 'send', placeholder: TX('To your team. End with ! for everyone', 'Alla squadra. Con ! alla fine, a tutti') }); pen.setAttribute('aria-label', 'Chat');
+  key4.type = 'button'; key4.id = 'b-chat'; key4.setAttribute('aria-label', 'Chat'); key4.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11h-9l-4 4v-4H4zM8 9h8M8 12h5"/></svg>'; $('b-sat').after(key4, box, form);
+  const heard = (side, name, t, all) => { if (!t || !all && side !== G.side) return; const p = document.createElement('p'), b = document.createElement('b'); b.className = side === G.side ? 'own' : 'foe'; b.textContent = name; p.append(b, (all ? TX(' (all) ', ' (tutti) ') : ' ') + t); box.append(p); while (box.children.length > 4) box.firstChild.remove(); setTimeout(() => p.remove(), CHAT); };
+  const later = () => { clearTimeout(shutC); shutC = setTimeout(() => N.chat(false), CHAT); };
+  N.chat = on => { on = !!on && N.on; clearTimeout(shutC); if (form.hidden === !on) return; form.hidden = !on; key4.setAttribute('aria-pressed', on); if (on) { if (!ui.touch) ui.release(); pen.focus(); later(); } else { pen.blur(); scrollTo(0, 0); } };
+  form.addEventListener('submit', e => { e.preventDefault(); const t = pen.value.trim().slice(0, 120); if (t && N.on) { const all = /[!！]$/.test(t); heard(G.side, nick(), t, all); emit(['t', G.side, nick(), t, all ? 1 : 0]); } pen.value = ''; N.chat(false); });
+  pen.addEventListener('input', later); for (const k of ['keydown', 'keyup']) pen.addEventListener(k, e => { e.stopPropagation(); if (e.key === 'Escape') N.chat(false); }); key4.onclick = () => { G.audio.click(); N.chat(form.hidden); };
+
   /* ---------- what arrives. i: who says so ---------- */
   const EV = {
     h: (e, i) => { const v = ids.get(e[1]); if (!v) return; if (v.mirror) { if (N.host) to(v.own, e); return; } if (!v.alive) return; hit = v; try { v.hurt(num(e[2], 2e6), deref(e[3]), e[4]); } finally { hit = null; } },
@@ -112,6 +123,7 @@
     l: (e, i) => { const P = G.pilots.find(o => o.pid === e[1]); if (P && P.remote) P.taken = null; emitOn(e, i); },
     o: e => { if (N.client) { G.war.unpack(e[2]); raw = true; try { G.finish(e[1] === 'us' ? 'us' : 'vp'); } finally { raw = false; } } },
     n: e => { if (N.client) { G.war.next = e[1]; raw = true; try { G.renew(); } finally { raw = false; } team(e[2]); } },
+    t: (e, i) => { heard(e[1] === 'us' ? 'us' : 'vp', String(e[2]).slice(0, 14), String(e[3]).slice(0, 120), !!e[4]); emitOn(e, i); },
     u: e => { G.say(String(e[1]).slice(0, 14) + TX(' left the game', ' è uscito dalla partita'), 'info', 3); }
   }, emitOn = (e, i) => { if (N.host) emit(e, i); };
   const parcel = (m, i) => {

@@ -6,12 +6,12 @@
   /* ---------- weapons ---------- */
   /* run: how far the motor carries it, m of path flown (25 nm the radar ones, 5 nm the heat seekers, 20 km the LGM). Then it goes out and the missile falls */
   G.WPN = {
-    aim9: { name: 'AIM-9 Sidewinder', short: 'AIM-9', kind: 'ir', run: 5 * 1852 + 2000, cone: 13 * D, aspect: 118 * D, min: 320, max: 3600, lock: .75, turn: .62, life: 10, mean: .74, spd: 560, dmg: 90, fuze: 15, gimbal: 42 * D, call: 'Fox Two!' },
+    aim9: { name: 'AIM-9 Sidewinder', short: 'AIM-9', kind: 'ir', run: 5 * 1852 + 2000, cone: 13 * D, aspect: 90 * D, min: 320, max: 3600, lock: .75, turn: .62, life: 10, mean: .74, spd: 560, dmg: 90, fuze: 15, gimbal: 42 * D, call: 'Fox Two!' },
     k13: { name: 'K-13', short: 'K-13', kind: 'ir', run: 5 * 1852 + 2000, cone: 12 * D, aspect: 52 * D, min: 320, max: 3100, lock: .95, turn: .52, life: 9.5, mean: .74, spd: 520, dmg: 85, fuze: 14, gimbal: 30 * D, call: TX('K-13 away!', 'Lancio K-13!') },
     aim7: { name: 'AIM-7 Sparrow', short: 'AIM-7', kind: 'radar', run: 25 * 1852, cone: 30 * D, min: 900, max: 11000, lock: 1.9, turn: .44, life: 17, mean: .6, spd: 720, dmg: 125, fuze: 19, gimbal: 58 * D, far: { life: 60, drag: .015 }, call: 'Fox One!' },
-    /* today's: aim9x and r73 see all round a target, aim120 and r77 carry a radar of their own (active): they need no help after the launch, and sent off with no target they look for one by themselves, friend or foe */
-    aim9x: { name: 'AIM-9X Sidewinder', short: 'AIM-9X', kind: 'ir', run: 5 * 1852, all: 1, sure: 1, cone: 24 * D, aspect: 180 * D, min: 260, max: 4600, lock: .5, turn: 1.05, life: 12, mean: .76, spd: 640, dmg: 100, fuze: 15, gimbal: 80 * D, call: 'Fox Two!' },
-    r73: { name: 'R-73', short: 'R-73', kind: 'ir', run: 5 * 1852, all: 1, sure: 1, cone: 22 * D, aspect: 180 * D, min: 280, max: 4300, lock: .6, turn: .95, life: 11, mean: .76, spd: 620, dmg: 95, fuze: 15, gimbal: 70 * D, call: TX('R-73 away!', 'Lancio R-73!') },
+    /* aspect: a heat seeker takes its LOCK only in the rear half of a target, the modern ones too (Vincenzo). today's: aim120 and r77 carry a radar of their own (active): they need no help after the launch, and sent off with no target they look for one by themselves, friend or foe */
+    aim9x: { name: 'AIM-9X Sidewinder', short: 'AIM-9X', kind: 'ir', run: 5 * 1852, sure: 1, cone: 24 * D, aspect: 90 * D, min: 260, max: 4600, lock: .5, turn: 1.05, life: 12, mean: .76, spd: 640, dmg: 100, fuze: 15, gimbal: 80 * D, call: 'Fox Two!' },
+    r73: { name: 'R-73', short: 'R-73', kind: 'ir', run: 5 * 1852, sure: 1, cone: 22 * D, aspect: 90 * D, min: 280, max: 4300, lock: .6, turn: .95, life: 11, mean: .76, spd: 620, dmg: 95, fuze: 15, gimbal: 70 * D, call: TX('R-73 away!', 'Lancio R-73!') },
     aim120: { name: 'AIM-120 AMRAAM', short: 'AIM-120', kind: 'radar', run: 25 * 1852, active: 1, sure: 1, cone: 40 * D, min: 700, max: 14000, lock: 1.3, turn: .62, life: 22, mean: .66, spd: 860, dmg: 130, fuze: 19, gimbal: 65 * D, far: { life: 60, drag: .012 }, call: 'Fox Three!' },
     r77: { name: 'R-77', short: 'R-77', kind: 'radar', run: 25 * 1852, active: 1, sure: 1, cone: 40 * D, min: 700, max: 13000, lock: 1.4, turn: .6, life: 21, mean: .66, spd: 840, dmg: 125, fuze: 19, gimbal: 62 * D, far: { life: 60, drag: .012 }, call: TX('R-77 away!', 'Lancio R-77!') },
     /* tv: falls without an engine and can steer. laser: flies to whatever is lit by a laser of its own side (G.spots), and only as long as it is lit.
@@ -95,13 +95,15 @@
   /* west: built in the West, whoever flies it. Instruments in nm, green sets, the voices of its cockpit; the others count in km and have theirs */
   for (const k in G.TYPES) { const T = G.TYPES[k]; T.west = T.side === 'us'; T.base = k; }
   /* Ukraine: the same aircraft under other flags, each an entry of its own because some fly on both sides. base: the entry it takes shape, cockpit and pylons from (G.alias) */
-  const KIN = { r_su57: ['su57', 'us'], r_s70: ['s70', 'us'], r_mig29k: ['mig29k', 'us', { navy: 1 }], r_su25: ['su25', 'us'], r_tu22: ['tu22', 'us'], r_mi24: ['mi24', 'us'], r_mi4: ['mi4', 'us'], u_f16: ['f16', 'vp'], u_mig29: ['mig29k', 'vp', { name: 'MiG-29' }], u_su25: ['su25', 'vp'], u_mi24: ['mi24', 'vp'], u_mi4: ['mi4', 'vp'] };
+  const KIN = { r_su57: ['su57', 'us'], r_s70: ['s70', 'us'], r_mig29k: ['mig29k', 'us', { navy: 1 }], r_su25: ['su25', 'us'], r_tu22: ['tu22', 'us'], r_tu95: ['tu95', 'us'], r_mi24: ['mi24', 'us'], r_mi4: ['mi4', 'us'], u_f16: ['f16', 'vp'], u_mig29: ['mig29k', 'vp', { name: 'MiG-29' }], u_su25: ['su25', 'vp'], u_mi24: ['mi24', 'vp'], u_mi4: ['mi4', 'vp'] };
   for (const k in KIN) { const [b, side, o] = KIN[k]; G.TYPES[k] = Object.assign({}, G.TYPES[b], { side, base: b, nat: k[0] === 'r' ? 'ru' : 'ua' }, o); }
   G.alias = t => { for (const k in KIN) if (t[KIN[k][0]] !== undefined) t[k] = t[KIN[k][0]]; return t; };
   G.FLEET = { us: ['f4', 'f5', 'a4', 'f105', 'f111', 'b52', 'sr71', 'huey', 'ah1'], vp: ['mig21', 'mig17', 'mi24', 'tu'] };
-  G.GULF = { us: ['f16', 'f15', 'f18', 'f22', 'f35', 'f117', 'b2', 'a10', 'ac130', 'sr71', 'huey', 'ah1'], vp: ['mig29k', 'su57', 's70', 'su25', 'mig21', 'mi24', 'tu'] }; G.SNOW = { us: ['r_su57', 'r_s70', 'r_mig29k', 'r_su25', 'r_tu22', 'r_mi24'], vp: ['u_f16', 'u_mig29', 'u_su25', 'u_mi24'] }; G.fleetOf = (side, th = G.W.th) => [G.FLEET, G.GULF, G.SNOW][th][side];
+  G.GULF = { us: ['f16', 'f15', 'f18', 'f22', 'f35', 'f117', 'b2', 'a10', 'ac130', 'sr71', 'huey', 'ah1'], vp: ['mig29k', 'su57', 's70', 'su25', 'mig21', 'mi24', 'tu'] }; G.SNOW = { us: ['r_su57', 'r_s70', 'r_mig29k', 'r_su25', 'r_tu22', 'r_tu95', 'r_mi24'], vp: ['u_f16', 'u_mig29', 'u_su25', 'u_mi24'] }; G.fleetOf = (side, th = G.W.th) => [G.FLEET, G.GULF, G.SNOW][th][side];
   /* the aircraft the Americans cannot afford to lose: five B-52s over Vietnam, three AC-130s over Iraq, three Tu-22s of the Russians over Ukraine */
   G.vip = () => ['b52', 'ac130', 'r_tu22'][G.W.th]; G.vipName = () => G.TYPES[G.vip()].name;
+  /* over Ukraine, once the Russian base can be destroyed, a Tu-22 shot down no longer wins the battle: another takes its place, and only the base is left to win */
+  G.vipFree = () => !!G.W.snow && G.open('vp');
   /* what a side is called on the screen, in the theatre of that year */
   G.sideName = (s, y = G.W.year) => [['USAF', 'VPAF'], ['USAF', 'IRAQ'], [TX('RUSSIA', 'RUSSIA'), TX('UKRAINE', 'UCRAINA')]][G.theatreOf(y)][s === 'us' ? 0 : 1];
   /* the versions of one aircraft (T.kits), chosen with the livery: each may have its own name, weapons and cockpit (pit, 12a-cockpit). paint: its colours (G.paintOf) */

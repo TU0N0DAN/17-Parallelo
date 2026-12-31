@@ -73,7 +73,7 @@
     m.prev.copy(m.pos); m.obj = new THREE.Mesh(G.store(k), W.matGloss()); m.obj.sense = K.tv ? G.SENSE.bomb : G.SENSE.missile; m.obj.scale.setScalar(at ? 1 : 1.35); G.scene.add(m.obj); if (at) G.launches.push({ x: at.x, z: at.z, side: p.side, t: 0, m, to: target });
     m.small = k === 'strela' || k === 'chap'; m.obj.scale.setScalar(at && !m.small ? 1 : 1.35); m.trail = fx.missileTrail(!!at, at && !m.small); if (at) for (let i = 0; i < (m.small ? 4 : 9); i++) fx.puff(at.x + R(-3, 3), at.y - 3, at.z + R(-3, 3), R(-16, 16), R(1, 7), R(-16, 16), 3, R(9, 16), R(1.2, 2.4), 0xcfc4ae, 0xe2dccd, { drag: 1.6 }); G.missiles.push(m);
     if (K.gps) { const c = W.city, near = !c.dead && Math.hypot(target.pos.x - c.x, target.pos.z - c.z) < 5500; m.target = { pos: target.pos.clone(), vel: new V3(), alive: true }; m.nav = { to: target.pos.clone(), e: new V3(), d: new V3(R(-1, 1), 0, R(-1, 1)).normalize(), at: Math.random() < (near ? .45 : .15) ? R(2, 14) : 1e9, till: 0 }; if (target.L) G.zoneTag(m, target); }      // around the city the enemy jams the satellites
-    if (K.tv) { G.audio.release(); if (p.player && !K.gps && !K.laser) { G.tvBomb = m; m.tag = 'TV ' + (p.tvN = (p.tvN || 0) + 1); m.locked = !!p.tvp; } } else if (m.t < 0 && !K.cam) { if (p.player) G.audio.release(); } else if (p.player || (p.pos && p.pos.distanceTo(G.camPos) < 1500)) G.audio.missile(m, !p.player);
+    if (K.tv) { G.audio.release(); if (p.player && !K.gps && !K.laser) { G.tvBomb = m; m.top = Math.asin(U.clamp(p.f.y, -1, 1)); m.tag = 'TV ' + (p.tvN = (p.tvN || 0) + 1); m.locked = !!p.tvp; } } else if (m.t < 0 && !K.cam) { if (p.player) G.audio.release(); } else if (p.player || (p.pos && p.pos.distanceTo(G.camPos) < 1500)) G.audio.missile(m, !p.player);
     if (p.player) { G.stats.missiles++; if (K.kind !== 'ir' && K.kind !== 'radar' && !K.cam) G.say(K.call, 'radio'); if (K.cam) G.camMark(p, m); }
     if (G.net.on) G.net.fired(m); return m;
   };
@@ -148,7 +148,8 @@
     }
   };
 
-  /* ---------- flares ---------- */
+  /* ---------- flares: they burn for BURN seconds, and for as long a heat seeker can take one; DECOY: how likely each pair is to draw off a missile, or to break the LOCK of one still on the rail ---------- */
+  G.BURN = 5; G.DECOY = .3;
   G.stepFlares = dt => {
     for (let i = G.flares.length - 1; i >= 0; i--) {
       const f = G.flares[i]; f.t += dt; if (f.t > f.life) { f.alive = false; G.flares.splice(i, 1); continue; }

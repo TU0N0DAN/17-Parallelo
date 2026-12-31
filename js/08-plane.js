@@ -477,14 +477,16 @@
     }
     /* the rack is empty: on to the next one with something in it, or the gun. After the last television bomb, only once it has come down */
     nextFull() { const i = this.wpn.findIndex(z => z.n > 0); if (i >= 0) this.wi = i; else if (this.T.gun) this.cannon = true; this.resetSeek(); }
-    resetSeek() { this.seek.state = 0; this.seek.t = 0; this.seek.target = null; this.seek.why = ''; }
+    resetSeek() { this.seek.decoy = this.seek.from = null; this.seek.state = 0; this.seek.t = 0; this.seek.target = null; this.seek.why = ''; }
     /* the selector: gun, then each store in turn, and the last stop is always OFF */
     nextWeapon() { const n = Math.max(1, this.wpn.length); if (this.cannon) { this.cannon = false; this.wi = 0; } else if (this.wi < 0) { this.wi = 0; this.cannon = !!this.T.gun && this.wpn.length > 0; } else this.wi = this.wi + 1 >= n ? -1 : this.wi + 1; this.dropMin = 0; this.resetSeek(); }
     flare() {
       if (this.flCd > 0 || this.flares <= 0 || this.ground) return false; this.flares--; this.flCd = .45;
-      for (const s of [-1, 1]) { const v = this.vel.clone().multiplyScalar(.72).addScaledVector(this.r, s * R(14, 24)).addScaledVector(this.u, -R(12, 20)); G.flares.push({ pos: this.at([s * .6, -.6, this.T.len * .35], new V3()), vel: v, t: 0, life: R(2.6, 3.4), alive: true }); }
+      for (const s of [-1, 1]) { const v = this.vel.clone().multiplyScalar(.72).addScaledVector(this.r, s * R(14, 24)).addScaledVector(this.u, -R(12, 20)); G.flares.push({ pos: this.at([s * .6, -.6, this.T.len * .35], new V3()), vel: v, t: 0, life: G.BURN, alive: true }); }
+      /* a heat seeker still on the rail that holds this aircraft: the same three chances in ten to lose its LOCK to the flare. While that one burns, inside the ring, it cannot take the aircraft again (seeker) */
+      for (const q of G.planes) { const s = q.seek; if (q !== this && !q.mirror && q.alive && s.kind === 'ir' && s.state === 3 && s.target === this && Math.random() < G.DECOY) { s.decoy = s.target = G.flares[G.flares.length - 1]; s.from = this; s.t = 0; s.state = 2; } }
       if (G.net.on) G.net.flared(this); for (const m of G.missiles) if (m.target === this && !m.ghost && m.W.kind === 'ir' && m.pos.distanceTo(this.pos) < 2600) {      // heat only: a radar does not see them; three chances in ten for each pair of flares
-        if (Math.random() < .3) { m.target = G.flares[G.flares.length - 1]; m.fooled = true; } }
+        if (Math.random() < G.DECOY) { m.target = G.flares[G.flares.length - 1]; m.fooled = true; } }
       if (this.player) G.audio.flare(); return true;
     }
     /* a cloud of chaff: six times in ten (G.BREAK, 09-weapons) every radar that holds this aircraft lets go of it, and for as long as the cloud lasts (G.CHAFF) none can take it again; radar missiles on their way go for the cloud. No use against heat seekers */
@@ -509,19 +511,23 @@
         if (!ok) { s.state = t ? 1 : 0; s.t = Math.max(0, s.t - dt * 3); s.target = t; } else { if (s.target !== t) { s.target = t; s.t = 0; } s.t += dt; s.state = s.t >= K.lock ? 3 : 2; } return;
       }
       let best = null, bs = 1e9, hear = null, why = '';
+      /* a flare as the head sees it: is it inside the ring, far enough, near enough */
+      const glow = e => { if (!e.alive || e.t > e.life) return -1; const d = e.pos.distanceTo(this.pos), o = this.player ? G.offRing(this, e) : Math.acos(U.clamp(a1.copy(e.pos).sub(this.pos).dot(this.f) / d, -1, 1)); return o < (this.player ? G.ircNow() : K.gimbal) && d < (this.player ? G.IRMAX : K.max * 1.5) && d > K.min * .8 ? o + d * 1e-5 : -1; };
+      if (s.decoy && (s.kind !== 'ir' || glow(s.decoy) < 0)) s.decoy = s.from = null;
       for (const e of G.planes) {
+        if (s.decoy && e === s.from) continue;
         const ally = e.side !== this.foe; if (!e.alive || (ally && (!this.player || e === this || e.ground))) continue; a1.copy(e.pos).sub(this.pos); const d = a1.length(); if (d > Math.max(K.max * 1.5, this.player ? G.IRMAX * 1.12 : 5600)) continue; a1.divideScalar(d);
         const mine = s.kind === 'ir' && this.player, off = mine ? G.offRing(this, e) : Math.acos(U.clamp(a1.dot(this.f), -1, 1)), held = s.state === 3 && s.target === e, cone = mine ? G.ircNow() : held ? K.gimbal : K.cone; if (off > cone * (held || mine ? 1 : 1.25)) continue;      // the player's heat seeker sees what is inside its ring and nothing else: out of the ring, no lock
         const asp = Math.acos(U.clamp(e.f.dot(a1), -1, 1)); let max = K.max, ok = true, no = '';
-        if (s.kind === 'ir' && this.player) { max = G.IRMAX; if (!K.all && asp > Math.PI / 2) { ok = false; no = TX('Get behind the target', 'Mettiti dietro al bersaglio'); } }      // the player's: 5 nm, anywhere in the rear half
-        else if (s.kind === 'ir') { max *= (e.ab ? 1.25 : .45 + e.rpm * .3 + e.thr * .25) * U.lerp(1, .5, U.clamp(asp / Math.PI, 0, 1)); if (asp > K.aspect) { ok = false; no = K === G.WPN.k13 ? TX('K-13: get on the enemy’s tail', 'K-13: mettiti in coda al nemico') : TX('Too head-on for the AIM-9', 'Troppo di fronte per l’AIM-9'); } }
+        if (s.kind === 'ir' && this.player) { max = G.IRMAX; if (asp > Math.PI / 2) { ok = false; no = TX('Get behind the target', 'Mettiti dietro al bersaglio'); } }      // the player's: 5 nm, anywhere in the rear half
+        else if (s.kind === 'ir') { max *= (e.ab ? 1.25 : .45 + e.rpm * .3 + e.thr * .25) * U.lerp(1, .5, U.clamp(asp / Math.PI, 0, 1)); if (asp > K.aspect) { ok = false; no = K === G.WPN.k13 ? TX('K-13: get on the enemy’s tail', 'K-13: mettiti in coda al nemico') : TX('Get behind the target', 'Mettiti dietro al bersaglio'); } }
         if (s.kind !== 'ir' || !this.player) max = Math.min(max, K.life * (K.mean * (this.speed * .75 + K.spd) - e.vel.dot(a1)));      // and never where the missile would run out before getting there
         if (d > max) { ok = false; no = no || TX('Target too far', 'Bersaglio lontano'); } if (d < K.min * .8) { ok = false; no = TX('Too close', 'Troppo vicino'); } if (s.kind === 'radar' && (G.chaffed(e) || G.inClutter(e) || G.low(this) || G.meteo.jam(this.pos, e.pos, this.id))) ok = false; if (off > cone) ok = false;
         const sc = off + d * 1e-5 - (e === this.target ? (this.player && G.tgtLock ? (s.kind === 'ir' ? .32 : .8) : .12) : 0) - (held ? .3 : 0) + (ally && !(e === this.target && G.tgtLock) ? .12 : 0);       /* enemies before friends; a target picked with Select comes first */
         if (ok) { if (sc < bs) { bs = sc; best = e; } } else if (!hear) { hear = e; why = no; }
       }
       /* a burning flare inside the ring is a source of heat like any other: the head cannot tell */
-      if (s.kind === 'ir' && this.player) for (const e of G.flares) { if (!e.alive || e.t > e.life) continue; const d = e.pos.distanceTo(this.pos), off = G.offRing(this, e), sc = off + d * 1e-5 - (s.state === 3 && s.target === e ? .3 : 0); if (off < G.ircNow() && d < G.IRMAX && d > K.min * .8 && sc < bs) { bs = sc; best = e; } }
+      if (s.kind === 'ir') for (const e of G.flares) { if (!this.player && e !== s.decoy) continue; const o = glow(e), sc = o - (e === s.decoy || s.state === 3 && s.target === e ? .3 : 0); if (o >= 0 && sc < bs) { bs = sc; best = e; } }
       if (best && !W.los(this.pos, best.pos)) { hear = hear || best; best = null; why = TX('Target masked', 'Bersaglio coperto'); }
       if (best) { if (best !== s.target) { s.target = best; s.t = 0; } s.t += dt; s.state = s.t >= K.lock * (this.lockK || 1) ? 3 : 2; s.why = TX('One moment', 'Ancora un attimo'); }
       else { s.t = Math.max(0, s.t - dt * 3); if (s.t <= 0 || hear !== s.target) { s.target = hear; s.t = 0; } s.state = hear ? 1 : 0; s.why = why || (s.kind === 'ir' ? TX('No heat source', 'Nessuna fonte di calore') : TX('No radar contact', 'Nessun contatto radar')); }

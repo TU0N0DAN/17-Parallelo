@@ -388,15 +388,14 @@
     get power() { return this.mayday ? (this.T.eng.length > 1 ? .62 : .5) : 1; }
     breakUp(d, how, by) {
       const T = this.T, f = d / T.hp, D = this.dmg, h = !!T.heli, gun = how === 'cannone' || how === 'contraerea';
+      /* a part torn off is a blow of its own, whatever state the controls are in: only when the hit leaves less than 60% of the health */
+      if (!h && !this.ground && this.hp < T.hp * .6 && Math.random() < Math.min(.26, f * 1.44)) { const off = ['ai', 'ru'].filter(k => k === 'ai' ? !D.wing : !D.fin && T.base !== 'b2' && T.base !== 's70'); if (off.length) this.shed(U.pick(off)); }
       if (!this.mayday && this.hp < T.hp * .5 && Math.random() < Math.min(.25, f * (gun ? .55 : 1))) { this.critical(by); return; }
-      const l = ['el', 'ai', 'ru'].filter(k => D[k] < 1 || !h && !this.ground && (k === 'ai' && !D.wing || k === 'ru' && !D.fin && T.base !== 'b2' && T.base !== 's70')); if (!l.length) return;
-      /* a part comes off only when the hit leaves less than 60% of the health, and then 20% more often than a control jams */
-      const off = l.filter(k => D[k] >= 1), jam = l.filter(k => D[k] < 1), q = Math.min(.65, f * 3.6) / l.length, x = Math.random(), po = this.hp < T.hp * .6 ? q * off.length * 1.2 : 0;
-      if (x < po) this.shed(U.pick(off)); else if (x < po + q * jam.length) this.jam(U.pick(jam));
+      const l = ['el', 'ai', 'ru'].filter(k => D[k] < 1); if (!l.length || Math.random() > Math.min(.65, f * 3.6)) return; this.jam(U.pick(l));
     }
-    /* hit again where the control was already gone: the half wing on that side comes off, or the fin with its rudder (see limp and fly for what is left of the flying) */
+    /* the half wing or the fin with its rudder comes off, the control with it (see limp and fly for what is left of the flying) */
     shed(k) {
-      const D = this.dmg, T = this.T; if (k === 'ai') D.wing = D.sa || 1; else D.fin = 1; this.strip(); G.scrapOf(this, k === 'ai' ? D.wing : 0); G.shake = Math.min(1.6, G.shake + 1.1); G.audio.wire(); G.audio.broken(this);
+      const D = this.dmg, T = this.T; const side = Math.random() < .5 ? -1 : 1; D[k] = 1; if (k === 'ai') D.wing = D.sa = D.sa || side; else { D.sr = D.sr || side; D.fin = 1; } this.strip(); G.scrapOf(this, k === 'ai' ? D.wing : 0); G.shake = Math.min(1.6, G.shake + 1.1); G.audio.wire(); G.audio.broken(this);
       if (this.player) G.say(k === 'ai' ? D.wing > 0 ? TX('Right wing torn off', 'Ala destra staccata') : TX('Left wing torn off', 'Ala sinistra staccata') : TX('Rudder torn off', 'Timone staccato'), 'heavy', 4);
     }
     /* what hung under the lost half wing goes with it */

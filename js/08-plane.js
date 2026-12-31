@@ -284,7 +284,7 @@
       if (fr < 1) this.dir.y = U.lerp(y0 + g0 * (this.carry(this.climb - Math.asin(U.clamp(y0, -1, 1))) - 1) / Math.max(v, 25) * dt, this.dir.y, fr);      // she rises only by what the wings carry beyond her weight, and sinks back if it is less
       this.dir.normalize();
       this.fall += ((1 - (this.top ? Math.min(L, .5) : L)) * 60 - this.fall) * (1 - Math.exp(-dt)); this.vel.copy(this.dir).multiplyScalar(this.speed); this.vel.y -= this.fall;
-      this.pos.addScaledVector(this.vel, dt); this.gload = 1 * u.y + w.x * v / g0;
+      this.pos.addScaledVector(this.vel, dt); this.gload = 1 * u.y + w.x * v / g0; if (this.player) { this.gHi = Math.max(this.gHi || 1, this.gload); this.gLo = Math.min(this.gLo === undefined ? 1 : this.gLo, this.gload); }
       { const top = T.ceil; if (this.pos.y > top) this.pos.y = U.lerp(this.pos.y, top, .02); }
       /* the player works the undercarriage himself; for the others it comes down low and slow, and goes up after take-off */
       const h = W.ground(this.pos.x, this.pos.z), agl = this.pos.y - h; if (!this.player) this.gearDn = this.tko > 0 ? agl <= T.gear + 9 : this.speed < T.vStall * 1.75 && agl < 170 && !!W.baseAt(this.pos.x, this.pos.z);
@@ -341,7 +341,7 @@
     /* on the wheels: engine against brakes and friction (little on the paving, a lot on grass and sand), nose-wheel steering, then the nose comes up, the wings
        take the weight a little at a time, and the wheels leave the ground only when they carry all of it */
     roll(dt) {
-      const T = this.T, c = this.ctrl, h = W.ground(this.pos.x, this.pos.z), v = this.speed; this.fall = 0; this.stalling = false; this.gload = 1; this.gearK = 1; this.gearDn = true; this.inv = false; this.ov = 0; this.w.set(0, 0, 0);
+      const T = this.T, c = this.ctrl, h = W.ground(this.pos.x, this.pos.z), v = this.speed; this.fall = 0; this.stalling = false; this.gload = this.gHi = this.gLo = 1; this.gearK = 1; this.gearDn = true; this.inv = false; this.ov = 0; this.w.set(0, 0, 0);
       if (T.heli) { this.pos.y = h + T.gear; this.vel.set(0, 0, 0); this.speed = 0; const A = this.att; A.p = A.r = A.y = 0; this.q.setFromAxisAngle(Y, -A.h); this.basis(); if (c.coll > .03 && this.rpm > .9) { this.ground = false; this.flown = true; this.vel.y = 1.2; this.pos.y += .06; if (this.safe > 100) this.safe = 5; } return; }
       if (this.player && T.navy && (this.arrest || W.deck(this.pos.x, this.pos.z))) { this.deck(dt); return; }
       const nm = T.nose || .2, vs = v / T.vStall, auth = U.smooth(.6, .95, vs), want = c.pitch > .05 ? Math.min(1, c.pitch) * (T.rot || .14) * auth * U.clamp((nm - this.nose) / (nm * .3), .12, 1) : -.11;

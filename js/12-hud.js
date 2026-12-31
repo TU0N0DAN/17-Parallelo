@@ -345,7 +345,7 @@
 
   /* ---------- health and fuel, in every view: one line at the top, between the two EJECT handles. Without a touch screen, the autopilot and the weapons too ---------- */
   function board(p) {
-    const hp = U.clamp(p.hp / p.T.hp, 0, 1); text('HEALTH ' + Math.ceil(hp * 100) + '%', cx - 9 * S, I.t + 14 * S, col.ink, 13, 'right'); text('FUEL ' + Math.ceil(p.fuel * 100) + '%', cx + 9 * S, I.t + 14 * S, col.ink, 13, 'left'); if (touch) return;
+    const hp = Math.ceil(U.clamp(p.hp / p.T.hp, 0, 1) * 100), fu = Math.ceil(p.fuel * 100), low = n => n <= 20 ? FOE : n <= 50 ? STAR : col.ink; text('HEALTH ' + hp + '%', cx - 9 * S, I.t + 14 * S, low(hp), 13, 'right'); text('FUEL ' + fu + '%', cx + 9 * S, I.t + 14 * S, low(fu), 13, 'left'); if (touch) return;
     if (G.auto) text(p.T.tfr ? TX('TERRAIN FOLLOW', 'VOLO RADENTE') : TX('AUTOPILOT', 'AUTOPILOTA'), cx, h0 - 22, AMB, 13);
     let yy = h0 - I.b - 22; const rows = []; if (p.T.gun) rows.push([p.T.gun.name, p.ammo, p.gunSel]); p.wpn.forEach((q, i) => rows.push([q.W.name, q.n, i === p.wi && !p.cannon])); rows.push([TX('Weapons off', 'Armi off'), '', p.wi < 0]); rows.push(['CM', 'F' + p.flares + ' C' + p.chaffs, false]); for (const q of rows.reverse()) { text((q[2] ? '▸ ' : '') + q[0] + '  ' + q[1], w0 - I.r - 20, yy, q[2] ? col.ink : col.dim, 14, 'right'); yy -= 21 * S; }
   }

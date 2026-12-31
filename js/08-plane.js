@@ -388,8 +388,8 @@
     get power() { return this.mayday ? (this.T.eng.length > 1 ? .62 : .5) : 1; }
     breakUp(d, how, by) {
       const T = this.T, f = d / T.hp, D = this.dmg, h = !!T.heli, gun = how === 'cannone' || how === 'contraerea';
-      /* a part torn off is a blow of its own, whatever state the controls are in, with the same odds as a MAYDAY: only when the hit leaves less than half of the health */
-      if (!h && !this.ground && this.hp < T.hp * .5 && Math.random() < Math.min(.25, f * (gun ? .55 : 1))) { const off = ['ai', 'ru'].filter(k => k === 'ai' ? !D.wing : !D.fin && T.base !== 'b2' && T.base !== 's70'); if (off.length) this.shed(U.pick(off)); }
+      /* a part torn off is a blow of its own, whatever state the controls are in, with the same odds as a MAYDAY: only when the hit leaves less than 60% of the health */
+      if (!h && !this.ground && this.hp < T.hp * .6 && Math.random() < Math.min(.25, f * (gun ? .55 : 1))) { const off = ['ai', 'ru'].filter(k => k === 'ai' ? !D.wing : !D.fin && T.base !== 'b2' && T.base !== 's70'); if (off.length) this.shed(U.pick(off)); }
       if (!this.mayday && this.hp < T.hp * .5 && Math.random() < Math.min(.25, f * (gun ? .55 : 1))) { this.critical(by); return; }
       const l = ['el', 'ai', 'ru'].filter(k => D[k] < 1); if (!l.length || Math.random() > Math.min(.65, f * 3.6)) return; this.jam(U.pick(l));
     }

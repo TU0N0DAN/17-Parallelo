@@ -66,7 +66,7 @@ body.net :is(#m-mode,#m-year,#m-level,#m-war,#m-map){opacity:.45;pointer-events:
 #look{position:absolute;inset:0;z-index:2;touch-action:none}
 #pad{position:absolute;inset:0 var(--r) var(--b) var(--l);z-index:4;pointer-events:none;color:var(--hud)}
 #pad>*{position:absolute}#pad :is(#stick,#yaw,button){pointer-events:auto;touch-action:none}
-body:not(.fly) :is(#pad,#thr,#b-pause,#look,#b-gyro,#eject,#b-radar,#b-gear),body.keys #pad,body.down :is(#pad,#thr,#b-gyro,#b-radar,#b-gear),.noej #eject,.heli :is(#b-radar,#b-tgt),.norad :is(#b-radar,#b-lock,#b-bore),.nobore :is(#b-bore,#b-lock,#b-tgt,#b-rng),.noarm :is(#b-fire,#b-wpn,#n-wpn),.gnd #b-bore,.norng #b-rng,.nogear #b-gear{display:none}
+body:not(.fly) :is(#b-sat,#sat,#pad,#thr,#b-pause,#look,#b-gyro,#eject,#b-radar,#b-gear),body.keys #pad,body.down :is(#b-sat,#sat,#pad,#thr,#b-gyro,#b-radar,#b-gear),.noej #eject,.heli :is(#b-radar,#b-tgt),.norad :is(#b-radar,#b-lock,#b-bore),.nobore :is(#b-bore,#b-lock,#b-tgt,#b-rng),.noarm :is(#b-fire,#b-wpn,#n-wpn),.gnd #b-bore,.norng #b-rng,.nogear #b-gear{display:none}
 #stick{left:calc(62*var(--u));bottom:calc(-1*var(--b));width:calc(166*var(--u));height:calc(158*var(--u) + var(--b))}
 #base{position:absolute;left:calc(14*var(--u));bottom:calc(var(--b) + 4*var(--u));width:calc(136*var(--u));height:calc(136*var(--u));border-radius:50%;border:2px solid currentColor;background:rgba(8,16,20,.26);opacity:.75}
 #knob{position:absolute;left:50%;top:50%;width:calc(56*var(--u));height:calc(56*var(--u));margin:calc(-28*var(--u));border-radius:50%;background:currentColor;opacity:.72}
@@ -135,6 +135,11 @@ body:not(.tilt) #b-gyro{display:none}.tilt:not(.gmap) #log{top:calc(var(--t) + 6
 #pad #b-gear[data-g=on]{background:rgba(24,132,52,.84)}#pad #b-gear[data-g=mv]{background:rgba(206,168,0,.88)}#pad #b-gear[data-g=off]{background:rgba(178,26,22,.86)}
 #b-radar{position:absolute;z-index:6;touch-action:none;border-radius:6px}
 #gmap{position:absolute;z-index:3;display:none;touch-action:none;border-radius:4px;cursor:crosshair}body.fly.gmap:not(.down) #gmap{display:block}#pad #b-des{display:none;right:calc(194*var(--u));bottom:calc(50*var(--u));width:calc(88*var(--u))}.des:not(.down) #pad #b-des{display:block}.gmap #log{top:auto;bottom:calc(var(--b) + 86*var(--u))}#pad #b-des[data-m=laser]{background:rgba(150,30,24,.8)}#pad #b-des[data-m=laser][aria-pressed=true]{background:#ff3a26;color:#fff}#pad #b-des[data-m=gps]{background:rgba(20,104,96,.82)}#pad #b-des[data-m=gps][aria-pressed=true]{background:rgba(24,150,84,.95)}
+/* the satellite map: its key under Pause; the map covers the view and the HUD, the flying controls stay over it */
+#b-sat{position:absolute;z-index:6;top:calc(var(--t) + 44*var(--u));left:calc(5*var(--u) + var(--l));width:calc(36*var(--u));height:calc(36*var(--u));border-radius:50%;border:2px solid currentColor;background:rgba(8,16,20,.5);color:var(--hud);display:grid;place-items:center;touch-action:none}#b-sat svg{width:calc(21*var(--u))}#b-sat::after{content:'';position:absolute;inset:calc(-4*var(--u))}#b-sat[aria-pressed=true]{background:var(--hud);color:#10201a}
+#sat{position:absolute;inset:0;width:100%;height:100%;z-index:3;display:none;touch-action:none}body.sat #sat{display:block}
+body.sat :is(#b-tgt,#b-lock,#b-bore,#b-rng,#b-radar,#pip,#b-wpn,#n-wpn,#b-fire,#b-view,#b-des,#b-nv,#gmap){display:none!important}
+body.sat #log{top:auto;bottom:calc(var(--b) + 86*var(--u))}
 #pip{position:absolute;z-index:3;display:none;border:2px solid #7cfc00}
 body.east .rd{color:#fcae1e}body.east #pip{border-color:#fcae1e}
 #pip.las,body.east #pip.las{border-color:#fff}
@@ -157,7 +162,7 @@ body.menu #log,body.fin #log{display:none}
 
 /* blackout and redout: over everything in flight, under the sheets */
 /* out of the combat zone: everything in black and white but the warning */
-body.ooz :is(#gl,#hud,#log,#pad,#thr,#eject,#gmap,#b-pause,#b-gyro,#b-radar,#pip){filter:grayscale(1)}
+body.ooz :is(#gl,#hud,#log,#pad,#thr,#eject,#gmap,#sat,#b-sat,#b-pause,#b-gyro,#b-radar,#pip){filter:grayscale(1)}
 #zone{position:absolute;z-index:14;left:0;right:0;top:max(var(--t) + 62*var(--u),24%);display:grid;justify-items:center;gap:calc(3*var(--u));pointer-events:none;color:#ff0000;font:700 calc(20*var(--u))/1 "B612 Mono",ui-monospace,Menlo,monospace;text-shadow:0 0 2px rgba(8,14,18,.8);white-space:nowrap}#zone b{font-size:calc(30*var(--u))}body:not(.ooz) #zone{display:none}
 #veil{position:absolute;inset:0;z-index:15;pointer-events:none;display:none}
 #m-rank{position:absolute;left:calc(17*var(--u) + var(--l));top:calc(53*var(--u) + var(--t));font-size:calc(15*var(--u));font-weight:700;line-height:1.2;text-shadow:0 1px 2px rgba(10,24,48,.7);text-align:left;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px;z-index:4;padding:calc(4*var(--u)) calc(8*var(--u)) calc(6*var(--u)) 0}

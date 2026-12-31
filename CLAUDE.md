@@ -134,6 +134,7 @@ I testi del gioco sono in inglese e in italiano (commenti e questa guida restano
 - Bomba TV in volo: nessun riquadro sul punto, né a tutto schermo né nel riquadro piccolo.
 - La barra della guerra appare solo quando un B-52, un AC-130, la città (Gia Lâm, Baghdad, Kiev) o la base aerea di chi attacca vengono danneggiati: mostra le battaglie vinte, o quanto resta di città e base quando si possono distruggere.
 
+- Mappa da satellite (Vincenzo, 31/12/2026; tasto `#b-sat` sotto la pausa, `G.openSat` in 11-game, `H.sat` in 12-hud): tutta l'area di gioco, nord a destra; aerei alleati (il proprio bianco), basi dei due schieramenti, città e obiettivi da distruggere, stella sull'obiettivo della battaglia; AAA (croce) e SAM (triangolo) solo con un SR-71 alleato nella stratosfera (`G.recon`), tutti, anche fuori dal suo radar. Non ferma il gioco: restano cloche, imbardata, manetta, BRK, GEAR, Auto, CM, EJECT e pausa. Mai insieme alla mappa GPS.
 - Tasto di fuoco (Vincenzo, 31/12/2026): non è un tasto, è un mirino tondo rosso con un punto, senza fondo, uguale per tutte le armi; si preme in tutto il suo quadrato. Con un LOCK vero il punto si ingrossa. Armi finite: solo il suono, nessun popup. Il tasto del bersaglio si chiama Cycle e il radar che cerca RWS.
 
 ## Dove sta cosa (js/, tutto appeso a `G`; `G.U` matematica, `G.W` mondo, `G.fx` effetti)

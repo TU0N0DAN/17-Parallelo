@@ -183,6 +183,35 @@
     const g = p.gps && p.gps.pos, lat = g && [21, 33.3, 50.45][W.th] - (g.z - W.city.z) / 111000, lon = g && [105.9, 44.4, 30.52][W.th] + (g.x - W.city.x) / 93000; tx(Math.round(p.pos.y) + ' m  ' + Math.round(p.speed * 3.6) + ' km/h  ' + km(far), 6, ht - z * .5, col.ink, 'left'); tx(g ? p.gps.name + '  ' + lat.toFixed(3) + 'N ' + lon.toFixed(3) + 'E' : TX('no coordinates', 'nessuna coordinata'), wd * .6, ht - z * .5, g ? SCR.grn : SCR.amb, 'center');
     X.lineWidth = 2; X.strokeStyle = col.ink; X.strokeRect(1, 1, wd - 2, ht - 2);
   };
+  /* ---------- the satellite map: the whole combat zone, north to the right so that the long strip fills a screen held sideways. Ours and the other side's bases, the city and what there is to destroy, our aircraft; AAA and SAM only while an SR-71 of ours is up in the stratosphere (G.recon) ---------- */
+  let SC = null, sx = null;
+  H.sat = cv => {
+    if (SC !== cv) { SC = cv; sx = cv.getContext('2d'); } const p = G.player, k = I.k, X = sx, d = Math.min(2, dpr); if (cv.width !== Math.round(w0 * d) || cv.height !== Math.round(h0 * d)) { cv.width = Math.round(w0 * d); cv.height = Math.round(h0 * d); }
+    paintLand(); const x0 = I.l + 70 * k, x1 = w0 - I.r - 8 * k, y0 = I.t + 4 * k, y1 = h0 - I.b - 38 * k, s = Math.min((x1 - x0) / (2 * W.BZ), (y1 - y0) / (2 * W.BX)), mx = (x0 + x1) / 2, my = (y0 + y1) / 2, L = mx - W.BZ * s, R = mx + W.BZ * s, T = my - W.BX * s, B = my + W.BX * s, at = (x, z) => [mx - (z - W.MID) * s, my + x * s];
+    X.setTransform(d, 0, 0, d, 0, 0); X.fillStyle = '#0b120e'; X.fillRect(0, 0, w0, h0); X.save(); X.beginPath(); X.rect(L, T, R - L, B - T); X.clip(); X.setTransform(0, d * LM * s, -d * LM * s, 0, d * (mx + LH / 2 * LM * s), d * (my - LW / 2 * LM * s)); X.imageSmoothingEnabled = true; X.drawImage(land, 0, 0); X.restore();
+    X.lineJoin = 'round'; X.fillStyle = 'rgba(20,20,18,.75)'; for (const o of W.city.parts) if (o.alive && !o.of) { const [u, v] = at(o.x, o.z); X.fillRect(u - .7, v - .7, 1.4, 1.4); }
+    X.lineWidth = 1.5; X.strokeStyle = 'rgba(255,255,255,.55)'; X.strokeRect(L, T, R - L, B - T);
+    const z = Math.max(9, 11 * S), dark = 'rgba(6,10,8,.85)', used = [], tags = [], free = q => q[0] >= x0 && q[2] <= x1 && q[1] >= y0 && q[3] <= y1 && !used.some(o => q[0] < o[2] && q[2] > o[0] && q[1] < o[3] && q[3] > o[1]);
+    const shape = (pts, c, fill) => { X.beginPath(); pts.forEach(([u, v], i) => X[i ? 'lineTo' : 'moveTo'](u, v)); X.closePath(); X.lineWidth = fill ? 2.4 : 3.6; X.strokeStyle = dark; X.stroke(); if (fill) { X.fillStyle = c; X.fill(); } else { X.lineWidth = 1.8; X.strokeStyle = c; X.stroke(); } };
+    const hold = (u, v, r) => used.push([u - r, v - r, u + r, v + r]);
+    /* a name takes the first free place round its mark: above, below, right, left; with none it is left out, the mark stays */
+    const names = () => { X.font = '700 ' + Math.round(z) + 'px ' + FONT; X.textAlign = 'center'; for (const [t, u, v, c, r, must] of tags) { const w = X.measureText(t).width / 2 + 2, h = z * .55, spots = [[u, v - r - h - 1], [u, v + r + h + 1], [u + r + w + 1, v], [u - r - w - 1, v], [u + w, v - r - h - 1], [u - w, v + r + h + 1], [u - w, v - r - h - 1], [u + w, v + r + h + 1], [u, v - r - 3 * h - 2], [u, v + r + 3 * h + 2]]; let q = spots.find(([a, b]) => free([a - w, b - h, a + w, b + h])); if (!q) { if (!must) continue; q = spots[0]; } used.push([q[0] - w, q[1] - h, q[0] + w, q[1] + h]); X.lineWidth = 3.2; X.strokeStyle = dark; X.strokeText(t, q[0], q[1] + z * .35); X.fillStyle = c; X.fillText(t, q[0], q[1] + z * .35); } };
+    const goal = G.mode === 'battaglia' && G.war.goal && !G.war.goal.dead ? G.war.goal : null;
+    const spot = (o, name, c, shp, r, must) => { const [u, v] = at(o.x, o.z); if (shp === 'box') shape([[u - r, v - r], [u + r, v - r], [u + r, v + r], [u - r, v + r]], c); else shape([[u, v - r], [u + r, v], [u, v + r], [u - r, v]], c); hold(u, v, r); if (goal === o) { const a = r + 6 * S, sr = 6 * S, q = u + a; shape(Array.from({ length: 10 }, (_, i) => { const t = i * Math.PI / 5, m = i % 2 ? sr * .42 : sr; return [q + Math.sin(t) * m, v - Math.cos(t) * m]; }), STAR, true); hold(q, v, sr); } tags.push([name, u, v, c, r, must]); };
+    /* the battle's objective first, then the city, the bases and the rest: in this order the names find room */
+    const aria = G.inAir(), C = W.city;
+    if (goal && goal !== C) spot(goal, goal.name, goal.side === p.side ? HOME : TGT, 'dia', 5 * S, true);
+    if (!C.dead) spot(C, W.CITY.name, C.side === p.side ? HOME : TGT, 'dia', 7.5 * S, true);
+    const bases = [W.BASE.us, W.BASE.vp, W.BASE.gl].map(b => [b, b.name, b.side]); if (W.carrier && W.carrier.alive) bases.push([W.carrier, W.placeName('Yankee Station'), 'us']); if (W.lha && W.lha.alive) bases.push([W.lha, W.placeName('LHA Carrier'), 'us']); for (const l of W.gen.lz) bases.push([l, l.name, 'us']);
+    for (const [b, name, side] of bases) spot(b, name, side === p.side ? HOME : TGT, 'box', 4.5 * S);
+    if (!aria) for (const o of W.objectives) if (!o.dead && o.side !== p.side && o !== C && o !== goal && o.kind !== 'nave' && o.kind !== 'base' && (o.kind !== 'hangar' && o.kind !== 'radar' || G.mode === 'battaglia' && !G.locked(o))) spot(o, o.name, TGT, 'dia', 4.5 * S);
+    if (G.recon) for (const g of W.guns) { if (!g.s.alive || g.side === p.side) continue; const [u, v] = at(g.x, g.z), r = 3.4 * S; if (g.kind === 'aaa' || g.kind === 'zsu') { X.beginPath(); X.moveTo(u - r, v - r); X.lineTo(u + r, v + r); X.moveTo(u + r, v - r); X.lineTo(u - r, v + r); X.lineWidth = 3.4; X.strokeStyle = dark; X.stroke(); X.lineWidth = 1.7; X.strokeStyle = FOE; X.stroke(); } else shape([[u, v - r * 1.2], [u + r * 1.1, v + r], [u - r * 1.1, v + r]], FOE, true); }
+    const arrow = (q, c, r) => { const [u0, v0] = at(q.pos.x, q.pos.z), u = U.clamp(u0, L, R), v = U.clamp(v0, T, B), a = q.heading + Math.PI / 2, sn = Math.sin(a), cs = Math.cos(a), P = (i, j) => [u + (i * cs - j * sn) * r, v + (i * sn + j * cs) * r]; shape([P(0, -1.5), P(1, 1), P(0, .45), P(-1, 1)], c, true); return [u, v]; };
+    for (const q of G.planes) if (q !== p && q.side === p.side && q.alive && !q.gone) { const [u, v] = arrow(q, OWN, 5 * S); if (q.human && q.nick) tags.push([q.nick, u, v, '#fff', 6 * S, true]); }
+    hold(...arrow(p, '#fff', 7 * S), 7 * S); names();
+    X.textAlign = 'left'; X.font = '700 ' + Math.round(z) + 'px ' + FONT; const say = (t, u, v, c) => { X.lineWidth = 3.2; X.strokeStyle = dark; X.strokeText(t, u, v); X.fillStyle = c; X.fillText(t, u, v); };
+    say('N \u2192', L + 6, T + z + 3, '#fff'); if (G.recon) { say('\u00d7 AAA', R - 11 * z, B - 6, FOE); say('\u25b2 SAM', R - 5 * z, B - 6, FOE); }
+  };
   /* where a finger on that map points */
   H.gpick = (u, v) => { const p = G.player, a = (u - GV.x) / GV.k, b = (v - GV.y) / GV.k, sh = Math.sin(GV.h), ch = Math.cos(GV.h); return [p.pos.x + a * ch - b * sh, p.pos.z + a * sh + b * ch]; };
   /* our own men on the ground or under a canopy: the distance and nothing else; from a helicopter, when they are out of view, it stands on the side they are */

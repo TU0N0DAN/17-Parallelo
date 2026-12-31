@@ -183,7 +183,7 @@
     const g = p.gps && p.gps.pos, lat = g && [21, 33.3, 50.45][W.th] - (g.z - W.city.z) / 111000, lon = g && [105.9, 44.4, 30.52][W.th] + (g.x - W.city.x) / 93000; tx(Math.round(p.pos.y) + ' m  ' + Math.round(p.speed * 3.6) + ' km/h  ' + km(far), 6, ht - z * .5, col.ink, 'left'); tx(g ? p.gps.name + '  ' + lat.toFixed(3) + 'N ' + lon.toFixed(3) + 'E' : TX('no coordinates', 'nessuna coordinata'), wd * .6, ht - z * .5, g ? SCR.grn : SCR.amb, 'center');
     X.lineWidth = 2; X.strokeStyle = col.ink; X.strokeRect(1, 1, wd - 2, ht - 2);
   };
-  /* ---------- the satellite map: the whole combat zone, north to the right so that the long strip fills a screen held sideways. Ours and the other side's bases, the city and what there is to destroy, our aircraft; AAA and SAM only while an SR-71 of ours is up in the stratosphere (G.recon) ---------- */
+  /* ---------- the satellite map: the whole combat zone, north to the right so that the long strip fills a screen held sideways. Ours and the other side's bases, the city and what there is to destroy, our aircraft and our AAA, SAM and GBR, the enemy aircraft that a radar of ours sees (G.spotted); the enemy AAA, SAM and GBR only while an SR-71 of ours is up in the stratosphere (G.recon) ---------- */
   let SC = null, sx = null;
   H.sat = cv => {
     if (SC !== cv) { SC = cv; sx = cv.getContext('2d'); } const p = G.player, k = I.k, X = sx, d = Math.min(2, dpr); if (cv.width !== Math.round(w0 * d) || cv.height !== Math.round(h0 * d)) { cv.width = Math.round(w0 * d); cv.height = Math.round(h0 * d); }
@@ -205,12 +205,15 @@
     const bases = [W.BASE.us, W.BASE.vp, W.BASE.gl].map(b => [b, b.name, b.side]); if (W.carrier && W.carrier.alive) bases.push([W.carrier, W.placeName('Yankee Station'), 'us']); if (W.lha && W.lha.alive) bases.push([W.lha, W.placeName('LHA Carrier'), 'us']); for (const l of W.gen.lz) bases.push([l, l.name, 'us']);
     for (const [b, name, side] of bases) spot(b, name, side === p.side ? HOME : TGT, 'box', 4.5 * S);
     if (!aria) for (const o of W.objectives) if (!o.dead && o.side !== p.side && o !== C && o !== goal && o.kind !== 'nave' && o.kind !== 'base' && (o.kind !== 'hangar' && o.kind !== 'radar' || G.mode === 'battaglia' && !G.locked(o))) spot(o, o.name, TGT, 'dia', 4.5 * S);
-    if (G.recon) for (const g of W.guns) { if (!g.s.alive || g.side === p.side) continue; const [u, v] = at(g.x, g.z), r = 3.4 * S; if (g.kind === 'aaa' || g.kind === 'zsu') { X.beginPath(); X.moveTo(u - r, v - r); X.lineTo(u + r, v + r); X.moveTo(u + r, v - r); X.lineTo(u - r, v + r); X.lineWidth = 3.4; X.strokeStyle = dark; X.stroke(); X.lineWidth = 1.7; X.strokeStyle = FOE; X.stroke(); } else shape([[u, v - r * 1.2], [u + r * 1.1, v + r], [u - r * 1.1, v + r]], FOE, true); }
+    /* what shoots from the ground: ours always, theirs only with G.recon. AAA a cross, SAM a triangle, their GBR radar a ring with a dot, drawn last: the launchers stand right round it */
+    const flak = (kind, u, v, c) => { const r = 3.4 * S; if (kind === 'aaa' || kind === 'zsu') { X.beginPath(); X.moveTo(u - r, v - r); X.lineTo(u + r, v + r); X.moveTo(u + r, v - r); X.lineTo(u - r, v + r); X.lineWidth = 3.4; X.strokeStyle = dark; X.stroke(); X.lineWidth = 1.7; X.strokeStyle = c; X.stroke(); } else if (kind === 'gbr') { X.beginPath(); X.arc(u, v, r * 1.5, 0, 7); X.fillStyle = dark; X.fill(); X.lineWidth = 3.4; X.strokeStyle = dark; X.stroke(); X.lineWidth = 1.7; X.strokeStyle = c; X.stroke(); X.beginPath(); X.arc(u, v, r * .6, 0, 7); X.fillStyle = c; X.fill(); } else shape([[u, v - r * 1.2], [u + r * 1.1, v + r], [u - r * 1.1, v + r]], c, true); };
+    for (const last of [false, true]) for (const g of W.guns) if ((g.kind === 'gbr') === last && g.s.alive && (g.side === p.side || G.recon)) flak(g.kind, ...at(g.x, g.z), g.side === p.side ? HOME : FOE);
     const arrow = (q, c, r) => { const [u0, v0] = at(q.pos.x, q.pos.z), u = U.clamp(u0, L, R), v = U.clamp(v0, T, B), a = q.heading + Math.PI / 2, sn = Math.sin(a), cs = Math.cos(a), P = (i, j) => [u + (i * cs - j * sn) * r, v + (i * sn + j * cs) * r]; shape([P(0, -1.5), P(1, 1), P(0, .45), P(-1, 1)], c, true); return [u, v]; };
     for (const q of G.planes) if (q !== p && q.side === p.side && q.alive && !q.gone) { const [u, v] = arrow(q, OWN, 5 * S); if (q.human && q.nick) tags.push([q.nick, u, v, '#fff', 6 * S, true]); }
+    for (const q of G.spotted(p)) arrow(q, FOE, 5 * S);
     hold(...arrow(p, '#fff', 7 * S), 7 * S); names();
     X.textAlign = 'left'; X.font = '700 ' + Math.round(z) + 'px ' + FONT; const say = (t, u, v, c) => { X.lineWidth = 3.2; X.strokeStyle = dark; X.strokeText(t, u, v); X.fillStyle = c; X.fillText(t, u, v); };
-    say('N \u2192', L + 6, T + z + 3, '#fff'); if (G.recon) { say('\u00d7 AAA', R - 11 * z, B - 6, FOE); say('\u25b2 SAM', R - 5 * z, B - 6, FOE); }
+    say('N \u2192', L + 6, T + z + 3, '#fff'); if (W.guns.length) [['aaa', 'AAA'], ['sam', 'SAM'], ['gbr', 'GBR']].forEach(([kd, t], i) => { const u = R - (12.6 - i * 4.2) * z, v = B - 6; flak(kd, u, v - z * .35, '#fff'); say(t, u + z * .7, v, '#fff'); });
   };
   /* where a finger on that map points */
   H.gpick = (u, v) => { const p = G.player, a = (u - GV.x) / GV.k, b = (v - GV.y) / GV.k, sh = Math.sin(GV.h), ch = Math.cos(GV.h); return [p.pos.x + a * ch - b * sh, p.pos.z + a * sh + b * ch]; };

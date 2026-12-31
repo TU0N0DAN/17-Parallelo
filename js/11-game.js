@@ -37,6 +37,11 @@
   const SET = {}; for (const n of [15, 5]) SET[n] = Object.assign({}, G.RADAR.us, { rng: n * 1852, far: n, div: n === 15 ? 3 : 5 }); const SETM = {}; for (const n of [20, 10]) SETM[n] = Object.assign({}, G.RADAR.mig, { rng: n * 1000, far: n, div: n === 20 ? 4 : 5 });
   G.ranges = p => MOD[p.type] ? [35, 20, 10] : p.west ? [25, 15, 5] : null; G.radarOf = p => (p.player && (MOD[p.type] ? SETM : p.west ? SET : 0)[p.rr]) || (MOD[p.type] ? G.RADAR.mig : G.RADAR[p.west ? 'us' : 'vp']);
   const beam = (p, e, wide = 0) => { if (!p.scope || !p.radar || p.rpm < .3 || p.ground || e.ground) return false; const K = G.radarOf(p); b.copy(e.pos).sub(p.pos); const d = b.length(); return d < K.rng && b.dot(p.f) > d * Math.cos(K.half + wide) && !G.inClutter(e) && !G.low(p) && !G.meteo.jam(p.pos, e.pos, e.id) && W.los(p.pos, e.pos); };
+  /* for the satellite map: the enemies that the radar of any aircraft of ours, the player's included, sees now or saw within the last KEEP seconds, so that one crossing the edge of a beam does not flicker */
+  const KEEP = 2, SPOT = new Map(); let spotT = -1, spotOf = null; G.spotted = p => {
+    if (spotOf !== p || G.time < spotT) { SPOT.clear(); spotOf = p; spotT = -1; } if (spotT < 0 || G.time - spotT > .3) { spotT = G.time; for (const e of G.planes) if (e.side === p.foe && e.alive && !e.gone && (G.contacts.has(e) || G.planes.some(q => q !== p && q.side === p.side && q.alive && !q.gone && beam(q, e)))) SPOT.set(e, G.time); }
+    for (const [e, t] of SPOT) if (!e.alive || e.gone || e.ground || G.time - t > KEEP || !G.planes.includes(e)) SPOT.delete(e); return SPOT.keys();
+  };
   const see = new V3(); G.senses = (p, e) => { const d = e.pos.distanceTo(p.pos); if (p.T.heli) return d < 4200 && a.copy(e.pos).sub(p.pos).dot(G.cam.getWorldDirection(see)) > d * .35 ? 1 : 0; return G.contacts.has(e) || e === p.lock ? 2 : d < G.TAG ? 1 : 0; };
   const unlock = p => { p.lock = null; p.lockT = p.lockOut = 0; p.resetSeek(); }, lockOn = (p, e) => { p.lock = p.target = e; p.lockT = p.lockOut = 0; G.tgtLock = true; p.resetSeek(); };
   let scanT = 0, boreT = 0, boreE = null;
@@ -563,7 +568,7 @@
     if (!p.ground || p.T.heli || p.arrest) return; const T = p.T, v = p.speed; if (p.call === 0 && p.eng) { p.call = 1; } else if (p.call === 1 && p.rpm > .97) { p.call = 2; if (G.inp.thr < .7) G.say(T.ab ? TX('Engines ready: throttle all the way up', 'Motori pronti: manetta tutta avanti') : TX('Engines ready: full throttle', 'Motori pronti: manetta al massimo'), 'info', 3); }
   };
   /* past the edge of the theatre everything goes black and white (H.zone, 12-hud) and the clock starts: STRAY seconds, then the aircraft explodes. Only coming back inside the border stops it. outT: how long she has been out, 0 inside */
-  G.STRAY = 10; G.outT = 0; const zone = (p, dt) => {
+  G.STRAY = 20; G.outT = 0; const zone = (p, dt) => {
     if (!p || !p.alive || !W.out(p.pos.x, p.pos.z, 700)) { G.outT = 0; return; } if (!G.outT) G.audio.deny(); G.outT += dt;
     if (G.outT >= G.STRAY) { G.outT = 0; p.safe = 0; p.strayed = true; p.die(null, 'esploso'); }
   };

@@ -161,8 +161,9 @@
   A.cat = () => { burst(white, 2.2, 1500, 5200, .5, 'bandpass', .5); burst(brown, 2, 260, 900, 1.1); burst(brown, .4, 1300, 100, 1.2, 'lowpass', .5, 2.3); };
   /* a wire running out under load, and the double crack of an aircraft going through the speed of sound */
   A.wire = () => { burst(white, 1.5, 2600, 500, .5, 'bandpass', 4); burst(brown, .5, 900, 90, 1.3); burst(brown, 1.9, 420, 120, .8); };
-  /* the sonic boom is Vincenzo's recording; the synthesised one of before is kept (synthBoom) and sounds if the file is missing */
+  /* two bangs. sonic: the one that comes to us from outside (the others', and ours heard from the pass-by camera), Vincenzo's recording, the synthesised one if the file is missing. sonicOwn: going through Mach 1 in the aircraft we fly, the synthesised one of before */
   A.sonic = v => { if (!C) return; const r = REC.boom; if (r && r.b) play('boom', Math.min(1.3, v * 1.15)); else synthBoom(v); };
+  A.sonicOwn = () => { if (C) synthBoom(1); };
   const synthBoom = (v, w = 0) => { for (const d of [0, .13]) { burst(brown, .8, 1500, 45, 3 * v, 'lowpass', .8, w + d); burst(white, .16, 5200, 500, 1.3 * v, 'lowpass', .5, w + d); } burst(brown, 3.8, 300, 35, 2 * v, 'lowpass', .6, w + .18); burst(brown, 2.6, 130, 30, 1.4 * v, 'lowpass', .7, w + .5, .6); };
   A.chute = () => { burst(brown, .4, 1300, 160, .9); for (let i = 0; i < 4; i++) burst(white, .16, 900, 300, .16, 'bandpass', 1, .22 + i * .13); };
   let laa = 0; A.aaa = (x, y, z, light) => { if (C) still(x, y, z, () => aaa(x, y, z, light)); }; const aaa = (x, y, z, light) => { const [d, g] = ear(x, y, z), now = C.currentTime; if (g < .02 || now - laa < .07) return; laa = now; const w = Math.min(3, d / 340); if (light) burst(white, .26, 1700, 500, g * .5, 'bandpass', .8, w); else { burst(brown, .4, 1500, 90, g * 1.5, 'lowpass', .5, w); burst(white, .1, 3000, 700, g * .4, 'bandpass', .7, w); } };

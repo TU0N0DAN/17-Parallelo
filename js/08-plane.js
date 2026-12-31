@@ -78,7 +78,8 @@
       else q = [F[0][j] / X, F[1][j] / yy, (F[2][j] - y0) / yy, S(le[0] - .12 * L, te[0], z)];
       for (let e = 0; e < 4; e++) px[(j * 64 + i) * 4 + e] = Math.round(U.clamp(q[e], 0, 1) * 255);
     }
-    const t = new THREE.DataTexture(px, 64, MR); t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; return mistMaps[id] = { t, X, z0, z1, y0, y1, up, h: .042 * L, k: U.clamp(L / 17, .75, 2.6), end: te[0] - .02 * L, fade: .16 * L };
+    const t = new THREE.DataTexture(px, 64, MR); t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; return mistMaps[id] = { t, X, z0, z1, y0, y1, up, h: .042 * L, k: U.clamp(L / 17, .75, 2.6), end: te[0] - .02 * L, fade: .16 * L,
+      yc: F[2][Math.max(0, Math.min(MR - 1, Math.round((le[0] - z0) / dz)))], ca: le[0] - .3 * L, cb: te[0] + .1 * L, cr: Math.max(1.15 * tip, .42 * L) };      // the cone at Mach 1: from ca (its point) back to cb, cr wide there, round the height yc
   };
   const mist = () => {
     if (!mistG) {
@@ -87,7 +88,7 @@
       /* noise in all three directions out of a flat picture: each point holds its own number and that of the layer above it */
       const h = new Uint8Array(4096).map(() => Math.random() * 256), n = new Uint8Array(16384); for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) { const o = (y * 64 + x) * 4; n[o] = h[y * 64 + x]; n[o + 1] = h[(y + 17 & 63) * 64 + (x + 37 & 63)]; }
       const nz = new THREE.DataTexture(n, 64, 64); nz.wrapS = nz.wrapT = THREE.RepeatWrapping; nz.minFilter = nz.magFilter = THREE.LinearFilter; nz.needsUpdate = true;
-      const u = { uMap: { value: null }, uNz: { value: nz }, uYs: { value: new THREE.Vector2() }, uEnd: { value: new THREE.Vector2() }, uH: { value: 1 } }; for (const k of ['uHot', 'uLight', 'uNight', 'uSunCol', 'uSky', 'uGnd']) u[k] = G.env[k]; for (const k of ['uLo', 'uHi', 'uDir', 'uCut', 'uEye', 'uAt', 'uS', 'uU']) u[k] = { value: new V3() }; for (const k of ['uAmt', 'uFlow']) u[k] = { value: new THREE.Vector4() };
+      const u = { uMap: { value: null }, uNz: { value: nz }, uYs: { value: new THREE.Vector2() }, uEnd: { value: new THREE.Vector2() }, uH: { value: 1 }, uCone: { value: new THREE.Vector4() } }; for (const k of ['uHot', 'uLight', 'uNight', 'uSunCol', 'uSky', 'uGnd']) u[k] = G.env[k]; for (const k of ['uLo', 'uHi', 'uDir', 'uCut', 'uEye', 'uAt', 'uS', 'uU']) u[k] = { value: new V3() }; for (const k of ['uAmt', 'uFlow']) u[k] = { value: new THREE.Vector4() };
       mistM = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: u,
         /* where a plane square to uDir cuts the box: one corner on each of the three ways round it, one on each edge between them */
         vertexShader: `uniform vec3 uLo,uHi,uDir,uCut; varying vec3 p; varying float vI; void main(){ vI=position.x*.618034;
@@ -95,7 +96,7 @@
           vec3 a=position.y<.5?vec3(1.,0.,0.):position.y<1.5?vec3(0.,1.,0.):vec3(0.,0.,1.),b=a.zxy,c=b.zxy; float A=dot(w,a),B=dot(w,b),C=dot(w,c);
           vec3 u=a*clamp(t/A,0.,1.)+b*clamp((t-A)/B,0.,1.)+c*clamp((t-A-B)/C,0.,1.); if(position.z>.5){float s=(t-B)/A;if(s>=0.&&s<=1.)u=b+a*s;}
           p=mix(uLo+u*L,uHi-u*L,step(uDir,vec3(0.))); gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);}`,
-        fragmentShader: `precision highp float; uniform sampler2D uMap,uNz; uniform vec3 uEye,uDir,uAt,uS,uU,uSunCol,uSky,uGnd; uniform vec2 uYs,uEnd; uniform vec4 uAmt,uFlow; uniform float uH,uHot,uLight,uNight; varying vec3 p; varying float vI;
+        fragmentShader: `precision highp float; uniform sampler2D uMap,uNz; uniform vec3 uEye,uDir,uAt,uS,uU,uSunCol,uSky,uGnd; uniform vec2 uYs,uEnd; uniform vec4 uAmt,uFlow; uniform float uH,uHot,uLight,uNight; uniform vec4 uCone; varying vec3 p; varying float vI;
           float nz(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);vec2 r=texture2D(uNz,(i.xy+vec2(37.,17.)*i.z+f.xy+.5)/64.).rg;return mix(r.x,r.y,f.z);}
           float layer(float s){return smoothstep(0.,.14,s)*(1.-smoothstep(.3,1.,s));}
           void main(){
@@ -104,16 +105,21 @@
             float side=uAmt.x<0.?-1.:1.,g=abs(uAmt.x)*m.b,hg=uH*(.45+.75*m.b),s=uAmt.y*m.a,hs=uH*(.25+.95*m.a)*(1.+.7*uAmt.z); vec2 y=uYs.x+uYs.y*m.rg; float over=q.y-y.x,under=y.y-q.y;
             /* how far from the skin of the fuselage, which is taken for an oval */
             vec2 r=vec2(b.r*uAt.z,b.g*uYs.y)+.01,c=vec2(q.x,q.y-uYs.x-uYs.y*b.b); float l=max(length(c/r),1.),away=length(c)*(1.-1./l)+.02*uH;
-            float wing=max(g*layer((side>0.?over:under)/hg),s*max(layer(over/hs),layer(under/hs))),body=max(uAmt.y*b.a*(1.-smoothstep(0.,1.,(q.z-uEnd.x)/uEnd.y))*layer(away/(uH*(.3+1.4*b.a)*(1.+.7*uAmt.z))),g*layer(away/hg)*smoothstep(-.1,.5,side*c.y/r.y)),d=max(wing,body); if(d<.02)discard;
+            float wing=max(g*layer((side>0.?over:under)/hg),s*max(layer(over/hs),layer(under/hs))),body=max(uAmt.y*b.a*(1.-smoothstep(0.,1.,(q.z-uEnd.x)/uEnd.y))*layer(away/(uH*(.3+1.4*b.a)*(1.+.7*uAmt.z))),g*layer(away/hg)*smoothstep(-.1,.5,side*c.y/r.y));
+            /* the vapour cone at Mach 1: a thick shell that opens from just ahead of the wings and ends sharply behind them */
+            vec2 o=vec2(q.x,q.y-uCone.x); float t=(q.z-uCone.y)/(uCone.z-uCone.y),rc=uCone.w*pow(clamp(t,0.,1.),.75)+.01,h=length(o)/rc,
+            cone=.84*uAmt.y*smoothstep(0.,.18,t)*(1.-smoothstep(.94,1.06,t))*smoothstep(.35,.85,h)*(1.-smoothstep(.95,1.12,h))*(.72+.28*smoothstep(.3,1.,t)),d=max(max(wing,body),cone); if(d<.02)discard;
             vec3 w=vec3(q.xy,q.z*.55)*uFlow.z; float n=.58*nz(w*1.15-vec3(0.,0.,uFlow.x))+.42*nz(w*3.1-vec3(0.,0.,uFlow.y)),a=smoothstep(.02,.8,d*1.55-n); a=1.-exp(-a*3.*st/uH);
             if(uHot>0.){gl_FragColor=vec4(vec3(${G.senseFlat('contrail')}),a);return;}
-            vec3 N=normalize(mix(vec3(0.,over>0.?1.:-1.,0.),vec3(c/(r*r),0.)+1e-4,step(wing,body))); float k=.5+.5*dot(N,uS);
+            vec3 N=normalize(mix(vec3(0.,over>0.?1.:-1.,0.),vec3(c/(r*r),0.)+1e-4,step(wing,body))); if(cone>max(wing,body))N=normalize(vec3(o/rc,-.45)); float k=.5+.5*dot(N,uS);
             vec3 G=mix(uGnd,vec3(dot(uGnd,vec3(.3,.6,.1))),.7); gl_FragColor=vec4(min((uSunCol*(.25+.75*k*k)+mix(G,uSky,dot(N,uU)*.4+.6))*(.7+.35*n)*(1.-.3*uNight),vec3(1.)),a);}` });
     }
     const e = new THREE.Mesh(mistG, mistM); e.frustumCulled = false; e.renderOrder = 7; e.amt = [0, 0, 0]; e.t = 0;
     e.onBeforeRender = (gl, sc, cam) => {
       const u = mistM.uniforms, M = e.map, [g, s, w] = e.amt, hi = (s > .02 ? 1.9 * (1 + .7 * w) : 1.25) * M.h; mi.copy(e.matrixWorld).invert(); const eye = u.uEye.value.setFromMatrixPosition(cam.matrixWorld).applyMatrix4(mi), lo = u.uLo.value, top = u.uHi.value;
       lo.set(-M.X, s > .02 || g < 0 ? M.y0 - hi : M.up, M.z0); top.set(M.X, s > .02 || g > 0 ? M.y1 + hi : M.y1, M.z1);
+      const cr = M.cr * (1 + .2 * w); u.uCone.value.set(M.yc, M.ca, M.cb, cr);
+      if (s > .02) { const e2 = 1.15 * cr, yc = u.uCone.value.x; lo.set(Math.min(lo.x, -e2), Math.min(lo.y, yc - e2), Math.min(lo.z, M.ca)); top.set(Math.max(top.x, e2), Math.max(top.y, yc + e2), Math.max(top.z, M.cb + .1 * (M.cb - M.ca))); }
       /* the slices lie across the shortest way through the box as the eye sees it, so that they fall as close together as they can; from close by, across the way it looks */
       const R = m1.copy(top).sub(lo).length() / 2, d = m1.copy(top).add(lo).multiplyScalar(.5).sub(eye), D = d.length(), dir = u.uDir.value.set(0, 0, -1).transformDirection(cam.matrixWorld).transformDirection(mi); if (D > R) dir.lerp(d.multiplyScalar(1 / D), U.smooth(R, 1.6 * R, D)).normalize(); for (const k of ['x', 'y', 'z']) dir[k] *= (dir[k] / (top[k] - lo[k]) * R) ** 4; dir.normalize();
       m2.copy(top).add(lo).multiplyScalar(.5); const W = Math.abs(dir.x) * (top.x - lo.x) + Math.abs(dir.y) * (top.y - lo.y) + Math.abs(dir.z) * (top.z - lo.z), near = Math.max(0, eye.sub(m2).dot(dir) + W / 2 + cam.near), size = R / Math.max(D, R) / Math.tan(cam.fov * .00873); eye.add(m2);
@@ -322,7 +328,7 @@
       const M = this.mach, T = this.T; if (this.ss === undefined) this.ss = M > 1; this.crack = Math.max(0, (this.crack || 0) - dt / 1.1);
       if (!this.ss && M > 1) {
         this.ss = true; this.crack = 1;
-        if (this.player) { if (G.viewNow !== 'passby') { G.shake = Math.min(1.6, G.shake + .9); G.audio.sonic(1); if (navigator.vibrate) try { navigator.vibrate(70); } catch (e) { /* not allowed here */ } } }      // the others' bang comes with their cone (07-audio)
+        if (this.player) { if (G.viewNow !== 'passby') { G.shake = Math.min(1.6, G.shake + .9); G.audio.sonicOwn(); if (navigator.vibrate) try { navigator.vibrate(70); } catch (e) { /* not allowed here */ } } }      // the others' bang comes with their cone (07-audio)
       } else if (this.ss && M < .96) this.ss = false;
       if (this.player && M > .92 && M < 1) G.shake = Math.max(G.shake, .4 * U.smooth(.92, .99, M));
       /* the mist: round the fuselage and the wings close to Mach 1, thicker for a moment as she goes through; over the wings when they carry several times her weight. High up the air is too dry for it */

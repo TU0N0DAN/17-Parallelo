@@ -242,7 +242,7 @@
   };
   /* low: it hit the ground. from: the whole wreck that breaks up, if there is one; otherwise the aircraft itself */
   G.shatter = (p, low, from) => {
-    const T = p.T, at = from ? from.pos : p.pos, v = from ? from.vel : p.vel, o = from ? from.o.quaternion : p.q; if (low && W.isWater(at.x, at.z) && !W.hitAt(at.x, at.y, at.z, 2)) return; const wreckM = G.matSkin(p.cam, 'burnt');      // the same paint, scorched
+    const T = p.T, at = from ? from.pos : p.pos, v = from ? from.vel : p.vel, o = from ? from.o.quaternion : p.q; if (low && W.isWater(at.x, at.z) && !W.hitAt(at.x, at.y, at.z, 2)) return; const wreckM = G.matSkin(p.paint, 'burnt');      // the same paint, scorched
     cut(p).forEach((k, i) => {
       if (!k) return; const m = new THREE.Mesh(k.e, wreckM), s = T.big ? .35 : 1, far = p.pos.distanceToSquared(G.camPos) > 1.6e7, w = { piece: i + 1, o: m, pos: new V3(...k.c).applyQuaternion(o).add(at), vel: v.clone().multiplyScalar(low ? .22 : .86), w: new V3(R(-1.6, 1.6) * s, R(-1.2, 1.2) * s, R(-2.6, 2.6) * s), t: 0, big: T.big, plane: p, len: Math.max(3, k.r * 1.6), r: Math.max(1.5, k.r * .62), rest: 0, low, done: low };
       a.set(...k.c).applyQuaternion(o).normalize(); w.vel.addScaledVector(a, low ? R(6, 14) : R(9, 20)); if (low) { w.vel.y = R(9, 17); w.pos.y = Math.max(w.pos.y, W.ground(w.pos.x, w.pos.z) + w.r); } m.quaternion.copy(o); m.position.copy(w.pos); m.frustumCulled = true; G.burn(m, G.SENSE.wreck); G.scene.add(m);

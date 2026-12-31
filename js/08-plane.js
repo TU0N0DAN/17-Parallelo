@@ -2,7 +2,7 @@
 {
   const U = G.U, W = G.W, fx = G.fx, V3 = THREE.Vector3, Q = THREE.Quaternion, R = U.rand, g0 = 9.81;
   const a1 = new V3(), a2 = new V3(), a3 = new V3(), dq = new Q(), Y = new V3(0, 1, 0);
-  const CONE = .08;                                     // 4.6 degrees between the nose and the axis she rolls round (see fly)
+  const CONE = .088;                                     // 5 degrees between the nose and the axis she rolls round (see fly)
 
   /* stores hung under the wings: positions in firing order, last one drawn goes first */
   const hold = (xs, ys, zs) => { const o = []; for (const y of ys) for (const z of zs) for (const x of xs) o.push([x, y, z]); return o; };
@@ -134,16 +134,16 @@
       this.speed = T.vMil * .8; this.thr = .85; this.ab = false; this.abk = 1; this.eng = true; this.rpm = 1; this.brk = 0; this.fall = 0; this.gload = 1; this.ctrl = { pitch: 0, roll: 0, yaw: 0, brake: 0, over: 0, ox: 0, oy: 0 };
       this.alive = true; this.ground = false; this.gearK = 0; this.safe = o.safe || 0; this.age = 0; this.trigger = false; this.firing = false; this.turretOn = false; this.gAcc = 0; this.tAcc = 0;
       this.seek = { kind: null, state: 0, target: null, t: 0, why: '' }; this.target = null; this.threat = 0; this.dropping = false; this.dAcc = 0; this.flCd = 0; this.lastHit = null; this.smokeCd = 0; this.sweep = 0; this.stalling = false; this.fuel = 1; this.bay = 0; this.nose = 0; this.nr = 0; this.off = 1; this.tko = 0; this.radar = !!(T.scope || T.gscope); this.glock = this.gpick = null; this.glockT = this.glockOut = 0; this.rr = 25; this.lock = null; this.lockT = 0; this.lockOut = 0; this.bore = false; this.gt = null; this.aimDir = null; this.crew = 0; this.gearDn = true; this.inv = false; this.ov = 0; this.gust = 0; this.spin = Math.random() * 6; this.ctrl.coll = 0;
-      this.name = o.name || T.name; this.player = !!o.player; this.cannon = false; this.naval = false; this.arrest = null; this.fit = o.fit; this.cam = G.camsOf(T).includes(o.cam) ? o.cam : 0; this.load();
+      this.name = o.name || T.name; this.player = !!o.player; this.cannon = false; this.naval = false; this.arrest = null; this.fit = o.fit; this.cam = G.camsOf(T).includes(o.cam) ? o.cam : 0; this.paint = G.paintOf(T, this.cam); this.load();
       /* model */
-      this.livery = T.navy === 2 || !!o.navy; const M = G.model(type, this.livery), mat = W.matGloss(), skin = G.matSkin(this.cam), O = this.obj = new THREE.Group(); this.tint = 0; O.matrixAutoUpdate = true;
+      this.livery = T.navy === 2 || !!o.navy; const M = G.model(type, this.livery), mat = W.matGloss(), skin = G.matSkin(this.paint), O = this.obj = new THREE.Group(); this.tint = 0; O.matrixAutoUpdate = true;
       const add = (g, m = mat) => { const e = new THREE.Mesh(g, m); O.add(e); return e; };
       this.body = add(M.body, skin); this.gearM = add(M.gear); this.gearM.visible = false; this.gearM.renderOrder = 2; if (T.heli) this.body.renderOrder = 2;      // after the paving, which would be painted over them
       this.wh = M.wheels.map(w => { const e = new THREE.Mesh(w.g, mat); e.position.set(...w.at); e.renderOrder = 2; this.gearM.add(e); return { e, at: w.at[1], r: w.r, y: 0, v: 0 }; }); this.back0 = Math.max(0, ...M.wheels.map(w => w.at[2])); this.turn = this.rv = this.hop = this.hopV = this.bob = this.vyAir = 0;
       if (M.wingR) { this.wR = add(M.wingR, skin); this.wL = add(M.wingL, skin); this.wR.position.set(...M.pivot); this.wL.position.set(-M.pivot[0], M.pivot[1], M.pivot[2]); }
       if (M.prop) this.props = T.props.map(p => { const e = add(M.prop); e.position.set(...p); return e; });
       if (M.rotor) { const H = T.heli; this.rotor = add(M.rotor); this.rotor.position.set(0, H.main[0], H.main[1]); this.tailR = add(M.tailR); this.tailR.position.set(H.tail[0], H.tail[1], H.tail[2]); this.disc = disc(H.main[2]); this.disc.position.copy(this.rotor.position); this.disc.renderOrder = 6; O.add(this.disc); }
-      if (M.doorL) { const dm = W.matDoor(), ds = G.matSkin(this.cam, 'door'); this.doors = [1, -1].map(s => { const e = add(M.doorL, ds); e.position.set(-s * M.hinge[0], M.hinge[1], 0); if (s < 0) e.scale.x = -1; e.s = s; return e; }); this.holdM = add(M.hold, dm); this.holdM.visible = false; }
+      if (M.doorL) { const dm = W.matDoor(), ds = G.matSkin(this.paint, 'door'); this.doors = [1, -1].map(s => { const e = add(M.doorL, ds); e.position.set(-s * M.hinge[0], M.hinge[1], 0); if (s < 0) e.scale.x = -1; e.s = s; return e; }); this.holdM = add(M.hold, dm); this.holdM.visible = false; }
       this.hookK = 0; this.hookSet = false; if ((this.livery || this.player) && M.hook) { this.hookM = add(M.hook); this.hookM.position.set(0, T.hook[0], T.hook[1]); }
       const bk = G.airbrakes(type); this.bk = bk.map(b => { const e = add(b.g); e.position.set(...b.at); e.visible = false; e.ax = b.ax; e.max = b.max; return e; });
       this.fl = T.ab ? T.eng.map(p => { const e = flame(); e.position.set(...p); e.visible = false; e.renderOrder = 5; O.add(e); return e; }) : [];

@@ -274,7 +274,7 @@
       if (us) W.objective(TX('Tower and radar', 'Torre e radar'), side, 'radar', X + ex * 460, Z + 740, [tw, rd, op], .75, 7).y = 60;
       for (let k = 0; k < 10; k++) block('bld', X + ex * (800 + (k % 2) * 90), Z - 700 + (k >> 1) * 150 + 30, 60, 9, 26, 0xb8b196, { hp: 40, side });
       /* parked aircraft */
-      const park = (type, x, z, a) => { const m = new THREE.Mesh(G.model(type).parked(), G.matSkin()); m.sense = G.SENSE.parked; m.position.set(x, y + G.TYPES[type].gear + W.skin(x, z), z); m.rotation.y = a; scene.add(m); const T0 = G.TYPES[type]; W.add({ x, y: y - 3, z, hx: T0.span / 2, hy: 12, hz: T0.len / 2, ang: a, hp: 45, kind: 'parked', side, parts: [{ mesh: m }] }); };
+      const park = (type, x, z, a) => { const m = new THREE.Mesh(G.model(type).parked(), G.matSkin(G.paintOf(G.TYPES[type], 0))); m.sense = G.SENSE.parked; m.position.set(x, y + G.TYPES[type].gear + W.skin(x, z), z); m.rotation.y = a; scene.add(m); const T0 = G.TYPES[type]; W.add({ x, y: y - 3, z, hx: T0.span / 2, hy: 12, hz: T0.len / 2, ang: a, hp: 45, kind: 'parked', side, parts: [{ mesh: m }] }); };
       for (let k = 0; k < (us ? 6 : gl ? 5 : 8); k++) park(snow ? (us ? ['r_su57', 'r_mig29k', 'r_su25'] : ['u_f16', 'u_mig29', 'u_su25'])[k % 3] : dry ? (us ? ['f16', 'f15', 'f18'][k % 3] : k % 3 === 1 ? 'mig29k' : k % 3 ? 'su57' : 'mig21') : us ? (k % 3 === 2 ? 'f105' : 'f4') : k % 3 === 1 ? 'mig17' : 'mig21', X + ex * 330, Z - 560 + k * (us ? 74 : 60), -ex * Math.PI / 2);
       for (const [i, t] of snow ? [[0, us ? 'r_mi24' : 'u_mi24'], [3, us ? 'r_mi4' : 'u_mi4']] : us ? [[0, 'ah1'], [3, 'huey']] : [[0, 'mi24'], [3, 'mi4']]) park(t, b.pads[i][0], b.pads[i][1], us ? 0 : Math.PI);
       for (let k = 0; k < (gl ? 0 : 2); k++) park(us ? G.vip() : G.YEARS[W.year].tu, X + ex * 480, Z + 180 + k * 150, -ex * Math.PI / 2);
@@ -282,7 +282,7 @@
     base('us'); base('vp'); base('gl');
 
     /* ---- southern depots and the fire base ---- */
-    const stand = (type, x, y, z, a) => { const m = new THREE.Mesh(G.model(type).parked(), G.matSkin()), T0 = G.TYPES[type]; m.sense = G.SENSE.parked; m.position.set(x, y + T0.gear + W.skin(x, z), z); m.rotation.y = a; scene.add(m); return W.add({ x, y: y - 3, z, hx: T0.span / 2, hy: 7, hz: T0.len / 2, ang: a, hp: 45, kind: 'parked', side: 'us', parts: [{ mesh: m }] }); };
+    const stand = (type, x, y, z, a) => { const m = new THREE.Mesh(G.model(type).parked(), G.matSkin(G.paintOf(G.TYPES[type], 0))), T0 = G.TYPES[type]; m.sense = G.SENSE.parked; m.position.set(x, y + T0.gear + W.skin(x, z), z); m.rotation.y = a; scene.add(m); return W.add({ x, y: y - 3, z, hx: T0.span / 2, hy: 7, hz: T0.len / 2, ang: a, hp: 45, kind: 'parked', side: 'us', parts: [{ mesh: m }] }); };
     /* landing zones: beaten earth, six pads, sandbags all round, tents and crates. pads[0] stays free for whoever flies from here */
     gen.lz.forEach((L, n) => {
       const { x, z } = L, y = L.y = gy(x, z), P = [], dirt = snow ? 0xa9a49a : dry ? 0xb4935f : 0x9b6a46; strip(x - 118, z, x + 118, z, 216, dirt, .45, 40); strip(x, z - 108, x, z - 330, 9, dirt, .5, 45);

@@ -237,7 +237,7 @@
   const qh = new THREE.Quaternion(), hid = (p, cam, o) => { const T = p.T; qh.copy(p.q).invert(); v.copy(cam.position).sub(p.pos).applyQuaternion(qh); const x = v.x, y = v.y, z = v.z; v.copy(o).sub(p.pos).applyQuaternion(qh); const t = y / (y - v.y), h = (z + (v.z - z) * t) / T.len; return t > 0 && t < 1 && Math.abs(h) < .5 && Math.abs(x + (v.x - x) * t) < (h < -.1 ? T.len * .07 : T.span * .5 * U.clamp(h * 3 + .3, .2, 1)); };
   function funnel(p, cam) {
     remember(p); const V = p.T.gun.v, e = prey(p); wings += ((e ? e.T.span : 11) - wings) * .12;
-    const r0 = wings * 6.5, r1 = Math.min(Math.max(1000, wings * 20), V * 1.35); for (let i = 0; i <= FN; i++) { round(p, r0 * (r1 / r0) ** (i / FN) / V, rd); for (const [l, k] of [[W1, -.5], [W2, .5]]) { w.copy(rd).addScaledVector(p.r, wings * k); const o = l[i]; o.off = !GL && hid(p, cam, w); proj(w, cam, o); } }
+    const r0 = wings * 16, r1 = Math.min(Math.max(1060, wings * 32), V * 1.35); for (let i = 0; i <= FN; i++) { round(p, r0 * (r1 / r0) ** (i / FN) / V, rd); for (const [l, k] of [[W1, -.5], [W2, .5]]) { w.copy(rd).addScaledVector(p.r, wings * k); const o = l[i]; o.off = !GL && hid(p, cam, w); proj(w, cam, o); } }
     path(() => { for (const l of [W1, W2]) { let on = false; for (const o of l) { if (o.off) break; if (!(o.z > 0)) { on = false; continue; } X[on ? 'lineTo' : 'moveTo'](o.x, o.y); on = true; } } }, LAWN, GL ? 1.3 : 1.6);
   }
   /* the ring of the heat seeker: dashed, trembling at random, more once it is taking a target. RG: how far it has moved away from the nose, for how long it has been holding something, and (k) how far it has closed round the target, to a radius (r) just outside the square on it */
@@ -388,19 +388,21 @@
   /* the window: a box with a point towards the scale (x2), and the figure in it */
   const tag = (x0, x1, x2, y, h, t, z, lw) => { path(() => { X.moveTo(x0, y - h); X.lineTo(x1, y - h); X.lineTo(x2, y); X.lineTo(x1, y + h); X.lineTo(x0, y + h); X.closePath(); }, LAWN, lw); write(t, (x0 + x1) / 2, y, z); };
   const LADDER = { a: 55, b: 153, c: 193, h: 54, i: 640, foot: 22, foot0: 0, k: 1 };
-  function glassData(p, cam) {
-    const T = p.T, u = GL.u, x = GL.bx, y = GL.by, z = Math.max(6.4, 39 * u), lw = Math.max(1, 5.2 * u), all = full(p), alt = Math.max(0, p.pos.y), kmh = p.speed * 3.6, yt = y + 430 * u, at = (t, a, b, al) => write(t, x + a * u, y + b * u, z, al);
-    if (all && !p.ground) { LADDER.on = (a, b) => Math.abs(a - x) < 420 * u && b > y - 262 * u && b < y + 590 * u; ladder(p, cam, u, z, lw, LADDER); marker(p, cam, 23 * u, 56 * u, 40 * u, lw); }
+  const NOUP = [0, 0, 0];
+  function glassData(p, cam) {      // up: on a windscreen cut short below (MiG-21 M) the boxes, the figures under them and the roll scale stand that much higher, so that they stay on the glass
+    const [u1, u2, u3] = GL.up || NOUP;
+    const T = p.T, u = GL.u, x = GL.bx, y = GL.by, z = Math.max(6.4, 39 * u), lw = Math.max(1, 5.2 * u), all = full(p), wk = p.weapon && p.weapon.W.kind, flat = !p.ground && (wk === 'ir' || wk === 'radar'), alt = Math.max(0, p.pos.y), kmh = p.speed * 3.6, yt = y + (430 - u1) * u, at = (t, a, b, al) => write(t, x + a * u, y + b * u, z, al);
+    if (all && !p.ground) { LADDER.on = (a, b) => Math.abs(a - x) < 420 * u && b > y - 262 * u && b < y + (590 - u2) * u; if (!flat) ladder(p, cam, u, z, lw, LADDER); marker(p, cam, 23 * u, 56 * u, 40 * u, lw); }      // flat: with a heat seeker or a radar missile chosen nothing tells how the aircraft is tilted, neither the ladder nor the roll scale
     if (all) { scale(x - 373 * u, yt, u, -1, kmh / 10, n => String(n), z, lw); scale(x + 348 * u, yt, u, 1, alt / 100, n => (n / 10).toFixed(1).padStart(4, '0'), z, lw); }
-    tag(x - 545 * u, x - 441 * u, x - 413 * u, yt, 27 * u, String(Math.round(kmh)), z, lw); tag(x + 568 * u, x + 421 * u, x + 393 * u, yt, 27 * u, String(Math.round(alt)).replace(/(\d)(?=\d{3}$)/, '$1,'), z, lw); at('C', -356, 407, 'left'); at(p.gload.toFixed(1), -343, 231); if (T.heli) at(climb(p), 393, 231, 'left');
+    tag(x - 545 * u, x - 441 * u, x - 413 * u, yt, 27 * u, String(Math.round(kmh)), z, lw); tag(x + 568 * u, x + 421 * u, x + 393 * u, yt, 27 * u, String(Math.round(alt)).replace(/(\d)(?=\d{3}$)/, '$1,'), z, lw); at('C', -356, 407 - u1, 'left'); at(p.gload.toFixed(1), -343, 231 - u1); if (T.heli) at(climb(p), 393, 231 - u1, 'left');
     if (all) {
-      if (!T.heli) at(p.mach.toFixed(2), -330, 690);
-      const h = (U.wrap(p.heading) / D + 360) % 360, g = 13.85 * u, yh = y + 632 * u; path(() => { for (let a = Math.ceil((h - 10.6) / 5) * 5; a <= h + 10.6; a += 5) { const q = x + (a - h) * g; X.moveTo(q, yh + (a % 10 ? 12 : 0) * u); X.lineTo(q, yh + 25 * u); } }, LAWN, lw);
+      if (!T.heli) at(p.mach.toFixed(2), -330, 690 - u2);
+      const h = (U.wrap(p.heading) / D + 360) % 360, g = 13.85 * u, yh = y + (632 - u2) * u; path(() => { for (let a = Math.ceil((h - 10.6) / 5) * 5; a <= h + 10.6; a += 5) { const q = x + (a - h) * g; X.moveTo(q, yh + (a % 10 ? 12 : 0) * u); X.lineTo(q, yh + 25 * u); } }, LAWN, lw);
       X.save(); X.beginPath(); X.rect(x - 160 * u, yh + 20 * u, 108 * u, 56 * u); X.rect(x + 52 * u, yh + 20 * u, 108 * u, 56 * u); X.clip(); for (let a = Math.ceil((h - 13) / 10) * 10; a <= h + 13; a += 10) write(String((a / 10 + 36) % 36).padStart(2, '0'), x + (a - h) * g, yh + 48 * u, z); X.restore();
-      path(() => X.rect(x - 48 * u, yh + 21 * u, 96 * u, 54 * u), LAWN, lw); at(String(Math.round(h) % 360).padStart(3, '0'), 0, 680);
+      path(() => X.rect(x - 48 * u, yh + 21 * u, 96 * u, 54 * u), LAWN, lw); at(String(Math.round(h) % 360).padStart(3, '0'), 0, 680 - u2);
     }
-    if (p.agl < G.GND && (all || T.heli)) { at('R', 268, 662); path(() => X.rect(x + 297 * u, y + 635 * u, 180 * u, 54 * u), LAWN, lw); at(String(Math.max(0, Math.round(p.agl))), 387, 662); }      // height over what is under the aircraft
-    { const yc = y + 480 * u, R = 322 * u, b = U.clamp(-p.bank, -45 * D, 45 * D), q = (a, r) => [x + Math.sin(a) * r, yc + Math.cos(a) * r]; path(() => { for (const a of [-45, -30, -20, -10, 0, 10, 20, 30, 45]) { X.moveTo(...q(a * D, R)); X.lineTo(...q(a * D, R + (a % 30 ? a % 45 ? 15 : 22 : 27) * u)); } }, LAWN, lw); path(() => { X.moveTo(...q(b, R + 30 * u)); X.lineTo(...q(b - .055, R + 62 * u)); X.lineTo(...q(b + .055, R + 62 * u)); X.closePath(); }, LAWN, lw); }
+    if (p.agl < G.GND && (all || T.heli)) { at('R', 268, 662 - u2); path(() => X.rect(x + 297 * u, y + (635 - u2) * u, 180 * u, 54 * u), LAWN, lw); at(String(Math.max(0, Math.round(p.agl))), 387, 662 - u2); }      // height over what is under the aircraft
+    if (!flat) { const yc = y + (480 - u3) * u, R = 322 * u, b = U.clamp(-p.bank, -45 * D, 45 * D), q = (a, r) => [x + Math.sin(a) * r, yc + Math.cos(a) * r]; path(() => { for (const a of [-45, -30, -20, -10, 0, 10, 20, 30, 45]) { X.moveTo(...q(a * D, R)); X.lineTo(...q(a * D, R + (a % 30 ? a % 45 ? 15 : 22 : 27) * u)); } }, LAWN, lw); path(() => { X.moveTo(...q(b, R + 30 * u)); X.lineTo(...q(b - .055, R + 62 * u)); X.lineTo(...q(b + .055, R + 62 * u)); X.closePath(); }, LAWN, lw); }
     const l = ills(p); GL.ills = l.length; l.forEach((t, i) => at(t, -545, -212 + i * 46, 'left'));
   }
   /* ---------- in the view from behind, as on the F/A-18 ---------- */

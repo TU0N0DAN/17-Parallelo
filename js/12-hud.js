@@ -39,6 +39,8 @@
   const roof = x => GL ? 0 : I.t + (x < I.l + 218 * I.k || (!bare(G.player) && x > box().x - 90 * I.k) ? (G.player.T.nv && x < I.l + 138 * I.k ? 106 : 66) * I.k : G.warShow > 0 ? 46 : 22);
   /* the data of flight (the scales, the heading, the pitch ladder and the rest) are up unless the gun is selected: then they make room for the funnel, and only g, speed, height and bank are left. An AC-130's gunner has a picture of his own */
   const full = p => !p.gunSel || p.ground || p.T.broad;
+  /* with a heat seeker or a radar missile chosen nothing tells how the aircraft is tilted: no pitch ladder, on the glass or from outside, and no roll scale */
+  const flat = p => { const k = p.weapon && p.weapon.W.kind; return !p.ground && (k === 'ir' || k === 'radar'); };
   /* on the glass everything stands as on the F-16 and hangs from the gun cross, as many units from it as on the picture it was measured on: WIDE of them go across the glass (GL.u: pixels for one of them, GL.bx and GL.by: the cross) */
   const WIDE = 1250, fwd = new V3(), nose = (p, cam) => proj(w.copy(p.pos).addScaledVector(p.f, 1400), cam, B);
   /* in the view from behind they stand as on the F/A-18, and hang from the nose; when the eyes go elsewhere they slide to the middle of the picture. e: a point of the picture they were measured on; z: the size of the figures; l: how far to the left they begin */
@@ -391,8 +393,8 @@
   const NOUP = [0, 0, 0];
   function glassData(p, cam) {      // up: on a windscreen cut short below (MiG-21 M) the boxes, the figures under them and the roll scale stand that much higher, so that they stay on the glass
     const [u1, u2, u3] = GL.up || NOUP;
-    const T = p.T, u = GL.u, x = GL.bx, y = GL.by, z = Math.max(6.4, 39 * u), lw = Math.max(1, 5.2 * u), all = full(p), wk = p.weapon && p.weapon.W.kind, flat = !p.ground && (wk === 'ir' || wk === 'radar'), alt = Math.max(0, p.pos.y), kmh = p.speed * 3.6, yt = y + (430 - u1) * u, at = (t, a, b, al) => write(t, x + a * u, y + b * u, z, al);
-    if (all && !p.ground) { LADDER.on = (a, b) => Math.abs(a - x) < 420 * u && b > y - 262 * u && b < y + (590 - u2) * u; if (!flat) ladder(p, cam, u, z, lw, LADDER); marker(p, cam, 23 * u, 56 * u, 40 * u, lw); }      // flat: with a heat seeker or a radar missile chosen nothing tells how the aircraft is tilted, neither the ladder nor the roll scale
+    const T = p.T, u = GL.u, x = GL.bx, y = GL.by, z = Math.max(6.4, 39 * u), lw = Math.max(1, 5.2 * u), all = full(p), alt = Math.max(0, p.pos.y), kmh = p.speed * 3.6, yt = y + (430 - u1) * u, at = (t, a, b, al) => write(t, x + a * u, y + b * u, z, al);
+    if (all && !p.ground) { LADDER.on = (a, b) => Math.abs(a - x) < 420 * u && b > y - 262 * u && b < y + (590 - u2) * u; if (!flat(p)) ladder(p, cam, u, z, lw, LADDER); marker(p, cam, 23 * u, 56 * u, 40 * u, lw); }
     if (all) { scale(x - 373 * u, yt, u, -1, kmh / 10, n => String(n), z, lw); scale(x + 348 * u, yt, u, 1, alt / 100, n => (n / 10).toFixed(1).padStart(4, '0'), z, lw); }
     tag(x - 545 * u, x - 441 * u, x - 413 * u, yt, 27 * u, String(Math.round(kmh)), z, lw); tag(x + 568 * u, x + 421 * u, x + 393 * u, yt, 27 * u, String(Math.round(alt)).replace(/(\d)(?=\d{3}$)/, '$1,'), z, lw); at('C', -356, 407 - u1, 'left'); at(p.gload.toFixed(1), -343, 231 - u1); if (T.heli) at(climb(p), 393, 231 - u1, 'left');
     if (all) {
@@ -402,14 +404,14 @@
       path(() => X.rect(x - 48 * u, yh + 21 * u, 96 * u, 54 * u), LAWN, lw); at(String(Math.round(h) % 360).padStart(3, '0'), 0, 680 - u2);
     }
     if (p.agl < G.GND && (all || T.heli)) { at('R', 268, 662 - u2); path(() => X.rect(x + 297 * u, y + (635 - u2) * u, 180 * u, 54 * u), LAWN, lw); at(String(Math.max(0, Math.round(p.agl))), 387, 662 - u2); }      // height over what is under the aircraft
-    if (!flat) { const yc = y + (480 - u3) * u, R = 322 * u, b = U.clamp(-p.bank, -45 * D, 45 * D), q = (a, r) => [x + Math.sin(a) * r, yc + Math.cos(a) * r]; path(() => { for (const a of [-45, -30, -20, -10, 0, 10, 20, 30, 45]) { X.moveTo(...q(a * D, R)); X.lineTo(...q(a * D, R + (a % 30 ? a % 45 ? 15 : 22 : 27) * u)); } }, LAWN, lw); path(() => { X.moveTo(...q(b, R + 30 * u)); X.lineTo(...q(b - .055, R + 62 * u)); X.lineTo(...q(b + .055, R + 62 * u)); X.closePath(); }, LAWN, lw); }
+    if (!flat(p)) { const yc = y + (480 - u3) * u, R = 322 * u, b = U.clamp(-p.bank, -45 * D, 45 * D), q = (a, r) => [x + Math.sin(a) * r, yc + Math.cos(a) * r]; path(() => { for (const a of [-45, -30, -20, -10, 0, 10, 20, 30, 45]) { X.moveTo(...q(a * D, R)); X.lineTo(...q(a * D, R + (a % 30 ? a % 45 ? 15 : 22 : 27) * u)); } }, LAWN, lw); path(() => { X.moveTo(...q(b, R + 30 * u)); X.lineTo(...q(b - .055, R + 62 * u)); X.lineTo(...q(b + .055, R + 62 * u)); X.closePath(); }, LAWN, lw); }
     const l = ills(p); GL.ills = l.length; l.forEach((t, i) => at(t, -545, -212 + i * 46, 'left'));
   }
   /* ---------- in the view from behind, as on the F/A-18 ---------- */
   const RUNGS = { a: 16, b: 46, c: 61, h: 17, i: 52, foot: 12, foot0: 19, out: true, hid: true, k: .5 }, two = n => String(n).padStart(2, '0');
   function airData(p, cam) {
     const T = p.T, { x, y, e, z, l: X0 } = N, lw = 1.3, all = full(p), at = (t, a, b, al) => write(t, x + a * e, y + b * e, z, al), fly = all && !p.ground;
-    if (fly) { const y0 = I.t + 30 * S, y1 = h0 - I.b - 58 * I.k, lim = Math.tan(27 * D) * foc(cam); RUNGS.on = (a, b) => a > I.l + 80 * I.k && a < w0 - I.r - 120 * I.k && b > y0 && b < y1 && Math.hypot(a - B.x, b - B.y) < lim; nose(p, cam); if (B.z > 0) ladder(p, cam, e, z, lw, RUNGS); marker(p, cam, 6.5 * e, 19 * e, 14 * e, lw); }
+    if (fly) { const y0 = I.t + 30 * S, y1 = h0 - I.b - 58 * I.k, lim = Math.tan(27 * D) * foc(cam); RUNGS.on = (a, b) => a > I.l + 80 * I.k && a < w0 - I.r - 120 * I.k && b > y0 && b < y1 && Math.hypot(a - B.x, b - B.y) < lim; nose(p, cam); if (B.z > 0 && !flat(p)) ladder(p, cam, e, z, lw, RUNGS); marker(p, cam, 6.5 * e, 19 * e, 14 * e, lw); }
     path(() => { X.rect(x - X0 * e, y + 61 * e, (X0 - 78) * e, 22 * e); X.rect(x + 72 * e, y + 61 * e, 66 * e, 22 * e); }, LAWN, lw); at(String(Math.round(p.speed * 3.6)), -(X0 + 78) / 2, 72); at(String(Math.round(Math.max(0, p.pos.y))), 105, 72);
     if ((all || T.heli) && !p.ground) at(climb(p), 136, 50, 'right');
     const g = ['G', p.gload.toFixed(1)], L = !fly ? p.ground ? [] : [g] : T.heli ? [g] : [['α', (Math.atan2(-p.vel.dot(p.u), p.vel.dot(p.f)) / D).toFixed(1)], ['M', p.mach.toFixed(2)], g]; let q = 104; for (const [n, t] of L) { at(n, 1 - X0, q, 'left'); at(t, -79, q, 'right'); q += 26; } if (fly) { const d = new Date(); at([d.getHours(), d.getMinutes(), d.getSeconds()].map(two).join(':'), 1 - X0, q, 'left'); }

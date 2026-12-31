@@ -7,7 +7,7 @@
   let WW = 1, HH = 1, q = 1, up = false;                 // up: everything is built, sizes may be applied
 
   /* the optical axis: a little above the middle of what the bars leave free */
-  const mid = () => (S.t + S.uh * (G.viewNow === 'cabina' ? .385 : .44)) / S.h;
+  const mid = () => (S.t + S.uh * (G.viewNow === 'cabina' ? .315 : .44)) / S.h;
   let seen = -1; G.resize = force => {
     if (!up) return; S.fit(); const w = S.w, h = S.h; $('m-flip').hidden = !S.rot; if (!force && seen === S.v) return; seen = S.v; WW = w; HH = h; const d = window.devicePixelRatio || 1, g = G.opt.gfx; body.classList.toggle('retro', g === 'retro'); body.classList.toggle('turned', !!S.rot);
     G.pr = (g === 'retro' ? .42 * Math.max(1, Math.min(1.2, 420 / h)) : g === 'bassa' ? Math.min(d, 1) : Math.min(d, 1.75)) * q; gl.setPixelRatio(G.pr); gl.setSize(w, h, false); cam.aspect = w / h; G.hud.size(w, h, d); { const b = G.hud.box(true), r = $('b-radar').style; r.left = b.x + 'px'; r.top = b.y + 'px'; r.width = b.W + 'px'; r.height = b.h + 'px'; } G.midY = mid(); fx.uPx.value = 2 / (h * G.pr) * Math.max(1, G.pr * .7); fx.uAsp.value.set(w / h, 1);
@@ -18,9 +18,9 @@
 
   /* ---------- first screen: the chosen aircraft flying over the theatre ---------- */
   let show = null, ma = 2.2, mt = 0, my = 700; const mv = new V3(), mq = new THREE.Quaternion();
-  G.showcase = (type, year, navy = false) => {
-    if (W.year !== year) { if (!!G.YEARS[year].iraq !== W.iraq) { W.generate(W.gen.seed, year); G.hud.makeMap(); } else W.setYear(year); } if (show && show.type === type && show.wh === navy) return; if (show) { show.dispose(); const i = G.planes.indexOf(show); if (i >= 0) G.planes.splice(i, 1); }
-    show = new G.Plane(type, { navy }); show.wh = navy; G.planes.splice(G.planes.indexOf(show), 1); show.speed = 200; show.thr = .8; show.ab = !!show.T.ab && !show.T.big; if (show.soot) show.soot.forEach(t => { t.a *= .7; });
+  G.showcase = (type, year, navy = false, cam = 0) => {
+    if (W.year !== year) { if (G.theatreOf(year) !== W.th) { W.generate(W.gen.seed, year); G.hud.makeMap(); } else W.setYear(year); } if (show && show.type === type && show.wh === navy && show.cam === cam) return; if (show) { show.dispose(); const i = G.planes.indexOf(show); if (i >= 0) G.planes.splice(i, 1); }
+    show = new G.Plane(type, { navy, cam }); show.wh = navy; G.planes.splice(G.planes.indexOf(show), 1); show.speed = 200; show.thr = .8; show.ab = !!show.T.ab && !show.T.big; if (show.soot) show.soot.forEach(t => { t.a *= .7; });
   };
   const menuStep = dt => {
     if (!show) return; mt += dt; const T = show.T, a = 2.5 - mt * .021, R = 5400, x0 = W.CITY.x + 1900, z0 = W.CITY.z + 4400, x = x0 + Math.cos(a) * R, z = z0 + Math.sin(a) * R; let hi = 0; for (let i = 0; i < 6; i++) hi = Math.max(hi, W.ground(x0 + Math.cos(a - i * .05) * R, z0 + Math.sin(a - i * .05) * R)); my = U.damp(my, Math.max(640, hi + 260), .5, dt); const y = my;
@@ -36,6 +36,7 @@
   const pbox = { x: 0, y: 0, w: 0, h: 0 }; let pk = '';
   const pipShow = kind => {
     if (pk !== kind) { pk = kind; G.pipKind = kind; body.classList.toggle('haspip', !!kind); $('pip').classList.toggle('tv', kind === 'tv'); } if (!kind) return;
+    $('pip').classList.toggle('las', kind === 'tv' && !!G.player && !G.tvHas(G.player));      // the laser camera is white
     const q = G.hud.box(), k = S.k, w = q.W, h = 86 * k, x = q.x1 - 2 * q.q - 8 * k - w, y = Math.max(q.y + q.h + 8 * k, S.e + 44 * k), s = $('pip').style;      // to the left of the all-round set, as big as the radar, clear of the EJECT handle
     if (pbox.w !== w || pbox.y !== y || pbox.x !== x || pbox.h !== h) { Object.assign(pbox, { x, y, w, h }); s.left = x + 'px'; s.top = y + 'px'; s.width = w + 'px'; s.height = h + 'px'; }
   };
@@ -43,18 +44,18 @@
   /* the eye of the bomb still under the wing: on its target if it has one, otherwise straight ahead */
   /* the turret's picture has the whole screen: the small one shows the flight */
   const backCam = (c, p) => { p.at([0, p.T.cam[1], p.T.cam[0]], c.position); c.position.y = Math.max(c.position.y, W.ground(c.position.x, c.position.z) + 3.5); c.quaternion.copy(p.q); c.fov = 58; };
-  const tvCam = (c, p) => { p.at([0, -1.6, -p.T.len * .42], c.position); const z = G.tvHas(p) ? p.tvp : p.lz || p.tvp || (p.weapon && p.weapon.W.cam && G.gndLock(p)) || (G.pod.held && G.pod.at ? { pos: G.pod.at } : p.gt && p.gt.alive ? G.markOf(p.gt) : null); if (z) { mv.copy(z.pos); c.fov = U.clamp(2 * Math.atan(170 / c.position.distanceTo(mv)) / U.D2R, 2.6, 16); } else { mv.copy(c.position).addScaledVector(G.pod.live ? G.pod.dir : p.f, 1000); c.fov = 14; } c.up.copy(p.u); c.lookAt(mv); c.up.set(0, 1, 0); };
+  const tvCam = (c, p) => { p.at([0, -1.6, -p.T.len * .42], c.position); const z = G.tvWp(p) ? p.tvp : p.lz || (p.weapon && p.weapon.W.cam && G.gndLock(p)); if (z) { mv.copy(z.pos); c.fov = U.clamp(2 * Math.atan(170 / c.position.distanceTo(mv)) / U.D2R, 2.6, 16); } else { mv.copy(c.position).addScaledVector(G.pod.live && !G.tvWp(p) ? G.pod.dir : p.f, 1000); c.fov = 14; } c.up.copy(p.u); c.lookAt(mv); c.up.set(0, 1, 0); };
   /* the television picture is drawn small, then shown in grey with its lines */
   let tvT = null, tvS = null, tvC = null; const tvShow = () => {
     if (!tvT) { tvT = new THREE.WebGLRenderTarget(300, 210); tvC = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1); tvS = new THREE.Scene(); const q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, uniforms: { t: { value: tvT.texture }, f: { value: 0 } }, vertexShader: 'varying vec2 v; void main() { v = uv; gl_Position = vec4(position.xy, 0., 1.); }', fragmentShader: 'uniform sampler2D t; uniform float f; varying vec2 v; void main() { vec3 c = texture2D(t, v).rgb; float g = dot(c, vec3(.3, .59, .11)); if (f < .5) g = clamp((g - .45) * 1.5 + .45, 0., 1.); g *= .92 + .08 * sin(v.y * 660.); gl_FragColor = vec4(vec3(g), 1.); }' })); q.frustumCulled = false; tvS.add(q); tvS.q = q; }
-    const p = G.player; G.env.uHot.value = p && !G.tvHas(p) && (p.lz || (p.weapon && p.weapon.W.laser) || G.podOn(p)) && !G.tvBomb ? 1 : 0; tvS.q.material.uniforms.f.value = G.env.uHot.value;      // the laser turret looks through the FLIR
+    const p = G.player; G.env.uHot.value = p && !G.tvWp(p) ? 1 : 0; tvS.q.material.uniforms.f.value = G.env.uHot.value;      // the laser turret looks through the FLIR
     gl.setRenderTarget(tvT); gl.clear(true, true, false); gl.render(scene, pcam); gl.setRenderTarget(null); G.env.uHot.value = 0;
   };
   const drawPip = () => {
-    const p = G.player, play = G.state === 'play', tube = !!p && p.type === 'a4' && G.viewNow === 'cabina'; G.tv.live = false; let kind = '';      // tube: in the Skyhawk's cockpit the bomb's picture is on the panel
-    if (play && G.pip && !(G.pip.k === 'tv' && G.viewNow === 'tv') && !(G.pip.k === 'stick' && G.viewNow === 'mirino') && G.pipCam(pcam)) kind = G.pip.k; else if (play && p && p.alive && (G.viewNow === 'laser' || G.viewNow === 'tv')) { kind = 'volo'; backCam(pcam, p); } else if (play && G.opt.pip && p && p.alive && G.sight.ok && G.viewNow !== 'mirino') { kind = 'mirino'; sightCam(pcam, p); } else if (play && (G.opt.pip || tube) && p && p.alive && !p.ground && (p.lz || (p.weapon && p.weapon.W.tv && !p.weapon.W.gps && p.weapon.n > 0) || G.podOn(p))) { kind = 'tv'; tvCam(pcam, p); }
-    if (tube && kind === 'tv') { pipShow(''); pcam.aspect = 1.225; pcam.updateProjectionMatrix(); pcam.updateMatrixWorld(); pcam.layers.disable(1); tvShow(); Object.assign(G.tv, { t: tvT.texture, live: true, ok: !!G.pip || p.seek.state === 3, snow: !!(G.pip && G.pip.end) }); return; }
-    pipShow(kind); if (!kind) return; pcam.aspect = pbox.w / pbox.h; pcam.updateProjectionMatrix(); pcam.updateMatrixWorld(); if (kind === 'mirino' || kind === 'tv') pcam.layers.disable(1); else pcam.layers.enable(1); const y = HH - pbox.y - pbox.h, b = 2;
+    const p = G.player, play = G.state === 'play', tube = !!p && p.type === 'a4' && G.viewNow === 'cabina' && G.eyeZ < 1.3; G.tv.live = false; let kind = '';      // tube: in the Skyhawk's cockpit the bomb's picture is on the panel
+    if (play && G.pip && !(G.pip.k === 'tv' && G.viewNow === 'tv') && !(G.pip.k === 'stick' && G.viewNow === 'mirino') && G.pipCam(pcam)) kind = G.pip.k; else if (play && p && p.alive && (G.viewNow === 'laser' || G.viewNow === 'tv' || G.viewNow === 'mirino' && p.T.broad)) { kind = 'volo'; backCam(pcam, p); } else if (play && G.opt.pip && p && p.alive && p.T.broad && !p.ground && G.gunAt) { kind = 'gun'; G.gunEye(p, pcam.position); pcam.up.set(0, 1, 0); pcam.lookAt(G.gunAt); pcam.fov = G.GUNFOV; } else if (play && G.opt.pip && p && p.alive && G.sight.ok && G.viewNow !== 'mirino') { kind = 'mirino'; sightCam(pcam, p); } else if (play && (G.opt.pip || tube) && p && p.alive && !p.ground && (p.lz || (p.weapon && p.weapon.W.tv && !p.weapon.W.gps && p.weapon.n > 0) || G.podOn(p))) { kind = 'tv'; tvCam(pcam, p); }
+    if (tube && kind === 'tv') { pipShow(''); pcam.aspect = 1.225; pcam.updateProjectionMatrix(); pcam.updateMatrixWorld(); pcam.layers.disable(1); tvShow(); Object.assign(G.tv, { t: tvT.texture, live: true, ok: !!G.pip || p.seek.state === 3, snow: !!(G.pip && (G.pip.end || G.pip.m && G.pip.m.nosig)) }); return; }
+    pipShow(kind); if (!kind) return; pcam.aspect = pbox.w / pbox.h; G.grain(pcam, kind === 'tv' ? 210 : pbox.h * G.pr); pcam.updateProjectionMatrix(); pcam.updateMatrixWorld(); if (kind === 'mirino' || kind === 'tv' || kind === 'gun') pcam.layers.disable(1); else pcam.layers.enable(1); const y = HH - pbox.y - pbox.h, b = 2;
     const tv = kind === 'tv'; if (tv) tvShow(); gl.setScissorTest(true); gl.setViewport(pbox.x + b, y + b, pbox.w - 2 * b, pbox.h - 2 * b); gl.setScissor(pbox.x + b, y + b, pbox.w - 2 * b, pbox.h - 2 * b); gl.clear(true, true, false); gl.render(tv ? tvS : scene, tv ? tvC : pcam); gl.setScissorTest(false); gl.setViewport(0, 0, WW, HH);
   };
   G.pipBox = pbox;
@@ -98,17 +99,21 @@
   /* one key: IRNV, the FLIR in black and white, then blue and orange, off */
   G.toggleNight = () => { const p = G.player; if (!p || !p.T.nv || !p.alive) return; if (G.podFull()) G.nv = G.nv === 'ir' ? 'bn' : G.nv === 'col' ? 'ir' : 'col'; else G.nv = G.nv === '' ? 'ir' : G.nv === 'ir' ? 'bn' : G.nv === 'bn' ? 'col' : ''; G.audio.sel(); };
 
+  /* where the picture begins. The depth buffer has a fixed number of steps, and nearly all of them go to what is close: starting 2.4 metres from the eye, two things 15 km away must be five metres apart to be told apart, or they
+     flicker through each other. High up there is nothing close but our own aircraft, so the picture begins further out and the steps are worth more down there */
+  const nearest = () => { const p = G.player, c = cam.position, k = U.smooth(1200, 4000, c.y - W.ground(c.x, c.z)); return k ? U.lerp(2.4, G.own ? U.clamp((c.distanceTo(p.pos) - Math.max(p.T.len, p.T.span) * .62) * .6, 2.4, 12) : 12, k) : 2.4; };
+
   G.frame = dt => {
     G.env.uTime.value += dt; G.cockpit.dt = dt; G.zoomShow -= dt; ui.tick(); let inside = false;
     if (G.state === 'menu') { cam.layers.enable(1); menuStep(dt); }
     else {
       if (G.state !== 'pausa' || G.net.on) { G.env.uClock.value += dt; ui.input(dt); G.sim(dt); G.drawBullets(); } if (G.net.on) G.net.tick(dt);
-      if (G.player) { G.camera(cam, G.state === 'pausa' && !G.net.on ? 0 : dt); G.midY = mid(); axis(cam, WW / 2, HH * G.midY); cam.updateProjectionMatrix(); if (G.own) cam.layers.enable(1); else cam.layers.disable(1); inside = G.viewNow === 'cabina' && G.player.alive; }
+      if (G.player) { G.camera(cam, G.state === 'pausa' && !G.net.on ? 0 : dt); G.midY = mid(); axis(cam, WW / 2, HH * G.midY); cam.near = nearest(); cam.updateProjectionMatrix(); if (G.own) cam.layers.enable(1); else cam.layers.disable(1); inside = G.viewNow === 'cabina' && G.player.alive; }
       ui.labels(); G.audio.update(G.player, dt, G.state !== 'play'); G.drawBombs();
     }
     { const p = G.player, nv = G.state !== 'menu' && !!p && p.alive && p.T.nv && (G.nv || (G.viewNow === 'laser' ? 'bn' : '')) || ''; lift(!nv || nv === 'ir' ? nv : 'heat'); G.nvOn = nv; const e = G.env, S = G.SENSE, n = e.uNight.value, mix = (a, b) => (a + (b - a) * n) / 100; G.seeing = !!nv || pk === 'tv'; e.uHot.value = nv ? nv === 'ir' ? 2 : 1 : 0; e.uLight.value = mix(S.DAYLIGHT, S.MOONLIGHT); e.uSkyV.value.set(mix(S.daySky[0], S.nightSky[0]), mix(S.daySky[1], S.nightSky[1])); } recon();
-    cam.updateMatrixWorld(); G.meteo.show(G.state !== 'menu', cam.position); W.haze(cam.position); W.updateTrees(cam.position); fx.flush(); gl.clear(true, true, false); gl.render(scene, cam); const heat = !!G.env.uHot.value && G.nvOn !== 'ir'; G.env.uHot.value = 0; if (heat) tube(); if (inside) G.cockpit.render(gl, cam, G.player, c => axis(c, WW / 2, HH * G.midY)); if (G.nvOn && !heat || G.state !== 'menu' && G.viewNow === 'tv' && G.player && G.player.alive) tube(); if (inside) G.cockpit.glass(gl, cam, G.player, dt, ui.touch);
-    if (G.state !== 'menu') drawPip(); else pipShow(''); G.meteo.hide(); G.hud.draw(cam, dt, ui.touch); G.hud.veil(); if (G.mapUp && G.player && G.player.alive && G.state !== 'menu') G.hud.gmap(ui.gmap, dt);
+    { const v = G.viewNow; G.roundness(cam.position.y, G.state === 'menu' || v === 'laser' || v === 'tv' || v === 'mirino'); } cam.updateMatrixWorld(); G.meteo.show(G.state !== 'menu', cam.position); W.haze(cam.position); W.updateTrees(cam.position); fx.flush(); G.grain(cam, HH * G.pr); gl.clear(true, true, false); gl.render(scene, cam); G.env.uHot.value = 0; if (inside) G.cockpit.render(gl, cam, G.player, c => axis(c, WW / 2, HH * G.midY)); if (G.nvOn || G.state !== 'menu' && G.viewNow === 'tv' && G.player && G.player.alive) tube(); if (inside) G.cockpit.glass(gl, cam, G.player, dt, ui.touch);
+    if (G.state !== 'menu') { const e = G.env.uCurve, d = G.env.uDip, c0 = e.value, d0 = d.value; e.value = d.value = 0; drawPip(); e.value = c0; d.value = d0; } else pipShow(''); G.meteo.hide(); G.hud.draw(cam, dt, ui.touch); G.hud.veil(); G.hud.zone(); if (G.mapUp && G.player && G.player.alive && G.state !== 'menu') G.hud.gmap(ui.gmap, dt); if (G.satUp && G.player && G.player.alive && G.state !== 'menu') G.hud.sat(ui.sat);
   };
   const tick = now => {
     if (G.stop) return; requestAnimationFrame(tick); const real = (now - last) / 1000; last = now; if (!(real > 0)) return; if ((tc += real) > .4) { tc = 0; if (S.changed()) G.resize(); } G.frame(Math.min(.05, real));

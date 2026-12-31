@@ -38,7 +38,10 @@
       if (this.jt < 0) { this.jt = R(.6, 1.4); this.jink.set(R(-1, 1), R(-1, 1), R(-1, 1)); }
       if (!this.away) { this.leave(dt); return; }
       /* decoys */
-      if (p.threat && p.threat < 1500 && p.flCd <= 0 && Math.random() < dt * (.7 + this.skill * 2.2)) p.flare();
+      if (p.threat && p.threat < 1500 && p.flCd <= 0) {
+        const m = G.missiles.find(q => q.target === p && !q.fooled), rad = m && m.W.kind === 'radar';      // against a radar missile one chance for each: the greener the pilot, the more often the chaff leaves too late
+        if (rad && !m.cmT) m.cmT = Math.random() < .2 + this.skill * .35 ? R(300, 1300) : -1; if (rad ? p.threat < m.cmT && !G.chaffed(p) : Math.random() < dt * (.7 + this.skill * 2.2)) p.cm();
+      }
       if (this.role === 'bomber') p.T.broad ? this.gunship(dt) : this.bomb(dt); else this.fight(dt);
     }
     /* roll down the runway, rotate, climb away straight before joining the fight */
@@ -53,13 +56,13 @@
     pick() {
       const p = this.p; let best = null, bs = 1e9;
       for (const e of G.planes) {
-        if (!e.alive || e.side !== p.foe || e.ground) continue; let s = e.pos.distanceTo(p.pos); let n = 0; for (const f of G.planes) if (f !== p && f.alive && f.ai && f.ai.tgt === e) n++;
+        if (!e.alive || e.mayday || e.side !== p.foe || e.ground) continue; let s = e.pos.distanceTo(p.pos); let n = 0; for (const f of G.planes) if (f !== p && f.alive && f.ai && f.ai.tgt === e) n++;
         if ((e.player || e.human) && n >= G.level.gang) s += 22000; s += n * 2600; if (e.T.big) s += this.prefer === 'bomber' ? -7000 : 1200; if (e.T.heli) s += 3500; if (e === this.tgt) s -= 1500; if (s < bs) { bs = s; best = e; }
       }
       this.tgt = best; p.target = best;
     }
     fight(dt) {
-      const p = this.p, c = p.ctrl, T = p.T; c.brake = 0; this.tt -= dt; if (this.tt < 0 || (this.tgt && !this.tgt.alive)) { this.tt = R(1.2, 2.4); this.pick(); }
+      const p = this.p, c = p.ctrl, T = p.T; c.brake = 0; this.tt -= dt; if (this.tt < 0 || (this.tgt && (!this.tgt.alive || this.tgt.mayday))) { this.tt = R(1.2, 2.4); this.pick(); }
       const t = this.tgt; p.thr = 1; p.ab = false;
       /* hard deck first */
       const gh = G.ahead(p, 5), marg = 190 + Math.max(0, -p.vel.y) * 2.7; this.low = p.pos.y < gh + marg; if (this.low) { d3.copy(p.f).setY(0).normalize().setY(p.pos.y < gh + 90 ? 1 : .55).normalize(); G.steer(p, d3, 1.5); p.ab = !T.big; return; }
@@ -71,7 +74,7 @@
       a.copy(t.pos).sub(p.pos); const d = a.length(); a.divideScalar(d); const behind = t.f.dot(a), off = Math.acos(U.clamp(a.dot(p.f), -1, 1)), close = p.vel.dot(a) - t.vel.dot(a);
       /* someone on my tail: turn hard, now and then reverse */
       if (this.def > 0) { this.def -= dt; d3.copy(p.r).multiplyScalar(this.off > 0 ? 1 : -1).addScaledVector(p.f, .3).addScaledVector(Y, Math.sin(this.t * 1.7) * .35).normalize(); G.steer(p, d3, 1.3); p.ab = p.speed < T.vCorner * 1.05; return; }
-      if (Math.random() < dt * (.3 + this.skill)) for (const e of G.planes) if (e.alive && e.side === p.foe && !e.T.big) { b.copy(e.pos).sub(p.pos); const l = b.length(); if (l < 1100 && b.dot(p.f) / l < -.75 && b.dot(e.f) / l < -.93) { this.def = R(2, 4.5); this.off = R(-1, 1); break; } }
+      if (Math.random() < dt * (.3 + this.skill)) for (const e of G.planes) if (e.alive && !e.mayday && e.side === p.foe && !e.T.big) { b.copy(e.pos).sub(p.pos); const l = b.length(); if (l < 1100 && b.dot(p.f) / l < -.75 && b.dot(e.f) / l < -.93) { this.def = R(2, 4.5); this.off = R(-1, 1); break; } }
       if (this.ext > 0) { this.ext -= dt; d3.copy(p.f).addScaledVector(Y, .12).addScaledVector(p.r, this.off * .3).normalize(); G.steer(p, d3); p.ab = true; return; }
       if (d < (t.T.big ? 330 : 150) || (t.T.big && d < 520 && behind < .2)) { this.ext = R(2, 4); this.off = R(-1, 1); return; }
       /* choose a missile for the range */

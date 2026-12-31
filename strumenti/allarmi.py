@@ -1,5 +1,5 @@
-# Dalle registrazioni di Vincenzo ricava i file di audio/: AIRBORNE (decollo dalla portaerei), PULL UP per l'USAF e per VPAF/Iraq, FLARE, EJECT, GEAR WARNING, LOCK, TWS, RWR MISSILE MIG, voce dell'R-77 e WARNING F-16, taglio dei silenzi e volume.
-# fischio-loop.wav (bombe) e' il file originale, copiato com'e'. Uso: python3 strumenti/allarmi.py CARTELLA (con airborne.wav, pullup-new.wav, pullup-mig.wav, flare-mig.wav, flare-usa.wav, eject-mig.wav, gear-mig.wav, lock-f16.wav, lock-mig.wav, rwr-missile-mig.wav, launch-voice-mig.wav, warning-f16.wav, tws-lock.wav, tws-launch.wav a 22050 Hz mono)
+# Dalle registrazioni di Vincenzo ricava i file di audio/: AIRBORNE (decollo dalla portaerei), PULL UP per l'USAF e per VPAF/Iraq, FLARE, EJECT, GEAR WARNING, LOCK, TWS, RWR MISSILE MIG, voce dell'R-77, WARNING F-16 e STINGER, taglio dei silenzi e volume.
+# fischio-loop.wav (bombe) e' il file originale, copiato com'e'. Uso: python3 strumenti/allarmi.py CARTELLA (con airborne.wav, pullup-new.wav, pullup-mig.wav, flare-mig.wav, flare-usa.wav, eject-mig.wav, gear-mig.wav, lock-f16.wav, lock-mig.wav, rwr-missile-mig.wav, launch-voice-mig.wav, warning-f16.wav, stinger.wav, tws-lock.wav, tws-launch.wav a 22050 Hz mono)
 import numpy as np, os, sys, wave
 H = lambda f: os.path.exists(os.path.join(I, f + '.wav'))      # si lavorano solo i file presenti nella cartella
 A = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'audio'); I = sys.argv[1]
@@ -16,7 +16,7 @@ if H('airborne'): x, sr = rd('airborne.wav'); wr('airborne.wav', fade(x[int(.055
 for f, a, b in (('flare-mig', 0, 2.36), ('flare-usa', .38, 2.6), ('eject-mig', 0, 2.42), ('gear-mig', 0, 2.95), ('alt-mig', 0, 2.9), ('alt-usa', 0, 1.7), ('aoa-mig', 0, 3.8), ('bank-angle-usa', .37, 1.88), ('traffic-mig', 0, 1.65), ('traffic-usa', 0, 1.2), ('flareshot', 0, 1.9)):
     if not H(f): continue
     x, sr = rd(f + '.wav'); wr(f + '.wav', fade(x[int(a * sr):int(b * sr)], 60, 300), sr, .9)
-for f, g, a, b in (('lock-f16', 'lock-f16', .09, 1.25), ('lock-mig', 'lock-mig', 0, 2.6), ('rwr-missile-mig', 'rwr-missile-mig', .28, 1.95), ('launch-voice-mig', 'missile-launch-mig', .04, 2.4), ('warning-f16', 'warning-f16', 0, .978)):
+for f, g, a, b in (('lock-f16', 'lock-f16', .09, 1.25), ('lock-mig', 'lock-mig', 0, 2.6), ('rwr-missile-mig', 'rwr-missile-mig', .28, 1.95), ('launch-voice-mig', 'missile-launch-mig', .04, 2.4), ('warning-f16', 'warning-f16', 0, .978), ('stinger', 'stinger-mig', .035, 2.42)):
     if not H(f): continue
     x, sr = rd(f + '.wav'); wr(g + '.wav', fade(x[int(a * sr):int(b * sr)], 40, 300), sr, .9)
 # TWS: suonano in loop; il giro si chiude dove l'onda somiglia di piu' all'inizio, con una dissolvenza di 20 ms
@@ -29,3 +29,11 @@ for f, a, b in (('tws-lock', 2.4, 3.3), ('tws-launch', 1.1, 1.62)):
 # STALL: in loop. USA: tre giri uguali da 2,0333 s, basta il taglio esatto. MIG: suono continuo, la fine sfuma nell'inizio per 40 ms
 if H('stall-usa'): x, sr = rd('stall-usa.wav'); wr('stall-usa.wav', fade(x[:int(6.1 * sr)], 40, 100), sr, .9)
 if H('stall-mig'): x, sr = rd('stall-mig.wav'); n = int(.04 * sr); e = len(x) - n; t = np.linspace(0, np.pi / 2, n); y = x[:e].copy(); y[:n] = x[:n] * np.sin(t) + x[e:] * np.cos(t); wr('stall-mig.wav', y, sr, .9)
+
+# PULL UP nuovi (dicembre 2026): USA come PULL UP NEW, la pausa dell'inizio va in fondo; MIG un giro esatto, com'e'
+if H('pull-up-usa'): x, sr = rd('pull-up-usa.wav'); n = int(.22 * sr); wr('pullup-usaf.wav', np.concatenate([fade(x[n:], 60, 200), x[:n] * 0]), sr, .9)
+if H('pull-up-mig'): x, sr = rd('pull-up-mig.wav'); wr('pullup-mig.wav', x, sr, .9)
+# GBREATH e BREATH (31/12/2026): la stessa registrazione divisa in due, durante il blackout e dopo. Vanno in loop: la fine sfuma nell'inizio per 50 ms (e BREATH perde il silenzio in fondo), senza scatti ne' buchi. Lo stesso guadagno per tutti e due: tra loro resta il volume scelto da Vincenzo
+for f, e in (('gbreath', 22), ('breath', 8.34)):
+    if not H(f): continue
+    x, sr = rd(f + '.wav'); n = int(.05 * sr); x = x[:int(e * sr)]; k = len(x) - n; t = np.linspace(0, np.pi / 2, n); y = x[:k].copy(); y[:n] = x[:n] * np.sin(t) + x[k:] * np.cos(t); wr(f + '.wav', y, sr, 1.05 * np.abs(y).max())

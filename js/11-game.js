@@ -621,7 +621,7 @@
   };
   G.toggleAuto = () => { const p = G.player; if (!p || !p.alive || p.ground || (p.mayday && !p.T.heli)) return; if (G.auto) { G.auto = null; G.say('Auto OFF', 'info', 1.6); } else if (p.T.heli) { G.auto = { heli: true, up: new V3(0, 1, 0).applyQuaternion(p.q.clone().conjugate()), p: p.att.p, r: p.att.r, roll: p.ctrl.roll, thr: G.inp.thr, arm: false }; G.say(TX('Autopilot: holding attitude and throttle', 'Autopilota: inclinazione e manetta mantenute'), 'good', 2.4); } else if (p.T.broad || G.podFull() && PD.at) { const m = p.T.broad ? G.gunAt && G.gunAt.distanceTo(p.pos) < 8500 ? G.gunAt : a.copy(p.pos).addScaledVector(p.r, -2300) : PD.at; G.auto = { h: p.heading, ring: m.clone(), R: Math.max(150, Math.hypot(m.x - p.pos.x, m.z - p.pos.z)), eye: !p.T.broad, alt: p.pos.y }; G.say(TX('Autopilot: orbiting the camera point', 'Autopilota: gira intorno al punto della camera'), 'good', 2.4); } else { G.auto = { h: p.heading, alt: Math.max(p.pos.y, W.ground(p.pos.x, p.pos.z) + 300) }; G.say(p.T.tfr ? TX('Terrain-following radar: automatic low flight', 'Radar di profilo: volo radente automatico') : 'Auto ON', 'good', 2.4); } G.audio.sel(); };
   G.fireSpecial = () => { const p = G.player; if (p && p.alive && G.state === 'play') p.launch(); };
-  G.views = () => { const p = G.player, l = ['insegui', 'cabina']; if (p && p.wpn.some(w => w.W.kind === 'bomb' || w.W.kind === 'nuke' || w.W.kind === 'shell')) l.push('mirino'); return l; };
+  G.views = () => { const p = G.player, l = ['insegui', 'cabina']; if (p && p.wpn.some(w => w.W.kind === 'bomb' || w.W.kind === 'nuke' || w.W.kind === 'shell')) l.push('mirino'); l.push('passby'); return l; };
   G.recentre = () => { const p = G.player; G.look.x = G.look.y = 0; G.gunAt = null; G.setZoom(1); if (G.podFull() && p && p.alive && !p.lz) { podHome(p, PD.dir); PD.at = null; } };
   G.nextView = () => { if (G.podFull()) return G.podView(false); if (G.tvFull()) return G.tvView(false); if (G.view === 'mirino' && G.player && G.player.T.broad && PD.back) return G.gunView(false); const l = G.views(); G.view = l[(l.indexOf(G.view) + 1) % l.length]; camSnap = true; G.recentre(); if (G.view !== 'mirino') { G.opt.vista = G.view; U.save('opt', G.opt); } };
   G.orbitView = () => { if (G.podFull()) G.podView(false); else if (G.tvFull()) G.tvView(false); G.view = G.view === 'esterna' ? G.opt.vista : 'esterna'; camSnap = true; };
@@ -658,6 +658,22 @@
 
   /* ---------- main camera ---------- */
   G.GUNFOV = 26; G.PODFOV = 24; let camSnap = true; const cq = new Q(), cp = new V3(), look = new V3(); G.sight = { pos: new V3(), t: 0, ok: false }; let orb = 0, lens = 60, zm = 1;
+  /* PASS-BY: the camera stands still ahead of the aircraft, off to one side, and turns to keep it in the middle while it comes, goes by and leaves; then it moves ahead again, on the other side. It never rides along, so from there our own
+     sound has its Doppler too (07-audio). The place is where the turn being flown will take the aircraft in a couple of seconds; it changes also when a hill gets in between. FB.cut: the camera has just jumped (07-audio) */
+  const FB = G.passby = { c: new V3(), v: new V3(), acc: new V3(), s: 1, t: 0, hid: 0, lead: 0, cut: false }, fw = new V3(), fs = new V3();
+  const fbPut = p => {
+    const v = p.vel, sp = v.length(), size = Math.max(p.T.len, p.T.span || 0), slow = sp < 12; FB.lead = U.clamp(sp * 2.2, size * 1.6, 1300); let best = null; FB.s = -FB.s; FB.t = FB.hid = 0; FB.cut = true;
+    for (const k of [1, .6, .35]) for (const s of [FB.s, -FB.s]) {
+      if (best) break; const d = Math.max(size * 1.6, FB.lead * k), t = slow ? 0 : d / sp; fw.copy(slow ? p.f : v).addScaledVector(FB.acc, t); fs.set(-fw.z, 0, fw.x); if (fs.lengthSq() < fw.lengthSq() * .02) fs.copy(p.r); fs.normalize();
+      if (slow) FB.c.copy(p.pos).addScaledVector(p.f, d); else FB.c.copy(p.pos).addScaledVector(v, t).addScaledVector(FB.acc, t * t / 2);
+      FB.c.addScaledVector(fs, s * (size * .8 + 14)); FB.c.y = Math.max(FB.c.y - size * .25 - 3, W.ground(FB.c.x, FB.c.z) + (p.ground ? 2.5 : 8), p.ground ? p.pos.y + .5 : -1e6); if (G.groundSees(FB.c, p.pos)) { best = k; FB.s = s; FB.lead = d; }
+    }
+  };
+  const fbStep = (p, dt, snap) => {
+    const sp = p.vel.length(), size = Math.max(p.T.len, p.T.span || 0); if (snap) { FB.acc.set(0, 0, 0); FB.v.copy(p.vel); } else if (dt > 0) { fw.copy(p.vel).sub(FB.v).divideScalar(dt); if (fw.length() < 150) FB.acc.lerp(fw, 1 - Math.exp(-4 * dt)); FB.v.copy(p.vel); }
+    FB.t += dt; fs.copy(p.pos).sub(FB.c); const d = fs.length(), away = fs.dot(p.vel) > 0; FB.hid = G.groundSees(FB.c, p.pos) ? 0 : FB.hid + dt;
+    if (snap || d > (away ? U.clamp(sp * 2.8, size * 4, 1700) : FB.lead * 1.3 + 150) || FB.hid > .6 && FB.t > 1.5) fbPut(p);
+  };
   const gz = new V3(); G.camera = (c, dt) => {
     G.gaze = null;
     const p = G.player, T = p.T, lk = G.look, idle = !lk.x && !lk.y, snap = camSnap; c.up.set(0, 1, 0); let fov = 62;
@@ -681,7 +697,8 @@
       }
       else if (v === 'mirino') {
         p.at([0, -T.len * .08, -T.len * .2], c.position); const s = G.sight.pos; look.lerp(s, camSnap ? 1 : 1 - Math.exp(-9 * dt)); const d = c.position.distanceTo(look); a.copy(p.vel).setY(0).normalize(); c.up.copy(a); c.lookAt(look); fov = U.clamp(2 * Math.atan(900 / d) / U.D2R, 18, 64); c.up.set(0, 1, 0);
-      } else if (v === 'esterna') { if (idle) orb += dt * .4; const r = T.cam[0] * 1.25 * back, o = orb - G.look.x, e = U.clamp(.3 - G.look.y, -1.2, 1.4); cp.set(p.pos.x + Math.sin(o) * Math.cos(e) * r, p.pos.y + Math.sin(e) * r, p.pos.z + Math.cos(o) * Math.cos(e) * r); cp.y = Math.max(cp.y, W.ground(cp.x, cp.z) + 6); c.position.copy(cp); c.lookAt(p.pos); }
+      } else if (v === 'passby') { lk.x = lk.y = 0; fbStep(p, dt, snap); c.position.copy(FB.c); c.lookAt(p.pos); const near = Math.max(p.T.len, p.T.span || 0) * .8 + 14; fov = U.clamp(62 * Math.min(1, near / Math.max(1, c.position.distanceTo(p.pos))) ** .6, 7, 62); }      // far away the lens closes, but not all the way: it still grows as it comes
+      else if (v === 'esterna') { if (idle) orb += dt * .4; const r = T.cam[0] * 1.25 * back, o = orb - G.look.x, e = U.clamp(.3 - G.look.y, -1.2, 1.4); cp.set(p.pos.x + Math.sin(o) * Math.cos(e) * r, p.pos.y + Math.sin(e) * r, p.pos.z + Math.cos(o) * Math.cos(e) * r); cp.y = Math.max(cp.y, W.ground(cp.x, cp.z) + 6); c.position.copy(cp); c.lookAt(p.pos); }
       else {
         /* free flight: the camera rolls with the aircraft all the way round; assisted: it banks less */
         const less = v === 'cabina' || G.opt.volo === 'libero' ? 0 : .5; q2.copy(p.q); if (T.heli && v !== 'cabina') q2.setFromAxisAngle(Y, -p.att.h).multiply(q1.setFromAxisAngle(X, U.clamp(p.att.p * .12, -.06, .06))); else if (less) q2.multiply(q1.setFromAxisAngle(a.set(0, 0, 1), p.bank * less * Math.max(0, Math.cos(p.climb)) ** 2)); const eyed = p.gscope && (p.glock || p.gpick) || p.target, watch = G.inp.look && eyed && eyed.alive;
@@ -695,10 +712,10 @@
       }
       camSnap = false;
     }
-    if (G.shake > .02 && !calm && G.viewNow !== 'laser' && G.viewNow !== 'tv') { const s = G.shake * .014; c.rotateX(R(-s, s)); c.rotateY(R(-s, s)); c.rotateZ(R(-s, s)); }
+    if (G.shake > .02 && !calm && G.viewNow !== 'laser' && G.viewNow !== 'tv') { const s = G.shake * .014 * (G.viewNow === 'passby' ? lens / 62 : 1); c.rotateX(R(-s, s)); c.rotateY(R(-s, s)); c.rotateZ(R(-s, s)); }
     /* a wide, low page (the phone turned, the app's bar on top) shows the same width of world as a taller one, only less sky and ground:
        so nothing on the screen changes size when the app turns */
-    lens = snap || G.viewNow === 'mirino' || G.viewNow === 'laser' || G.viewNow === 'tv' ? fov : U.damp(lens, fov, 4, dt); c.fov = 2 * Math.atan(Math.tan(lens * U.D2R / 2) / Math.max(1, c.aspect / 1.9) / Math.max(.75, G.viewNow === 'cabina' ? zm > 1 ? U.lerp(zm, 1, G.lean) : Math.min(1, zm / .6) : zm)) / U.D2R;      // in the cockpit, looking ahead, it is not the lens that closes: the head goes up to the glass (eyeZ, 12a-cockpit)
+    lens = snap || G.viewNow === 'passby' || G.viewNow === 'mirino' || G.viewNow === 'laser' || G.viewNow === 'tv' ? fov : U.damp(lens, fov, 4, dt); c.fov = 2 * Math.atan(Math.tan(lens * U.D2R / 2) / Math.max(1, c.aspect / 1.9) / Math.max(.75, G.viewNow === 'cabina' ? zm > 1 ? U.lerp(zm, 1, G.lean) : Math.min(1, zm / .6) : zm)) / U.D2R;      // in the cockpit, looking ahead, it is not the lens that closes: the head goes up to the glass (eyeZ, 12a-cockpit)
   };
   const m4 = new THREE.Matrix4(), o3 = new V3();
 }

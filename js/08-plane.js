@@ -321,8 +321,8 @@
     sonic(dt) {
       const M = this.mach, T = this.T; if (this.ss === undefined) this.ss = M > 1; this.crack = Math.max(0, (this.crack || 0) - dt / 1.1);
       if (!this.ss && M > 1) {
-        this.ss = true; this.crack = 1; const d = this.pos.distanceTo(G.camPos);
-        if (this.player) { G.shake = Math.min(1.6, G.shake + .9); G.audio.sonic(1); if (navigator.vibrate) try { navigator.vibrate(70); } catch (e) { /* not allowed here */ } } else if (d < 3000) G.audio.sonic(1 - d / 3400, Math.min(1.5, d / 340));
+        this.ss = true; this.crack = 1;
+        if (this.player) { if (G.viewNow !== 'passby') { G.shake = Math.min(1.6, G.shake + .9); G.audio.sonic(1); if (navigator.vibrate) try { navigator.vibrate(70); } catch (e) { /* not allowed here */ } } }      // the others' bang comes with their cone (07-audio)
       } else if (this.ss && M < .96) this.ss = false;
       if (this.player && M > .92 && M < 1) G.shake = Math.max(G.shake, .4 * U.smooth(.92, .99, M));
       /* the mist: round the fuselage and the wings close to Mach 1, thicker for a moment as she goes through; over the wings when they carry several times her weight. High up the air is too dry for it */

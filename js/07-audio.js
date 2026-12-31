@@ -161,7 +161,7 @@
   A.cat = () => { burst(white, 2.2, 1500, 5200, .5, 'bandpass', .5); burst(brown, 2, 260, 900, 1.1); burst(brown, .4, 1300, 100, 1.2, 'lowpass', .5, 2.3); };
   /* a wire running out under load, and the double crack of an aircraft going through the speed of sound */
   A.wire = () => { burst(white, 1.5, 2600, 500, .5, 'bandpass', 4); burst(brown, .5, 900, 90, 1.3); burst(brown, 1.9, 420, 120, .8); };
-  A.sonic = (v, w = 0) => { for (const d of [0, .13]) { burst(brown, .55, 1100, 50, 1.7 * v, 'lowpass', .7, w + d); burst(white, .1, 3200, 500, .5 * v, 'lowpass', .5, w + d); } burst(brown, 2.4, 260, 50, .9 * v, 'lowpass', .5, w + .2); };
+  A.sonic = (v, w = 0) => { for (const d of [0, .13]) { burst(brown, .8, 1500, 45, 3 * v, 'lowpass', .8, w + d); burst(white, .16, 5200, 500, 1.3 * v, 'lowpass', .5, w + d); } burst(brown, 3.8, 300, 35, 2 * v, 'lowpass', .6, w + .18); burst(brown, 2.6, 130, 30, 1.4 * v, 'lowpass', .7, w + .5, .6); };
   A.chute = () => { burst(brown, .4, 1300, 160, .9); for (let i = 0; i < 4; i++) burst(white, .16, 900, 300, .16, 'bandpass', 1, .22 + i * .13); };
   let laa = 0; A.aaa = (x, y, z, light) => { if (C) still(x, y, z, () => aaa(x, y, z, light)); }; const aaa = (x, y, z, light) => { const [d, g] = ear(x, y, z), now = C.currentTime; if (g < .02 || now - laa < .07) return; laa = now; const w = Math.min(3, d / 340); if (light) burst(white, .26, 1700, 500, g * .5, 'bandpass', .8, w); else { burst(brown, .4, 1500, 90, g * 1.5, 'lowpass', .5, w); burst(white, .1, 3000, 700, g * .4, 'bandpass', .7, w); } };
   A.tock = n => blip(n > 1 ? 440 : 660, .09, .1);
@@ -173,11 +173,25 @@
      Whoever comes faster than sound is not heard until it has gone by */
   /* shut: how much the cabin closes us off from the sounds outside, 1 in the cockpit with the canopy closed and in the laser, TV and GUN cameras, 0 from outside or with the canopy open (p.lid, 08-plane). veil: a filter between open air and closed cabin */
   const veil = (out, inn, k) => out * Math.pow(inn / out, k);
+  /* Faster than sound: an aircraft is not heard until the cone it drags behind has reached the ear, a little after it has gone by; then its bang, and after it the noise. The others always, ours only in the pass-by view, where the ear is the
+     camera. a.sb: 'sub' slower than sound, true the cone has not got here, false we are inside it; nothing after the ear has jumped, so that the jump itself makes no bang. a.mute: silent for now */
+  let wasBy = false; const rel = new THREE.Vector3();
+  const cones = p => {
+    const b = by(), jump = b !== wasBy || G.passby.cut; wasBy = b; const me = p && p.alive && G.state !== 'menu' && !b ? p : null, ear0 = me ? me.pos : G.camPos;
+    for (const a of G.planes) {
+      if (jump) a.sb = undefined; a.mute = false;
+      if (!a.alive || a.T.heli || a === p && !b) { a.sb = undefined; continue; }
+      if (!(a.mach > 1)) { a.sb = 'sub'; continue; }
+      rel.copy(ear0).sub(a.pos); const d = rel.length(), x = rel.dot(a.vel) / (a.vel.length() || 1), side = Math.sqrt(Math.max(0, d * d - x * x)), out = !(-x > side * Math.sqrt(a.mach * a.mach - 1));
+      if (!out && (a.sb === true || a.sb === 'sub') && d < 3500 && !(G.time - a.sbT < 4)) { a.sbT = G.time; const v = 1.3 * (1 - d / 4000); A.sonic(a === p ? 1.3 : v); if (b || v > .7) G.shake = Math.min(1.6, G.shake + v * .7); if (a === p && navigator.vibrate) try { navigator.vibrate(120); } catch (e) { /* not allowed here */ } }
+      a.sb = out; a.mute = out;
+    }
+  };
   const PASS = [], pass = (p, dt, paused, shut) => {
     const l = []; if (!paused) {
       for (const a of G.planes) if ((a !== p || by()) && a.alive && !a.T.heli && a.rpm > .1) l.push([a, a.T.big ? 260 : 150, 1]);
       for (const m of G.missiles) if (m.t > 1.2 && !m.out && m.pos) l.push([m, 70, .7]);
-      for (const q of l) { const o = q[0], d = o.pos.distanceTo(G.camPos), [a] = d < 2500 ? along(o) : [0], f = o.f || o.dir; q[3] = d > 2500 || a > SOUND && (by() || !ours(o)) ? 0 : q[2] / (1 + (d / q[1]) ** 1.7) * (f ? .7 - .3 * U.clamp(f.dot(ed), -1, 1) : .7); }
+      for (const q of l) { const o = q[0], d = o.pos.distanceTo(G.camPos), [a] = d < 2500 ? along(o) : [0], f = o.f || o.dir; q[3] = d > 2500 || o.mute || !o.T && a > SOUND && (by() || !ours(o)) ? 0 : q[2] / (1 + (d / q[1]) ** 1.7) * (f ? .7 - .3 * U.clamp(f.dot(ed), -1, 1) : .7); }
     }
     l.sort((a, b) => b[3] - a[3]); const top = l.slice(0, 3).filter(q => q[3] > .012);
     for (const v of PASS) { const q = top.find(t => t[0] === v.o); if (q) { v.w = q[3]; v.new = false; top.splice(top.indexOf(q), 1); } else if (v.o) { v.o = null; v.t = .25; to(v.out.gain, 0, .05); } else v.t -= dt; }
@@ -194,7 +208,7 @@
   A.update = (p, dt, paused) => {
     if (!C) return;
     const live = p && p.alive && !paused, T = p && p.T, rpm = live ? p.rpm : 0, thr = live ? p.thr * rpm : 0, ab = live && p.ab ? 1 : 0, v = live ? U.clamp(p.speed / 400, 0, 1.2) : 0, shut = !live ? 0 : G.viewNow === 'cabina' ? 1 - (p.lid || 0) : G.viewNow === 'laser' || G.viewNow === 'tv' || G.viewNow === 'mirino' ? 1 : 0, me = p && !p.alive && !paused ? G.me : null, fall = p && !p.alive && !paused && !me && p.wreck && !p.wreck.done && !p.wreck.idle ? p.wreck : null, heli = live && T.heli, gr = live && p.ground && !heli ? U.clamp(p.speed / 70, 0, 1) : 0;
-    if (!paused) listen(); pass(p, dt, paused, shut);
+    if (!paused) { listen(); cones(p); } pass(p, dt, paused, shut);
     /* shot down or out on the seat: every warning of the aircraft stops at once, in the middle of a word too */
     if (!paused) { const d = !!p && !p.alive; if (d && !down) for (const k in REC) if (k !== 'mayday') rec(k, 0); down = d; }
     const far = live && by();      // pass-by: our engine is one of those that go past (pass), not the one we sit on
@@ -262,7 +276,7 @@
     say('ejectMig', live && p.mayday && !p.ground && !heli && !p.west, .8);      // and on their aircraft the voice that says to get out, two seconds between rounds
     whistle(paused);
     /* guns */
-    for (const q in N) { let w = 0, o = null; const up = (g, a) => { if (g > w) { w = g; o = a; } }; for (const a of G.planes) if (a.alive && !paused) { if (a.firing && a.T.gun && a.T.gun.snd === q) up(a === p ? (q === 'gsh' || q === 'gau' ? .75 : .62) * (far ? ear(a.pos.x, a.pos.y, a.pos.z)[1] : 1) : ear(a.pos.x, a.pos.y, a.pos.z)[1] * .42, a); if (a.turretOn && q === 'quad') up(a === p && !far ? .4 : ear(a.pos.x, a.pos.y, a.pos.z)[1] * .3, a); } if (o) to(N[q].s.playbackRate, dop(o), .02); if (w !== N[q].v) { N[q].v = w; to(N[q].g.gain, w, w ? .006 : .035); } }
+    for (const q in N) { let w = 0, o = null; const up = (g, a) => { if (g > w) { w = g; o = a; } }; for (const a of G.planes) if (a.alive && !paused) { if (a.firing && !a.mute && a.T.gun && a.T.gun.snd === q) up(a === p ? (q === 'gsh' || q === 'gau' ? .75 : .62) * (far ? ear(a.pos.x, a.pos.y, a.pos.z)[1] : 1) : ear(a.pos.x, a.pos.y, a.pos.z)[1] * .42, a); if (a.turretOn && q === 'quad') up(a === p && !far ? .4 : ear(a.pos.x, a.pos.y, a.pos.z)[1] * .3, a); } if (o) to(N[q].s.playbackRate, dop(o), .02); if (w !== N[q].v) { N[q].v = w; to(N[q].g.gain, w, w ? .006 : .035); } }
   };
   A.silence = () => { if (!C) return; for (const g of [E.out, E.rot, S.out, S.tone]) to(g.gain, 0, .05); for (const k in REC) if (TONES.has(k)) rec(k, 0); else say(k, false); for (const q of WH) to(q.g.gain, 0, .05); for (const v of PASS) to(v.out.gain, 0, .05); for (const q in N) { N[q].v = 0; to(N[q].g.gain, 0, .02); } };
 }

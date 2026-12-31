@@ -313,7 +313,7 @@
 
     /* burn (and dig) a circle of ground: nuclear craters */
     W.scorch = (x, z, r, depth) => {
-      setTimeout(() => { for (let i = 0; i < 26; i++) { const a = i * 2.39996, d = r * .6 * Math.sqrt((i + .5) / 26); G.fx.scorch(x + Math.cos(a) * d, z + Math.sin(a) * d, r * .1); } }, 0);      // the same black, hot patches a bomb leaves, many of them
+      setTimeout(() => G.fx.stain(x, z, r * .65), 0);      // one black, hot patch, as wide as the explosion (after the crater is dug)
       const i0 = idx(x - r * 1.1), i1 = idx(x + r * 1.1) + 1, j0 = idz(z - r * 1.1), j1 = idz(z + r * 1.1) + 1;
       if (depth) for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
         const d = Math.hypot(AX[i] - x, AZ[j] - z) / (r * .24); if (d < 1.35) { const k = j * NW + i; if (HT[k] > 0) HT[k] = Math.max(2, HT[k] - depth * (1 - Math.min(1, d) ** 2) + (d > .85 && d < 1.35 ? depth * .22 : 0)); }

@@ -136,7 +136,9 @@ body.fly.haspip:not(.down) #pip{display:block}
 #after{position:absolute;z-index:5;left:0;right:0;bottom:calc(18*var(--u) + var(--b));display:none;justify-content:center;gap:calc(10*var(--u))}
 #after button{min-width:calc(132*var(--u));min-height:calc(48*var(--u));padding:0 calc(18*var(--u));background:var(--deep);font-weight:700}
 #after .main{background:var(--acc);color:var(--on);font:400 calc(23*var(--u))/1 var(--head)}
-body.fly.down:not(.modal,.out,.duel) #after{display:flex}
+body.fly.down:not(.modal,.duel) #after{display:flex}
+/* ejected: only Continue, in the lower right corner */
+body.out #after{left:auto;right:calc(14*var(--u) + var(--r))}body.out #a-out{display:none}
 #log{position:absolute;z-index:4;left:calc(var(--l) + 200*var(--u));right:calc(var(--r) + 200*var(--u));top:calc(var(--t) + 48*var(--u));display:grid;justify-items:center;gap:calc(3*var(--u));pointer-events:none}
 #log p{background:rgba(8,16,20,.66);padding:calc(3*var(--u)) calc(11*var(--u));font-weight:700;font-size:calc(14*var(--u));line-height:1.25;color:#eef4ee;text-align:center;text-wrap:balance}
 #log .good{color:#8dffab}#log .warn{color:#ffd166}#log .danger{background:#c0271c;color:#fff}#log .radio{color:#fff}

@@ -95,13 +95,13 @@
   /* west: built in the West, whoever flies it. Instruments in nm, green sets, the voices of its cockpit; the others count in km and have theirs */
   for (const k in G.TYPES) { const T = G.TYPES[k]; T.west = T.side === 'us'; T.base = k; }
   /* Ukraine: the same aircraft under other flags, each an entry of its own because some fly on both sides. base: the entry it takes shape, cockpit and pylons from (G.alias) */
-  const KIN = { r_su57: ['su57', 'us'], r_s70: ['s70', 'us'], r_mig29k: ['mig29k', 'us', { navy: 1 }], r_su25: ['su25', 'us'], r_tu22: ['tu22', 'us'], r_tu95: ['tu95', 'us'], r_mi24: ['mi24', 'us'], r_mi4: ['mi4', 'us'], u_f16: ['f16', 'vp'], u_mig29: ['mig29k', 'vp', { name: 'MiG-29' }], u_su25: ['su25', 'vp'], u_mi24: ['mi24', 'vp'], u_mi4: ['mi4', 'vp'] };
+  const KIN = { r_su57: ['su57', 'us'], r_s70: ['s70', 'us'], r_mig29k: ['mig29k', 'us', { navy: 1 }], r_su25: ['su25', 'us'], r_tu22: ['tu22', 'us'], r_mi24: ['mi24', 'us'], r_mi4: ['mi4', 'us'], u_f16: ['f16', 'vp'], u_mig29: ['mig29k', 'vp', { name: 'MiG-29' }], u_su25: ['su25', 'vp'], u_mi24: ['mi24', 'vp'], u_mi4: ['mi4', 'vp'] };
   for (const k in KIN) { const [b, side, o] = KIN[k]; G.TYPES[k] = Object.assign({}, G.TYPES[b], { side, base: b, nat: k[0] === 'r' ? 'ru' : 'ua' }, o); }
   G.alias = t => { for (const k in KIN) if (t[KIN[k][0]] !== undefined) t[k] = t[KIN[k][0]]; return t; };
   G.FLEET = { us: ['f4', 'f5', 'a4', 'f105', 'f111', 'b52', 'sr71', 'huey', 'ah1'], vp: ['mig21', 'mig17', 'mi24', 'tu'] };
-  G.GULF = { us: ['f16', 'f15', 'f18', 'f22', 'f35', 'f117', 'b2', 'a10', 'ac130', 'sr71', 'huey', 'ah1'], vp: ['mig29k', 'su57', 's70', 'su25', 'mig21', 'mi24', 'tu'] }; G.SNOW = { us: ['r_su57', 'r_s70', 'r_mig29k', 'r_su25', 'r_tu22', 'r_tu95', 'r_mi24'], vp: ['u_f16', 'u_mig29', 'u_su25', 'u_mi24'] }; G.fleetOf = (side, th = G.W.th) => [G.FLEET, G.GULF, G.SNOW][th][side];
-  /* the aircraft the Americans cannot afford to lose: five B-52s over Vietnam, three AC-130s over Iraq, three Tu-95s of the Russians over Ukraine */
-  G.vip = () => ['b52', 'ac130', 'r_tu95'][G.W.th]; G.vipName = () => G.TYPES[G.vip()].name;
+  G.GULF = { us: ['f16', 'f15', 'f18', 'f22', 'f35', 'f117', 'b2', 'a10', 'ac130', 'sr71', 'huey', 'ah1'], vp: ['mig29k', 'su57', 's70', 'su25', 'mig21', 'mi24', 'tu'] }; G.SNOW = { us: ['r_su57', 'r_s70', 'r_mig29k', 'r_su25', 'r_tu22', 'r_mi24'], vp: ['u_f16', 'u_mig29', 'u_su25', 'u_mi24'] }; G.fleetOf = (side, th = G.W.th) => [G.FLEET, G.GULF, G.SNOW][th][side];
+  /* the aircraft the Americans cannot afford to lose: five B-52s over Vietnam, three AC-130s over Iraq, three Tu-22s of the Russians over Ukraine */
+  G.vip = () => ['b52', 'ac130', 'r_tu22'][G.W.th]; G.vipName = () => G.TYPES[G.vip()].name;
   /* what a side is called on the screen, in the theatre of that year */
   G.sideName = (s, y = G.W.year) => [['USAF', 'VPAF'], ['USAF', 'IRAQ'], [TX('RUSSIA', 'RUSSIA'), TX('UKRAINE', 'UCRAINA')]][G.theatreOf(y)][s === 'us' ? 0 : 1];
   G.wpnOf = (T, fit) => (T.loads && T.loads[fit] || T).wpn;

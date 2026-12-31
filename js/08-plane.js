@@ -422,7 +422,7 @@
     release() {                                           // missile or special store; true if something left the rails
       const w = this.weapon; if (this.wi < 0) { if (this.player) { G.audio.deny(); G.say(TX('Weapons off: press WEAP to arm', 'Armi off: premi WEAP per riattivarle'), 'warn', 1.8); } return false; } if (!w || this.ground) return false;
       if (w.W.kind === 'bomb' || w.W.kind === 'rocket') { this.dropMin = Math.max(this.dropMin || 0, 2); return w.n > 0; }
-      if (w.n <= 0) { if (this.player) { G.audio.deny(); G.say(w.W.short + TX(' out', ' esauriti'), 'warn'); } return false; }
+      if (w.n <= 0) { if (this.player) G.audio.deny(); return false; }
       if (w.W.kind === 'shell') { if (!this.aimPt) { if (this.player) { G.audio.deny(); G.say(TX('No shot: the guns only fire to the left', 'Fuori tiro: i cannoni sparano solo a sinistra'), 'warn', 2); } return false; } this.dropMin = 1; return true; }
       if (w.W.kind === 'nuke') { if (T0(this) && this.bay < .95) { if (this.player) G.say(TX('Bay doors opening', 'Stiva in apertura'), 'info', 1.2); return false; } w.n--; G.dropBomb(this, 'nuke'); return true; }
       if (T0(this) && (w.W.tv || w.W.cam) && this.bay < .95) { if (this.player) G.say(TX('Bay doors opening', 'Stiva in apertura'), 'info', 1.2); return false; } if (w.W.gps && this.player && !(this.gps && G.inZone(this, this.gps.pos))) { G.audio.deny(); G.openMap(true); return false; }      // nowhere to go from here: the map says it by itself

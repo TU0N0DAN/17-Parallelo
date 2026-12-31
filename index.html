@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>17° Parallelo</title>
-<meta name="claude:search" content="Low-poly 3D flight game about the air war over Vietnam, Iraq and Ukraine, in English, played in landscape. Choose USAF or VPAF and fly the F-4 Phantom, F-5E Tiger II, carrier-based A-4 Skyhawk, F-105, F-111, B-52, SR-71, F-15, F-16, F-18, F-22, F-35, F-117, B-2, MiG-21, MiG-17, MiG-29K, Su-57, a Tupolev or the Huey, Cobra and Hind helicopters, in first or third person, with radar LOCK, SCAN and BORE modes, fuel, mayday damage, TV-guided bombs and pilot ejection; touch, gyroscope or keyboard controls. Random map, AAA, nuclear bombs. Genre: arcade flight simulator, dogfight.">
+<meta name="claude:search" content="Low-poly 3D flight game about the air war over Vietnam, Iraq and Ukraine, in English, played in landscape. Choose USAF or VPAF and fly the F-4 Phantom, F-5E Tiger II, carrier-based A-4 Skyhawk, F-105, F-111, B-52, SR-71, F-15, F-16, F-18, F-22, F-35, F-117, B-2, MiG-21, MiG-17, MiG-29K, Su-57, a Tupolev or the Huey, Cobra and Hind helicopters, in first or third person, with radar LOCK, RWS and BORE modes, fuel, mayday damage, TV-guided bombs and pilot ejection; touch, gyroscope or keyboard controls. Random map, AAA, nuclear bombs. Genre: arcade flight simulator, dogfight.">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#000000">
 <style>
@@ -75,15 +75,15 @@ body{padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(saf
   <!-- small keys in the bottom right corner: the radar's up the edge, the weapon and the trigger, the rest along the bottom -->
   <div id="keys-r">
     <button type="button" id="b-lock"><b>LOCK</b></button>
-    <button type="button" class="pl" id="b-tgt"><span>Select</span></button>
+    <button type="button" class="pl" id="b-tgt"><span>Cycle</span></button>
     <button type="button" class="pl" id="b-rng"><span>Range</span></button>
     <button type="button" class="pl" id="b-bore" aria-pressed="false"><span>Mode</span></button>
     <span class="rd" id="n-wpn"></span>
     <button type="button" class="pl" id="b-wpn"><span>WEAP</span></button>
-    <button type="button" id="b-fire" aria-label="Fire"><svg viewBox="0 0 32 32"><path id="i-fire" d=""/></svg></button>
+    <button type="button" id="b-fire" aria-label="Fire"><svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="22"/><path d="M32 3v18M32 43v18M3 32h18M43 32h18"/><circle class="dot" cx="32" cy="32" r="3.500"/></svg></button>
+    <button type="button" class="pl" id="b-brk" aria-pressed="false"><span>BRK</span></button>
     <button type="button" class="pl" id="b-view"><span>VIEW</span></button>
     <div class="row">
-      <button type="button" class="pl" id="b-brk" aria-pressed="false"><span>BRK</span></button>
       <button type="button" class="pl" id="b-gear" aria-pressed="true"><span>GEAR</span></button>
       <button type="button" class="pl" id="b-auto"><span id="n-auto">Auto</span></button>
       <button type="button" class="pl" id="b-flare"><span>Flare <b id="n-flare"></b></span></button>

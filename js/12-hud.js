@@ -494,7 +494,7 @@
       X.beginPath(); X.arc(cxs, cys, h * RL, 0, 7); X.lineWidth = ln * .9; X.strokeStyle = PH(good ? .95 : performance.now() % 300 < 150 ? .2 : .75); X.stroke(); X.beginPath(); X.arc(cxs + u, cys + v, z * .18, 0, 7); X.fillStyle = PH(1); X.fill(); if (sp) for (const r of [wp.W.min / N.rng, .96]) { X.fillStyle = PH(.9); X.fillRect(X0 + w - z * .7, up(r) - ln / 2, z * .7, ln); }
       tx((vc < 0 ? '-' : '+') + Math.round(Math.abs(vc) * (p.west ? 1.944 : 3.6)), x + wd - px * .6, y + ht - px * .7, 'right');
     }
-    tx(String(N.far), x + px * .6, y + z); if (G.sparrow(p) || p.airR) tx(p.lock ? 'LOCK' : p.bore ? 'BORE' : 'SCAN', x + wd - px * .6, y + z, 'right');
+    tx(String(N.far), x + px * .6, y + z); if (G.sparrow(p) || p.airR) tx(p.lock ? 'LOCK' : p.bore ? 'BORE' : 'RWS', x + wd - px * .6, y + z, 'right');
   };
   function radar(p) {
     const q = box(), r = 5; X.save(); panel(q.x, q.y, q.W, q.h, r); X.clip(); X.globalAlpha = .9; scopeOn(X, p, q.x, q.y, q.W, q.h, Math.round(10 * S)); X.restore(); panel(q.x, q.y, q.W, q.h, r); X.lineWidth = 1.5; X.strokeStyle = PH(p.radar ? .7 : .38); X.stroke();

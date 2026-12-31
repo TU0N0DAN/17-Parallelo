@@ -30,9 +30,14 @@
   A.unlock = () => {
     if (C) { if (C.state !== 'running') C.resume(); return; }
     const X = window.AudioContext || window.webkitAudioContext; if (!X) return;
-    try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; C = A.ctx = new X(); } catch (e) { C = null; return; }
-    comp = C.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 5; comp.connect(C.destination);
-    master = gain(A.vol, comp);
+    try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; C = A.ctx = matchMedia('(pointer: fine)').matches ? new X({ latencyHint: 'balanced' }) : new X();      /* a PC busy with the graphics gets a little more sound in reserve, or it crackles; phones as before */ } catch (e) { C = null; return; }
+    comp = C.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 5;
+    /* the compressor makes everything louder and lets peaks out above full scale, which a PC cuts off square (a harsh crackle over the seeker's tones): a limiter after it holds them, .675 takes back the gain
+       the limiter adds by itself, and the last curve is a straight line up to .8 that bends for whatever still gets through. The two high-passes take away the deep rumble no speaker of ours can play, which only pushed the rest into distortion */
+    const lim = C.createDynamicsCompressor(), cut = C.createWaveShaper(), sub = filt('highpass', 45, .54, comp); lim.threshold.value = -6; lim.knee.value = 0; lim.ratio.value = 20; lim.attack.value = .002; lim.release.value = .12;
+    cut.curve = Float32Array.from({ length: 4097 }, (_, i) => { const x = (i / 2048 - 1) * 2, a = Math.abs(x); return Math.sign(x) * (a < .8 ? a : .8 + .18 * Math.tanh((a - .8) / .18)); });
+    comp.connect(lim); const half = gain(.5, cut); lim.connect(gain(.675, half)); cut.connect(C.destination);
+    master = gain(A.vol, filt('highpass', 45, 1.31, sub));
     white = buf(2, d => { for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; });
     brown = buf(4, d => { let v = 0; for (let i = 0; i < d.length; i++) { v = (v + (Math.random() * 2 - 1) * .035) * .997; d[i] = v * 3.2; } for (let i = 0; i < 3000; i++) { const t = i / 3000; d[i] = d[i] * t + d[d.length - 3000 + i] * (1 - t); } });
     /* seeker static: hiss chopped by a rasp and random crackle */

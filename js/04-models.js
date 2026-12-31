@@ -222,15 +222,17 @@
     [7, 'Aggressor blue', 'Aggressor blu', 'wave', [0x8fb3c9, 0x5c86a6, 0x33546f, 0], 0xb9c6cc, 'f16 f15 f18 f5 a4'],
     [8, 'Arctic splinter', 'Splinter artica', 'splinter', [0xe4e8e9, 0x8d979d, 0x2c3135, 0], 0xb3bbbf, 'f16 f18 f35 su57'],
     [9, 'Desert', 'Deserto', 'wave', [0xceb387, 0x9c7a50, 0x6e6444, 0], 0xb4bfc3, 'f16 f15 f18 f5 a4 a10 ah1 huey mig17 mig29k su25 mi24 mi4 tu16 tu22'],
-    [10, 'Have Glass', 'Have Glass', 'wave', [0x53585c, 0x565b5f, 0x4f5458, 0], 0x60666a, 'f16 f15 f22 f35 f117 f111 ac130 b52 s70'],
+    [10, 'Have Glass', 'Have Glass', 'wave', [0x53585c, 0x565b5f, 0x4f5458, 0], 0x60666a, 'f16 f15 f22 f35 f111 ac130 b52 s70'],
     [11, 'European One', 'European One', 'wave', [0x46533c, 0x35443a, 0x3b3f41, 0], 0, 'f4 f16 f105 a10 b52 ac130 f111 huey ah1'],
     [12, 'Pixel grey', 'Pixel grigia', 'digital', [0xc4cacd, 0x98a1a6, 0x6c757b, 0x474f56], 0xb9c1c5, 'mig29k su25 su57 f16 mi24'],
     [13, 'Flanker blue', 'Blu Flanker', 'wave', [0x9dbccb, 0x6b90a8, 0x8499a3, 0], 0xb5cad4, 'su57 s70 mig29k su25 mig17'],
     [14, 'Fulcrum green', 'Verde Fulcrum', 'wave', [0x98a08d, 0x66735c, 0x7e8a78, 0], 0xadbcc2, 'mig29k mig17 mi24 mi4'],
     [15, 'Afghanistan', 'Afghanistan', 'wave', [0xb79d6b, 0x5c6c3d, 0x86744a, 0], 0x93b4c4, 'su25 mi24 mi4 mig17']
   ]) { PAINTS[i] = c; REAL[i] = { name: TX(en, it), tex, belly, on: new Set(on.split(' ')) }; }
-  const own = Object.keys(REAL).map(Number), PLAIN = new Set(['sr71', 'b2']);      // these two only have the colours they are born with
-  G.camsOf = T => T.kits ? Object.keys(T.kits).map(Number) : PLAIN.has(T.base) ? [0] : [0, 1, 2, ...own.filter(i => REAL[i].on.has(T.base))]; G.paintOf = (T, cam) => T.kits ? G.kitOf(T, cam).paint : cam; G.paints = i => PAINTS[i] || G.liveries()[i - 1].c;
+  const own = Object.keys(REAL).map(Number), PLAIN = new Set(['sr71', 'b2', 'f117']);      // these only have the colours they are born with (the F-117 its black)
+  G.camsOf = T => T.kits ? Object.keys(T.kits).map(Number) : PLAIN.has(T.base) ? [0] : REAL[10].on.has(T.base) ? [10, 1, 2, ...own.filter(i => i !== 10 && REAL[i].on.has(T.base))] : [0, 1, 2, ...own.filter(i => REAL[i].on.has(T.base))];      // who wears Have Glass has it instead of the standard livery
+  G.camFor = (T, cam) => { const l = G.camsOf(T); return l.includes(cam) ? cam : l[0]; };      // the livery the aircraft really wears: the first of its list if it does not have that one
+  G.paintOf = (T, cam) => T.kits ? G.kitOf(T, cam).paint : cam; G.paints = i => PAINTS[i] || G.liveries()[i - 1].c;
   G.camName = (T, i, th) => T.kits ? T.kits[i].name : REAL[i] ? REAL[i].name : i ? G.liveries(th)[i - 1].name : 'Standard';
   /* the material of the skin. cam: 0 the aircraft's own colours, 1 and 2 the liveries of the theatre, 3 and more the paints above; how: '' whole, 'door' seen from both sides, 'burnt' a wreck */
   const skins = {};

@@ -126,10 +126,10 @@
   const change = () => choose(TX('Change aircraft', 'Cambia aereo'), '', go1 => [[TX('Go', 'Parti'), go1, 1], [TX('Back', 'Indietro'), () => { G.state = 'play'; pause(); }]]);
   $('b-pause').onclick = press(pause); document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
 
-  /* down. The view stays on the pieces, or with the pilot, and two buttons wait at the bottom of the screen: nothing opens by itself, and there is no pause any more. Continue opens the choice of the next aircraft */
+  /* down. The view stays on the pieces, or with the pilot, and one button, Continue, waits at the bottom of the screen: nothing opens by itself, and there is no pause any more. Continue opens the choice of the next aircraft */
   const splash = () => { G.state = 'morto'; G.audio.silence(); const me = G.me; choose(me && me.saved ? TX('PILOT RESCUED', 'PILOTA IN SALVO') : TX('YOU HAVE BEEN SPLASHED', 'SEI STATO ABBATTUTO'), `<p>${esc(me && me.saved ? TX('You are back at base', 'Sei tornato alla base') : G.deadWhy)}.</p>`, go1 => [[TX('Take off', 'Decolla'), go1, 1], [TX('Main menu', 'Menu principale'), toMenu]]); };
   const goOn = keys => { const p = G.player; if (keys && performance.now() - (G.diedAt || 0) < 2500) return; if (G.state === 'play' && p && !p.alive && G.mode !== 'duello' && !G.net.waiting) splash(); };
-  { const d = document.createElement('div'); d.id = 'after'; d.innerHTML = `<button type="button" class="main" id="a-go">${TX('Continue', 'Continua')}</button><button type="button" id="a-out">${TX('Exit', 'Esci')}</button>`; $('fin').before(d); $('a-go').onclick = press(() => goOn()); $('a-out').onclick = press(() => toMenu()); }
+  { const d = document.createElement('div'); d.id = 'after'; d.innerHTML = `<button type="button" class="main" id="a-go">${TX('Continue', 'Continua')}</button>`; $('fin').before(d); $('a-go').onclick = press(() => goOn()); }
   /* a helicopter has put him down at a base of ours */
   G.onHome = () => goOn();
   /* the war is decided: a plate over the flight, which goes on, and five seconds later everything starts again */

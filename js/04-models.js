@@ -18,7 +18,7 @@
        gps: flies by itself to coordinates given before the release (G.setGps) */
     gbu27: { name: TX('Laser-guided LGB', 'LGB a guida laser'), short: 'LGB', kind: 'agm', tv: true, laser: true, cone: 13 * D, min: 700, max: 12000, lock: .8, turn: .55, life: 70, spd: 60, dmg: 1300, r: 130, boom: 2.3, col: .2, fuze: 6, gimbal: 3, call: TX('LGB released', 'LGB sganciata') },
     /* cam: a powered missile steered by the laser turret of the aircraft that fired it (G.camAim): to the laser lock if there is one, otherwise to wherever the turret looks, all the way down */
-    lodestar: { name: 'Laser Guided Missile', short: 'LGM', kind: 'agm', cam: true, run: 20000, lock: 0, turn: 1.1, life: 90, spd: 340, dmg: 520, r: 52, boom: .92, col: .08, fuze: 6, gimbal: 4, call: '' },
+    lodestar: { name: 'Laser Guided Missile', short: 'LGM', kind: 'agm', cam: true, run: 20000, lock: 0, turn: 1.1, life: 90, spd: 340, dmg: 520, r: 52, boom: .92, col: .2, fuze: 6, gimbal: 4, call: '' },
     gbu31: { name: 'JDAM', short: 'JDAM', kind: 'agm', tv: true, gps: true, cone: 13 * D, min: 700, max: 12000, lock: .3, turn: .55, life: 130, spd: 60, dmg: 900, r: 120, boom: 2, col: .3, fuze: 6, gimbal: 3, call: TX('JDAM released', 'JDAM sganciata') },
     gbu43: { name: 'GBU-43 MOAB', short: 'MOAB', kind: 'agm', tv: true, gps: true, cone: 13 * D, min: 700, max: 12000, lock: .3, turn: .4, life: 130, spd: 60, dmg: 3000, r: 300, boom: 4, col: .6, fuze: 6, gimbal: 3, call: TX('MOAB released: get clear', 'MOAB sganciata: allontanati') },
     sam: { name: 'S-75', short: 'S-75', kind: 'radar', turn: .34, life: 19, spd: 640, dmg: 85, fuze: 26, gimbal: 3 },

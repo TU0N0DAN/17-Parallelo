@@ -55,7 +55,7 @@
   const mistMap = (T, m, sw) => {
     const id = T.base + sw; if (mistMaps[id]) return mistMaps[id]; const L = T.len, S = U.smooth, tr = [];
     const add = (g, M) => { const P = g.attributes.position.array; g.part.forEach((k, i) => { if (k === 'fin' || k === 'prop') return; const q = [0, 3, 6].map(e => [P[i * 9 + e], P[i * 9 + e + 1], P[i * 9 + e + 2]]); tr.push([k, ...(M ? q.map(M) : q)]); }); };
-    add(m.body); if (m.wingR) { const a = -sw / 5 * .96, c = Math.cos(a), s = Math.sin(a), o = m.pivot; add(m.wingR, ([x, y, z]) => [o[0] + x * c + z * s, o[1] + y, o[2] - x * s + z * c]); }
+    add(m.body); for (let i = 0; i < (m.hull || []).length - 15; i++) if (i % 15 < 14) for (const q of [[i, i + 1, i + 15], [i + 1, i + 16, i + 15]]) { const t = q.map(k => m.hull[k]); if (t.every(Boolean) && Math.abs(t[0][2] - t[2][2]) < .5) tr.push(['body', ...t.map(v => [v[0], v[1], v[2] - T.cg])]); } if (m.wingR) { const a = -sw / 5 * .96, c = Math.cos(a), s = Math.sin(a), o = m.pivot; add(m.wingR, ([x, y, z]) => [o[0] + x * c + z * s, o[1] + y, o[2] - x * s + z * c]); }
     let tip = 0, z0 = 1e9, z1 = -1e9; for (const t of tr) if (t[0] === 'wing') for (const q of t.slice(1)) { tip = Math.max(tip, q[0]); z0 = Math.min(z0, q[2]); z1 = Math.max(z1, q[2]); }
     const X = tip * 1.03; z0 -= .08 * L; z1 += .15 * L; const dx = X / (MC - 1), dz = (z1 - z0) / (MR - 1), N = MC * MR, top = new Float32Array(N).fill(-99), bot = new Float32Array(N).fill(99), kind = new Uint8Array(N);
     for (const [k, a, b, c] of tr) {                     // every triangle of her skin, seen from above
@@ -126,7 +126,7 @@
   let discM; const discs = {};
   const disc = R => { discM = discM || new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { uHot: G.env.uHot, uLight: G.env.uLight, k: { value: 1 } }, vertexShader: 'varying vec2 v;void main(){v=uv*2.-1.;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: `uniform float uHot,uLight;varying vec2 v;void main(){float r=length(v);if(r>1.)discard;float a=.05+.09*smoothstep(.2,1.,r)+.12*step(.955,r);gl_FragColor=vec4(uHot>0.?vec3(${G.senseFlat('plane')}):vec3(.1,.11,.1),a);}` }); const g = discs[R] || (discs[R] = new THREE.CircleGeometry(R, 28).rotateX(-Math.PI / 2)); return new THREE.Mesh(g, discM); };
 
-  let ids = 0; const T0 = p => p.T.bay;
+  let ids = 0; const T0 = p => p.T.bay, LID = 4.5;
   G.Plane = class Plane {
     constructor(type, o = {}) {
       const T = this.T = G.TYPES[type]; this.type = type; this.side = T.side; this.west = T.west; this.foe = T.side === 'us' ? 'vp' : 'us'; this.id = ++ids;
@@ -140,6 +140,8 @@
       const add = (g, m = mat) => { const e = new THREE.Mesh(g, m); O.add(e); return e; };
       this.body = add(M.body, skin); this.gearM = add(M.gear); this.gearM.visible = false; this.gearM.renderOrder = 2; if (T.heli) this.body.renderOrder = 2;      // after the paving, which would be painted over them
       this.wh = M.wheels.map(w => { const e = new THREE.Mesh(w.g, mat); e.position.set(...w.at); e.renderOrder = 2; this.gearM.add(e); return { e, at: w.at[1], r: w.r, y: 0, v: 0 }; }); this.back0 = Math.max(0, ...M.wheels.map(w => w.at[2])); this.turn = this.rv = this.hop = this.hopV = this.bob = this.vyAir = 0;
+      /* the cockpit seen from outside: the crew, the clear glass and the canopy that opens (lid: 0 closed, 1 open; look). In first person none of it is drawn (cabin, 12a-cockpit) */
+      const pm = G.paneMat(), pane = (g, to) => { const e = new THREE.Mesh(g, pm); e.renderOrder = 4; to.add(e); return e; }; this.lid = undefined; this.lids = (M.lids || []).map(q => { const e = new THREE.Group(); if (q.g) e.add(new THREE.Mesh(q.g, skin)); if (q.pane) pane(q.pane, e); e.L = q; G.lidPose(e, q, 0); O.add(e); return e; }); this.cabin = [...this.lids]; if (M.crew) { this.crewM = add(M.crew); this.crewM.sense = G.SENSE.person; this.cabin.push(this.crewM); } if (M.pane) this.cabin.push(pane(M.pane, O));
       if (M.wingR) { this.wR = add(M.wingR, skin); this.wL = add(M.wingL, skin); this.wR.position.set(...M.pivot); this.wL.position.set(-M.pivot[0], M.pivot[1], M.pivot[2]); }
       if (M.prop) this.props = T.props.map(p => { const e = add(M.prop); e.position.set(...p); return e; });
       if (M.rotor) { const H = T.heli; this.rotor = add(M.rotor); this.rotor.position.set(0, H.main[0], H.main[1]); this.tailR = add(M.tailR); this.tailR.position.set(H.tail[0], H.tail[1], H.tail[2]); this.disc = disc(H.main[2]); this.disc.position.copy(this.rotor.position); this.disc.renderOrder = 6; O.add(this.disc); }
@@ -525,7 +527,7 @@
     /* crit: not blown apart but finished all the same: engine dead, ailerons gone. She rolls away trailing smoke, and it counts as a kill */
     die(by, how, crit) {
       if (!this.alive) return; if (G.net.on) G.net.died(this, by, how, crit); const out = how === 'eject', cold = out && this.hp > this.T.hp * .3; this.alive = false; this.hp = 0; this.trigger = this.firing = this.turretOn = false; const p = this.pos, T = this.T;
-      for (const t of this.trails) t.t.end(); if (this.soot) for (const t of this.soot) t.end(); this.shade.visible = this.rim.visible = false; for (const e of this.fl) e.visible = false; if (this.vapM) this.vapM.visible = false;
+      for (const t of this.trails) t.t.end(); if (this.soot) for (const t of this.soot) t.end(); this.shade.visible = this.rim.visible = false; for (const e of this.fl) e.visible = false; if (this.vapM) this.vapM.visible = false; if (out) { this.left = true; for (const e of this.cabin) e.visible = false; }      // out on the seats, through the canopy
       if (out && this.ground) { this.wreck = { idle: true, o: this.obj, pos: p.clone(), vel: this.vel.clone(), smoke: { end() { /* nothing burning */ } }, done: false, plane: this, len: T.len }; G.wrecks.push(this.wreck); }
       else if (how === 'schianto' || this.ground || this.agl < 12) { G.scene.remove(this.obj); G.crash(p.x, p.z, this, p.y); G.shatter(this, true); }
       else {
@@ -542,9 +544,14 @@
     }
     dispose() { G.scene.remove(this.obj); for (const t of this.trails) t.t.end(); if (this.soot) for (const t of this.soot) t.end(); }
 
+    /* the canopy: up while she stands with the engine off, down as soon as it is started, in LID seconds; closed, the cabin is sealed (07-audio) */
+    hood(dt) {
+      const up = this.ground && !this.eng && this.speed < .5, o = this.lid; if (!this.lids.length) { this.lid = 0; return; } if (o === undefined) { this.lid = up ? 1 : 0; } else if (up ? o < 1 : o > 0) { this.lid = U.clamp(o + (up ? dt : -dt) / LID, 0, 1); if (this.player) { if (o === 1 || o === 0) G.audio.servo(LID - .2); if (this.lid === 0 || this.lid === 1) G.audio.notch(); } } else return;
+      for (const e of this.lids) G.lidPose(e, e.L, this.lid);
+    }
     /* visuals that follow the state */
     look(dt) {
-      const T = this.T, p = this.pos, far = p.distanceToSquared(G.camPos) > 1.4e6; this.wheels(dt); this.sync();
+      const T = this.T, p = this.pos, far = p.distanceToSquared(G.camPos) > 1.4e6; this.hood(dt); for (const e of this.cabin) e.visible = !far && !this.left; this.wheels(dt); this.sync();
       { const k = this.gearK; this.gearM.visible = k > .04; if (this.gearM.visible) { this.gearM.scale.y = .1 + .9 * k; this.gearM.position.y = (1 - k) * T.gear * -.12; } }
       if (this.rotor) {
         const H = T.heli, k = this.rpm; this.spin += dt * k * H.main[4]; this.rotor.rotation.y = this.spin; this.tailR.rotation.x = this.spin * 4.7; this.disc.visible = k > .45; this.rotor.visible = !far || k < .5;
@@ -568,7 +575,8 @@
       this.hung.forEach((e, i) => { if (!e) return; const q = this.wpn[i], n = q.W.kind === 'rocket' ? e.cap : T.bay ? Math.ceil(q.n * e.cap / q.max) : Math.min(q.n, e.cap); e.visible = n > 0 && !far && (!T.bay || (this.bay > .02 && (i === Math.max(0, this.wi)))); e.geometry.setDrawRange(0, n * e.per); });
       for (const e of this.fl) { e.visible = this.ab && !far && !off(e.position.x); if (e.visible) { const s = T.ab * R(.85, 1.1); e.scale.set(s, s, s * R(3.6, 5) * (.4 + .6 * this.abk)); } }
       { const dusk = G.env.uNight.value > .5; if (this.ab || ((dusk || G.seeing) && this.rpm > .4)) for (const o of T.eng) { if (off(o[0])) continue; this.at(o, a1); fx.spot(a1.x, a1.y, a1.z, this.ab ? 1.75 * T.ab : 1.2, this.ab ? 0xff8a3c : 0xff7a3a, this.ab ? .5 : dusk ? .3 : 0, this.ab ? G.SENSE.burner : G.SENSE.exhaust); } }
-      const vap = this.gload > (T.big ? 1.9 : 5.2) && p.y < 7000; for (const t of this.trails) { const sp = (T.swing ? U.lerp(9.3, 5, this.sweep) : T.span / 2) * (t.s === this.dmg.wing ? .46 : 1); this.at([t.s * sp, T.big ? .6 : 0, T.len * .16], a1); t.t.push(a1.x, a1.y, a1.z, dt, vap); }
+      /* the white trails of the wing tips: how much lift each half of the wing makes. All of them under a heavy load; when she rolls, one for each wing that is pushed round, the rising one more than the other. The faster she goes, the thicker they are */
+      const load = this.gload > (T.big ? 1.9 : 5.2) ? 1 : 0, turn = T.heli ? 0 : -this.w.z / T.roll, wash = this.ground ? 0 : U.smooth(.3, .75, Math.abs(turn)) * U.lerp(.35, 1, U.smooth(T.vStall, T.vCorner * 1.15, this.speed)); for (const t of this.trails) { const sp = (T.swing ? U.lerp(9.3, 5, this.sweep) : T.span / 2) * (t.s === this.dmg.wing ? .46 : 1); this.at([t.s * sp, T.big ? .6 : 0, T.len * .16], a1); t.t.push(a1.x, a1.y, a1.z, dt, p.y < 7000 ? Math.max(load, wash * (t.s * turn < 0 ? 1 : .65)) : 0); }
       if (this.soot) this.soot.forEach((t, i) => { this.at(T.eng[i], a1); t.push(a1.x + this.f.x * -3, a1.y + this.f.y * -3, a1.z + this.f.z * -3, dt, !this.ab && this.thr * this.rpm > .35 && !off(T.eng[i][0])); });
       const h = this.mayday ? Math.min(.27, this.hp / T.hp) : this.hp / T.hp; if (h < .55) { this.smokeCd -= dt; if (this.smokeCd < 0) { this.smokeCd = far ? .12 : .05; this.at([0, 0, T.len * .3], a1); fx.puff(a1.x, a1.y, a1.z, this.vel.x * .25, this.vel.y * .25 + 2, this.vel.z * .25, T.big ? 1.6 : .9, T.big ? 7 : 4.2, h < .28 ? 1.7 : 1.1, h < .28 ? 0x24211f : 0x8a8784, h < .28 ? 0x55514d : 0xc2c0bc, { drag: 2 }); if (h < .28) fx.puff(a1.x, a1.y, a1.z, this.vel.x * .6, this.vel.y * .6, this.vel.z * .6, 1.4, .5, .28, 0xffc050, 0xd8441a, { glow: 1, row: G.SENSE.fire }); } }
     }

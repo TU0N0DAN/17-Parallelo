@@ -63,7 +63,7 @@
     constructor(o) { Object.assign(this, { w0: 1, w1: 4, life: 3, vapour: 0, col: 0xffffff, a: .6, gap: .09, n: 46 }, o); this.p = []; this.cd = 0; this.off = false; this.rgb = hex(this.col); trails.push(this); }
     push(x, y, z, dt, on = true) {
       this.cd -= dt; const p = this.p;
-      if (this.cd <= 0) { this.cd = this.gap; p.push([x, y, z, 0, on ? 1 : 0]); if (p.length > this.n) p.shift(); }
+      if (this.cd <= 0) { this.cd = this.gap; p.push([x, y, z, 0, +on]); if (p.length > this.n) p.shift(); }
       else if (p.length) { const q = p[p.length - 1]; q[0] = x; q[1] = y; q[2] = z; }
     }
     end() { this.off = true; }
@@ -114,7 +114,7 @@
     const rx = new THREE.BufferAttribute(new Uint16Array(RV * 3), 1); rx.setUsage(THREE.DynamicDrawUsage); rGeo.setIndex(rx);
     add(rGeo, new THREE.ShaderMaterial({
       uniforms: env, transparent: true, depthWrite: false, side: THREE.DoubleSide,
-      vertexShader: `${G.GLSL_LIT} ${G.GLSL_SENSE} ${G.GLSL_HAZE} attribute vec3 aT;attribute float aS,aK;attribute vec4 aC;varying vec4 vC;varying float vE;void main(){vec3 c=cameraPosition-position,s=cross(aT,c);float l=length(s);s=l>1e-4?s/l:vec3(0.);vec3 w=position+s*aS;vC=vec4(mix(aC.rgb*(uSky+uSunCol*.6+.1),fogC(w),fogF(w)),aC.a*smoothstep(16.,95.,length(c)));if(uHot>0.)vC=vec4(vec3(seen(mix(${sv('smoke')},${sv('contrail')},aK),w)),vC.a*(uHot<1.5?mix(${THIN},1.,aK):1.));vE=sign(aS);gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);}`,
+      vertexShader: `${G.GLSL_LIT} ${G.GLSL_SENSE} ${G.GLSL_HAZE} attribute vec3 aT;attribute float aS,aK;attribute vec4 aC;varying vec4 vC;varying float vE;void main(){vec3 c=cameraPosition-position,s=cross(aT,c);float l=length(s);s=l>1e-4?s/l:vec3(0.);vec3 w=position+s*aS;vC=vec4(mix(aC.rgb*(uSky+uSunCol*.6+.1),fogC(w),fogF(w)),aC.a*smoothstep(mix(16.,5.,aK),mix(95.,34.,aK),length(c)));if(uHot>0.)vC=vec4(vec3(seen(mix(${sv('smoke')},${sv('contrail')},aK),w)),vC.a*(uHot<1.5?mix(${THIN},1.,aK):1.));vE=sign(aS);gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);}`,
       fragmentShader: `varying vec4 vC;varying float vE;void main(){gl_FragColor=vec4(vC.rgb,vC.a*(1.-vE*vE*.85));}`
     }), 5);
     nGeo = quadGeo(); nGeo.setAttribute('aP', IBA(NC, 4)); nGeo.setAttribute('aC', IBA(NC, 4)); nGeo.setAttribute('aW', IBA(NC, 1));

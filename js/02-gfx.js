@@ -274,6 +274,7 @@
     skinned() { this.t = []; this.v = []; return this; }
     /* col: 0xrrggbb, or a part name handed to paint(part,x,y,z,nx,ny,nz) which returns [hex, gloss] or hex */
     tri(a, b, c, col, ref) {
+      if (this.cab && (col === 'frame' && !this.cab.keep || col === 'glass' && this.cab.bare)) return;      // rebuilt by the cockpit (fit, 04-models)
       let ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
       let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
       const l = Math.hypot(nx, ny, nz); if (l < 1e-9) return;
@@ -309,6 +310,7 @@
     }
     /* body lofted along +z (aft). sections: [z, y, width, height, exponent, x] */
     loft(sec, n, col, o = {}) {
+      if (this.cab) { if (col === 'frame') return; if (col === 'glass' && this.cab.take.includes(this.cab.n++)) { this.cab.got.push({ sec }); return; } }      // the canopy: only its shape is kept, fit (04-models) makes it
       const ring = s => {
         const e = 2 / (s[4] || 2), out = [];
         for (let i = 0; i < n; i++) {
@@ -370,6 +372,21 @@
         this.quad(q(0, 1), q(1, 1), q(2, 1), q(3, 1), col, ref);
         this.quad(q(0, 1), q(1, -1), q(2, -1), q(3, 1), col, ref);
       }
+    }
+    /* a hole in what looks up, seen from above: Q, convex polygons [x, z] in the plane of the ground, in metres from the nose; only above y0. Each triangle loses the part inside, the rest keeps paint and all */
+    hole(Q, y0) {
+      const T = this.k.map((k, i) => { const v = []; for (let e = i * 3; e < i * 3 + 3; e++) v.push([...this.p.slice(e * 3, e * 3 + 3), ...this.c.slice(e * 4, e * 4 + 4), ...(this.t ? this.t.slice(e * 2, e * 2 + 2) : [0, 0]), ...(this.v ? this.v.slice(e * 4, e * 4 + 4) : [0, 0, 0, 0])]); return [k, v]; }), out = [];
+      const cut = (l, a, b, sg) => { const o = [], d = v => sg * ((b[0] - a[0]) * (v[2] - a[1]) - (b[1] - a[1]) * (v[0] - a[0])); l.forEach((p, i) => { const q = l[(i + 1) % l.length], x = d(p), y = d(q); if (x >= 0) o.push(p); if (x * y < 0) { const t = x / (x - y); o.push(p.map((c, e) => c + (q[e] - c) * t)); } }); return o; };
+      for (const [k, v] of T) {
+        const [a, b, c] = v, ny = (b[2] - a[2]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[2] - a[2]); let L = [v];
+        if (ny > 1e-5 && Math.max(a[1], b[1], c[1]) > y0 && !v.some(q => q[12])) for (const q0 of Q) {
+          const q = q0.map(e => [e[0] + this.ox, e[1] + this.oz]); let A = 0; q.forEach((e, i) => { const f = q[(i + 1) % q.length]; A += e[0] * f[1] - f[0] * e[1]; }); const sg = A > 0 ? 1 : -1, N = [];
+          for (let l of L) { if ((Math.max(...l.map(e => e[2])) < Math.min(...q.map(e => e[1])) || Math.min(...l.map(e => e[2])) > Math.max(...q.map(e => e[1])))) { N.push(l); continue; } for (let i = 0; i < q.length && l.length > 2; i++) { const e = q[i], f = q[(i + 1) % q.length], o = cut(l, e, f, -sg); if (o.length > 2) N.push(o); l = cut(l, e, f, sg); } }
+          L = N;
+        }
+        for (const l of L) for (let i = 1; i < l.length - 1; i++) out.push([k, [l[0], l[i], l[i + 1]]]);
+      }
+      this.p = []; this.c = []; this.k = []; if (this.t) this.t = []; if (this.v) this.v = []; for (const [k, v] of out) { this.k.push(k); for (const q of v) { this.p.push(q[0], q[1], q[2]); this.c.push(q[3], q[4], q[5], q[6]); if (this.t) this.t.push(q[7], q[8]); if (this.v) this.v.push(q[9], q[10], q[11], q[12]); } }
     }
     /* run f once as given and once mirrored in x */
     mirror(f) {

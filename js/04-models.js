@@ -482,7 +482,7 @@
       const wb = [4, 0, 12.6]; g.mirror(m => {
         for (const [a, b, c, k] of [[N, E1, C0], [C0, E1, C1], [C0, C1, A0, 'glass'], [C1, Cs, A0, 'glass'], [E1, S1, C1], [C1, S1, Cs], [A0, Cs, R1], [Cs, S1, R1], [E1, L2, S1], [S1, L2, S2], [S1, S2, R1, 'dark'], [R1, S2, R2], [S2, S3, R2], [R2, S3, TE], [S2, L2, W1], [S2, W1, S3], [S3, W1, TE, 'noz']]) m.tri(a, b, c, k || 'body', In);
         m.quad(L2, TL, TT, W1, 'wing', [4.4, -5, 13]); for (const [a, b, c] of [[N, E1, K0], [E1, L2, K0], [K0, L2, K1], [L2, W1, K1], [W1, TB, K1]]) m.tri(a, b, c, 'body', [0, 3, 9]); m.quad([3.3, -.13, 7.95], [6.6, -.1, 15.9], [6.6, -.1, 17], [2.3, -.1, 13.4], 'wing', [4.4, 5, 13]);
-        m.surf([[.2, .3, 15, 2.9, .14], [2.45, 2.7, 18.1, 2, .06]], 'fin', { t: [.73, -.68, 0] }); m.beam([.66, .47, 3.8], [0, 1.43, 4.7], .05, 'body');
+        m.surf([[.2, .3, 15, 2.9, .14], [2.45, 2.7, 18.1, 2, .06]], 'fin', { t: [.73, -.68, 0] }); m.beam([.66, .47, 3.8], [0, 1.43, 4.7], .05, 'frame');
       });
     },
     b2(g) {
@@ -493,7 +493,7 @@
     },
     sr71(g) {                                             // a long blade with a sharp edge all round, two great engines, black against the heat
       g.paint = black(0x24262b, .22); g.beam([0, .02, -1.5], [0, 0, .3], .07, 'steel'); g.loft([[0, 0, .07, .06, 1.5], [1.6, 0, .95, .42, 1.4], [4, .02, 1.9, .95, 1.4], [8, .05, 2.6, 1.5, 1.5], [13, .05, 3, 1.75, 1.6], [18, 0, 2.7, 1.7, 1.8], [24, 0, 2, 1.45, 2], [30, .08, .9, .7, 2], [32.7, .14, .08, .08, 2]], 14, 'body');
-      g.loft([[5, .4, .3, .1], [5.8, .68, .76, .5], [6.9, .82, .88, .6], [8, .76, .7, .42], [9.4, .7, .4, .2]], 8, 'glass'); g.loft([[6.4, .76, .86, .6], [6.52, .78, .87, .61]], 8, 'frame'); g.loft([[7.6, .72, .72, .4], [10.5, .75, .6, .34], [16, .72, .3, .2]], 8, 'body');
+      g.loft([[5, .4, .3, .1], [5.8, .68, .76, .5], [6.9, .82, .88, .6], [8.3, .8, .78, .54], [9.4, .74, .5, .28]], 8, 'glass'); g.loft([[6.4, .76, .86, .6], [6.52, .78, .87, .61]], 8, 'frame'); g.loft([[9, .72, .66, .38], [10.5, .75, .6, .34], [16, .72, .3, .2]], 8, 'body');
       g.mirror(m => {
         m.surf([[1, 0, 9.5, 18.5, .12], [1.35, 0, 14.4, 14, .3], [4.2, 0, 19.2, 9.6, .28]], 'wing', { sub: 2 }); m.surf([[6, 0, 21.4, 7.2, .22], [8.45, -.02, 25.6, 3.1, .06]], 'wing');
         m.loft([[15.6, 0, .05, .05, 2, 5.2], [17.6, 0, 1, 1, 2, 5.2]], 10, 'steel'); m.loft([[17.3, 0, 1.45, 1.45, 2, 5.2], [18.6, 0, 1.7, 1.7, 2, 5.2], [22, 0, 1.85, 1.85, 2, 5.2], [27, 0, 1.7, 1.7, 2, 5.2]], 12, 'body', { front: 'dark' }); m.loft([[27, 0, 1.62, 1.62, 2, 5.2], [29.2, 0, 1.36, 1.36, 2, 5.2]], 12, 'noz', { back: 'dark' });
@@ -642,6 +642,106 @@
     const n = 16, P = (x, q, i) => [x, Math.cos(i / n * U.TAU) * q, Math.sin(i / n * U.TAU) * q];
     for (const s of [-1, 1]) { const c = s * .2 * k, x0 = c - .15 * k, x1 = c + .15 * k, o = [c, 0, 0]; for (let i = 0; i < n; i++) { g.quad(P(x0, r, i), P(x1, r, i), P(x1, r, i + 1), P(x0, r, i + 1), i % 4 ? 0x1b1c1d : 0x3a3c3d, o); for (const x of [x0, x1]) { g.quad(P(x, r, i), P(x, r * .6, i), P(x, r * .6, i + 1), P(x, r, i + 1), 0x202122, o); g.tri([x, 0, 0], P(x, r * .6, i), P(x, r * .6, i + 1), i % 4 < 2 ? 0xc9cdce : 0x55595b, o); } } }
   };
+  /* ---------- the cockpit as it is seen from outside: a hole in the skin under the canopy, the tub with seats, panel and stick, the crew, the clear glass and the hood that opens (first person has its own, 12a-cockpit).
+     take: which of the glass lofts of SHAPE are the canopy (the others stay dark windows); seats: [z, x] of each man; ws: where the fixed windscreen ends; lids: from where to where goes each piece that opens and
+     how (aft: hinged behind, fwd: in front, side: on the right, slide: it slides back, gull: two halves hinged along the middle), a: how far; bows: other frames; aft: where the glass ends when nothing opens; tail: what the end is made of. No lids: windows that do not open.
+     All lengths in metres from the nose, as in SHAPE */
+  const GOLD = [0xb98b3a, .2], CLEAR = [0x9fb6ba, .1], CAB = {
+    f4: { seats: [[5.35], [7.05]], ws: 4.55, lids: [[4.55, 6.2, 'aft', .75], [6.27, 7.9, 'aft', .75]] }, f105: { seats: [[5.5]], ws: 4.75, lids: [[4.75, 6.6, 'aft', .7]] }, f111: { seats: [[6.6, .4], [6.6, -.4]], ws: 5.75, lids: [[5.75, 7.7, 'gull', 1.05]] },
+    a4: { seats: [[3.5]], ws: 2.85, lids: [[2.85, 4.3, 'aft', .75]] }, f5: { seats: [[4.75]], ws: 4, lids: [[4, 5.6, 'aft', .7]] }, mig21: { seats: [[3.65]], ws: 2.85, lids: [[2.85, 4.25, 'side', 1.25]] }, mig17: { seats: [[3.35]], ws: 2.68, lids: [[2.68, 4.5, 'slide', 1.15]] },
+    a10: { seats: [[3.3]], ws: 2.4, lids: [[2.4, 4.3, 'aft', .75]] }, su25: { seats: [[3.68]], ws: 2.95, lids: [[2.95, 4.3, 'side', 1.25]] }, f16: { seats: [[4.5]], lids: [[2.5, 5.4, 'aft', .62]], tail: 'glass', tint: [0xa89a62, .13] }, f15: { seats: [[5.35]], ws: 4.35, lids: [[4.35, 6.55, 'aft', .7]] },
+    f18: { seats: [[4.75]], ws: 4.1, lids: [[4.1, 6, 'aft', .7]] }, f35: { seats: [[4.15]], lids: [[2.5, 5.3, 'fwd', .7]], bows: [3.5], tint: GOLD }, f22: { seats: [[4.95]], lids: [[3, 6.4, 'aft', .6]], tint: GOLD }, mig29k: { seats: [[5]], ws: 4, lids: [[4, 6, 'aft', .7]] },
+    su57: { seats: [[5.2]], ws: 4.4, lids: [[4.4, 6.5, 'slide', 1.5]], tint: GOLD }, sr71: { seats: [[6.75], [8.35]], ws: 5.75, lids: [[5.75, 7.45, 'aft', .7], [7.5, 9.1, 'aft', .7]], suit: 1 },
+    b52: { seats: [[4.05, .5], [4.05, -.5]], bows: [3.6], posts: 3 }, ac130: { seats: [[3.25, .62], [3.25, -.62]], bows: [2.9], posts: 4 }, tu16: { take: [2], seats: [[4.35, .4], [4.35, -.4]], bows: [3.6], aft: 4.85, posts: 3 }, tu95: { take: [2], seats: [[5, .48], [5, -.48]], bows: [4.2], aft: 5.65, posts: 3 }, tu22: { seats: [[7.6]], bows: [6.6], aft: 8.2, posts: 2 },
+    huey: { seats: [[1.62, .52], [1.62, -.52]], keep: 1, heli: 1 }, ah1: { seats: [[3.42], [2.12]], bows: [1.5, 2.7, 3.15, 4], posts: 2, heli: 1 }, mi24: { take: [0, 1], seats: [[3.5, 0, 1], [1.95, 0, 0]], bows: [1.5, 2.4, 3.1, 4.06], posts: 2, heli: 1 }, mi4: { seats: [[2.15, .42], [2.15, -.42]], bows: [1.3, 2.24], posts: 3, heli: 1 },
+    f117: { seats: [[4.4]], tint: GOLD, flat: [[0, .5, 2.7], [.66, .46, 3.8], [0, 1.42, 4.7], [.8, .72, 5.6]], lids: [[2.7, 5.6, 'aft', .55]] },
+    b2: { seats: [[3.72, .42], [3.72, -.42]], tint: GOLD, panes: [[[.06, 1.36, 3.02], [.78, 1.3, 3.06], [.74, 1.72, 4.1], [.06, 1.82, 4.05]], [[.86, 1.28, 3.12], [1.42, 1.06, 3.7], [1.46, 1.42, 4.6], [.84, 1.7, 4.2]]] }
+  };
+  const PIT = { tub: 0x2c3234, floor: 0x181b1c, board: 0x16191a, hood: 0x101213, seat: 0x363c31, pad: 0x23271f, rail: 0x6b706a };
+  /* glass: smooth, seen through, brighter towards its edges, with the sun and the sky on it */
+  let paneM; const paneMat = () => paneM || (paneM = new THREE.ShaderMaterial({ side: THREE.DoubleSide, transparent: true, depthWrite: false, uniforms: G.baseU({}),
+    vertexShader: `${G.GLSL_LIT} attribute vec4 color; varying vec3 n,p; varying vec4 c,k; void main(){vec4 w=modelMatrix*vec4(position,1.);n=mat3(modelMatrix)*normal;p=w.xyz;c=vec4(color.rgb*(uSky+uSunCol*.6),color.a);k=vec4(fogC(w.xyz),fogF(w.xyz));gl_Position=projectionMatrix*viewMatrix*w;}`,
+    fragmentShader: `uniform vec3 uSun,uSunCol,uZen,uFogCol,uGnd; uniform float uHot,uLight; varying vec3 n,p; varying vec4 c,k; void main(){
+      if(uHot>0.){vec3 s=${G.senseV('plane')};gl_FragColor=vec4(vec3(uHot<1.5?s.x:min(1.,s.y+s.z*uLight)),.4);return;}
+      vec3 m=normalize(n),v=normalize(p-cameraPosition);if(dot(m,v)>0.)m=-m;vec3 r=reflect(v,m);float f=pow(1.-abs(dot(m,v)),3.),g=.07+.6*f,a=c.a+(1.-c.a)*g,s=pow(max(dot(r,uSun),0.),90.);
+      vec3 e=r.y>0.?mix(uFogCol,uZen,sqrt(r.y)):mix(uFogCol,uGnd,min(1.,-r.y*3.)),o=(c.rgb*c.a+e*(1.-c.a)*g)/a;gl_FragColor=vec4(mix(mix(o,uSunCol+.2,s),k.rgb,k.a),max(a,s*.95));}` }));
+  /* one of the crew, sitting: the top of the helmet at h */
+  const sitter = (g, x, h, z, us, c) => {
+    const y = h - .92, suit = c.suit ? 0xc9a24e : us ? 0x5f6a46 : 0x6d6a55, vest = c.suit ? 0xb08a3c : us ? 0x3b422f : 0x4a4636, hel = c.suit ? [0xe9e7df, .5] : c.heli ? [us ? 0x5a6246 : 0xc9c4b2, .25] : us ? [0xd9dad4, .4] : [0xe9e6da, .4], H = y + .77, L = (l, col) => g.loft(l.map(([dz, dy, w, k]) => [z + dz, H + dy, w, k, 2.2, x]), 10, col);
+    L([[-.125, -.005, .13, .15], [-.09, 0, .21, .24], [0, .01, .25, .285], [.08, .005, .235, .255], [.135, -.005, .13, .15]], hel); L([[-.15, .035, .1, .06], [-.118, .04, .2, .115], [-.05, .045, .262, .14]], [0x0d1114, .95]);
+    g.box(x, H - .085, z - .13, .1, .1, .1, 0x2a2f2e, .8, .8); g.beam([x, H - .12, z - .15], [x + .08, y + .42, z - .15], .035, 0x3a403d);
+    g.box(x, y + .58, z + .01, .16, .08, .17, suit); g.box(x, y + .34, z + .02, .4, .44, .25, suit, .92); g.box(x, y + .36, z + .01, .36, .36, .28, vest, .9);
+    for (const s of [-1, 1]) {
+      g.box(x + s * .1, y + .38, z - .137, .045, .36, .012, 0x8d8a6c); const sh = [x + s * .22, y + .5, z + .02], el = [x + s * .27, y + .24, z - .14], hd = s > 0 ? [x + .04, y + .16, z - .4] : [x - .24, y + .14, z - .4]; g.beam(sh, el, .125, suit); g.beam(el, hd, .1, suit); g.box(hd[0], hd[1], hd[2], .085, .09, .11, 0x2b2f28);
+      g.box(x + s * .2, y + .52, z + .02, .13, .11, .19, suit, .8, .8); g.beam([x + s * .11, y, z], [x + s * .12, y + .05, z - .44], .16, suit); g.beam([x + s * .12, y + .05, z - .44], [x + s * .12, y - .3, z - .5], .13, suit);
+    }
+  };
+  const chair = (g, x, h, z, c) => {
+    const y = h - .92; g.box(x, y + .33, z + .235, .44, .78, .1, PIT.seat); g.box(x, h - .15, z + .225, .27, .25, .13, PIT.pad); g.box(x, y - .06, z - .02, .44, .12, .46, PIT.seat); for (const s of [-1, 1]) g.beam([x + s * .19, y - .2, z + .3], [x + s * .19, h - .06, z + .3], .05, PIT.rail);
+    if (!c.heli && !c.posts) for (const s of [-1, 1]) for (let i = 0; i < 3; i++) g.box(x + s * .04 * (i + .5), h - .01, z + .17, .036, .03, .03, i % 2 ? 0x161616 : 0xf0c52b);
+  };
+  /* everything of the cockpit that is part of the airframe goes into g; what moves, the glass and the crew are left in m */
+  const fit = (g, c, T, m) => {
+    const cg = -g.oz, us = T.west, tint = c.tint || CLEAR, D3 = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
+    /* the skin seen from above and from below */
+    const P = g.p, up = [], dn = []; for (let i = 0; i < P.length; i += 9) { const a = [P[i], P[i + 1], P[i + 2] + cg], b = [P[i + 3], P[i + 4], P[i + 5] + cg], q = [P[i + 6], P[i + 7], P[i + 8] + cg], n = (b[2] - a[2]) * (q[0] - a[0]) - (b[0] - a[0]) * (q[2] - a[2]); if (Math.abs(n) > 1e-6) (n > 0 ? up : dn).push([a, b, q, n]); }
+    const hit = (l, x, z, d, best) => { for (const [a, b, q, n] of l) { const u = ((z - a[2]) * (q[0] - a[0]) - (x - a[0]) * (q[2] - a[2])) / n, v = ((b[2] - a[2]) * (x - a[0]) - (b[0] - a[0]) * (z - a[2])) / n; if (u < -1e-4 || v < -1e-4 || u + v > 1.0001) continue; const y = a[1] + u * (b[1] - a[1]) + v * (q[1] - a[1]); if (d * y > d * best) best = y; } return best; };
+    const top = (x, z) => hit(up, x, z, 1, -9), low = z => hit(dn, 0, z, -1, 9);
+    /* panes gathered by piece: 0 what stays, 1 on the lids */
+    const panes = [], pane = i => panes[i] || (panes[i] = { P: [], N: [], I: [] }), hull = [], lids = [], gbs = [], lidG = i => gbs[i] || (gbs[i] = Object.assign(new GB(g.paint), { lid: i })), men = new GB(), rims = [], cuts = [], stand = [], wide = [];
+    if (c.flat || c.panes) {
+      const flat = (i, l) => { const o = pane(i), a = new V3(...l[0]), n = new V3(...l[1]).sub(a).cross(new V3(...l[2]).sub(a)).normalize(), k = o.P.length / 3; if (n.y < 0) n.negate(); for (const v of l) { o.P.push(...v); o.N.push(n.x, n.y, n.z); } for (let j = 1; j < l.length - 1; j++) o.I.push(k, k + j, k + j + 1); }, flip = v => [-v[0], v[1], v[2]];
+      if (c.flat) {
+        const [C0, C1, A0, Cs] = c.flat, t = lidG(1); for (const f of [v => v, flip]) { flat(1, [C0, C1, A0].map(f)); flat(1, [C1, Cs, A0].map(f)); for (const [a, b] of [[C1, A0], [Cs, A0], [C0, C1], [C1, Cs]]) t.beam(f(a), f(b), .06, 'frame'); } t.beam(C0, A0, .05, 'frame');
+        rims.push([C0, C1, Cs, [0, 1.36, 4.85], flip(Cs), flip(C1)]); lids.push([1, [0, Cs[1], Cs[2]], 'aft', c.lids[0][3]]);
+      } else for (const q of c.panes) for (const f of [v => v, flip]) { const l = q.map(f); flat(0, l); cuts.push(l.map(v => [v[0], v[2]])); rims.push(l); for (let i = 0; i < 4; i++) g.beam(l[i], l[(i + 1) % 4], .05, 'body'); }
+      for (const [z, x = 0] of c.seats) stand.push([x, c.flat ? 1.2 : 1.52, z]);
+    } else c.got.forEach((G0, gi) => {
+      const S = G0.sec, z0 = S[0][0], zE = S[S.length - 1][0], sec = z => { let i = 1; while (i < S.length - 1 && S[i][0] < z) i++; const a = S[i - 1], b = S[i], t = U.clamp((z - a[0]) / (b[0] - a[0]), 0, 1); return [1, 2, 3, 4].map(e => (a[e] || 2) + ((b[e] || 2) - (a[e] || 2)) * t); };
+      const on = (z, a, o = 0) => { const [y, w, h, e] = sec(z), s = Math.sin(a), k = Math.cos(a), p = 2 / e; return [(w / 2 + o) * Math.sign(s) * Math.abs(s) ** p, y + (h / 2 + o) * Math.sign(k) * Math.abs(k) ** p, z]; }, nor = (z, a) => { const [y, w, h, e] = sec(z), q = on(z, a), x = q[0] / (w / 2), v = (q[1] - y) / (h / 2), n = new V3(Math.sign(x) * Math.abs(x) ** (e - 1) / w, Math.sign(v) * Math.abs(v) ** (e - 1) / h, 0), d = .04, r = on(z + d, a), l = on(z - d, a); n.normalize(); n.z = -((r[0] - l[0]) * n.x + (r[1] - l[1]) * n.y) / (r[2] - l[2] || 1); return n.normalize(); };
+      /* down to where it meets the skin */
+      const memo = {}, sill = z => { const k = z.toFixed(3); if (memo[k] !== undefined) return memo[k]; let a = 0; for (; a < 2; a += .05) { const q = on(z, a); if (q[1] <= top(q[0], z)) break; } return memo[k] = a; };
+      const shell = (za, zb, i, col, a0, a1) => {                            // a piece of the canopy: glass, or skin where it ends
+        const n = Math.max(2, Math.round((zb - za) / .16)), m2 = 14, o = col ? null : pane(i), t = i ? lidG(i) : g; let pr = null; for (let j = 0; j <= n; j++) { const z = za + (zb - za) * j / n, s = Math.min(sill(z) + .06, 2.05), l = []; for (let k = 0; k <= m2; k++) { const a = U.lerp(a0 === undefined ? -s : a0 * s, a1 === undefined ? s : a1 * s, k / m2); l.push(o ? o.P.length / 3 : on(z, a)); if (o) { const q = on(z, a), v = nor(z, a); o.P.push(...q); o.N.push(v.x, v.y, v.z); hull.push(q); } }
+          if (pr) for (let k = 0; k < m2; k++) if (o) o.I.push(pr[k], l[k], l[k + 1], pr[k], l[k + 1], pr[k + 1]); else t.quad(pr[k], pr[k + 1], l[k + 1], l[k], col, [0, sec(z)[0] - .2, z]); pr = l; }
+      };
+      const bow = (z, i, w = .07, a0, a1) => { const t = i ? lidG(i) : g, s = sill(z) + .05, n = 14; if (s < .3) return; for (let k = 0; k < n; k++) { const a = U.lerp(a0 === undefined ? -s : a0 * s, a1 === undefined ? s : a1 * s, k / n), b = U.lerp(a0 === undefined ? -s : a0 * s, a1 === undefined ? s : a1 * s, (k + 1) / n), y = sec(z)[0], q = [on(z - w / 2, a, .014), on(z - w / 2, b, .014), on(z + w / 2, b, .014), on(z + w / 2, a, .014)], r = [on(z - w / 2, a, -.02), on(z - w / 2, b, -.02), on(z + w / 2, b, -.02), on(z + w / 2, a, -.02)]; t.quad(...q, 'frame', [0, y - .3, z]); t.quad(...r, 'frame', [q[0][0] * 9, y + (q[0][1] - y) * 9 + 9, z]); t.quad(q[0], q[1], r[1], r[0], 'frame', [0, y, z + 9]); t.quad(q[3], q[2], r[2], r[3], 'frame', [0, y, z - 9]); } };
+      const rail = (za, zb, i, e, w = .05) => { const t = i ? lidG(i) : g, n = Math.max(2, Math.round((zb - za) / .2)); for (let j = 0; j < n; j++) { const z = U.lerp(za, zb, j / n), y = U.lerp(za, zb, (j + 1) / n), a = e(z), b = e(y); if (a === null || b === null) continue; t.beam(on(z, a, -.002), on(y, b, -.002), w, 'frame', w); } };
+      const L = c.lids || [], last = L.length ? L[L.length - 1][1] : c.aft || zE, ws = L.length ? c.ws || z0 : last, edge = s => z => s * sill(z);
+      { const s = sill(z0) || .8, r = [0, sec(z0)[0] - .1, z0 + .5], cap = [on(z0, -s), on(z0, -s / 2), on(z0, 0), on(z0, s / 2), on(z0, s)], b = L.length && !c.ws ? lidG(1) : g; for (let k = 0; k < 4; k++) b.tri(cap[k], cap[k + 1], [0, top(0, z0) - .05, z0], 'frame', r); }
+      if (ws > z0) { shell(z0, ws, 0); if (L.length) { bow(ws - .04, 0); for (const s of [-.42, .42]) rail(z0 + .05, ws - .05, 0, z => s * Math.min(1.5, sill(z)), .04); } else for (let k = 0; k < (c.posts || 0); k++) { const f = c.posts === 1 ? 0 : -.62 + 1.24 * k / (c.posts - 1); rail(z0 + .05, last - .1, 0, z => sill(z) < .3 ? null : f * Math.min(1.5, sill(z)), .045); } for (const s of [-1, 1]) rail(z0 + .05, ws, 0, edge(s), .05); }
+      if (!L.length) for (const z of c.bows || []) if (z > z0 && z < zE) bow(z, 0);
+      let id = 1; for (const [a, b, how, k] of L) {
+        const gull = how === 'gull', mid = (a + b) / 2, sx = on(mid, sill(mid)), yb = on(b, sill(b))[1], at = how === 'aft' ? [0, yb, b] : how === 'fwd' ? [0, on(a + .3, sill(a + .3))[1], a] : how === 'side' ? sx : [0, on(mid, 0)[1], mid];
+        for (const s of gull ? [1, -1] : [0]) { const h = s > 0 ? [0, 1] : s ? [-1, 0] : []; shell(a, b, id, null, ...h); bow(a + .035, id, .06, ...h); bow(b - .035, id, .08, ...h); for (const e of s ? [s] : [-1, 1]) rail(a + .02, b, id, edge(e), .055); if (s) rail(a, b, id, () => s * .04, .05); for (const z of c.bows || []) if (z > a && z < b) bow(z, id, .06); lids.push([id++, at, how, s < 0 ? -k : k]); }
+        if (gull) rail(a, b, 0, () => 0, .05);
+      }
+      if (zE > last + .05) { shell(last, zE, 0, c.tail === 'glass' ? null : 'body'); if (c.tail === 'glass') bow(last + .04, 0); }
+      /* the hole, as far back as the last seat */
+      const mine = c.seats.filter(s => c.got.length < 2 || s[2] === gi), zs = mine.map(s => s[0]), hb = Math.min(Math.max(...zs) + .5, last - .08), R = [], Lf = []; wide.push(R); let za = z0 + .1; while (za < hb && on(za, 0)[1] - top(0, za) < .12) za += .05;
+      for (let j = 0, n = Math.max(3, Math.round((hb - za) / .25)); j <= n; j++) { const z = U.lerp(za, hb, j / n), s = sill(z), x = Math.max(.12, Math.abs(on(z, Math.min(s, 1.57))[0]) * .9); R.push([x, top(x, z), z]); Lf.push([-x, top(-x, z), z]); if (j) cuts.push([[R[j - 1][0], R[j - 1][2]], [x, z], [-x, z], [-R[j - 1][0], R[j - 1][2]]]); }
+      rims.push([...R, ...Lf.reverse()]); for (const [z, x = 0] of mine) { const e = sec(z), t = e[0] + e[2] / 2 * Math.max(0, 1 - (Math.min(.98, Math.abs(x) / (e[1] / 2))) ** e[3]) ** (1 / e[3]); stand.push([x, Math.min(t - .06, top(0, z) + .68), z]); }
+    });
+    /* cut the hole, then line it: walls down to the floor, all facing in */
+    const floor = Math.max(Math.min(...stand.map(s => s[1])) - 1.2, ...stand.map(s => low(s[2]) + .1)); if (cuts.length) g.hole(cuts, floor);
+    for (const r of rims) { const n = r.length, mid = [0, floor, r.reduce((s, v) => s + v[2], 0) / n]; mid[0] = r.reduce((s, v) => s + v[0], 0) / n; for (let i = 0; i < n; i++) { const a = r[i], b = r[(i + 1) % n], A = [a[0], floor, a[2]], B = [b[0], floor, b[2]], o = [(a[0] + b[0]) - mid[0], floor + .3, (a[2] + b[2]) - mid[2]]; if (Math.hypot(a[0] - b[0], a[2] - b[2]) < .01) continue; g.quad(a, b, B, A, PIT.tub, o); g.tri(A, B, mid, PIT.floor, [mid[0], floor - 5, mid[2]]); } }
+    /* furniture. One panel for each row of seats */
+    const rows = new Map(); for (const s of stand) { if (!rows.has(s[2])) rows.set(s[2], []); rows.get(s[2]).push(s); chair(g, ...s, c); sitter(men, ...s, us, c); g.beam([s[0], Math.max(floor, s[1] - 1.2), s[2] - .42], [s[0] + .02, s[1] - .72, s[2] - .42], .035, PIT.hood); }
+    for (const [z, l] of rows) { const rim = c.flat || c.panes ? .5 : top(0, z - .7), h = l[0][1], zp = z - .72, half = Math.min(9, ...wide.map(R => { const q = R.find(v => v[2] > zp - .15); return q && zp > R[0][2] - .3 ? q[0] : 9; })), w = Math.min(half * 2 - .06, l.length > 1 ? Math.abs(l[0][0]) * 2 + .7 : .56), y = Math.min(h - .24, Math.max(h - .34, rim + .02)); if (c.panes) continue; g.box(0, y - .24, zp, w, .44, .06, PIT.board); g.box(0, y, zp - .04, w * .94, .05, .26, PIT.hood, .9);
+      for (const s of l) for (let i = 0; i < 6; i++) { const x = s[0] + (i % 3 - 1) * .15, v = y - .12 - (i / 3 | 0) * .15; g.box(x, v, zp + .034, .1, .1, .012, i % 3 === 1 && !i ? 0x4a5a50 : i === 1 && us ? 0x3f8f4c : 0x8d9593); g.box(x, v, zp + .042, .08, .08, .01, i === 1 && us ? 0x1f5a2a : 0x0b0d0d); }
+      if (!c.heli && !c.posts) for (const s of [-1, 1]) { g.box(s * .24, h - .72, z - .15, .12, .12, .8, PIT.board); for (let i = 0; i < 4; i++) g.box(s * .24, h - .655, z - .42 + i * .15, .07, .01, .04, i % 2 ? 0xb9bfbd : 0xc0a02c); } }
+    /* pieces, each from its own hinge */
+    const glass = (o, at) => { if (!o || !o.I.length) return null; const e = new THREE.BufferGeometry(), n = o.P.length / 3, h = G.hex(tint[0]), C = new Float32Array(n * 4); for (let i = 0; i < n; i++) C.set([h[0], h[1], h[2], tint[1]], i * 4); e.setAttribute('position', new THREE.BufferAttribute(new Float32Array(o.P.map((v, i) => v - at[i % 3])), 3)); e.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(o.N), 3)); e.setAttribute('color', new THREE.BufferAttribute(C, 4)); e.setIndex(o.I); e.computeBoundingSphere(); e.shared = true; return e; };
+    const solid = (b, at) => { if (!b.p.length) return null; for (let i = 0; i < b.p.length; i++) b.p[i] -= at[i % 3]; b.skinned(); b.t = Array(b.p.length / 3 * 2).fill(0); b.tile = g.tile; for (let i = 0; i < b.p.length / 3; i++) { b.t[i * 2] = b.p[i * 3]; b.t[i * 2 + 1] = b.p[i * 3 + 2] + at[2]; } const e = b.geo(); e.shared = true; return e; };
+    m.pane = glass(panes[0], [0, 0, cg]); m.crew = solid(men, [0, 0, cg]);
+    m.lids = lids.map(([i, at, how, k]) => ({ g: solid(lidG(i), at), pane: glass(panes[i], at), at: [at[0], at[1], at[2] - cg], how, k }));
+    m.hull = hull;
+  };
+  /* how a lid sits, from closed (0) to open (1) */
+  G.lidPose = (e, L, t) => { const a = U.smooth(0, 1, t) * L.k; e.rotation.set(L.how === 'aft' ? a : L.how === 'fwd' ? -a : 0, 0, L.how === 'side' ? -a : L.how === 'gull' ? a : 0); e.position.set(L.at[0], L.at[1] + (L.how === 'slide' ? Math.min(.1, a * .3) : 0), L.at[2] + (L.how === 'slide' ? a : 0)); };
+  G.paneMat = paneMat; G.hoodOf = T => (CAB[T.base] || {}).lids;
+  /* the glass of an aircraft standing on the flight line, over the merged mesh of its body (parked) */
+  G.glaze = (o, type, nv) => { const g = G.model(type, nv).parkedGlass(); if (g) { const e = new THREE.Mesh(g, paneMat()); e.renderOrder = 4; o.add(e); } return o; };
   const cache = {}, HINGED = new Set(['a4', 'mig17', 'a10', 'su25', 'b52', 'tu16', 'tu95', 'ac130', 'f117']);      // a tail plane with elevators; on the others the whole tail plane turns
   /* nv: the same aircraft in the Navy's white */
   G.model = (type, nv) => {
@@ -649,7 +749,7 @@
     const T = G.TYPES[type], mk = (f, off = true, skip, skin) => { const g = new GB(); g.nv = nv; if (skin) { g.skinned(); if (skin === 1 && !T.heli) { g.half = off ? T.span / 2 : 7.5; g.slab = !HINGED.has(shape); } g.tile = 7.5 * U.clamp(Math.max(T.len, (T.span || 0) * .6) / 16, .8, 3); } if (off) g.oz = -T.cg; nat = T.nat || ''; f(g); nat = ''; const o = g.geo(skip); o.shared = true; return o; };      // tile: metres covered by one square of camouflage
     /* open: the airframe without its canopy, as the pilot sees it from the seat */
     T.notail = !T.heli && ['f117', 'b2', 's70', 'sr71'].includes(shape);      // the elevators are on the wing
-    const m = cache[key] = { body: mk(g => SHAPE[shape](g), true, T.bay && ['bay'], 1), get open() { return this._o || (this._o = mk(g => SHAPE[shape](g), true, T.bay ? ['glass', 'frame', 'bay'] : ['glass', 'frame'], 1)); }, gear: mk(g => { g.paint = metal(0xaaaaaa); gearOf(g, T); }, false) };
+    const c = CAB[shape], M0 = {}, m = cache[key] = Object.assign(M0, { body: mk(g => { if (c) g.cab = { take: c.take || [0], got: [], n: 0, keep: c.keep, bare: c.flat || c.panes }; SHAPE[shape](g); if (c) { c.got = g.cab.got; g.cab = null; fit(g, c, T, M0); } }, true, T.bay && ['bay'], 1) }, { gear: mk(g => { g.paint = metal(0xaaaaaa); gearOf(g, T); }, false) }); Object.defineProperty(m, 'open', { get() { return this._o || (this._o = mk(g => SHAPE[shape](g), true, T.bay ? ['glass', 'frame', 'bay'] : ['glass', 'frame'], 1)); } });
     { const r = (T.big ? 1.15 : .72) / 2, G1 = {}; m.wheels = T.heli ? [] : legsOf(T).map(([x, z, k]) => ({ at: [x, r - T.gear, z], r, g: G1[k] || (G1[k] = mk(g => { g.paint = metal(0xaaaaaa); wheelOf(g, r, k); }, false)) })); }
     if (T.swing) { m.wingR = mk(SHAPE.f111wing, false, 0, 1); m.wingL = mk(g => { SHAPE.f111wing(g); const flip = (l, n) => { for (let i = 0; i < l.length; i += 3 * n) { for (const k of [0, n, 2 * n]) l[i + k] *= -1; for (let q = 0; q < n; q++) { const t = l[i + n + q]; l[i + n + q] = l[i + 2 * n + q]; l[i + 2 * n + q] = t; } } }; flip(g.p, 3); flip(g.t, 2); flip(g.v, 4); for (let i = 3; i < g.v.length; i += 4) if (g.v[i]) g.v[i]++; }, false, 0, 1); m.pivot = [2.05, .55, 12.3 - T.cg]; }
     if (T.hook) m.hook = mk(g => { const L = T.hook[2], n = 6; for (let i = 0; i < n; i++) g.beam([0, 0, L * i / n], [0, 0, L * (i + 1) / n], .11, i & 1 ? 0x15181a : 0xf4f4ee); g.box(0, .02, L, .34, .2, .26, 0x2a2d2f); }, false);      // striped, hinged under the tail
@@ -667,10 +767,15 @@
     }
     m.parked = () => {                                   // one merged mesh for the flight line
       if (m._p) return m._p; const L = [[m.body], [m.gear], ...m.wheels.map(w => [w.g, w.at])]; if (m.wingR) { L.push([m.wingR, m.pivot]); L.push([m.wingL, [-m.pivot[0], m.pivot[1], m.pivot[2]]]); } if (m.prop) for (const p of T.props) L.push([m.prop, p]); if (m.rotor) { L.push([m.rotor, [0, T.heli.main[0], T.heli.main[1]]]); L.push([m.tailR, T.heli.tail]); }
+      for (const q of m.lids || []) if (q.g) { const e = new THREE.Object3D(); G.lidPose(e, q, 1); e.updateMatrix(); L.push([q.g.clone().applyMatrix4(e.matrix)]); }      // nobody on board and the canopy up
       const g = new THREE.BufferGeometry(); let n = 0; for (const q of L) n += q[0].attributes.position.count;
       const P = new Float32Array(n * 3), N = new Float32Array(n * 3), C = new Uint8Array(n * 4), A = new Float32Array(n * 4).fill(9), S = new Uint8Array(n * 4); let o = 0;
       for (const [q, off = [0, 0, 0]] of L) { const a = q.attributes, k = a.position.count; for (let i = 0; i < k; i++) for (let e = 0; e < 3; e++) P[(o + i) * 3 + e] = a.position.array[i * 3 + e] + off[e]; N.set(a.normal.array, o * 3); C.set(a.color.array, o * 4); if (a.aPaint) { A.set(a.aPaint.array, o * 4); S.set(a.aSkin.array, o * 4); } o += k; }
       g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(N, 3)); g.setAttribute('color', new THREE.BufferAttribute(C, 4, true)); g.setAttribute('aPaint', new THREE.BufferAttribute(A, 4)); g.setAttribute('aSkin', new THREE.BufferAttribute(S, 4)); g.computeBoundingSphere(); g.shared = true; return m._p = g;
+    };
+    m.parkedGlass = () => {
+      if (m._g !== undefined) return m._g; const L = []; if (m.pane) L.push(m.pane); for (const q of m.lids || []) if (q.pane) { const e = new THREE.Object3D(); G.lidPose(e, q, 1); e.updateMatrix(); L.push(q.pane.clone().applyMatrix4(e.matrix)); } if (!L.length) return m._g = null;
+      const g = new THREE.BufferGeometry(), I = []; let n = 0; for (const q of L) { for (const i of q.index.array) I.push(i + n); n += q.attributes.position.count; } for (const [k, z] of [['position', 3], ['normal', 3], ['color', 4]]) { const a = new Float32Array(n * z); let o = 0; for (const q of L) { a.set(q.attributes[k].array, o); o += q.attributes[k].array.length; } g.setAttribute(k, new THREE.BufferAttribute(a, z)); } g.setIndex(I); g.computeBoundingSphere(); g.shared = true; return m._g = g;
     };
     return m;
   };

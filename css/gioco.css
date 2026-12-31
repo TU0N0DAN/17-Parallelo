@@ -88,7 +88,7 @@ body:not(.fly) :is(#pad,#thr,#b-pause,#look,#b-gyro,#eject,#b-radar,#b-gear),bod
 #pad #b-view{left:0;width:calc(56*var(--u));bottom:calc(3*var(--u))}#pad #b-wpn{right:0;bottom:calc(3*var(--u))}
 /* the radar's keys right under the all-round set: LOCK, round, then Select, Mode, Range; the ground radar has no Mode and Range takes its place, without a radar the set hangs higher */
 #pad{--rk:calc(var(--t) + 160*var(--u))}.norad #pad{--rk:calc(var(--t) + 68*var(--u))}#pad #b-tgt{right:0;top:calc(var(--rk) + 43*var(--u));background:rgba(58,62,150,.72)}#pad #b-bore{right:0;top:calc(var(--rk) + 76*var(--u))}#pad #b-rng{right:0;top:calc(var(--rk) + 109*var(--u))}.gnd #pad #b-rng{top:calc(var(--rk) + 76*var(--u))}
-#pad #b-auto{background:rgba(26,96,58,.74)}#pad #b-flare{background:rgba(146,104,20,.76);width:calc(66*var(--u))}
+#pad #b-auto{background:rgba(26,96,58,.74)}#pad #b-flare{background:rgba(146,104,20,.76);width:calc(66*var(--u))}#pad #b-flare span{display:grid;gap:calc(1.5*var(--u));font-size:calc(12.5*var(--u));white-space:nowrap}#pad #b-flare b{font-size:calc(12*var(--u))}
 #pad #b-lock{right:calc(11*var(--u));top:var(--rk);width:calc(38*var(--u));height:calc(38*var(--u));border:1.5px solid rgba(8,12,14,.7);background:rgba(206,30,20,.86);color:#fff}#pad #b-lock b{font:700 calc(12.5*var(--u))/1 var(--text)}
 #pad #b-lock:is(.on,.held){background:#ff3a26;border-color:#fff}
 #pad .pl.on{background:var(--hud);color:#10201a;text-shadow:none}
@@ -146,7 +146,7 @@ body.fly.down:not(.modal,.duel) #after{display:flex}
 body.out #after{left:auto;right:calc(14*var(--u) + var(--r))}
 #log{position:absolute;z-index:4;left:calc(var(--l) + 200*var(--u));right:calc(var(--r) + 200*var(--u));top:calc(var(--t) + 48*var(--u));display:grid;justify-items:center;gap:calc(3*var(--u));pointer-events:none}
 #log p{background:rgba(8,16,20,.66);padding:calc(3*var(--u)) calc(11*var(--u));font-weight:700;font-size:calc(14*var(--u));line-height:1.25;color:#eef4ee;text-align:center;text-wrap:balance}
-#log .good{color:#8dffab}#log .warn{color:#ffd166}#log .danger{background:#c0271c;color:#fff}#log .radio{color:#fff}
+#log .good{color:#8dffab}#log .warn{color:#ffd166}#log .medium{color:#ff8a00}#log .heavy{color:#ff3a26}#log .danger{background:#c0271c;color:#fff}#log .radio{color:#fff}
 body.menu #log,body.fin #log{display:none}
 /* the war is over but the flight is not: a plate across the sky, and the seconds to the next one */
 #fin{position:absolute;z-index:5;left:50%;top:calc(var(--t) + 48*var(--u));transform:translateX(-50%);width:max-content;max-width:calc(430*var(--u));padding:calc(5*var(--u)) calc(16*var(--u)) calc(6*var(--u));display:grid;grid-template-columns:auto auto;align-items:center;gap:0 calc(16*var(--u));background:rgba(8,16,20,.74);pointer-events:none;color:#fff}
@@ -155,6 +155,9 @@ body.menu #log,body.fin #log{display:none}
 #story b{display:block;color:#ffd166}
 
 /* blackout and redout: over everything in flight, under the sheets */
+/* out of the combat zone: everything in black and white but the warning */
+body.ooz :is(#gl,#hud,#log,#pad,#thr,#eject,#gmap,#b-pause,#b-gyro,#b-radar,#pip){filter:grayscale(1)}
+#zone{position:absolute;z-index:14;left:0;right:0;top:max(var(--t) + 62*var(--u),24%);display:grid;justify-items:center;gap:calc(3*var(--u));pointer-events:none;color:#ff0000;font:700 calc(20*var(--u))/1 "B612 Mono",ui-monospace,Menlo,monospace;text-shadow:0 0 2px rgba(8,14,18,.8);white-space:nowrap}#zone b{font-size:calc(30*var(--u))}body:not(.ooz) #zone{display:none}
 #veil{position:absolute;inset:0;z-index:15;pointer-events:none;display:none}
 #m-rank{position:absolute;left:calc(17*var(--u) + var(--l));top:calc(53*var(--u) + var(--t));font-size:calc(15*var(--u));font-weight:700;line-height:1.2;text-shadow:0 1px 2px rgba(10,24,48,.7);text-align:left;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px;z-index:4;padding:calc(4*var(--u)) calc(8*var(--u)) calc(6*var(--u)) 0}
 .xp{position:relative;height:calc(16*var(--u));margin:calc(8*var(--u)) 0 calc(14*var(--u));background:var(--deep);border-radius:calc(8*var(--u));overflow:hidden}.xp i,.xp u{position:absolute;left:0;top:0;bottom:0;width:0}.xp u{background:var(--acc)}.xp i{background:#fff;opacity:.55;z-index:1}

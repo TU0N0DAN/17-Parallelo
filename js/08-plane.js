@@ -156,7 +156,7 @@
       G.scene.add(O); G.planes.push(this);
     }
     load() {
-      const T = this.T; this.hp = T.hp; this.dmg = { el: 0, ai: 0, ru: 0, sa: 0, sr: 0 }; this.mayday = false; this.mdT = 0; this.tvN = 0; this.downed = null; this.ammo = T.gun ? T.gun.n : 0; this.flares = T.flares; this.fuel = 1; this.wpn = G.wpnOf(T, this.fit, this.cam).map(([k, n]) => ({ k, n, max: n, W: G.WPN[k] })); this.wi = this.wi || 0;   // wi -1: weapons safe
+      const T = this.T; this.hp = T.hp; this.dmg = { el: 0, ai: 0, ru: 0, sa: 0, sr: 0 }; this.mayday = false; this.mdT = 0; this.tvN = 0; this.downed = null; this.ammo = T.gun ? T.gun.n : 0; this.flares = T.flares; this.chaffs = Math.ceil(T.flares / 2); this.fuel = 1; this.wpn = G.wpnOf(T, this.fit, this.cam).map(([k, n]) => ({ k, n, max: n, W: G.WPN[k] })); this.wi = this.wi || 0;   // wi -1: weapons safe
     }
     place(x, y, z, hdg, speed) {
       this.pos.set(x, y, z); this.q.setFromAxisAngle(Y, -hdg); this.basis(); this.dir.copy(this.f); this.speed = speed === undefined ? this.T.vMil * .85 : speed; this.vel.copy(this.dir).multiplyScalar(this.speed); this.prev.copy(this.pos); this.att = { h: hdg, p: 0, r: 0, y: 0 }; this.sync(); return this;
@@ -179,7 +179,7 @@
       const h = T.heli, up = h ? .17 : this.rpm < .3 ? .13 : .42, want = this.eng ? (h && this.mayday ? .87 : 1) : 0; this.rpm = U.clamp(this.rpm + U.clamp(want - this.rpm, -dt * (h ? .12 : .4), dt * up), 0, 1); this.brk = U.clamp(this.brk + U.clamp(this.ctrl.brake - this.brk, -dt * 2.4, dt * 2.4), 0, 1); if (this.rpm < .85) this.ab = false; if (this.tko > 0) this.tko -= dt;
       if (T.bay) { const k = this.weapon && this.weapon.W.kind, open = this.player ? k === 'bomb' || k === 'nuke' || !!this.weapon && !!(this.weapon.W.tv || this.weapon.W.cam) : !!this.bayAI, b0 = this.bay; this.bay = U.clamp(this.bay + (open ? dt : -dt) / 1.6, 0, 1); if (this.player && b0 !== this.bay && (b0 === 0 || b0 === 1)) G.audio.servo(1.6); }
       if (this.mayday) { this.mdT += dt; this.hp -= T.hp * .01 / 3 * dt; if (this.hp <= 0) { if (this.ground) this.hp = T.hp * .001; else { this.die(this.downed, 'esploso'); return; } } }      // burning: 1% every three seconds, and at zero she blows up in the air
-      if (this.ground) this.roll(dt); else if (h) { if (this.player && G.opt.volo === 'libero') this.loose(dt); else this.hover(dt); } else this.fly(dt);
+      if (this.player) this.peak(dt); if (this.ground) this.roll(dt); else if (h) { if (this.player && G.opt.volo === 'libero') this.loose(dt); else this.hover(dt); } else this.fly(dt);
       if (!this.alive) return; if (this.hookM) this.hooks(dt); if (!h) this.sonic(dt);
       this.basis(); this.arms(dt); this.seeker(dt); this.look(dt);
     }
@@ -191,6 +191,13 @@
       if (this.fuel <= 0) this.eng = this.ab = false;
     }
 
+    /* the player close to the highest she can go (three seconds away at this rate of climb): the air no longer holds her. She stalls, the nose drops below the horizon by itself, whatever the stick says, and only then
+       the controls come back. A helicopter sinks a little way */
+    peak() {
+      const T = this.T, y = this.pos.y, vy = this.vel.y; if (this.ground) this.top = false; else if (!this.top) { if (y + Math.max(0, vy) * 3 > T.ceil) { this.top = true; G.audio.deny(); if (G.auto && G.auto.alt > T.ceil - 600) G.auto.alt = T.ceil - 600; } }
+      else if (T.heli ? y < T.ceil - 150 : this.climb < -.2 && this.dir.y < -.12) this.top = false;
+    }
+
     /* helicopters: the lever is the collective, the stick tilts the rotor disc; let go and it settles into a hover */
     hover(dt) {
       const T = this.T, H = T.heli, c = this.ctrl, v = this.vel, A = this.att, lift = U.smooth(.5, .92, this.rpm), sn = Math.sin(A.h), cs = Math.cos(A.h), hold = this.player && G.auto && G.auto.heli ? G.auto : null; let fw = v.x * sn - v.z * cs, sd = v.x * cs + v.z * sn, vy = v.y;
@@ -199,7 +206,7 @@
       A.y += ((U.lerp(c.roll * H.yaw, Math.tan(A.r) * g0 * 2.4 / Math.max(22, Math.abs(fw)), k) + c.yaw * H.yaw) * lift + (lift < .3 ? .8 : 0) - A.y) * E(3.6); A.h = U.wrap(A.h + A.y * dt);
       fw += (-Math.tan(A.p) * g0 * lift - Math.tan(.42) * g0 / (H.v * H.v * (this.rush || 1) ** 2) * fw * Math.abs(fw) - (idle ? U.clamp(fw * .3, -2.4, 2.4) : 0)) * dt; sd += (Math.tan(A.r) * g0 * .6 * (1 - k * .85) * lift - sd * (.55 + 1.7 * k)) * dt;
       const cush = Math.max(0, this.agl - T.gear), hang = this.player && T.rgear && this.gearK < .95 && cush < 3 && this.eng ? (3 - cush) * 1.6 : -99, ct = Math.max(hang, c.coll > 0 ? c.coll * H.up : Math.max(c.coll * H.dn, -1.5 - cush * .28)), spin = this.eng ? 1 : U.smooth(.12, .4, this.rpm); vy += (U.clamp((ct - vy) * 1.5, -7, 8) * lift + (1 - lift) * U.clamp((U.lerp(-34, -13, spin) - vy) * .8, -g0, 6)) * dt;
-      const s2 = Math.sin(A.h), c2 = Math.cos(A.h); v.set(s2 * fw + c2 * sd, vy, -c2 * fw + s2 * sd); this.pos.addScaledVector(v, dt); this.speed = v.length(); this.gload = 1; this.stalling = false; this.fall = 0; if (this.pos.y > T.ceil) this.pos.y = U.lerp(this.pos.y, T.ceil, .03);
+      if (this.top) vy += (-9 - vy) * E(1.5); const s2 = Math.sin(A.h), c2 = Math.cos(A.h); v.set(s2 * fw + c2 * sd, vy, -c2 * fw + s2 * sd); this.pos.addScaledVector(v, dt); this.speed = v.length(); this.gload = 1; this.stalling = !!this.top; this.fall = 0; if (this.pos.y > T.ceil) this.pos.y = U.lerp(this.pos.y, T.ceil, .03);
       this.q.setFromAxisAngle(Y, -A.h).multiply(dq.setFromAxisAngle(a1.set(1, 0, 0), A.p * .55)).multiply(dq.setFromAxisAngle(a1.set(0, 0, 1), -A.r * .9)); this.basis(); if (this.speed > 4) this.dir.copy(v).divideScalar(this.speed); else this.dir.copy(this.f);
       if (this.player && this.rpm > .5) G.shake = Math.max(G.shake, .05 + .14 * U.smooth(5, 9, fw) * U.smooth(16, 11, fw));      // the shudder of translational lift
       const h = W.ground(this.pos.x, this.pos.z), agl = this.pos.y - h; this.legs(dt); if (this.settle(agl, h, Math.abs(A.p) < .3 && Math.abs(A.r) < .3)) return;
@@ -238,7 +245,7 @@
       if (u.y > .6 && this.eng) { let lo = -1.5 - cush * .28; if (T.rgear && this.gearK < .95 && cush < 3) lo = Math.max(lo, (3 - cush) * 1.6); if (vy < lo) P += Math.min((lo - vy) * 2.5, 14) * U.smooth(.6, .85, u.y); }
       P *= lift; const uf = u.x * s2 - u.z * c2, us = u.x * c2 + u.z * s2;
       fw += (P * uf - Math.sin(.38) * g0 / (H.v * H.v) * fw * Math.abs(fw) * (1 + 5 * Math.max(0, Math.abs(fw) / H.v - 1)) - (idle && !this.inv ? U.clamp(fw * .3, -2.4, 2.4) : 0)) * dt; sd += (P * us - sd * (.55 + 1.7 * k) * U.lerp(1, .3, B)) * dt; vy += (P * u.y - g0 - U.lerp(U.lerp(.29, .75, spin), KV, lift) * vy) * dt;
-      v.set(s2 * fw + c2 * sd, vy, -c2 * fw + s2 * sd); this.pos.addScaledVector(v, dt); this.speed = v.length(); this.gload = 1; this.stalling = false; this.fall = 0; if (this.pos.y > T.ceil) this.pos.y = U.lerp(this.pos.y, T.ceil, .03); if (this.speed > 4) this.dir.copy(v).divideScalar(this.speed); else this.dir.copy(f);
+      if (this.top) vy += (-9 - vy) * E(1.5); v.set(s2 * fw + c2 * sd, vy, -c2 * fw + s2 * sd); this.pos.addScaledVector(v, dt); this.speed = v.length(); this.gload = 1; this.stalling = !!this.top; this.fall = 0; if (this.pos.y > T.ceil) this.pos.y = U.lerp(this.pos.y, T.ceil, .03); if (this.speed > 4) this.dir.copy(v).divideScalar(this.speed); else this.dir.copy(f);
       A.p = U.clamp(pa / .55, -.5, .5); A.r = U.clamp(this.bank / .9, -.9, .9); if (this.rpm > .5) G.shake = Math.max(G.shake, .05 + .14 * U.smooth(5, 9, fw) * U.smooth(16, 11, fw) + .1 * B);
       const h = W.ground(this.pos.x, this.pos.z), agl = this.pos.y - h; this.legs(dt); if (this.settle(agl, h, u.y > .955)) return;
       if (u.y < .8) { const r = H.main[2] * Math.sqrt(Math.max(0, 1 - u.y * u.y)); if (agl + H.main[0] * u.y - r < 0) { this.die(this.lastHit && this.age - this.lastHit.t < 6 ? this.lastHit.by : null, 'schianto'); return; } }      // a blade in the ground
@@ -250,7 +257,7 @@
       const T = this.T, c = this.ctrl, w = this.w, v = this.speed, vr = v / T.vCorner;
       /* just off the runway (off from 0 to 1): stick, thrust and flight path pass little by little from the wheels to the air, sooner if she is already well up */
       if (this.off < 1) this.off = Math.min(1, Math.max(this.off + dt / (T.big ? 8 : 6), (this.agl - T.gear) / 60)); const fr = U.smooth(0, 1, this.off), pm = this.pitchMax() * U.lerp(.3, 1, fr);
-      const k = 1 - Math.exp(-T.resp * dt), tp = U.clamp(c.pitch, -1, 1) * (c.pitch >= 0 ? 1 : .6) * pm, tr = U.clamp(c.roll, -1, 1) * T.roll * U.lerp(.3, 1, fr) * U.clamp(.25 + vr * .85, 0, 1.12) * (this.mayday ? Math.min(3, .5 + this.mdT * .1) : 1), ty = U.clamp(c.yaw, -1, 1) * T.yaw * U.clamp(vr, .2, 1);
+      const k = 1 - Math.exp(-T.resp * dt), tp = this.top ? 0 : U.clamp(c.pitch, -1, 1) * (c.pitch >= 0 ? 1 : .6) * pm, tr = U.clamp(c.roll, -1, 1) * T.roll * U.lerp(.3, 1, fr) * U.clamp(.25 + vr * .85, 0, 1.12) * (this.mayday ? Math.min(3, .5 + this.mdT * .1) : 1), ty = U.clamp(c.yaw, -1, 1) * T.yaw * U.clamp(vr, .2, 1);
       /* the player's rudder: the nose drifts to one side of the way she is really going (slip, 10 degrees at most, as fast as T.yaw), while the way itself turns by a third of that. Let go and the nose comes back, keeping only the little that was turned */
       /* with the gun selected she rolls round the way she is going, a few degrees under the nose, and not round the nose: the nose draws a circle, and the rounds already in the air, and with them the gun funnel, curl away to the side as in the F-16's sight */
       let yr = ty, sl = 0; if (this.player) { const s0 = this.slip || 0, M = .175; sl = this.slip = s0 + (U.clamp(c.yaw, -1, 1) * M - s0) * (1 - Math.exp(-T.yaw * U.clamp(vr, .2, 1) / M * dt)); yr = ty / 3 + (dt > 0 ? (sl - s0) / dt : 0); if (this.gunSel && !this.mayday) yr -= w.z * CONE; }
@@ -260,7 +267,9 @@
       /* trimmed 1 g of lift against gravity: a banked aircraft turns by itself and lets its nose sink */
       const L = U.clamp((v / T.vStall) ** 2, 0, 1); a1.copy(u).multiplyScalar(L).sub(Y); a1.addScaledVector(f, -a1.dot(f)); a2.crossVectors(f, a1); const ga = a2.length();
       if (ga > 1e-5) this.q.premultiply(dq.setFromAxisAngle(a2.multiplyScalar(1 / ga), ga * g0 * G.GK / Math.max(v, 40) * dt));
-      this.stalling = L < .93;
+      /* at the ceiling (peak): the nose falls towards the ground, from any attitude */
+      if (this.top && this.climb > -.3) { a2.crossVectors(f, Y).negate(); const s = a2.length(); if (s > .05) a2.divideScalar(s); else a2.copy(this.r).negate(); this.q.premultiply(dq.setFromAxisAngle(a2, (T.big ? .28 : .5) * dt)); this.basis(); }
+      this.stalling = L < .93 || !!this.top;
       /* speed */
       const alt = this.pos.y, hurt = this.hp < T.hp * .3 ? .82 : 1, th = (this.ab ? U.lerp(T.aMil, T.aAB, this.abk) : T.aMil * this.thr) * this.rpm * U.clamp(1.12 - alt / 17000, T.thin || .35, 1.05) * hurt * this.power * U.lerp(T.gk || (T.big ? .95 : .37), 1, fr), dens = U.clamp(1.05 - alt / 21000, .45, 1.05);
       /* thin air: past the speed of plain thrust the drag falls away with height, just enough for the top speed to be the real one */
@@ -272,7 +281,7 @@
       const y0 = this.dir.y; if (sl) a1.copy(f).multiplyScalar(Math.cos(sl)).addScaledVector(this.r, -Math.sin(sl)); else a1.copy(f); this.dir.lerp(a1, 1 - Math.exp(-3.4 * U.clamp(v / T.vStall - .4, .3, 1.5) * dt));
       if (fr < 1) this.dir.y = U.lerp(y0 + g0 * (this.carry(this.climb - Math.asin(U.clamp(y0, -1, 1))) - 1) / Math.max(v, 25) * dt, this.dir.y, fr);      // she rises only by what the wings carry beyond her weight, and sinks back if it is less
       this.dir.normalize();
-      this.fall += ((1 - L) * 60 - this.fall) * (1 - Math.exp(-dt)); this.vel.copy(this.dir).multiplyScalar(this.speed); this.vel.y -= this.fall;
+      this.fall += ((1 - (this.top ? Math.min(L, .5) : L)) * 60 - this.fall) * (1 - Math.exp(-dt)); this.vel.copy(this.dir).multiplyScalar(this.speed); this.vel.y -= this.fall;
       this.pos.addScaledVector(this.vel, dt); this.gload = 1 * u.y + w.x * v / g0;
       { const top = T.ceil; if (this.pos.y > top) this.pos.y = U.lerp(this.pos.y, top, .02); }
       /* the player works the undercarriage himself; for the others it comes down low and slow, and goes up after take-off */
@@ -376,7 +385,7 @@
       G.shake = Math.min(1.6, G.shake + .9); G.audio.radio(); G.audio.broken(this); }
     jam(k) {
       const D = this.dmg, h = !!this.T.heli, s = Math.random() < .5 ? -1 : 1, more = D[k] > 0; D[k] = Math.min(1, D[k] + .5); if (k === 'ai' && !more) D.sa = s; if (k === 'ru' && !more) D.sr = s;
-      const n = h ? { el: TX('Pitch control', 'Comando di beccheggio'), ai: TX('Roll control', 'Comando di rollio'), ru: TX('Tail rotor', 'Rotore di coda') }[k] : { el: TX('Elevator', 'Elevatore'), ai: TX('Ailerons', 'Alettoni'), ru: TX('Rudder', 'Timone') }[k], m = k === 'ai' && !h ? 'i' : 'o'; G.say(n + (more ? TX(' almost useless', ' quasi fuori uso') : TX(' damaged', ' danneggiat' + m)), 'warn', 3.4); if (!G.audio.broken(this)) G.audio.deny();
+      const n = h ? { el: TX('Pitch control', 'Comando di beccheggio'), ai: TX('Roll control', 'Comando di rollio'), ru: TX('Tail rotor', 'Rotore di coda') }[k] : { el: TX('Elevator', 'Elevatore'), ai: TX('Ailerons', 'Alettoni'), ru: TX('Rudder', 'Timone') }[k], m = k === 'ai' && !h ? 'i' : 'o'; G.say(n + (more ? TX(' almost useless', ' quasi fuori uso') : TX(' damaged', ' danneggiat' + m)), more ? 'heavy' : 'medium', 3.4); if (!G.audio.broken(this)) G.audio.deny();
     }
     /* the controls as they arrive at the surfaces: less travel, and a pull to one side to be held against */
     limp() { const D = this.dmg, c = this.ctrl, air = this.ground ? 0 : 1; if (D.el) c.pitch *= 1 - .6 * D.el; if (D.ai) c.roll = U.clamp(c.roll * (1 - .6 * D.ai) + D.sa * .07 * D.ai * air, -1, 1); if (D.ru) c.yaw = U.clamp(c.yaw * (1 - .7 * D.ru) + D.sr * .22 * D.ru * air, -1, 1);
@@ -449,6 +458,10 @@
         if (Math.random() < .3) { m.target = G.flares[G.flares.length - 1]; m.fooled = true; } }
       if (this.player) G.audio.flare(); return true;
     }
+    /* a cloud of chaff: every radar that holds this aircraft lets go of it, and for as long as the cloud lasts (G.CHAFF, 09-weapons) none can take it again; radar missiles on their way go for the cloud. No use against heat seekers */
+    chaff() { if (this.chaffs <= 0 || this.ground || G.chaffed(this)) return false; this.chaffs--; G.dropChaff(this); if (G.net.on) G.net.chaffed(this); return true; }
+    /* the CM key: a pair of flares, and chaff too unless the last cloud is still up */
+    cm() { const f = this.flare(), c = this.chaff(); if (c && !f) G.audio.flare(); return f || c; }
 
     /* what the missile heads can see */
     seeker(dt) {
@@ -474,7 +487,7 @@
         if (s.kind === 'ir' && this.player) { max = G.IRMAX; if (!K.all && asp > Math.PI / 2) { ok = false; no = TX('Get behind the target', 'Mettiti dietro al bersaglio'); } }      // the player's: 5 nm, anywhere in the rear half
         else if (s.kind === 'ir') { max *= (e.ab ? 1.25 : .45 + e.rpm * .3 + e.thr * .25) * U.lerp(1, .5, U.clamp(asp / Math.PI, 0, 1)); if (asp > K.aspect) { ok = false; no = K === G.WPN.k13 ? TX('K-13: get on the enemy’s tail', 'K-13: mettiti in coda al nemico') : TX('Too head-on for the AIM-9', 'Troppo di fronte per l’AIM-9'); } }
         if (s.kind !== 'ir' || !this.player) max = Math.min(max, K.life * (K.mean * (this.speed * .75 + K.spd) - e.vel.dot(a1)));      // and never where the missile would run out before getting there
-        if (d > max) { ok = false; no = no || TX('Target too far', 'Bersaglio lontano'); } if (d < K.min * .8) { ok = false; no = TX('Too close', 'Troppo vicino'); } if (s.kind === 'radar' && (G.inClutter(e) || G.low(this) || G.meteo.jam(this.pos, e.pos, this.id))) ok = false; if (off > cone) ok = false;
+        if (d > max) { ok = false; no = no || TX('Target too far', 'Bersaglio lontano'); } if (d < K.min * .8) { ok = false; no = TX('Too close', 'Troppo vicino'); } if (s.kind === 'radar' && (G.chaffed(e) || G.inClutter(e) || G.low(this) || G.meteo.jam(this.pos, e.pos, this.id))) ok = false; if (off > cone) ok = false;
         const sc = off + d * 1e-5 - (e === this.target ? (this.player && G.tgtLock ? (s.kind === 'ir' ? .32 : .8) : .12) : 0) - (held ? .3 : 0) + (ally && !(e === this.target && G.tgtLock) ? .12 : 0);       /* enemies before friends; a target picked with Select comes first */
         if (ok) { if (sc < bs) { bs = sc; best = e; } } else if (!hear) { hear = e; why = no; }
       }

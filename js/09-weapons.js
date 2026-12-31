@@ -5,7 +5,7 @@
   /* the player can hurt anybody, his own side included; the others only the enemy */
   const fair = (own, p) => p.side !== own.side || (!!own.player && p !== own);
   G.launches = [];                                       // where missiles have left the ground, for the all-round set
-  G.flares = []; G.wrecks = []; const SH = [];             // SH: anti-aircraft shells on their way up
+  G.flares = []; G.chaffs = []; G.wrecks = []; const SH = [];             // SH: anti-aircraft shells on their way up
   /* a thing on the ground, seen as something a missile can follow */
   G.markOf = s => s.mk || (s.mk = { s, pos: new V3(s.x, Math.max(s.y + s.hy * .7, W.ground(s.x, s.z) + 2), s.z), vel: new V3(), get alive() { return s.alive; } });
 
@@ -107,7 +107,7 @@
       if (K.laser) { const z = G.glint(m.side, m.pos, m.dir, .9, null, 14000, m.target); if (z) { m.dark = 0; m.lit = true; g = m.target = z; } else if ((m.dark = (m.dark || 0) + dt) > .35) { if (m.lit !== false) { m.lit = false; if (m.owner.player && !m.told) G.say(m.js > .1 ? TX('LGB: laser disrupted by the storm', 'LGB: laser disturbato dalla tempesta') : TX('LGB: laser lost, falling unguided', 'LGB: laser interrotto, cade senza guida'), 'warn', 3); m.told = m.js > .1; } g = m.target = null; } }
       if (!g && K.laser && m.t > .22) { a.copy(m.dir).multiplyScalar(m.speed); const d = Math.exp(-.02 * dt); a.x *= d; a.z *= d; a.y -= GR * dt; m.speed = a.length(); m.dir.copy(a).divideScalar(m.speed); } else if (!g && K.tv && !m.way && m.t > .22) { m.dir.y -= 9.8 / m.speed * dt; m.dir.normalize(); }
       /* a radar of its own (AIM-120, R-77): with nothing to follow it looks ahead by itself, in a narrow cone (HUNT), and goes for the aircraft nearest to its axis. The player's does not tell friend from foe */
-      if (K.active && !g && !m.out && !m.dud && m.t > .6 && (m.hunt = (m.hunt || 0) - dt) < 0) {
+      if (K.active && !g && !m.out && !m.dud && !m.fooled && m.t > .6 && (m.hunt = (m.hunt || 0) - dt) < 0) {
         m.hunt = .2; let s = 1e9; for (const p of G.planes) { if (!p.alive || p.ground || p.gone || p === m.owner || !fair(m.owner, p) || G.inClutter(p)) continue; a.copy(p.pos).sub(m.pos); const d = a.length(), an = Math.acos(U.clamp(a.dot(m.dir) / d, -1, 1)); if (d < 9300 && an < HUNT && an < s && !G.meteo.jam(m.pos, p.pos, p.id) && W.los(m.pos, p.pos)) { s = an; g = p; } }      // of several, the one nearest to the middle of the cone
         if (g) { m.target = g; m.lost = 0; if (m.risk !== undefined) { m.free = true; m.risk = .2; m.luck = Math.random(); } }
       }
@@ -138,7 +138,7 @@
       if (m.t < 0) m.pos.addScaledVector(m.dv, dt); else m.pos.addScaledVector(m.dir, m.speed * dt); if (m.fall) { m.pos.y -= m.fall * dt; if (m.t >= 0) m.fall *= Math.exp(-3 * dt); }
       if (g && m.t >= 0) {                                // closest approach during this step
         const px = g.prev || g.pos; a.copy(m.prev).sub(px); b.copy(m.pos).sub(g.pos).sub(a); const s = U.clamp(-a.dot(b) / (b.lengthSq() + 1e-6), 0, 1), d = a.addScaledVector(b, s).length();
-        if (d < K.fuze + (g.T ? g.T.len * .1 : 0) && s < 1 || d < 4) { m.pos.copy(g.pos).add(a); burst(m); if (m.fooled || (K.kind === 'ir' && !g.T)) { g.alive = false; g.t = 99; } off(i); continue; }
+        if (d < K.fuze + (g.T ? g.T.len * .1 : 0) && s < 1 || d < 4) { m.pos.copy(g.pos).add(a); burst(m); if (!g.chaff && (m.fooled || (K.kind === 'ir' && !g.T))) { g.alive = false; g.t = 99; } off(i); continue; }
         if (g.T && !m.fooled) g.threat = g.threat ? Math.min(g.threat, d) : d;
       }
       const h = W.ground(m.pos.x, m.pos.z); if (K.kind === 'agm' && m.t > .3 && (m.pos.y < h || (m.pos.y < h + 150 && W.hitAt(m.pos.x, m.pos.y, m.pos.z, 1)))) { m.pos.y = Math.max(h, m.pos.y); burst(m); off(i); continue; }
@@ -154,6 +154,22 @@
       const f = G.flares[i]; f.t += dt; if (f.t > f.life) { f.alive = false; G.flares.splice(i, 1); continue; }
       f.prev = f.prev || new V3(); f.prev.copy(f.pos); f.vel.multiplyScalar(Math.exp(-.9 * dt)); f.vel.y -= 16 * dt; f.pos.addScaledVector(f.vel, dt);
       fx.spot(f.pos.x, f.pos.y, f.pos.z, R(7, 12) * (1 - f.t / f.life * .5), 0xffe2b0, 1, G.SENSE.flare); fx.lamp(f.pos.x, f.pos.y, f.pos.z, G.SENSE.BY_FLARE[1], G.SENSE.BY_FLARE[0] * (1 - f.t / f.life * .5)); if (Math.random() < dt * 26) fx.puff(f.pos.x, f.pos.y, f.pos.z, f.vel.x * .3, 3, f.vel.z * .3, .8, R(3, 5), 1.5, 0xf0ede6, 0xc9c5bd, { drag: 2 });
+    }
+  };
+
+  /* ---------- chaff: strips of foil that hang in the air. Each release leaves three false contacts on the radars for G.CHAFF seconds. Only the player's aircraft, and those of the other real players, carry it ---------- */
+  G.CHAFF = 5; G.chaffed = p => !!p.cloud && p.cloud.alive; let chN = 0;
+  G.dropChaff = p => {
+    for (const s of [0, -1, 1]) { const o = { chaff: true, id: 9e5 + ++chN, own: p, side: p.side, pos: p.at([s * 3, 0, p.T.len * .5], new V3()), vel: p.vel.clone().multiplyScalar(s ? .5 : .3).addScaledVector(p.r, s * R(45, 80)).addScaledVector(p.u, R(-12, 18)), prev: new V3(), t: 0, alive: true }; o.prev.copy(o.pos); G.chaffs.push(o); if (!s) p.cloud = o; }
+    for (const m of G.missiles) if (!m.ghost && m.target === p && m.W.kind === 'radar') { m.target = p.cloud; m.fooled = true; }
+    for (const g of W.guns) if (g.kind === 'gbr' && g.t === p) { g.t = null; g.hold = 0; }
+    for (let i = 0; i < 16; i++) fx.puff(p.cloud.pos.x + R(-3, 3), p.cloud.pos.y + R(-2, 2), p.cloud.pos.z + R(-3, 3), p.vel.x * .3 + R(-14, 14), p.vel.y * .3 + R(-9, 9), p.vel.z * .3 + R(-14, 14), .5, R(2, 4), R(1.4, 2.6), 0xf4f7fa, 0xaab4bc, { drag: 1.8 });
+  };
+  G.stepChaff = dt => {
+    for (let i = G.chaffs.length - 1; i >= 0; i--) {
+      const o = G.chaffs[i]; if ((o.t += dt) > G.CHAFF) { o.alive = false; G.chaffs.splice(i, 1); continue; }
+      o.prev.copy(o.pos); o.vel.multiplyScalar(Math.exp(-.7 * dt)); o.pos.addScaledVector(o.vel, dt); o.pos.y -= 3 * dt;
+      const r = 2 + o.t * 5; if (Math.random() < dt * 34) fx.glow(o.pos.x + R(-r, r), o.pos.y + R(-r, r) * .6, o.pos.z + R(-r, r), o.vel.x, o.vel.y - 3, o.vel.z, R(.5, 1.1), .2, .16, 0xffffff, .8 * (1 - o.t / G.CHAFF), G.SENSE.smoke);      // foil catching the light
     }
   };
 
@@ -295,7 +311,7 @@
   G.groundSees = (g, p) => { const dx = p.x - g.x, dy = p.y - g.y, dz = p.z - g.z, n = U.clamp(Math.ceil(Math.hypot(dx, dz) / 400), 6, 64); for (let i = 1; i < n; i++) { const t = i / n; if (g.y + dy * t < W.ground(g.x + dx * t, g.z + dz * t) - 4) return false; } return true; };
   /* the radar of a group (GBR) keeps the aircraft it has locked until it goes out of reach, too low or behind a hill; then it starts again with the nearest it can see */
   const samLook = (g, K) => {
-    g.look = R(.2, .3); const far = p => (p.player || p.human) && p.T.scope && !p.radar ? 6000 : K.rng, dist = p => Math.hypot(p.pos.x - g.x, p.pos.y - g.y, p.pos.z - g.z), ok = p => { if (!p.alive || p.side === g.side || p.ground || (p.ai && p.ai.role === 'rescue') || p.agl <= 420 || G.inClutter(p)) return false; const d = dist(p); return d > 1700 && d < far(p); };
+    g.look = R(.2, .3); const far = p => (p.player || p.human) && p.T.scope && !p.radar ? 6000 : K.rng, dist = p => Math.hypot(p.pos.x - g.x, p.pos.y - g.y, p.pos.z - g.z), ok = p => { if (!p.alive || p.side === g.side || p.ground || (p.ai && p.ai.role === 'rescue') || p.agl <= 420 || G.chaffed(p) || G.inClutter(p)) return false; const d = dist(p); return d > 1700 && d < far(p); };
     if (!G.groundFire) { g.t = null; g.hold = 0; return; } if (g.t && G.planes.includes(g.t) && ok(g.t) && G.groundSees(g, g.t.pos)) return;
     g.hold = 0; g.t = G.planes.filter(ok).sort((m, n) => dist(m) - dist(n)).find(p => G.groundSees(g, p.pos)) || null;
   };
@@ -329,5 +345,5 @@
       G.bullet(g.x + Math.cos(g.yaw) * o, g.y, g.z + Math.sin(g.yaw) * o, a.x, a.y, a.z, 3.1, g, zs ? 3.6 : 4, g.side === 'us' && !W.snow ? 0xffa04a : 0x7dff8a); if (g.burst % 3 === 0) { fx.glow(g.x + a.x * .006, g.y + a.y * .006, g.z + a.z * .006, 0, 0, 0, 3, 6, .06, 0xffd080, 1, G.SENSE.flash); hotGun(g); } if (g.burst % 8 === 1) G.audio.aaa(g.x, g.y, g.z, zs);
     }
   };
-  G.resetWeapons = () => { B.n = 0; for (const m of G.missiles) { G.scene.remove(m.obj); } for (const w of G.wrecks) { G.scene.remove(w.o); w.smoke.end(); } SH.length = 0; if (G.clearPilots) G.clearPilots(); G.launches.length = G.missiles.length = G.bombs.length = G.flares.length = G.wrecks.length = 0; G.bombCam = G.tvBomb = null; };
+  G.resetWeapons = () => { B.n = 0; for (const m of G.missiles) { G.scene.remove(m.obj); } for (const w of G.wrecks) { G.scene.remove(w.o); w.smoke.end(); } SH.length = 0; if (G.clearPilots) G.clearPilots(); G.launches.length = G.missiles.length = G.bombs.length = G.flares.length = G.chaffs.length = G.wrecks.length = 0; G.bombCam = G.tvBomb = null; };
 }

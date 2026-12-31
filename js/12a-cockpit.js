@@ -15,8 +15,8 @@
     mig21: { w: .49, dx: 0, pw: .88, front: 'round', art: 1, pal: 'vp' }, mig17: { w: .48, dx: 0, pw: .86, front: 'round', sight: 2, pal: 'old' }, tu16: { w: 1.12, dx: .46, pw: 1.08, front: 'band', yoke: 1, eng: 2, pal: 'vp' }, tu95: { w: 1.22, dx: .5, pw: 1.1, front: 'band', yoke: 1, eng: 4, pal: 'vp' }, tu22: { w: .58, dx: 0, pw: .96, front: 'flat', yoke: 1, eng: 2, pal: 'vp' }
   };
   /* the head-up display of each cockpit, laid out as on the F-16 (12-hud, TOP and WIDE): a glass nine tenths as high as it is wide. With a sight (L.sight): k half width and top of its glass, in metres from the seat. Who has no sight
-     (or has it in a drawn cockpit, ART) reads it on a pane that is not seen: [x0, x1, y0, y1, z] */
-  const HUD = { a4: { k: .13, top: .213 }, sr71: { pane: [-.1, .1, -.02, .16, -.75] }, tu22: { pane: [-.13, .13, -.1, .134, -.8] }, huey: { pane: [-.13, .13, -.11, .124, -.8] }, f111: { pane: [-.0836, .0836, -.0606, .0894, -.7] }, mig21: { pane: [-.0836, .0836, -.0716, .0784, -.7] } };
+     (or has it in a drawn cockpit, ART) reads it on a pane that is not seen: [x0, x1, y0, y1, z]. deep: how much further than the head the eyes go into the airframe, when its frames would stand in the way */
+  const HUD = { a4: { k: .13, top: .213 }, sr71: { pane: [-.1, .1, -.02, .16, -.75] }, tu22: { pane: [-.13, .13, -.1, .134, -.8] }, huey: { pane: [-.13, .13, -.11, .124, -.8] }, f111: { pane: [-.0836, .0836, -.0606, .0894, -.7] }, mig21: { pane: [-.0836, .0836, -.0716, .0784, -.7] }, f117: { deep: 1.6 } };
   G.alias(LOOK); G.alias(HUD);
   const PAL = {
     sky: { wall: 0x3a3f40, rib: 0x8f938c, panel: 0x26292a, frame: 0x17191b, dark: 0x0d0f10, hood: 0x64676a, seat: 0x55603f, plate: '#a7a99f', edge: '#d3d4cb' },
@@ -286,7 +286,7 @@
           const m = x => s < 0 ? x : 1934 - x, L = o => ys.map(y => [m(X(y) + o), y]); strip(L(-50), L(-20), .66, .64, 0x4b4f4e); strip(L(-20), L(28), .64, .65, 0x232526); strip(L(28), L(36), .65, .7, 0x8a3422); const r = U.rng(71 + s); for (let y = 420; y > -290; y -= 38 + r() * 26) { dot(m(X(y) + 4 + r() * 8), y, 8 + r() * 4, .635, 0xd1491c); dot(m(X(y) + 2 + r() * 8), y - 3, 4, .625, 0xf07a3c); }
           strip([[m(X(455) - 50), 455], [m(X(455) - 160), 520], [m(X(455) - 330), 600]], [[m(X(455) + 36), 455], [m(X(455) + 10), 560], [m(X(455) - 120), 760]], .66, .66, 0x1c1e1f); gs.quad(on(m(X(440) + 30), 440, .7), on(m(X(-300) + 30), -300, .7), on(967, -300, .95), on(967, 140, .95), 0xffffff, [0, 0, 0]);
         }
-        poly([[957, 160], [957, -300], [977, -300], [977, 160]], .9, 0x3b3f40); g.beam(on(978, 160, .89), on(978, -300, .89), .004, 0x8a3422); poly([[330, 845], [1604, 845], [1604, 1300], [330, 1300]], .625, 0x17191a);
+        poly([[963, 160], [963, -300], [971, -300], [971, 160]], .9, 0x3b3f40); g.beam(on(972, 160, .89), on(972, -300, .89), .002, 0x8a3422); poly([[330, 845], [1604, 845], [1604, 1300], [330, 1300]], .625, 0x17191a);
       },
       plate() {
         const wing = s => { const m = x => s < 0 ? x : 1934 - x; shape([[m(912), 168], [m(556), 396], [m(566), 420], [m(640), 432], [m(830), 392], [m(912), 320]], '#0f1111', '#3a3e3d'); P.lineWidth = 5; P.strokeStyle = '#4a4f4d'; P.beginPath(); P.moveTo(m(905), 182); P.lineTo(m(578), 396); P.stroke(); P.lineWidth = 15; P.strokeStyle = '#26292a'; P.beginPath(); P.moveTo(m(702), 378); P.lineTo(m(768), 330); P.stroke(); P.lineWidth = 11; P.strokeStyle = '#4b4f50'; P.beginPath(); P.moveTo(m(715), 368); P.lineTo(m(738), 351); P.stroke(); P.lineWidth = 5; P.strokeStyle = '#6b7170'; P.beginPath(); P.moveTo(m(768), 330); P.lineTo(m(792), 292); P.stroke(); };
@@ -314,7 +314,7 @@
       pal: { wall: 0x31474c, rib: 0x47636a, panel: 0x24373b, frame: 0xc4b48a, dark: 0x1a2a2d, hood: 0x1f2627, seat: 0x5a4433 },
       solid(k) {
         const { poly, strip, on, g, gs, dot } = k, ring = (rx, ry, y) => { const l = []; for (let i = 0; i <= 26; i++) { const a = (-34 + i / 26 * 248) * D; l.push([1000 - Math.cos(a) * rx, y - Math.sin(a) * ry]); } return l; };
-        const O2 = ring(172, 171, 375), O = ring(165, 164, 375), M = ring(140, 134, 379), I = ring(106, 92, 385), I2 = ring(101, 87, 385); strip(O2, O, .66, .64, 0x9a8a68); strip(O, M, .64, .66, 0x4b6a70); strip(M, I, .66, .84, 0x365056); strip(I, I2, .84, .9, 0x1b2a2d); for (let i = 3; i < 24; i += 2) dot((M[i][0] + I[i][0]) / 2, (M[i][1] + I[i][1]) / 2, 5, .72, 0x24373b);
+        const O2 = ring(172, 171, 375), O = ring(165, 164, 375), M = ring(140, 134, 379), I = ring(140, 126, 385), I2 = ring(158, 142, 385); strip(O2, O, .66, .64, 0x9a8a68); strip(O, M, .64, .66, 0x4b6a70); strip(M, I, .66, .74, 0x365056); strip(I, I2, .74, .78, 0x1b2a2d); for (let i = 3; i < 24; i += 2) dot((M[i][0] + I[i][0]) / 2, (M[i][1] + I[i][1]) / 2, 5, .72, 0x24373b);
         for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI, b = (i + 1) / 8 * Math.PI, q = t => on(1000 - Math.cos(t) * 86, 368 - Math.sin(t) * 86, .7); gs.tri(q(a), q(b), on(1000, 368, .7), 0xffffff, [0, 0, 1]); } gs.quad(on(914, 368, .7), on(1086, 368, .7), on(1066, 444, .7), on(934, 444, .7), 0xffffff, [0, 0, 1]);
         poly([[680, 893], [1320, 893], [1320, 1300], [680, 1300]], .625, 0x1d2e31); for (const s of [-1, 1]) poly([[1000 + s * 298, 605], [1000 + s * 455, 700], [1000 + s * 455, 1300], [1000 + s * 298, 1300]], .7, 0x1c2c30);
       },
@@ -403,7 +403,7 @@
     for (const a of c.arms) { a.hand.getWorldPosition(e1); c.o.worldToLocal(e1); dir.copy(e1).sub(a.el); const l = dir.length(); a.position.copy(a.el); a.quaternion.copy(q0.setFromUnitVectors(F0, dir.divideScalar(l))); a.scale.set(1, 1, l - .06); }
     cam.fov = main.fov; cam.aspect = main.aspect; cam.quaternion.copy(main.quaternion); off(cam); cam.updateProjectionMatrix();
     /* the interior hides the airframe it sits in */
-    v.set(...T.eye).add(hh).applyQuaternion(p.q).negate(); const keep = p.body.geometry; p.body.geometry = G.model(p.type, p.livery).open; p.obj.position.copy(v); gl.clearDepth(); cam.layers.set(1); gl.render(p.obj, cam); gl.clearDepth(); gl.render(c.o, cam);
+    v.set(...T.eye); v.x += hh.x; v.y += hh.y; v.z += hh.z * (c.hud.deep || 1); v.applyQuaternion(p.q).negate(); const keep = p.body.geometry; p.body.geometry = G.model(p.type, p.livery).open; p.obj.position.copy(v); gl.clearDepth(); cam.layers.set(1); gl.render(p.obj, cam); gl.clearDepth(); gl.render(c.o, cam);
     p.body.geometry = keep; p.sync(); p.obj.updateMatrixWorld();
   };
 }

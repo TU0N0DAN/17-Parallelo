@@ -25,11 +25,12 @@
   /* on the glass a long line is broken in two or three, the last where it was asked for, and one word too long gets smaller */
   const fold = (s, x, y, c, sz) => { const l = []; X.font = '700 ' + fs(sz) + 'px ' + FONT; for (const q of s.split(' ')) if (l.length && X.measureText(l[l.length - 1] + ' ' + q).width < GL.m) l[l.length - 1] += ' ' + q; else l.push(q); l.forEach((q, i) => text(q, x, y - (l.length - 1 - i) * fs(sz) * 1.1, c, sz * Math.min(1, GL.m / X.measureText(q).width))); };
   const text = (s, x, y, c = col.ink, sz = 14, al = 'center') => { if (GL && al === 'center') { X.font = '700 ' + fs(sz) + 'px ' + FONT; if (X.measureText(s).width > GL.m && s.includes(' ')) return fold(s, x, y, c, sz); } X.font = '700 ' + fs(sz) + 'px ' + FONT; X.textAlign = al; if (c !== LAWN) { X.lineWidth = c === FOE || c === OWN ? 2 : 3.2; X.strokeStyle = edge(c); X.strokeText(s, x, y); } X.fillStyle = c; X.fillText(s, x, y); };
-  /* labels keep out of each other's way: whatever comes first in a frame keeps its place, the rest give up theirs. a: how much of it is seen (haze) */
-  let used = []; const take = (x, y, w, h) => { used.push([x, y, x + w, y + h]); }, free = (x, y, w, h) => !used.some(u => x < u[2] && x + w > u[0] && y < u[3] && y + h > u[1]);
-  const label = (s, x, y, c, sz = 13, must = false, a = 1) => { X.font = '700 ' + fs(sz) + 'px ' + FONT; const w = X.measureText(s).width + (GL ? 3 : 8), h = fs(sz) * 1.1; if (GL) { if (x < 0 || x > w0 || w > w0 || y < -h || y > h0 + h || !must && (y < h || y > h0)) return false; x = U.clamp(x, w / 2, w0 - w / 2); y = U.clamp(y, h, h0 - 2); } if (!must && !free(x - w / 2, y - h, w, h + 2)) return false; take(x - w / 2, y - h, w, h + 2); X.globalAlpha = a; text(s, x, y, c, sz); X.globalAlpha = 1; return true; };
+  /* labels keep out of each other's way: whatever comes first in a frame keeps its place, the rest give up theirs. a: how much of it is seen (haze). clear: is that place free of the rungs of the pitch ladder too? */
+  let used = [], rungs = []; const take = (x, y, w, h) => { used.push([x, y, x + w, y + h]); }, free = (x, y, w, h) => !used.some(u => x < u[2] && x + w > u[0] && y < u[3] && y + h > u[1]);
+  const label = (s, x, y, c, sz = 13, must = false, a = 1) => { X.font = '700 ' + fs(sz) + 'px ' + FONT; const w = X.measureText(s).width + (GL ? 3 : 8), h = fs(sz) * 1.1; if (GL) { if (x < 0 || x > w0 || w > w0 - 6 || y < -h || y > h0 + h || !must && (y < h || y > h0)) return false; x = U.clamp(x, w / 2 + 3, w0 - w / 2 - 3); y = U.clamp(y, h, h0 - 2); } if (!must && !free(x - w / 2, y - h, w, h + 2)) return false; take(x - w / 2, y - h, w, h + 2); X.globalAlpha = a; text(s, x, y, c, sz); X.globalAlpha = 1; return true; };
+  const clear = (x, y, w, h) => !rungs.some(u => x < u[2] && x + w > u[0] && y < u[3] && y + h > u[1]);
   /* the further away a thing, the fainter what is written on it: whole up close, low of it at the distance far and beyond */
-  const haze = (d, far, low = .22) => U.lerp(1, low, U.clamp((d / far - .08) / .92, 0, 1)), ABROAD = 45000;
+  const haze = (d, far, low = .3) => U.lerp(1, low, U.clamp((d / far - .08) / .92, 0, 1)), ABROAD = 45000;
   /* the altitude moves a little to the left when the small second picture sits where it would be */
   const altX = () => { const b = G.pipBox, r = cx + side(); return G.pipKind && b.x < r + 4 && b.x + b.w > r - 92 * S && b.y + b.h > rowY() - 22 * S ? b.x - 8 * S : r; };
   const rowY = () => cy - (touch ? 46 : 14) * S;          // the numbers stand clear of the thumbs
@@ -40,9 +41,9 @@
   const full = p => !p.gunSel || p.ground || p.T.broad;
   /* on the glass everything stands as on the F-16 and hangs from the gun cross, as many units from it as on the picture it was measured on: WIDE of them go across the glass (GL.u: pixels for one of them, GL.bx and GL.by: the cross) */
   const WIDE = 1250, fwd = new V3(), nose = (p, cam) => proj(w.copy(p.pos).addScaledVector(p.f, 1400), cam, B);
-  /* in the view from behind they stand as on the F/A-18, and hang from the nose; when the eyes go elsewhere they slide to the middle of the picture. e: a point of the picture they were measured on */
-  const N = { x: 0, y: 0, e: 1 }, hang = (p, cam) => {
-    nose(p, cam); const t = B.z > 0 ? U.smooth(.35, .7, Math.acos(U.clamp(cam.getWorldDirection(fwd).dot(p.f), -1, 1))) : 1; N.e = I.k * .52; N.x = U.clamp(t < 1 ? U.lerp(B.x, cx, t) : cx, w0 * .3, w0 * .7); N.y = U.clamp(t < 1 ? U.lerp(B.y, cy, t) : cy, I.t + 74 * I.k, h0 * .52);
+  /* in the view from behind they stand as on the F/A-18, and hang from the nose; when the eyes go elsewhere they slide to the middle of the picture. e: a point of the picture they were measured on; z: the size of the figures; l: how far to the left they begin */
+  const N = { x: 0, y: 0, e: 1, z: 9, l: 142 }, hang = (p, cam) => {
+    nose(p, cam); const t = B.z > 0 ? U.smooth(.35, .7, Math.acos(U.clamp(cam.getWorldDirection(fwd).dot(p.f), -1, 1))) : 1; N.e = Math.max(.46, I.k * .55); N.z = Math.max(9, 17 * N.e); N.l = 80 + Math.max(62, 3.7 * N.z / N.e); N.x = U.clamp(t < 1 ? U.lerp(B.x, cx, t) : cx, w0 * .3, w0 * .7); N.y = U.clamp(t < 1 ? U.lerp(B.y, cy, t) : cy, I.t + 74 * I.k, h0 * .52);
   };
   let SG = null;      // the sight on this frame: where it is and how far round it nothing is written
   const reserve = (p, cam) => {
@@ -52,9 +53,9 @@
       if (all) { f(-560, 255, 235, 350); f(340, 262, 235, 340); f(-385, 625, 540, 95); } else { f(-560, 398, 230, 64); f(385, 398, 190, 64); } if (p.agl < G.GND && (all || p.T.heli)) f(250, 630, 240, 64); if (p.T.heli) f(385, 205, 170, 52); if (GL.ills) f(-560, -235, 330, 46 * GL.ills); if (p.threat || p.stalling || G.pullUp(p)) f(-330, 445, 660, 155); return;
     }
     const v = G.viewNow; if (v !== 'cabina') sight(22 * S);
-    if (p.ground) take(cx - 160 * S, cy + (touch ? 32 : 58) * S, 320 * S, 22 * S); else if (p.threat || p.stalling || G.pullUp(p)) take(cx - 100 * S, h0 * .77 - 20 * S, 200 * S, 52 * S);      // nor over what warnings write
+    if (p.ground) take(cx - 160 * S, h0 * .72 - 16 * S, 320 * S, 22 * S); else if (p.threat || p.stalling || G.pullUp(p)) take(cx - 100 * S, h0 * .77 - 20 * S, 200 * S, 52 * S);      // nor over what warnings write
     const x = side(), b = G.pipBox, k = I.k, q = box(), no = bare(p), ax = altX();
-    if (v === 'insegui') { hang(p, cam); const e = N.e; take(N.x - 146 * e, N.y + 56 * e, 86 * e, (all ? 172 : 88) * e); take(N.x + 64 * e, N.y + (all || p.T.heli ? 38 : 56) * e, 84 * e, (p.agl < G.GND ? 100 : 62) * e); if (all) take(N.x - 80 * e, N.y - 56 * e, 160 * e, 34 * e); }
+    if (v === 'insegui') { hang(p, cam); const e = N.e; take(N.x - (N.l + 4) * e, N.y + 56 * e, (N.l - 72) * e, (all ? 172 : 88) * e); take(N.x + 64 * e, N.y + (all || p.T.heli ? 38 : 56) * e, 84 * e, (p.agl < G.GND ? 100 : 62) * e); if (all) take(N.x - 80 * e, N.y - 56 * e, 160 * e, 34 * e); }
     else if (v !== 'cabina') { take(cx - x - 4, rowY() - 38 * S, 74 * S, 122 * S); take(ax - 92 * S, rowY() - 22 * S, 96 * S, 84 * S); }
     if (!no) { take(q.x - 4, 0, w0, q.y + q.h + 4); take(q.x1 - 6 - 2 * q.q, 0, w0, q.y + q.all + 4); take(q.x - 90 * k, 0, 90 * k, I.t + 64 * k); }
     take(0, 0, I.l + (no ? 130 : 218) * k, I.t + 64 * k); take(0, 0, I.l + 66 * k, h0); if (p.T.broad && G.viewNow === 'mirino') take(cx - 80 * S, cy + 26 * S, 160 * S, Math.min(h0 * .24, w0 * .2, x - 74 * S) + 16 * S); if (p.T.nv) take(0, 0, I.l + 136 * k, I.t + 104 * k); take(cx - 118 * S, 0, 236 * S, I.t + 20 * S); if (G.warShow > 0) take(cx - 200 * S, 0, 400 * S, I.t + 46 * S); if (G.viewNow === 'laser' || G.viewNow === 'tv') take(cx - 90 * S, cy - 80 * S, 180 * S, 180 * S);
@@ -80,7 +81,7 @@
   const corner = o => { if (GL) return false; const q = box(); return !bare(G.player) && (o.x > q.x - 12 && o.y < q.y + q.h + 6 || o.x > q.x1 - 2 * q.q - 8 && o.y < q.y + q.all + 6) || G.pipKind && o.x > G.pipBox.x - 8 && o.y < G.pipBox.y + G.pipBox.h + 6 && o.y > G.pipBox.y - 8; }, seen = o => o.z > 0 && o.x > pad(-8) && o.x < w0 + pad(8) && o.y > pad(-8) && o.y < h0 + pad(8) && !corner(o);
 
   /* everything that is written over the world: on the screen in the views from outside, on the glass in the cockpit */
-  const symbols = (p, cam, dt, view) => { reserve(p, cam); others(p, cam); if (p.T.broad) gunsight(p, cam, view === 'mirino'); else if (view === 'laser') pod(p, cam); else if (view === 'tv') tvEye(p, cam); else if (view !== 'mirino') (p.T.heli ? eyes : sights)(p, cam); else aimText(p, h0); if (p.gscope) { held(p, cam); raid(p, cam, view); } ground(p, cam); flak(p, cam); gliders(p, cam); if (view !== 'mirino' && view !== 'tv') lockX(p, cam); crews(p, cam); places(p, cam); home(p, cam); strip(p, cam); (GL ? glassData : view === 'insegui' ? airData : tapes)(p, cam); warnings(p, cam, dt); };
+  const symbols = (p, cam, dt, view) => { reserve(p, cam); rungs = []; (GL ? glassData : view === 'insegui' ? airData : tapes)(p, cam); others(p, cam); if (p.T.broad) gunsight(p, cam, view === 'mirino'); else if (view === 'laser') pod(p, cam); else if (view === 'tv') tvEye(p, cam); else if (view !== 'mirino') (p.T.heli ? eyes : sights)(p, cam); else aimText(p, h0); if (p.gscope) { held(p, cam); raid(p, cam, view); } ground(p, cam); flak(p, cam); gliders(p, cam); if (view !== 'mirino' && view !== 'tv') lockX(p, cam); crews(p, cam); places(p, cam); home(p, cam); strip(p, cam); warnings(p, cam, dt); };
   /* in the cockpit the names and the distances of aircraft, objectives and bases, the locks and the BORE circle are not shut inside the combiner: past its edge they go on over the whole screen */
   const beyond = (p, cam) => { if (p.bore && p.radar && !p.ground && G.gaze) boreRing(p, cam); if (!LG) return; OUT = true; try { reserve(p, cam); others(p, cam); marksOf(p, cam); ground(p, cam); places(p, cam); home(p, cam); lockX(p, cam); gliders(p, cam); } finally { OUT = false; } };
   /* the head-up display proper. g, from the cockpit: o a corner of the glass, x and y its sides, e the eye, all in the cabin's axes; q turns the world into them; wd and ht its size in metres, d its distance, n how close the head is.
@@ -234,11 +235,11 @@
     /* gun cross; on a bombing run the big sight takes its place (raid). The F-111 has that sight all the time instead of the cross, and with the weapons off nothing at all */
     const f111 = p.type === 'f111', run = p.gscope && G.assist(p); if (f111 && p.wi < 0 || past && past.p === p || run && run.bomb && run.al >= 0) { /* see raid */ } else if (k && k.kind === 'radar') {      // radar missiles: a large circle, a small one inside it, a dot. The dot blinks while the missile is taking the target, together with the rhombus on it, and stands still when it can go
       const c = G.hitMark > 0 || s.state === 3 ? RED : s.state === 2 ? AMB : col.ink; path(() => { for (const r of [44 * S, 17 * S]) { X.moveTo(bx + r, by); X.arc(bx, by, r, 0, 7); } }, c, 1.8); if (s.state !== 2 || performance.now() % 240 < 130) { X.beginPath(); X.arc(bx, by, 2.4 * S, 0, 7); X.fillStyle = c; X.fill(); }
-    } else if (T.gun) { const hot = p.target && p.target.alive ? G.lead(p, p.target, w) && w.distanceTo(p.pos) : 1e9, near = hot < 1500; let on = false;
+    } else if (T.gun) { const hot = p.target && p.target.alive ? G.lead(p, p.target, w) && w.distanceTo(p.pos) : 1e9, near = hot < 1500 && p.wi >= 0; let on = false;
       if (near) { proj(w, cam, A); if (A.z > 0) { const d = Math.hypot(A.x - bx, A.y - by); on = d < 15 && hot < 1000 && p.gunSel; path(() => { X.moveTo(A.x + 7 * S, A.y); X.arc(A.x, A.y, 7 * S, 0, 7); }, on ? RED : AMB, 2); X.fillStyle = on ? RED : AMB; X.fillRect(A.x - 1.5, A.y - 1.5, 3, 3); if (d < 130 && d > 8) { X.setLineDash([3, 4]); path(() => { X.moveTo(bx, by); X.lineTo(A.x, A.y); }, AMB, 1); X.setLineDash([]); } } }
-      const c = G.hitMark > 0 ? RED : on ? RED : col.ink; if (!f111) plus(bx, by, c); if (on) text(TX('FIRE', 'FUOCO'), bx + 30 * S, by + 34 * S, RED, 14, 'left');
+      const c = G.hitMark > 0 ? RED : on ? RED : col.ink; if (!f111 && (GL || p.wi >= 0)) plus(bx, by, c); if (on) text(TX('FIRE', 'FUOCO'), bx + 30 * S, by + 34 * S, RED, 14, 'left');
       if (G.hitMark > 0) path(() => { for (const [i, j] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) { X.moveTo(bx + i * 5, by + j * 5); X.lineTo(bx + i * 11, by + j * 11); } }, col.ink, 2.2);
-    } else plus(bx, by);
+    } else if (GL || p.wi >= 0) plus(bx, by);
     if (p.gunSel && !p.ground) funnel(p, cam);
     if (p.bore && p.radar && !p.ground && G.gaze && !GL) boreRing(p, cam); marksOf(p, cam);
     if (!k || p.ground) return;
@@ -257,7 +258,7 @@
   const gd = { x: 0, y: 0 };
   function gunsight(p, cam, full) {
     const wp = p.weapon, g = p.gunSel, off = p.wi < 0, on = !!p.aimPt && !off, t = p.gt && p.gt.alive ? G.markOf(p.gt).pos : null, c = G.hitMark > 0 ? RED : on ? col.ink : AMB; let x = cx, y = cy;
-    if (!full) { proj(w.copy(p.pos).addScaledVector(p.f, 1400), cam, B); if (B.z > 0) plus(B.x, B.y); if (p.ground) return; }
+    if (!full) { proj(w.copy(p.pos).addScaledVector(p.f, 1400), cam, B); if (B.z > 0 && (GL || !off)) plus(B.x, B.y); if (p.ground) return; }
     if (t && !full) { proj(t, cam, A); if (seen(A)) label(km(t.distanceTo(p.pos)), A.x, A.y, p.gt.gun ? FOE : TGT, on ? 16 : 13, true); }
     const wait = !g && !off && wp && wp.cd > 0 ? 1 - wp.cd * wp.W.rate : 1; if (!full) return;
     const a = 26 * S, e = Math.min(w0 * .2, side() - 74 * S), h = Math.min(h0 * .24, e); path(() => { X.moveTo(x - e, y); X.lineTo(x - a, y); X.moveTo(x + a, y); X.lineTo(x + e, y); X.moveTo(x, y - h); X.lineTo(x, y - a); X.moveTo(x, y + a); X.lineTo(x, y + h); for (let i = 1; i < 4; i++) { const d = a + (h - a) * i / 4; X.moveTo(x - 5 * S, y + d); X.lineTo(x + 5 * S, y + d); } }, c, 1.5); X.fillStyle = c; X.fillRect(x - 1.5, y - 1.5, 3, 3);
@@ -357,6 +358,7 @@
       for (const s of [-1, 1]) {
         if (m.hid && [i, o].some(k => hid(p, cam, w.copy(cam.position).addScaledVector(hz, 600).addScaledVector(hr, s * k * u / f * 600)))) continue;      // seen from outside it passes behind the aircraft
         if (q < 0) X.setLineDash([Math.max(2.5, 16 * u * m.k), Math.max(2, 10 * u * m.k)]); path(() => { X.moveTo(s * i * u, 0); X.lineTo(s * o * u, 0); }, LAWN, lw); X.setLineDash([]); const e = (m.out || !q ? o : i) * s * u, t = q ? m.foot * g : m.foot0; if (t) path(() => { X.moveTo(e, 0); X.lineTo(e, t * u); }, LAWN, lw); if (q) write(n, s * m.c * u, 0, z);
+        const an = Math.atan2(L2.y - L1.y, L2.x - L1.x), x0 = s * i * u, x1 = s * (q ? m.c * u + z * .8 : o * u), px = [x0, x1].map(k => L1.x + Math.cos(an) * k), py = [x0, x1].map(k => L1.y + Math.sin(an) * k), e0 = z * .5; rungs.push([Math.min(...px) - e0, Math.min(...py) - e0, Math.max(...px) + e0, Math.max(...py) + e0]);
       }
       X.restore();
     }
@@ -388,29 +390,36 @@
   /* ---------- in the view from behind, as on the F/A-18 ---------- */
   const RUNGS = { a: 16, b: 46, c: 61, h: 17, i: 52, foot: 12, foot0: 19, out: true, hid: true, k: .5 }, two = n => String(n).padStart(2, '0');
   function airData(p, cam) {
-    const T = p.T, { x, y, e } = N, z = Math.max(8, 17 * e), lw = 1.3, all = full(p), at = (t, a, b, al) => write(t, x + a * e, y + b * e, z, al), fly = all && !p.ground;
+    const T = p.T, { x, y, e, z, l: X0 } = N, lw = 1.3, all = full(p), at = (t, a, b, al) => write(t, x + a * e, y + b * e, z, al), fly = all && !p.ground;
     if (fly) { const y0 = I.t + 30 * S, y1 = h0 - I.b - 58 * I.k, lim = Math.tan(27 * D) * foc(cam); RUNGS.on = (a, b) => a > I.l + 80 * I.k && a < w0 - I.r - 120 * I.k && b > y0 && b < y1 && Math.hypot(a - B.x, b - B.y) < lim; nose(p, cam); if (B.z > 0) ladder(p, cam, e, z, lw, RUNGS); marker(p, cam, 6.5 * e, 19 * e, 14 * e, lw); }
-    path(() => { X.rect(x - 142 * e, y + 61 * e, 64 * e, 22 * e); X.rect(x + 72 * e, y + 61 * e, 66 * e, 22 * e); }, LAWN, lw); at(String(Math.round(p.speed * 3.6)), -110, 72); at(String(Math.round(Math.max(0, p.pos.y))), 105, 72);
+    path(() => { X.rect(x - X0 * e, y + 61 * e, (X0 - 78) * e, 22 * e); X.rect(x + 72 * e, y + 61 * e, 66 * e, 22 * e); }, LAWN, lw); at(String(Math.round(p.speed * 3.6)), -(X0 + 78) / 2, 72); at(String(Math.round(Math.max(0, p.pos.y))), 105, 72);
     if ((all || T.heli) && !p.ground) at(climb(p), 136, 50, 'right');
-    const g = ['G', p.gload.toFixed(1)], L = !fly ? p.ground ? [] : [g] : T.heli ? [g] : [['α', (Math.atan2(-p.vel.dot(p.u), p.vel.dot(p.f)) / D).toFixed(1)], ['M', p.mach.toFixed(2)], g]; let q = 104; for (const [n, t] of L) { at(n, -140, q, 'left'); at(t, -78, q, 'right'); q += 26; } if (fly) { const d = new Date(); at([d.getHours(), d.getMinutes(), d.getSeconds()].map(two).join(':'), -142, q, 'left'); }
+    const g = ['G', p.gload.toFixed(1)], L = !fly ? p.ground ? [] : [g] : T.heli ? [g] : [['α', (Math.atan2(-p.vel.dot(p.u), p.vel.dot(p.f)) / D).toFixed(1)], ['M', p.mach.toFixed(2)], g]; let q = 104; for (const [n, t] of L) { at(n, 1 - X0, q, 'left'); at(t, -79, q, 'right'); q += 26; } if (fly) { const d = new Date(); at([d.getHours(), d.getMinutes(), d.getSeconds()].map(two).join(':'), 1 - X0, q, 'left'); }
     q = 104; if (p.agl < G.GND) { at('GND ' + Math.max(0, Math.round(p.agl)), 138, q, 'right'); q += 26; } for (const t of ills(p)) { at(t, 138, q, 'right'); q += 26; }
     if (!all) return; const h = (U.wrap(p.heading) / D + 360) % 360, s = 5.1 * e; X.save(); X.beginPath(); X.rect(x - 76 * e, y - 60 * e, 152 * e, 36 * e); X.clip();
     path(() => { for (let a = Math.ceil((h - 16) / 5) * 5; a <= h + 16; a += 5) { const v = x + (a - h) * s; X.moveTo(v, y - (a % 10 ? 30.5 : 34) * e); X.lineTo(v, y - 27 * e); } }, LAWN, lw); for (let a = Math.ceil((h - 20) / 10) * 10; a <= h + 20; a += 10) write(String((a + 360) % 360), x + (a - h) * s, y - 45 * e, z); X.restore();
     lines(x, y, e, [-4.5, -16, 0, -24, 0, -24, 4.5, -16], lw);
   }
   /* cities and bases of both sides: name and distance from anywhere, only while we look at them: theirs in amber, ours in pale green. Left out what home and ground are already writing */
+  /* where the name of a place is written: by its point if there is room, or else as near as there is some, over, under or beside it, clear of the other words and of the rungs of the ladder. It keeps the room it has while that is free, and when it has to move it slides there. e: half its width */
+  const OFF = [4, -4, -12, 12, 20, -20, -28, 28, 36, -36, -44, 44, -52, 52, -60, 60, -68, 68], SPOT = new Map();
+  const settle = (b, x, y, e) => {
+    const k = GL ? 'g' : 's', all = SPOT.get(b) || SPOT.set(b, {}).get(b), q = all[k] || (all[k] = { x: 0, y: 4 * S, X: 0, Y: 4 * S, at: 0 }), now = performance.now(), h = fs(12) * 1.1, m = GL ? e + 1 : 70, ok = (u, o) => { const l = U.clamp(x + u, m, w0 - m) - e, t = y + o - h; return y + o > roof(x) + 4 && free(l, t, 2 * e, h + 2) && clear(l, t, 2 * e, h + 2); }, far = (u, o) => Math.abs(o) + Math.abs(u) * .8;
+    let n = null; for (const u of [0, e * 1.2, -e * 1.2]) { for (const o of OFF) if (ok(u, o * S)) { if (!n || far(u, o * S) < far(...n)) n = [u, o * S]; break; } if (n && !u && far(...n) < e) break; }
+    if (!n) n = [0, 4 * S]; else if (ok(q.X, q.Y) && far(q.X, q.Y) < far(...n) + 26 * S) n = [q.X, q.Y]; [q.X, q.Y] = n; const f = now - q.at > 400 ? 1 : 1 - Math.exp((q.at - now) / 80); q.at = now; q.x += (q.X - q.x) * f; q.y += (q.Y - q.y) * f; return U.clamp(x + q.x, m, w0 - m);
+  };
   function places(p, cam) {
     const h = W.homeOf(p); for (const b of [W.city, W.BASE.us, W.BASE.vp]) {
       if (b.dead) continue; const own = b.side === p.side, d = Math.hypot(b.x - p.pos.x, b.y - p.pos.y, b.z - p.pos.z); if (Math.hypot(b.x - h.x, b.z - h.z) < 500 || b === W.city && !G.locked(b) && (d < NEAR || !own && G.mode === 'battaglia' && G.war.goal === b)) continue;
-      proj(w.set(b.x, b.y + 25, b.z), cam, A); if (!(A.z > 0 && A.x > pad(14) && A.x < w0 - pad(14) && A.y > roof(A.x) + 4 && A.y < h0 - pad(30)) || corner(A)) continue; const c = own ? HOME : TGT, a = haze(d, ABROAD), x = U.clamp(A.x, pad(70), w0 - pad(70)), t = (GL && GL.n < .5 ? '' : b.name + ' ') + km(d); [4, -12, 20, -28, 36, -44, 52, -60].some(o => label(t, x, A.y + o * S, c, 12, false, a)) || label(t, x, A.y - 28 * S, c, 12, true, a);      // up or down until it finds a clear place
+      proj(w.set(b.x, b.y + 25, b.z), cam, A); if (!(A.z > 0 && A.x > pad(14) && A.x < w0 - pad(14) && A.y > roof(A.x) + 4 && A.y < h0 - pad(30)) || corner(A)) continue; const c = own ? HOME : TGT, a = haze(d, ABROAD, .36), x = U.clamp(A.x, pad(70), w0 - pad(70)), t = (GL && GL.n < .5 ? '' : b.name + ' ') + km(d); X.font = '700 ' + fs(12) + 'px ' + FONT; const u = settle(b, x, A.y, X.measureText(t).width / 2 + 3); label(t, u, A.y + SPOT.get(b)[GL ? 'g' : 's'].y, c, 12, true, a);
     }
   }
   /* the way home, more insistent when there is a reason to go */
   function home(p, cam) {
     /* for the defenders, what they have to save: the battle's objective, and the city once the Americans may destroy it */
-    if (p.side === 'vp') for (const c of G.mode === 'battaglia' && G.war.goal !== W.city ? [G.war.goal] : []) { if (!c || c.dead) continue; const d = Math.hypot(c.x - p.pos.x, c.z - p.pos.z); if (d > NEAR || G.locked(c) && d > 2600) { proj(w.set(c.x, c.y + 40, c.z), cam, A); if (A.z > 0 && A.x > pad(40) && A.x < w0 - pad(40) && A.y > roof(A.x) + 4 && A.y < h0 - pad(30)) { const a = haze(d, ABROAD, .3); X.globalAlpha = a; path(() => { X.rect(A.x - 5, A.y - 5, 10, 10); }, HOME, 1.8); X.globalAlpha = 1; label((GL && GL.n < .5 ? '' : c.name + ' ') + km(d), A.x, A.y - 11 * S, HOME, 12, false, a); } } }
+    if (p.side === 'vp') for (const c of G.mode === 'battaglia' && G.war.goal !== W.city ? [G.war.goal] : []) { if (!c || c.dead) continue; const d = Math.hypot(c.x - p.pos.x, c.z - p.pos.z); if (d > NEAR || G.locked(c) && d > 2600) { proj(w.set(c.x, c.y + 40, c.z), cam, A); if (A.z > 0 && A.x > pad(40) && A.x < w0 - pad(40) && A.y > roof(A.x) + 4 && A.y < h0 - pad(30)) { const a = haze(d, ABROAD, .36); X.globalAlpha = a; path(() => { X.rect(A.x - 5, A.y - 5, 10, 10); }, HOME, 1.8); X.globalAlpha = 1; label((GL && GL.n < .5 ? '' : c.name + ' ') + km(d), A.x, A.y - 11 * S, HOME, 12, false, a); } } }
     const b = W.homeOf(p), d = Math.hypot(b.x - p.pos.x, b.z - p.pos.z), empty = p.wpn.length ? p.wpn.every(q => !q.n) : p.ammo <= 0, need = !p.ground && (p.mayday || p.hp < p.T.hp * .4 || empty || p.fuel < .2 || p.crew > 0); if (p.ground || (d < 900 && !need)) return; proj(w.set(b.x, b.y + 12, b.z), cam, A);
-    if (A.z > 0 && A.x > pad(14) && A.x < w0 - pad(14) && A.y > roof(A.x) + 4 && A.y < h0 - pad(30)) { const a = Math.max(need ? .65 : 0, haze(d, ABROAD, .3)); X.globalAlpha = a; path(() => { X.moveTo(A.x - 9, A.y); X.lineTo(A.x + 9, A.y); X.moveTo(A.x, A.y - 6); X.lineTo(A.x, A.y + 6); }, HOME, 2.2); X.globalAlpha = 1; label((GL && GL.n < .5 ? '' : b.name + ' ') + km(d), U.clamp(A.x, pad(70), w0 - pad(70)), A.y - 12 * S, HOME, 12, need, a); }      // only while we look at it: no arrow
+    if (A.z > 0 && A.x > pad(14) && A.x < w0 - pad(14) && A.y > roof(A.x) + 4 && A.y < h0 - pad(30)) { const a = Math.max(need ? .65 : 0, haze(d, ABROAD, .36)); X.globalAlpha = a; path(() => { X.moveTo(A.x - 9, A.y); X.lineTo(A.x + 9, A.y); X.moveTo(A.x, A.y - 6); X.lineTo(A.x, A.y + 6); }, HOME, 2.2); X.globalAlpha = 1; label((GL && GL.n < .5 ? '' : b.name + ' ') + km(d), U.clamp(A.x, pad(70), w0 - pad(70)), A.y - 12 * S, HOME, 12, need, a); }      // only while we look at it: no arrow
   }
   /* wheels down near home: the runway drawn on the glass, to come down on */
   const cn = [new V3(), new V3(), new V3(), new V3()], sc = [{}, {}, {}, {}];
@@ -557,7 +566,7 @@
   G.GND = 500;      // metres above the ground: from here down GND is shown, and the voice says it (07-audio)
   let wt = 0;
   function warnings(p, cam, dt) {
-    wt += dt; const on = wt % .4 < .26; const wy = GL ? GL.by + (p.ground ? 400 : 340) * GL.u : p.ground ? cy + (touch ? 48 : 74) * S : h0 * .72, low = GL ? GL.by + 500 * GL.u : h0 * .77, lo2 = GL ? GL.by + 585 * GL.u : low + 26 * S;      // MISSILE and PULL UP stand low: under the aircraft from outside, at the foot of the glass in the cockpit, between the two scales
+    wt += dt; const on = wt % .4 < .26; const wy = GL ? GL.by + (p.ground ? 400 : 340) * GL.u : h0 * .72, low = GL ? GL.by + 500 * GL.u : h0 * .77, lo2 = GL ? GL.by + 585 * GL.u : low + 26 * S;      // MISSILE and PULL UP stand low: under the aircraft from outside, at the foot of the glass in the cockpit, between the two scales
     if (p.threat) { const m = G.missiles.filter(q => q.target === p).sort((a, b) => a.pos.distanceTo(p.pos) - b.pos.distanceTo(p.pos))[0]; if (m) { if (on) text('MISSILE ' + km(p.threat), cx, low, RED, GL ? 13 : 18); } }
     if (!p.ground && G.saving) text(TX('RECOVERY', 'RECUPERO'), cx, wy, AMB, 18); else if (!p.ground && p.T.heli) { if (G.bankAngle(p)) { if (on) text('BANK ANGLE', cx, wy, RED, 22); } else if (p.u.y < -.2) text(TX('Inverted: losing altitude', 'Capovolto: perdi quota'), cx, wy, AMB, 14); else if (!p.eng) text(p.fuel > 0 ? TX('Engine off: autorotation', 'Motore spento: autorotazione') : TX('Out of fuel: autorotation', 'Senza carburante: autorotazione'), cx, wy, RED, 14); else if (p.rpm > .9 && p.vel.y < -7 && p.agl < 45 && on) text(TX('EASY', 'PIANO'), cx, wy, RED, 18); } else if (!p.ground) { if (G.pullUp(p)) { if (on) text(G.bankAngle(p) ? 'BANK ANGLE' : 'PULL UP', cx, lo2, RED, GL ? 16 : 22); } else if (!p.eng) text(p.fuel > 0 ? TX('Raise the throttle to restart', 'Alza la manetta per riaccendere') : TX('Out of fuel: glide to base or EJECT', 'Senza carburante: plana verso la base o EJECT'), cx, wy, AMB, 14); else if (p.stalling && on) text('STALL', cx, lo2, RED, GL ? 16 : 22); }
     if (G.outT > 0) { G.outT -= dt; if (on) text('OUT OF COMBAT ZONE', cx, GL ? GL.by + 150 * GL.u : Math.max(I.t + 84 * I.k, h0 * .3), AMB, GL ? 13 : 20); }      // turned back at the edge of the map

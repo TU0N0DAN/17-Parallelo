@@ -30,7 +30,10 @@ for f, a, b in (('tws-lock', 2.4, 3.3), ('tws-launch', 1.1, 1.62)):
 if H('stall-usa'): x, sr = rd('stall-usa.wav'); wr('stall-usa.wav', fade(x[:int(6.1 * sr)], 40, 100), sr, .9)
 if H('stall-mig'): x, sr = rd('stall-mig.wav'); n = int(.04 * sr); e = len(x) - n; t = np.linspace(0, np.pi / 2, n); y = x[:e].copy(); y[:n] = x[:n] * np.sin(t) + x[e:] * np.cos(t); wr('stall-mig.wav', y, sr, .9)
 
-# PULL UP nuovi (dicembre 2026): USA come PULL UP NEW, la pausa dell'inizio va in fondo; MIG un giro esatto, com'e'. GBreath: respiro del blackout, com'e'
+# PULL UP nuovi (dicembre 2026): USA come PULL UP NEW, la pausa dell'inizio va in fondo; MIG un giro esatto, com'e'
 if H('pull-up-usa'): x, sr = rd('pull-up-usa.wav'); n = int(.22 * sr); wr('pullup-usaf.wav', np.concatenate([fade(x[n:], 60, 200), x[:n] * 0]), sr, .9)
 if H('pull-up-mig'): x, sr = rd('pull-up-mig.wav'); wr('pullup-mig.wav', x, sr, .9)
-if H('gbreath'): x, sr = rd('gbreath.wav'); wr('gbreath.wav', x, sr, .9)
+# GBREATH e BREATH (31/12/2026): la stessa registrazione divisa in due, durante il blackout e dopo. Vanno in loop: la fine sfuma nell'inizio per 50 ms (e BREATH perde il silenzio in fondo), senza scatti ne' buchi. Lo stesso guadagno per tutti e due: tra loro resta il volume scelto da Vincenzo
+for f, e in (('gbreath', 22), ('breath', 8.34)):
+    if not H(f): continue
+    x, sr = rd(f + '.wav'); n = int(.05 * sr); x = x[:int(e * sr)]; k = len(x) - n; t = np.linspace(0, np.pi / 2, n); y = x[:k].copy(); y[:n] = x[:n] * np.sin(t) + x[k:] * np.cos(t); wr(f + '.wav', y, sr, 1.05 * np.abs(y).max())

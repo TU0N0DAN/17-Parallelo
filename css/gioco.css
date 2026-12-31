@@ -29,7 +29,7 @@ body:not(.menu) #menu{display:none}
 #m-swipe{touch-action:none}
 #m-tools{position:absolute;left:calc(16*var(--u) + var(--l));bottom:calc(14*var(--u) + var(--b));display:flex;flex-wrap:wrap;gap:calc(6*var(--u));max-width:calc(100% - var(--pw) - var(--l) - 26*var(--u))}
 #m-tools button{height:calc(44*var(--u));min-width:calc(44*var(--u));background:var(--deep);color:var(--ink);display:flex;align-items:center;justify-content:center;gap:calc(8*var(--u))}
-#m-map{padding:0 calc(13*var(--u)) 0 calc(11*var(--u))}#m-tools svg{width:calc(21*var(--u))}
+#m-map,#m-cam{padding:0 calc(13*var(--u)) 0 calc(11*var(--u))}#m-tools svg{width:calc(21*var(--u))}
 #panel{position:relative;height:100%;display:flex;flex-direction:column;background:var(--field);padding-top:var(--t)}
 #m-side{display:grid;grid-template-columns:1fr 1fr;align-items:end;flex:none;height:calc(46*var(--u));padding-right:var(--r)}
 #m-side button{height:100%;display:flex;align-items:center;justify-content:center;gap:calc(10*var(--u));font:400 calc(20*var(--u))/1 var(--head)}
@@ -93,8 +93,8 @@ body:not(.fly) :is(#pad,#thr,#b-pause,#look,#b-gyro,#eject,#b-radar,#b-gear),bod
 #pad #b-lock{right:calc(11*var(--u));top:var(--rk);width:calc(38*var(--u));height:calc(38*var(--u));border:1.5px solid rgba(8,12,14,.7);background:rgba(206,30,20,.86);color:#fff}#pad #b-lock b{font:700 calc(12.5*var(--u))/1 var(--text)}
 #pad #b-lock:is(.on,.held){background:#ff3a26;border-color:#fff}
 #pad .pl.on{background:var(--hud);color:#10201a;text-shadow:none}
-/* red figures over the keys: what the radar is doing, what the trigger will fire */
-.rd{color:#ff5b45;font:700 calc(14*var(--u))/1 var(--text);letter-spacing:.03em;text-shadow:0 1px 2px #000,0 0 3px rgba(0,0,0,.75);white-space:nowrap;pointer-events:none}
+/* figures over the keys: what the trigger will fire. They are of the head-up display: its green (LAWN in 12-hud), no shadow */
+.rd{color:#7cfc00;font:700 calc(14*var(--u))/1 var(--text);letter-spacing:.03em;white-space:nowrap;pointer-events:none}
 #n-wpn{right:calc(118*var(--u));width:calc(70*var(--u));display:flex;justify-content:center;bottom:calc(77*var(--u))}
 #pad #b-fire{right:calc(118*var(--u));bottom:calc(2*var(--u));border-width:3px;width:calc(70*var(--u));height:calc(70*var(--u));border-color:#ff5b45;color:#fff}
 #pad #b-fire svg{width:calc(30*var(--u));height:calc(30*var(--u))}#pad #b-fire.on{color:#10201a}
@@ -131,7 +131,7 @@ body:not(.tilt) #b-gyro{display:none}
 #pad #b-gear[data-g=on]{background:rgba(24,132,52,.84)}#pad #b-gear[data-g=mv]{background:rgba(206,168,0,.88)}#pad #b-gear[data-g=off]{background:rgba(178,26,22,.86)}
 #b-radar{position:absolute;z-index:6;touch-action:none;border-radius:6px}
 #gmap{position:absolute;z-index:3;display:none;touch-action:none;border-radius:4px;cursor:crosshair}body.fly.gmap:not(.down) #gmap{display:block}#pad #b-des{display:none;right:calc(194*var(--u));bottom:calc(50*var(--u));width:calc(88*var(--u))}.des:not(.down) #pad #b-des{display:block}.gmap #log{top:auto;bottom:calc(var(--b) + 86*var(--u))}#pad #b-des[data-m=laser]{background:rgba(150,30,24,.8)}#pad #b-des[data-m=laser][aria-pressed=true]{background:#ff3a26;color:#fff}#pad #b-des[data-m=gps]{background:rgba(20,104,96,.82)}#pad #b-des[data-m=gps][aria-pressed=true]{background:rgba(24,150,84,.95)}
-#pip{position:absolute;z-index:3;display:none;border:2px solid var(--hud)}
+#pip{position:absolute;z-index:3;display:none;border:2px solid #7cfc00}
 body.fly.haspip:not(.down) #pip{display:block}
 #after{position:absolute;z-index:5;left:0;right:0;bottom:calc(18*var(--u) + var(--b));display:none;justify-content:center;gap:calc(10*var(--u))}
 #after button{min-width:calc(132*var(--u));min-height:calc(48*var(--u));padding:0 calc(18*var(--u));background:var(--deep);font-weight:700}

@@ -1,7 +1,7 @@
 /* Sound. Everything is synthesised but the recordings in FILE, which are looped for as long as they are needed. */
 {
   const U = G.U, A = G.audio = { ctx: null, vol: U.load('vol', .8), muted: false };
-  let C, master, comp, white, brown, stat, voices = 0;
+  let C, master, comp, white, brown, voices = 0;
   /* recordings: heat seeker searching and locked; engine hit; a radar holding us, for non-US aircraft and for US ones; a radar missile on its way to a US one; a radar sweeping over us.
      The two American files are named after what they warn of: the names Vincenzo gave the recordings were swapped at his request. breath: the pilot in a blackout or a redout */
   const FILE = { cerca: 'heatseeker', preso: 'heatseek-lock', mayday: 'mayday', mig: 'miglock', usLock: 'rwr-lock-alarm-usa', usMissile: 'rwr-missile-alarm-usa', scan: 'rwr-scan-alarm',
@@ -10,6 +10,8 @@
     flare: 'flareshot', trafUs: 'traffic-usa', trafMig: 'traffic-mig', bankUs: 'bank-angle-usa', aoaMig: 'aoa-mig', altUs: 'alt-usa', altMig: 'alt-mig', stallUs: 'stall-usa', stallMig: 'stall-mig', breath: 'gbreath' }, REC = {};
   /* seconds of silence between one round and the next of the voices that go on in a loop */
   const PAUSE = { flareUs: 3, flareMig: 3, ejectMig: 2 }, pad = (b, s) => { if (!s) return b; const q = C.createBuffer(b.numberOfChannels, b.length + Math.round(s * b.sampleRate), b.sampleRate); for (let i = 0; i < b.numberOfChannels; i++) q.getChannelData(i).set(b.getChannelData(i)); return q; };
+  /* a recording made quieter than the one it took the place of, brought back to the same loudness: the new whistle of the bombs is 3.7 dB under the first */
+  const LEVEL = { bomb: 1.53 }, level = (b, v) => { if (v) for (let i = 0; i < b.numberOfChannels; i++) { const d = b.getChannelData(i); for (let j = 0; j < d.length; j++) d[j] *= v; } return b; };
   /* one shot of a recording, as many at once as are asked for */
   const play = (k, v) => { const r = REC[k]; if (!r || !r.b) return false; const g = gain(v, master), s = C.createBufferSource(); s.buffer = r.b; s.connect(g); s.onended = () => g.disconnect(); s.start(); return true; };
   /* on for as long as v > 0, each time from its beginning */
@@ -32,24 +34,14 @@
     const X = window.AudioContext || window.webkitAudioContext; if (!X) return;
     try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; C = A.ctx = matchMedia('(pointer: fine)').matches ? new X({ latencyHint: 'balanced' }) : new X();      /* a PC busy with the graphics gets a little more sound in reserve, or it crackles; phones as before */ } catch (e) { C = null; return; }
     comp = C.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 5;
-    /* the compressor makes everything louder and lets peaks out above full scale, which a PC cuts off square (a harsh crackle over the seeker's tones): a limiter after it holds them, .675 takes back the gain
-       the limiter adds by itself, and the last curve is a straight line up to .8 that bends for whatever still gets through. The two high-passes take away the deep rumble no speaker of ours can play, which only pushed the rest into distortion */
-    const lim = C.createDynamicsCompressor(), cut = C.createWaveShaper(), sub = filt('highpass', 45, .54, comp); lim.threshold.value = -6; lim.knee.value = 0; lim.ratio.value = 20; lim.attack.value = .002; lim.release.value = .12;
-    cut.curve = Float32Array.from({ length: 4097 }, (_, i) => { const x = (i / 2048 - 1) * 2, a = Math.abs(x); return Math.sign(x) * (a < .8 ? a : .8 + .18 * Math.tanh((a - .8) / .18)); });
-    comp.connect(lim); const half = gain(.5, cut); lim.connect(gain(.675, half)); cut.connect(C.destination);
+    /* the compressor makes everything louder and lets peaks out above full scale, which a PC cuts off square: a limiter after it holds them, just under the top (-1 dB: any lower and launches and explosions
+       lose their punch), .936 takes back the gain the limiter adds by itself, and the last curve is a straight line up to .85 that bends for whatever still gets through. The two high-passes take away the deep rumble no speaker of ours can play */
+    const lim = C.createDynamicsCompressor(), cut = C.createWaveShaper(), sub = filt('highpass', 45, .54, comp); lim.threshold.value = -1; lim.knee.value = 0; lim.ratio.value = 20; lim.attack.value = .002; lim.release.value = .12;
+    cut.curve = Float32Array.from({ length: 4097 }, (_, i) => { const x = (i / 2048 - 1) * 2, a = Math.abs(x); return Math.sign(x) * (a < .85 ? a : .85 + .13 * Math.tanh((a - .85) / .13)); });
+    comp.connect(lim); const half = gain(.5, cut); lim.connect(gain(.936, half)); cut.connect(C.destination);
     master = gain(A.vol, filt('highpass', 45, 1.31, sub));
     white = buf(2, d => { for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; });
     brown = buf(4, d => { let v = 0; for (let i = 0; i < d.length; i++) { v = (v + (Math.random() * 2 - 1) * .035) * .997; d[i] = v * 3.2; } for (let i = 0; i < 3000; i++) { const t = i / 3000; d[i] = d[i] * t + d[d.length - 3000 + i] * (1 - t); } });
-    /* seeker static: hiss chopped by a rasp and random crackle */
-    stat = buf(2, (d, sr) => {
-      let g = 1, left = 0, pop = 0;
-      for (let i = 0; i < d.length; i++) {
-        if (--left < 0) { left = sr * (.012 + Math.random() * .05); g = Math.random() < .2 ? .12 : .55 + Math.random() * .45; }
-        if (Math.random() < 26 / sr) pop = 1;
-        const rasp = .35 + .65 * Math.abs(Math.sin(i / sr * Math.PI * 31)) ** 2.5; pop *= .9965;
-        d[i] = (Math.random() * 2 - 1) * (g * rasp * .75 + pop * .9);
-      }
-    });
     /* engine bed */
     E.out = gain(0, master); E.lp = filt('lowpass', 5000, .3, E.out);
     E.roar = gain(0, E.lp); E.roarF = filt('bandpass', 420, .7, E.roar); loop(white).connect(E.roarF);
@@ -61,9 +53,12 @@
     const slap = buf(1, (d, sr) => { const T = sr / 10; let lp = 0; for (let i = 0; i < d.length; i++) { const p = i % T, t = p / sr; lp += ((Math.random() * 2 - 1) - lp) * .22; d[i] = Math.sin(t * U.TAU * (88 - t * 340)) * Math.exp(-t * 34) * .95 + lp * Math.exp(-t * 46) * 1.5 + lp * .16; } });
     E.rot = gain(0, master); E.rotF = filt('lowpass', 1500, .5, E.rot); E.rotS = loop(slap); E.rotS.connect(E.rotF);
     /* seeker */
-    S.out = gain(0, master); S.f = filt('bandpass', 1100, 1.3, S.out); S.src = loop(stat); S.src.connect(S.f); S.hp = gain(0, S.out); const h2 = filt('highpass', 2600, .5, S.hp); S.src.connect(h2);
-    /* until the recordings have arrived, or if they never do, static stands in for the heat seekers */
-    for (const k in FILE) { const r = REC[k] = {}; fetch('audio/' + FILE[k] + '.wav').then(q => { if (!q.ok) throw 0; return q.arrayBuffer(); }).then(b => new Promise((ok, no) => { const q = C.decodeAudioData(b, ok, no); if (q && q.then) q.then(ok, no); })).then(b => { r.b = pad(b, PAUSE[k]); }).catch(() => { /* no file */ }); }
+    S.out = gain(0, master); S.src = osc('triangle', 700, filt('lowpass', 2600, .5, S.out));
+    /* until the recordings have arrived, or if they never do, a clean note stands in for the heat seekers (never noise: it sounds like a broken speaker).
+       Opened by double click on a PC (file://) the browser refuses to read audio/: there the same recordings come from pc/suoni.js, written by strumenti/versione.py and never loaded from the site */
+    const local = location.protocol === 'file:' && new Promise((ok, no) => { const e = document.createElement('script'); e.src = 'pc/suoni.js'; e.onload = ok; e.onerror = no; document.head.append(e); }),
+      bytes = f => local ? local.then(() => Uint8Array.from(atob(window.SUONI[f]), c => c.charCodeAt(0)).buffer) : fetch('audio/' + f + '.wav').then(q => { if (!q.ok) throw 0; return q.arrayBuffer(); });
+    for (const k in FILE) { const r = REC[k] = {}; bytes(FILE[k]).then(b => new Promise((ok, no) => { const q = C.decodeAudioData(b, ok, no); if (q && q.then) q.then(ok, no); })).then(b => { r.b = pad(level(b, LEVEL[k]), PAUSE[k]); }).catch(() => { /* no file */ }); }
     /* the radar missile has its target: one steady, clean note and nothing else, for as long as it holds */
     S.tone = gain(0, master); { const l = filt('lowpass', 3600, .5, S.tone); S.to = osc('triangle', 1175, l); }
     /* guns: one loop per calibre, opened and closed with a gain */
@@ -178,14 +173,14 @@
     /* seeker */
     const k = live && !(p.weapon && p.weapon.W.gps) ? p.seek : null, st = k ? k.state : 0,      // coordinates (JDAM, MOAB) make no sound: only the touch on the map does
        ir = k && k.kind === 'ir', rad = k && (k.kind === 'radar' || k.kind === 'agm');
-    let g = 0, f = 1000, hp = 0, rt = 1;
+    let g = 0, f = 700;
     /* HEATSEEKER DEAD: from the shot of a heat seeker that had its target until it gets there (or loses it) */
     const dead = live && G.missiles.some(m => m.locked && m.owner === p && m.target && !m.fooled && !m.out); rec('dead', dead ? .9 : 0);      // while it plays the LOCK tone keeps quiet
     /* two sounds and no more: one while it searches, the other once it holds the target */
     const own = rec('cerca', ir && st !== 3 ? .5 : 0); rec('preso', ir && st === 3 && !dead ? .75 : 0);
-    if (!own && ir) { if (st === 3) { g = 2.5; f = 1850; hp = .1; rt = 1.3; } else { g = st ? .8 : .3; f = 900; rt = .8; } }
+    if (!own && ir) { if (st === 3) { g = .22; f = 1400; } else g = st ? .16 : .1; }
     if (st === 3) to(E.out.gain, .42, .08);              // the engine steps back so the lock is unmistakable
-    to(S.out.gain, g, st === 3 ? .015 : .05); to(S.f.frequency, f, .04); to(S.hp.gain, hp, .03); to(S.src.playbackRate, rt, .04);
+    to(S.out.gain, g, st === 3 ? .015 : .05); to(S.src.frequency, f, .01);
     /* radar: short beeps that hurry up while it is taking the target, then the steady note */
     { const L = live && p.lock; beep -= dt; if (L && p.lockT < G.ACQ && !(rad && st === 2) && beep <= 0) { beep = U.lerp(.3, .12, p.lockT / G.ACQ); blip(980, .05, .05); } }
     /* somebody's radar holds us, or a radar missile is coming: kept up for half a second, so that it does not stutter when the beam is cut for an instant */
@@ -229,5 +224,5 @@
     /* guns */
     for (const q in N) { let w = 0; for (const a of G.planes) if (a.alive && !paused) { if (a.firing && a.T.gun && a.T.gun.snd === q) w = Math.max(w, a === p ? (q === 'gsh' || q === 'gau' ? .75 : .62) : ear(a.pos.x, a.pos.y, a.pos.z)[1] * .42); if (a.turretOn && q === 'quad') w = Math.max(w, a === p ? .4 : ear(a.pos.x, a.pos.y, a.pos.z)[1] * .3); } if (w !== N[q].v) { N[q].v = w; to(N[q].g.gain, w, w ? .006 : .035); } }
   };
-  A.silence = () => { if (!C) return; for (const g of [E.out, E.rot, S.out, S.tone, S.hp]) to(g.gain, 0, .05); for (const k in REC) if (TONES.has(k)) rec(k, 0); else say(k, false); for (const q of WH) to(q.g.gain, 0, .05); for (const q in N) { N[q].v = 0; to(N[q].g.gain, 0, .02); } };
+  A.silence = () => { if (!C) return; for (const g of [E.out, E.rot, S.out, S.tone]) to(g.gain, 0, .05); for (const k in REC) if (TONES.has(k)) rec(k, 0); else say(k, false); for (const q of WH) to(q.g.gain, 0, .05); for (const q in N) { N[q].v = 0; to(N[q].g.gain, 0, .02); } };
 }

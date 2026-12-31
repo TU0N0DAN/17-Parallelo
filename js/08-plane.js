@@ -25,7 +25,7 @@
     mig29k: { r73: [[5, -.3, 1.7], [-5, -.3, 1.7], [4.2, -.32, 1.3], [-4.2, -.32, 1.3]], r77: [[3.4, -.38, .8], [-3.4, -.38, .8], [2.5, -.42, .4], [-2.5, -.42, .4]], fab500: [[2.5, -.6, .4], [-2.5, -.6, .4], [3.4, -.6, .9], [-3.4, -.6, .9]] },
     /* AGM-62 (KAB-500T) on the outer racks, the LGBs inboard, the JDAMs closest to the body */
     a10: { agm62: [[5.9, -.82, .2], [-5.9, -.82, .2], [4.5, -1, .2], [-4.5, -1, .2]], gbu27: [[3.75, -.98, .2], [-3.75, -.98, .2], [3.2, -.98, .2], [-3.2, -.98, .2]], gbu31: [[1.8, -1.2, .2], [-1.8, -1.2, .2], [1.2, -1.2, .2], [-1.2, -1.2, .2]] },
-    su25: { kab500: [[4.8, -.52, .3], [-4.8, -.52, .3], [4.1, -.42, .3], [-4.1, -.42, .3]], gbu27: [[3.5, -.5, .3], [-3.5, -.5, .3], [2.85, -.44, .3], [-2.85, -.44, .3]], gbu31: [[2.2, -.48, .3], [-2.2, -.48, .3], [.35, -.98, .3], [-.35, -.98, .3]] },
+    su25: { kab500: [[4.8, -.52, .3], [-4.8, -.52, .3], [4.1, -.42, .3], [-4.1, -.42, .3]], gbu27: [[3.5, -.5, .3], [-3.5, -.5, .3], [2.85, -.44, .3], [-2.85, -.44, .3]], gbu31: [[0, -.98, .3]] },
     b2: { mk82: hold([-.6, 0, .6], [-.3, -.85], [-.2, 2.6]), nuke: [[0, -.5, 1.3]] },
     mig21: { k13: [[1.75, -.62, .4], [-1.75, -.62, .4], [2.5, -.6, 1.5], [-2.5, -.6, 1.5]] }
   };
@@ -45,11 +45,82 @@
     return new THREE.Mesh(flameG, flameM);
   };
 
-  /* the cloud that wraps an aircraft at the speed of sound: a bell of vapour, thick at its rim, cut off sharply behind */
-  let coneG, coneM; const cone = () => {
-    if (!coneG) { const L = []; for (const [r, y] of [[.12, -1], [.3, -.76], [.52, -.48], [.77, -.2], [1, 0], [1.03, .07]]) L.push(new THREE.Vector2(r, y)); coneG = new THREE.LatheGeometry(L, 26); coneG.rotateX(Math.PI / 2);
-      coneM = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { uHot: G.env.uHot, uLight: G.env.uLight, k: { value: 0 }, t: { value: 0 }, n: { value: 0 } }, vertexShader: 'varying vec3 v;void main(){v=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: `uniform float k,t,n,uHot,uLight;varying vec3 v;void main(){float a=atan(v.y,v.x),q=clamp(v.z+1.,0.,1.),s=.72+.18*sin(a*9.+t*31.)+.1*sin(a*23.-t*47.);float o=pow(q,2.6)*s*smoothstep(1.07,1.,v.z+1.)*.8*k;gl_FragColor=vec4(vec3(uHot>0.?${G.senseFlat('contrail')}:mix(1.,.34,n)),o);}` }); }
-    const e = new THREE.Mesh(coneG, coneM); e.frustumCulled = false; e.renderOrder = 7; e.onBeforeRender = () => { const u = coneM.uniforms; u.k.value = e.k; u.t.value = e.t; u.n.value = G.env.uNight.value; coneM.uniformsNeedUpdate = true; }; return e;
+  /* ---- the mist that forms on an airframe at the speed of sound and under a heavy load. It is a volume of air, not a shape: the box round the wings is cut in slices, drawn from far to near, and every point of
+     a slice looks up in a small map of that aircraft (seen from above: how high her back is there, how low her belly, how much mist belongs there) how far it is from the skin. So the mist starts right on the
+     skin, whatever her shape, and thins out into the air with ragged edges that stream back ---- */
+  const CUTS = 44, MC = 60, MR = 128; let mistG, mistM; const mistMaps = {}, mi = new THREE.Matrix4(), m1 = new V3(), m2 = new V3();
+  /* the map: 64 columns from her middle to the wing tip, 128 lines from ahead of the wings to behind them. The first 60 columns hold back, belly, mist under load, mist at Mach 1; the last ones the fuselage: half
+     width, half height, middle, mist round it. sw: how far the wings of an F-111 are swept, in fifths */
+  const mistMap = (T, m, sw) => {
+    const id = T.base + sw; if (mistMaps[id]) return mistMaps[id]; const L = T.len, S = U.smooth, tr = [];
+    const add = (g, M) => { const P = g.attributes.position.array; g.part.forEach((k, i) => { if (k === 'fin' || k === 'prop') return; const q = [0, 3, 6].map(e => [P[i * 9 + e], P[i * 9 + e + 1], P[i * 9 + e + 2]]); tr.push([k, ...(M ? q.map(M) : q)]); }); };
+    add(m.body); if (m.wingR) { const a = -sw / 5 * .96, c = Math.cos(a), s = Math.sin(a), o = m.pivot; add(m.wingR, ([x, y, z]) => [o[0] + x * c + z * s, o[1] + y, o[2] - x * s + z * c]); }
+    let tip = 0, z0 = 1e9, z1 = -1e9; for (const t of tr) if (t[0] === 'wing') for (const q of t.slice(1)) { tip = Math.max(tip, q[0]); z0 = Math.min(z0, q[2]); z1 = Math.max(z1, q[2]); }
+    const X = tip * 1.03; z0 -= .08 * L; z1 += .15 * L; const dx = X / (MC - 1), dz = (z1 - z0) / (MR - 1), N = MC * MR, top = new Float32Array(N).fill(-99), bot = new Float32Array(N).fill(99), kind = new Uint8Array(N);
+    for (const [k, a, b, c] of tr) {                     // every triangle of her skin, seen from above
+      const bx = b[0] - a[0], bz = b[2] - a[2], cx = c[0] - a[0], cz = c[2] - a[2], d = bx * cz - cx * bz, xs = [a[0], b[0], c[0]], zs = [a[2], b[2], c[2]]; if (Math.abs(d) < 1e-4) continue;
+      const i0 = Math.max(0, Math.ceil(Math.min(...xs) / dx)), i1 = Math.min(MC - 1, Math.floor(Math.max(...xs) / dx)), j0 = Math.max(0, Math.ceil((Math.min(...zs) - z0) / dz)), j1 = Math.min(MR - 1, Math.floor((Math.max(...zs) - z0) / dz));
+      for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const x = i * dx - a[0], z = z0 + j * dz - a[2], u = (x * cz - cx * z) / d, v = (bx * z - x * bz) / d; if (u < -1e-4 || v < -1e-4 || u + v > 1.0001) continue; const y = a[1] + u * (b[1] - a[1]) + v * (c[1] - a[1]), o = j * MC + i; if (y > top[o]) top[o] = y; if (y < bot[o]) bot[o] = y; kind[o] |= k === 'wing' ? 1 : k === 'tail' ? 2 : 4; }
+    }
+    /* where the wing begins and ends, column by column; inside the fuselage it goes on as it was going */
+    const soft = (l, n) => { for (let k = 0; k < n; k++) l = l.map((v, i) => (l[Math.max(0, i - 1)] + v * 2 + l[Math.min(l.length - 1, i + 1)]) / 4); return l; };
+    let le = Array(MC).fill(null), te = Array(MC).fill(null); for (let i = 0; i < MC; i++) for (let j = 0; j < MR; j++) if (kind[j * MC + i] & 1) { const z = z0 + j * dz; if (le[i] === null) le[i] = z; te[i] = z; }
+    { const has = []; le.forEach((v, i) => v !== null && has.push(i)); const a = has[0], b = has[has.length - 1], c = Math.min(b, a + 4), run = U.clamp((le[c] - le[a]) / Math.max(1, c - a), 0, .8 * dx);
+      for (let i = 0; i < MC; i++) if (le[i] === null) { if (i < a) { le[i] = le[a] - run * (a - i); te[i] = te[a]; } else if (i > b) { le[i] = le[b]; te[i] = te[b]; } else { const p = has.filter(h => h < i).pop(), n = has.find(h => h > i), t = (i - p) / (n - p); le[i] = U.lerp(le[p], le[n], t); te[i] = U.lerp(te[p], te[n], t); } } for (let i = Math.round(MC * .22); i >= 0; i--) te[i] = Math.max(te[i], te[i + 1]); le = soft(le, 2); te = soft(te, 2); }
+    /* off her edges the heights go straight on, back from the wing and out from its tip */
+    for (let i = 0; i < MC; i++) { let f = -1; for (let j = 0; j < MR; j++) { const o = j * MC + i; if (kind[o]) { if (f < 0) for (let q = 0; q < j; q++) { top[q * MC + i] = top[o]; bot[q * MC + i] = bot[o]; } f = j; } else if (f >= 0) { top[o] = top[o - MC]; bot[o] = bot[o - MC]; } } if (f < 0) for (let j = 0; j < MR; j++) { const o = j * MC + i; top[o] = i ? top[o - 1] : 0; bot[o] = i ? bot[o - 1] : 0; } }
+    const row = []; for (let j = 0; j < MR; j++) { let r = 0, t = -99, b = 99; for (let i = 0; i < MC && kind[j * MC + i] & 4; i++) { r = (i + .5) * dx; t = Math.max(t, top[j * MC + i]); b = Math.min(b, bot[j * MC + i]); } row.push(r ? [r, (t - b) / 2, (t + b) / 2] : row[j - 1] || [.5, .5, 0]); } const F = [0, 1, 2].map(e => soft(row.map(r => r[e]), 5));
+    let y0 = 99, y1 = -99, up = 99; for (let o = 0; o < N; o++) { y0 = Math.min(y0, bot[o]); y1 = Math.max(y1, top[o]); }
+    const px = new Uint8Array(64 * MR * 4), yy = y1 - y0; for (let j = 0; j < MR; j++) for (let i = 0; i < 64; i++) {
+      const n = Math.min(i, MC - 1), o = j * MC + n, z = z0 + j * dz, x = n * dx / tip, u = (z - le[n]) / (te[n] - le[n]), rim = 1 - S(.95, 1.03, x); let q;
+      if (i < 61) { q = [(top[o] - y0) / yy, (bot[o] - y0) / yy, S(.03, .42, u) * (1 - S(0, .11 * L, z - te[n])) * (1 - .5 * S(.35, .95, x)) * rim, S(.2, 1, u) * (1 - S(0, .08 * L, z - te[n])) * (1 - .6 * S(.3, .9, x)) * rim]; if (q[2] > .02) up = Math.min(up, top[o]); }
+      else q = [F[0][j] / X, F[1][j] / yy, (F[2][j] - y0) / yy, S(le[0] - .12 * L, te[0], z)];
+      for (let e = 0; e < 4; e++) px[(j * 64 + i) * 4 + e] = Math.round(U.clamp(q[e], 0, 1) * 255);
+    }
+    const t = new THREE.DataTexture(px, 64, MR); t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; return mistMaps[id] = { t, X, z0, z1, y0, y1, up, h: .042 * L, k: U.clamp(L / 17, .75, 2.6), end: te[0] - .02 * L, fade: .16 * L };
+  };
+  const mist = () => {
+    if (!mistG) {
+      const P = [], I = []; for (let i = 0; i < CUTS; i++) { for (let k = 0; k < 6; k++) P.push(i, k >> 1, k & 1); for (let k = 1; k < 5; k++) I.push(i * 6, i * 6 + k, i * 6 + k + 1); }
+      mistG = new THREE.BufferGeometry(); mistG.setAttribute('position', new THREE.BufferAttribute(new Float32Array(P), 3)); mistG.setIndex(I); mistG.shared = true;
+      /* noise in all three directions out of a flat picture: each point holds its own number and that of the layer above it */
+      const h = new Uint8Array(4096).map(() => Math.random() * 256), n = new Uint8Array(16384); for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) { const o = (y * 64 + x) * 4; n[o] = h[y * 64 + x]; n[o + 1] = h[(y + 17 & 63) * 64 + (x + 37 & 63)]; }
+      const nz = new THREE.DataTexture(n, 64, 64); nz.wrapS = nz.wrapT = THREE.RepeatWrapping; nz.minFilter = nz.magFilter = THREE.LinearFilter; nz.needsUpdate = true;
+      const u = { uMap: { value: null }, uNz: { value: nz }, uYs: { value: new THREE.Vector2() }, uEnd: { value: new THREE.Vector2() }, uH: { value: 1 } }; for (const k of ['uHot', 'uLight', 'uNight', 'uSunCol', 'uSky', 'uGnd']) u[k] = G.env[k]; for (const k of ['uLo', 'uHi', 'uDir', 'uCut', 'uEye', 'uAt', 'uS', 'uU']) u[k] = { value: new V3() }; for (const k of ['uAmt', 'uFlow']) u[k] = { value: new THREE.Vector4() };
+      mistM = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: u,
+        /* where a plane square to uDir cuts the box: one corner on each of the three ways round it, one on each edge between them */
+        vertexShader: `uniform vec3 uLo,uHi,uDir,uCut; varying vec3 p; varying float vI; void main(){ vI=position.x*.618034;
+          vec3 L=uHi-uLo,w=abs(uDir)*L+1e-5; float t=mix(uCut.y,uCut.x,(position.x+.5)/uCut.z);
+          vec3 a=position.y<.5?vec3(1.,0.,0.):position.y<1.5?vec3(0.,1.,0.):vec3(0.,0.,1.),b=a.zxy,c=b.zxy; float A=dot(w,a),B=dot(w,b),C=dot(w,c);
+          vec3 u=a*clamp(t/A,0.,1.)+b*clamp((t-A)/B,0.,1.)+c*clamp((t-A-B)/C,0.,1.); if(position.z>.5){float s=(t-B)/A;if(s>=0.&&s<=1.)u=b+a*s;}
+          p=mix(uLo+u*L,uHi-u*L,step(uDir,vec3(0.))); gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);}`,
+        fragmentShader: `precision highp float; uniform sampler2D uMap,uNz; uniform vec3 uEye,uDir,uAt,uS,uU,uSunCol,uSky,uGnd; uniform vec2 uYs,uEnd; uniform vec4 uAmt,uFlow; uniform float uH,uHot,uLight,uNight; varying vec3 p; varying float vI;
+          float nz(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);vec2 r=texture2D(uNz,(i.xy+vec2(37.,17.)*i.z+f.xy+.5)/64.).rg;return mix(r.x,r.y,f.z);}
+          float layer(float s){return smoothstep(0.,.14,s)*(1.-smoothstep(.3,1.,s));}
+          void main(){
+            float dice=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))+uFlow.w+vI)-.5; vec3 ray=normalize(p-uEye); float st=min(uAmt.w/max(abs(dot(ray,uDir)),.05),uH*2.); vec3 q=p+ray*dice*st;
+            float v=((q.z-uAt.x)/uAt.y*127.+.5)/128.; vec4 m=texture2D(uMap,vec2(min(abs(q.x)/uAt.z,1.)*.921875+.0078125,v)),b=texture2D(uMap,vec2(.9765625,v));
+            float side=uAmt.x<0.?-1.:1.,g=abs(uAmt.x)*m.b,hg=uH*(.45+.75*m.b),s=uAmt.y*m.a,hs=uH*(.25+.95*m.a)*(1.+.7*uAmt.z); vec2 y=uYs.x+uYs.y*m.rg; float over=q.y-y.x,under=y.y-q.y;
+            /* how far from the skin of the fuselage, which is taken for an oval */
+            vec2 r=vec2(b.r*uAt.z,b.g*uYs.y)+.01,c=vec2(q.x,q.y-uYs.x-uYs.y*b.b); float l=max(length(c/r),1.),away=length(c)*(1.-1./l)+.02*uH;
+            float wing=max(g*layer((side>0.?over:under)/hg),s*max(layer(over/hs),layer(under/hs))),body=max(uAmt.y*b.a*(1.-smoothstep(0.,1.,(q.z-uEnd.x)/uEnd.y))*layer(away/(uH*(.3+1.4*b.a)*(1.+.7*uAmt.z))),g*layer(away/hg)*smoothstep(-.1,.5,side*c.y/r.y)),d=max(wing,body); if(d<.02)discard;
+            vec3 w=vec3(q.xy,q.z*.55)*uFlow.z; float n=.58*nz(w*1.15-vec3(0.,0.,uFlow.x))+.42*nz(w*3.1-vec3(0.,0.,uFlow.y)),a=smoothstep(.02,.8,d*1.55-n); a=1.-exp(-a*3.*st/uH);
+            if(uHot>0.){gl_FragColor=vec4(vec3(${G.senseFlat('contrail')}),a);return;}
+            vec3 N=normalize(mix(vec3(0.,over>0.?1.:-1.,0.),vec3(c/(r*r),0.)+1e-4,step(wing,body))); float k=.5+.5*dot(N,uS);
+            vec3 G=mix(uGnd,vec3(dot(uGnd,vec3(.3,.6,.1))),.7); gl_FragColor=vec4(min((uSunCol*(.25+.75*k*k)+mix(G,uSky,dot(N,uU)*.4+.6))*(.7+.35*n)*(1.-.3*uNight),vec3(1.)),a);}` });
+    }
+    const e = new THREE.Mesh(mistG, mistM); e.frustumCulled = false; e.renderOrder = 7; e.amt = [0, 0, 0]; e.t = 0;
+    e.onBeforeRender = (gl, sc, cam) => {
+      const u = mistM.uniforms, M = e.map, [g, s, w] = e.amt, hi = (s > .02 ? 1.9 * (1 + .7 * w) : 1.25) * M.h; mi.copy(e.matrixWorld).invert(); const eye = u.uEye.value.setFromMatrixPosition(cam.matrixWorld).applyMatrix4(mi), lo = u.uLo.value, top = u.uHi.value;
+      lo.set(-M.X, s > .02 || g < 0 ? M.y0 - hi : M.up, M.z0); top.set(M.X, s > .02 || g > 0 ? M.y1 + hi : M.y1, M.z1);
+      /* the slices lie across the shortest way through the box as the eye sees it, so that they fall as close together as they can; from close by, across the way it looks */
+      const R = m1.copy(top).sub(lo).length() / 2, d = m1.copy(top).add(lo).multiplyScalar(.5).sub(eye), D = d.length(), dir = u.uDir.value.set(0, 0, -1).transformDirection(cam.matrixWorld).transformDirection(mi); if (D > R) dir.lerp(d.multiplyScalar(1 / D), U.smooth(R, 1.6 * R, D)).normalize(); for (const k of ['x', 'y', 'z']) dir[k] *= (dir[k] / (top[k] - lo[k]) * R) ** 4; dir.normalize();
+      m2.copy(top).add(lo).multiplyScalar(.5); const W = Math.abs(dir.x) * (top.x - lo.x) + Math.abs(dir.y) * (top.y - lo.y) + Math.abs(dir.z) * (top.z - lo.z), near = Math.max(0, eye.sub(m2).dot(dir) + W / 2 + cam.near), size = R / Math.max(D, R) / Math.tan(cam.fov * .00873); eye.add(m2);
+      const n = near >= W ? 0 : Math.min(CUTS, Math.ceil((size > 1.6 ? 22 : 10 + 70 * size) * (G.opt.gfx === 'bassa' || G.opt.gfx === 'retro' ? .5 : 1))); mistG.setDrawRange(0, n * 12); u.uCut.value.set(near, W, n || 1);
+      u.uMap.value = M.t; u.uAt.value.set(M.z0, M.z1 - M.z0, M.X); u.uYs.value.set(M.y0, M.y1 - M.y0); u.uEnd.value.set(M.end, M.fade); u.uH.value = M.h; u.uAmt.value.set(g, s, w, (W - near) / (n || 1)); const f = 1 / M.k, z = e.t * 34 * .55; u.uFlow.value.set(z * 1.15 % 64, z * 1.25 * 3.1 % 64, f, Math.random());
+      u.uS.value.copy(G.env.uSun.value).transformDirection(mi); u.uU.value.set(0, 1, 0).transformDirection(mi); mistM.uniformsNeedUpdate = true;
+    };
+    return e;
   };
   let discM; const discs = {};
   const disc = R => { discM = discM || new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { uHot: G.env.uHot, uLight: G.env.uLight, k: { value: 1 } }, vertexShader: 'varying vec2 v;void main(){v=uv*2.-1.;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: `uniform float uHot,uLight;varying vec2 v;void main(){float r=length(v);if(r>1.)discard;float a=.05+.09*smoothstep(.2,1.,r)+.12*step(.955,r);gl_FragColor=vec4(uHot>0.?vec3(${G.senseFlat('plane')}):vec3(.1,.11,.1),a);}` }); const g = discs[R] || (discs[R] = new THREE.CircleGeometry(R, 28).rotateX(-Math.PI / 2)); return new THREE.Mesh(g, discM); };
@@ -64,14 +135,14 @@
       this.seek = { kind: null, state: 0, target: null, t: 0, why: '' }; this.target = null; this.threat = 0; this.dropping = false; this.dAcc = 0; this.flCd = 0; this.lastHit = null; this.smokeCd = 0; this.sweep = 0; this.stalling = false; this.fuel = 1; this.bay = 0; this.nose = 0; this.nr = 0; this.off = 1; this.tko = 0; this.radar = !!(T.scope || T.gscope); this.glock = this.gpick = null; this.glockT = this.glockOut = 0; this.rr = 25; this.lock = null; this.lockT = 0; this.lockOut = 0; this.bore = false; this.gt = null; this.aimDir = null; this.crew = 0; this.gearDn = true; this.inv = false; this.ov = 0; this.gust = 0; this.spin = Math.random() * 6; this.ctrl.coll = 0;
       this.name = o.name || T.name; this.player = !!o.player; this.cannon = false; this.naval = false; this.arrest = null; this.fit = o.fit; this.load();
       /* model */
-      this.livery = T.navy === 2 || !!o.navy; const M = G.model(type, this.livery), mat = W.matGloss(), O = this.obj = new THREE.Group(); this.tint = 0; O.matrixAutoUpdate = true;
+      this.livery = T.navy === 2 || !!o.navy; this.cam = o.cam || 0; const M = G.model(type, this.livery), mat = W.matGloss(), skin = G.matSkin(this.cam), O = this.obj = new THREE.Group(); this.tint = 0; O.matrixAutoUpdate = true;
       const add = (g, m = mat) => { const e = new THREE.Mesh(g, m); O.add(e); return e; };
-      this.body = add(M.body); this.gearM = add(M.gear); this.gearM.visible = false; this.gearM.renderOrder = 2; if (T.heli) this.body.renderOrder = 2;      // after the paving, which would be painted over them
+      this.body = add(M.body, skin); this.gearM = add(M.gear); this.gearM.visible = false; this.gearM.renderOrder = 2; if (T.heli) this.body.renderOrder = 2;      // after the paving, which would be painted over them
       this.wh = M.wheels.map(w => { const e = new THREE.Mesh(w.g, mat); e.position.set(...w.at); e.renderOrder = 2; this.gearM.add(e); return { e, at: w.at[1], r: w.r, y: 0, v: 0 }; }); this.back0 = Math.max(0, ...M.wheels.map(w => w.at[2])); this.turn = this.rv = this.hop = this.hopV = this.bob = this.vyAir = 0;
-      if (M.wingR) { this.wR = add(M.wingR); this.wL = add(M.wingL); this.wR.position.set(...M.pivot); this.wL.position.set(-M.pivot[0], M.pivot[1], M.pivot[2]); }
+      if (M.wingR) { this.wR = add(M.wingR, skin); this.wL = add(M.wingL, skin); this.wR.position.set(...M.pivot); this.wL.position.set(-M.pivot[0], M.pivot[1], M.pivot[2]); }
       if (M.prop) this.props = T.props.map(p => { const e = add(M.prop); e.position.set(...p); return e; });
       if (M.rotor) { const H = T.heli; this.rotor = add(M.rotor); this.rotor.position.set(0, H.main[0], H.main[1]); this.tailR = add(M.tailR); this.tailR.position.set(H.tail[0], H.tail[1], H.tail[2]); this.disc = disc(H.main[2]); this.disc.position.copy(this.rotor.position); this.disc.renderOrder = 6; O.add(this.disc); }
-      if (M.doorL) { const dm = W.matDoor(); this.doors = [1, -1].map(s => { const e = add(M.doorL, dm); e.position.set(-s * M.hinge[0], M.hinge[1], 0); if (s < 0) e.scale.x = -1; e.s = s; return e; }); this.holdM = add(M.hold, dm); this.holdM.visible = false; }
+      if (M.doorL) { const dm = W.matDoor(), ds = G.matSkin(this.cam, 'door'); this.doors = [1, -1].map(s => { const e = add(M.doorL, ds); e.position.set(-s * M.hinge[0], M.hinge[1], 0); if (s < 0) e.scale.x = -1; e.s = s; return e; }); this.holdM = add(M.hold, dm); this.holdM.visible = false; }
       this.hookK = 0; this.hookSet = false; if ((this.livery || this.player) && M.hook) { this.hookM = add(M.hook); this.hookM.position.set(0, T.hook[0], T.hook[1]); }
       const bk = G.airbrakes(type); this.bk = bk.map(b => { const e = add(b.g); e.position.set(...b.at); e.visible = false; e.ax = b.ax; e.max = b.max; return e; });
       this.fl = T.ab ? T.eng.map(p => { const e = flame(); e.position.set(...p); e.visible = false; e.renderOrder = 5; O.add(e); return e; }) : [];
@@ -237,12 +308,18 @@
     sonic(dt) {
       const M = this.mach, T = this.T; if (this.ss === undefined) this.ss = M > 1; this.crack = Math.max(0, (this.crack || 0) - dt / 1.1);
       if (!this.ss && M > 1) {
-        this.ss = true; this.crack = 1; const d = this.pos.distanceTo(G.camPos), p = this.pos, r = T.span * .5;
+        this.ss = true; this.crack = 1; const d = this.pos.distanceTo(G.camPos);
         if (this.player) { G.shake = Math.min(1.6, G.shake + .9); G.audio.sonic(1); if (navigator.vibrate) try { navigator.vibrate(70); } catch (e) { /* not allowed here */ } } else if (d < 3000) G.audio.sonic(1 - d / 3400, Math.min(1.5, d / 340));
-        if (d < 1500) for (let i = 0; i < 14; i++) { const a = i / 14 * 6.283, c = Math.cos(a), s = Math.sin(a); this.at([c * r, s * r, T.len * .15], a1); fx.puff(a1.x, a1.y, a1.z, this.vel.x * .72 + (this.r.x * c + this.u.x * s) * 26, this.vel.y * .72 + (this.r.y * c + this.u.y * s) * 26, this.vel.z * .72 + (this.r.z * c + this.u.z * s) * 26, 1, R(3, 4.6), R(.5, .9), 0xf4f8fa, 0xffffff, { drag: 1.5 }); }
       } else if (this.ss && M < .96) this.ss = false;
       if (this.player && M > .92 && M < 1) G.shake = Math.max(G.shake, .4 * U.smooth(.92, .99, M));
-      const k = Math.max(U.smooth(.955, .99, M) * (1 - U.smooth(1.01, 1.06, M)), this.crack), on = k > .02 && this.pos.distanceToSquared(G.camPos) < 4e6; if (on && !this.vapM) { this.vapM = cone(); this.vapM.scale.set(T.span * .56, T.span * .56, T.len * .5); this.vapM.position.z = T.len * .16; this.vapM.layers.mask = this.body.layers.mask; this.obj.add(this.vapM); } if (this.vapM) { this.vapM.visible = on; this.vapM.k = k * (.85 + .15 * Math.sin(this.age * 40)); this.vapM.t = this.age % 100; }
+      /* the mist: round the fuselage and the wings close to Mach 1, thicker for a moment as she goes through; over the wings when they carry several times her weight. High up the air is too dry for it */
+      const s = Math.max(U.smooth(.95, .985, M) * (1 - U.smooth(1.015, 1.07, M)), this.crack), n = this.gload, q = T.big ? [1.8, 3.4] : [4.5, 10], want = Math.sign(n) * U.smooth(q[0], q[1], n > 0 ? n : -1.8 * n) * (1 - U.smooth(7000, 13000, this.pos.y));
+      this.wet = U.damp(this.wet || 0, want, Math.abs(want) > Math.abs(this.wet || 0) ? 7 : 3, dt); this.haze(s, this.wet, this.crack);
+    }
+    haze(s, g, swell) {
+      const on = (s > .03 || Math.abs(g) > .03) && this.pos.distanceToSquared(G.camPos) < 4e6 || this.player && this.age < .4;      // a moment at the start, empty, so that the first hard turn does not wait for the graphics card to get it ready
+      if (on && !this.vapM) { this.vapM = mist(); this.vapM.layers.mask = this.body.layers.mask; this.obj.add(this.vapM); }
+      if (this.vapM) { const e = this.vapM; e.visible = on; if (on) { e.map = mistMap(this.T, G.model(this.type, this.livery), Math.round((this.sweep || 0) * 5)); e.amt[0] = g; e.amt[1] = s; e.amt[2] = swell; e.t = this.age % 1000; } }
     }
 
     /* how much of her weight the wings carry, for the angle between the nose and the way she goes */
@@ -414,7 +491,7 @@
     /* crit: not blown apart but finished all the same: engine dead, ailerons gone. She rolls away trailing smoke, and it counts as a kill */
     die(by, how, crit) {
       if (!this.alive) return; if (G.net.on) G.net.died(this, by, how, crit); const out = how === 'eject', cold = out && this.hp > this.T.hp * .3; this.alive = false; this.hp = 0; this.trigger = this.firing = this.turretOn = false; const p = this.pos, T = this.T;
-      for (const t of this.trails) t.t.end(); if (this.soot) for (const t of this.soot) t.end(); this.shade.visible = this.rim.visible = false; for (const e of this.fl) e.visible = false;
+      for (const t of this.trails) t.t.end(); if (this.soot) for (const t of this.soot) t.end(); this.shade.visible = this.rim.visible = false; for (const e of this.fl) e.visible = false; if (this.vapM) this.vapM.visible = false;
       if (out && this.ground) { this.wreck = { idle: true, o: this.obj, pos: p.clone(), vel: this.vel.clone(), smoke: { end() { /* nothing burning */ } }, done: false, plane: this, len: T.len }; G.wrecks.push(this.wreck); }
       else if (how === 'schianto' || this.ground || this.agl < 12) { G.scene.remove(this.obj); G.crash(p.x, p.z, this, p.y); G.shatter(this, true); }
       else {

@@ -113,6 +113,9 @@
   #ifdef GLOSS
   uniform vec3 uZen; uniform float uTint;
   #endif
+  #ifdef SKIN
+  attribute vec4 aPaint,aSkin; varying vec3 vA,vB; varying vec4 vT,vS;
+  #endif
   void main(){
     vec4 p=vec4(position,1.);vec3 n=normal;
     #ifdef USE_INSTANCING
@@ -128,13 +131,29 @@
     o=uCloud*(.72+.28*n.y)+c*lit(n,w.xyz)*.24;
     #endif
     #ifdef GLOSS
+    float gl=color.a;
+    #ifdef CAMO
+    gl=mix(gl,.07,aSkin.w);
+    #endif
     vec3 r=reflect(normalize(w.xyz-cameraPosition),n);
     vec3 e=r.y>0.?mix(uFogCol,uZen,sqrt(r.y)):mix(uFogCol,uGnd,min(1.,-r.y*3.));
-    o=mix(o,e*(c+.18),color.a*.62)+uSunCol*pow(max(dot(r,uSun),0.),22.)*color.a*1.1;
+    vec3 sp=uSunCol*pow(max(dot(r,uSun),0.),22.)*gl*1.1;
+    o=mix(o,e*(c+.18),gl*.62)+sp;
     o=mix(o,vec3(1.,.25,.15),uTint);
     #endif
     #ifdef BURNT
     o=o*.3+vec3(.05,.03,.02);
+    #endif
+    #ifdef SKIN
+    /* the paint is a picture, looked up pixel by pixel: from here go only the two halves of the sum above, what multiplies the colour (vA) and what is added to it (vB) */
+    vT=aPaint;vS=aSkin;vC=c;
+    if(uHot>0.){vA=kind();vB=vec3(relS(n,0.),hazeS(w.xyz),0.);vW=vec4(w.xyz,fogF(w.xyz));}
+    else{float g=gl*.62,f=1.-fogF(w.xyz);vA=lit(n,w.xyz)*(1.-g)+e*g;vB=e*.18*g+sp;
+      #ifdef BURNT
+      vA*=.3;vB=vB*.3+vec3(.05,.03,.02);
+      #endif
+      vA*=f;vB=vB*f+fogC(w.xyz)*(1.-f);vW=vec4(0.);}
+    gl_Position=projectionMatrix*viewMatrix*w;return;
     #endif
     if(uHot>0.){
       vec3 s=kind();float k=relS(n,dot(color.rgb,vec3(.3,.59,.11)));vW=vec4(w.xyz,fogF(w.xyz));
@@ -143,13 +162,29 @@
     gl_Position=projectionMatrix*viewMatrix*w;
   }`;
   const frag = `uniform float uHot; ${SENSE} varying vec3 vC;varying vec4 vW;void main(){if(uHot>1.5){gl_FragColor=vec4(vec3(mix(min(1.,vC.x+vC.y*litS(vW.xyz)),vC.z,vW.w)),1.);return;}gl_FragColor=vec4(vC,1.);}`;
+  /* the skin of an aircraft: its colour comes from the triangle or, with CAMO, from the camouflage; over it goes the national marking, painted on the same surface. Both pictures are drawn in 04-models (G.paintTex) */
+  const skinFrag = `uniform float uHot; uniform sampler2D uMark; ${SENSE}
+  #ifdef CAMO
+  uniform sampler2D uCam; uniform vec3 uPal[4];
+  #endif
+  varying vec3 vC,vA,vB;varying vec4 vW,vT,vS;
+  void main(){
+    vec3 c=vC;
+    #ifdef CAMO
+    vec3 k=texture2D(uCam,vT.xy).rgb;c=mix(c,mix(mix(mix(uPal[0],uPal[1],k.r),uPal[2],k.g),uPal[3],k.b),vS.w);
+    #endif
+    vec2 q=vT.zw;vec4 m=texture2D(uMark,(vS.xy+clamp(q,-1.,1.)*.5+.5)*vec2(.25,.5))*vS.z*step(max(abs(q.x),abs(q.y)),1.);
+    c=c*(1.-m.a)+m.rgb;
+    if(uHot>0.){float r=vB.x+${f3(S.RELIEF * .6)}*dot(c,vec3(.3,.59,.11));gl_FragColor=vec4(vec3(mix(min(1.,uHot<1.5?vA.x*r:vA.y+vA.z*r*litS(vW.xyz)),vB.y,vW.w)),1.);return;}
+    gl_FragColor=vec4(c*vA+vB,1.);
+  }`;
   const uKind = () => ({ uSense: u(new V3()), uBurn: u(new V3()) });
-  G.mat = (o = {}) => kindOf(new THREE.ShaderMaterial({
-    uniforms: base(Object.assign(uKind(), o.gloss ? { uTint: u(0) } : o.cloud ? { uCloud: o.cloud } : {})), vertexShader: vert, fragmentShader: frag,
-    defines: Object.assign({}, o.gloss && { GLOSS: 1 }, o.cloud && { CLOUD: 1 }, o.burnt && { BURNT: 1 }),
+  G.mat = (o = {}) => { const m = kindOf(new THREE.ShaderMaterial({
+    uniforms: base(Object.assign(uKind(), o.gloss ? { uTint: u(0) } : o.cloud ? { uCloud: o.cloud } : {}, o.skin)), vertexShader: vert, fragmentShader: o.skin ? skinFrag : frag,
+    defines: Object.assign({}, o.gloss && { GLOSS: 1 }, o.cloud && { CLOUD: 1 }, o.burnt && { BURNT: 1 }, o.skin && { SKIN: 1 }, o.skin && o.skin.uCam && { CAMO: 1 }),
     side: o.double ? THREE.DoubleSide : THREE.FrontSide,
     polygonOffset: !!o.offset, polygonOffsetFactor: o.offset || 0, polygonOffsetUnits: (o.offset || 0) * 4
-  }), o.sense || (o.gloss ? 'plane' : o.cloud ? 'cloud' : 'ground'));
+  }), o.sense || (o.gloss ? 'plane' : o.cloud ? 'cloud' : 'ground')); if (o.skin) Object.assign(m.defaultAttributeValues, { aPaint: [0, 0, 9, 9], aSkin: [0, 0, 0, 0] }); return m; };      // pieces without a skin of their own: no marking, no camouflage
 
   /* buildings: same light, plus a window grid worked out from the instance size */
   G.matWindows = () => kindOf(new THREE.ShaderMaterial({
@@ -187,7 +222,9 @@
   const hex = h => [(h >> 16 & 255) / 255, (h >> 8 & 255) / 255, (h & 255) / 255];
   G.hex = hex;
   class GB {
-    constructor(paint) { this.p = []; this.c = []; this.k = []; this.paint = paint || null; this.ox = 0; this.oy = 0; this.oz = 0; }
+    constructor(paint) { this.p = []; this.c = []; this.k = []; this.paint = paint || null; this.ox = 0; this.oy = 0; this.oz = 0; this.t = null; this.marks = []; }
+    /* an aircraft: every corner also keeps where it falls in the camouflage (metres, two numbers), and geo() works out where it falls in the national markings (this.marks) */
+    skinned() { this.t = []; return this; }
     /* col: 0xrrggbb, or a part name handed to paint(part,x,y,z,nx,ny,nz) which returns [hex, gloss] or hex */
     tri(a, b, c, col, ref) {
       let ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
@@ -201,6 +238,8 @@
       if (Array.isArray(k)) { g = k[1]; k = k[0]; }
       const r = hex(k);
       for (const q of [a, b, c]) { this.p.push(q[0] + this.ox, q[1] + this.oy, q[2] + this.oz); this.c.push(r[0], r[1], r[2], g); }
+      /* laid flat on the side the triangle faces most, unless the corner brings its own place along the skin (q[3], see loft) */
+      if (this.t) { const X = Math.abs(nx), Y = Math.abs(ny), Z = Math.abs(nz); for (const q of [a, b, c]) if (a.length > 3) this.t.push(q[3], q[2]); else if (Y >= X && Y >= Z) this.t.push(q[0], q[2]); else if (X >= Z) this.t.push(q[1], q[2]); else this.t.push(q[0], q[1]); }
     }
     quad(a, b, c, d, col, ref) { this.tri(a, b, c, col, ref); this.tri(a, c, d, col, ref); }
     /* axis-aligned box given centre and size; taper shrinks the top */
@@ -231,13 +270,16 @@
         return out;
       };
       const cen = s => [s[5] || 0, s[1], s[0]];
-      let prev = ring(sec[0]);
+      /* on an aircraft: how far round the skin each corner is, from the middle of the back (0) to the join under the belly */
+      const ph = o.phase === undefined ? .5 : o.phase, i0 = Math.ceil(.75 * n - ph - 1e-6), girth = (r, s) => { const S = [0]; for (let k = 0; k < n; k++) { const a = r[(i0 + k) % n], b = r[(i0 + k + 1) % n]; S.push(S[k] + Math.hypot(a[0] - b[0], a[1] - b[1])); } const e = (1.25 * n - ph) - i0, f = Math.floor(e), t = S[f] + (S[Math.min(n, f + 1)] - S[f]) * (e - f); return S.map(v => (s[5] || 0) + t - v); };
+      let prev = ring(sec[0]), pg = this.t && girth(prev, sec[0]);
       if (!o.openFront) for (let i = 0; i < n; i++) this.tri(cen(sec[0]), prev[i], prev[(i + 1) % n], o.front || col, [cen(sec[0])[0], cen(sec[0])[1], sec[0][0] + .5]);
       for (let k = 1; k < sec.length; k++) {
         const cur = ring(sec[k]), a = cen(sec[k - 1]), b = cen(sec[k]), ref = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2];
         const hole = o.bay && sec[k - 1][0] >= o.bay[0] - .01 && sec[k][0] <= o.bay[1] + .01;       // these belly panels become the bomb-bay opening
-        for (let i = 0; i < n; i++) { const j = (i + 1) % n; this.quad(prev[i], prev[j], cur[j], cur[i], hole && i >= n * .75 - 2 && i <= n * .75 ? 'bay' : col, ref); }
-        prev = cur;
+        const cg = this.t && girth(cur, sec[k]);
+        for (let i = 0; i < n; i++) { const j = (i + 1) % n, q = [prev[i], prev[j], cur[j], cur[i]], h = (i - i0 + n + n) % n, at = this.t ? [pg[h], pg[h + 1], cg[h + 1], cg[h]] : null; this.quad(...(at ? q.map((v, e) => [v[0], v[1], v[2], at[e]]) : q), hole && i >= n * .75 - 2 && i <= n * .75 ? 'bay' : col, ref); }
+        prev = cur; pg = cg;
       }
       const L = sec[sec.length - 1];
       if (!o.openBack) for (let i = 0; i < n; i++) this.tri(cen(L), prev[i], prev[(i + 1) % n], o.back || col, [cen(L)[0], cen(L)[1], L[0] - .5]);
@@ -274,10 +316,11 @@
       for (let i = p0; i < p1; i += 9) for (const k of [0, 2, 1]) this.p.push(2 * this.ox - this.p[i + k * 3], this.p[i + k * 3 + 1], this.p[i + k * 3 + 2]);
       const c1 = this.c.length;
       for (let i = c0; i < c1; i += 12) for (const k of [0, 2, 1]) for (let j = 0; j < 4; j++) this.c.push(this.c[i + k * 4 + j]);
+      if (this.t) for (let i = p0 / 3; i < p1 / 3; i += 3) for (const k of [0, 2, 1]) this.t.push(-this.t[(i + k) * 2], this.t[(i + k) * 2 + 1]);
     }
     /* skip: part names to leave out */
     geo(skip) {
-      let P = this.p, C = this.c; if (skip) { P = []; C = []; this.k.forEach((k, i) => { if (skip.includes(k)) return; for (let e = 0; e < 9; e++) P.push(this.p[i * 9 + e]); for (let e = 0; e < 12; e++) C.push(this.c[i * 12 + e]); }); }
+      let P = this.p, C = this.c, K = this.k, T = this.t; if (skip) { P = []; C = []; K = []; T = this.t && []; this.k.forEach((k, i) => { if (skip.includes(k)) return; K.push(k); for (let e = 0; e < 9; e++) P.push(this.p[i * 9 + e]); for (let e = 0; e < 12; e++) C.push(this.c[i * 12 + e]); if (T) for (let e = 0; e < 6; e++) T.push(this.t[i * 6 + e]); }); }
       const g = new THREE.BufferGeometry(), n = P.length, nr = new Float32Array(n);
       for (let i = 0; i < n; i += 9) {
         const ux = P[i + 3] - P[i], uy = P[i + 4] - P[i + 1], uz = P[i + 5] - P[i + 2], vx = P[i + 6] - P[i], vy = P[i + 7] - P[i + 1], vz = P[i + 8] - P[i + 2];
@@ -287,10 +330,33 @@
       g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(P), 3));
       g.setAttribute('normal', new THREE.BufferAttribute(nr, 3));
       g.setAttribute('color', new THREE.BufferAttribute(new Uint8Array(C.map(v => Math.round(v * 255))), 4, true));
+      if (T) { this.skin(g, P, nr, K, T); g.part = K; }
       g.computeBoundingSphere();
       return g;
     }
+    /* the two numbers of the camouflage, then the national markings: each is thrown straight onto the painted surface under it, however that is bent, and becomes part of it. A triangle carries one marking at most */
+    skin(g, P, N, K, T) {
+      const n = K.length, A = new Float32Array(n * 12).fill(9), S = new Uint8Array(n * 12), dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], paint = K.map(k => SKIN.has(k));
+      for (let i = 0; i < n * 3; i++) { A[i * 4] = T[i * 2] / (this.tile || 10); A[i * 4 + 1] = T[i * 2 + 1] / (this.tile || 10); S[i * 4 + 3] = paint[i / 3 | 0] ? 1 : 0; }
+      for (const m of this.marks) {
+        const U = m.up, V = m.n, R = [U[1] * V[2] - U[2] * V[1], U[2] * V[0] - U[0] * V[2], U[0] * V[1] - U[1] * V[0]], at = [m.x + this.ox, m.y + this.oy, m.z + this.oz], L = []; let h0 = 0, best = 1e9;
+        for (let i = 0; i < n; i++) {
+          if (!paint[i] || dot([N[i * 9], N[i * 9 + 1], N[i * 9 + 2]], V) < .25) continue;
+          const v = [0, 3, 6].map(e => { const d = [P[i * 9 + e] - at[0], P[i * 9 + e + 1] - at[1], P[i * 9 + e + 2] - at[2]]; return [dot(d, R) / m.w, -dot(d, U) / m.h, dot(d, V)]; });
+          /* the part of the triangle under the marking, and how high it lies */
+          let q = v; for (const [k, sg] of [[0, 1], [0, -1], [1, 1], [1, -1]]) { const o = []; q.forEach((a, j) => { const b = q[(j + 1) % q.length], da = 1 - a[k] * sg, db = 1 - b[k] * sg; if (da >= 0) o.push(a); if (da * db < 0) { const t = da / (da - db); o.push(a.map((c, e) => c + (b[e] - c) * t)); } }); q = o; }
+          if (q.length < 3) continue; L.push([i, v, q.reduce((t, a) => t + a[2], 0) / q.length]);
+          /* right under its middle, the surface closest to where the marking was asked for */
+          const [a, b, c] = v, D = (b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1]), t = (a[1] * (c[0] - a[0]) - a[0] * (c[1] - a[1])) / D, u = (a[0] * (b[1] - a[1]) - a[1] * (b[0] - a[0])) / D, h = a[2] + (b[2] - a[2]) * t + (c[2] - a[2]) * u;
+          if (t >= -1e-6 && u >= -1e-6 && t + u <= 1 + 1e-6 && Math.abs(h) < best) { best = Math.abs(h); h0 = h; }
+        }
+        for (const [i, v, h] of L) if (Math.abs(h - h0) < m.r * 1.2) for (let e = 0; e < 3; e++) { const o = (i * 3 + e) * 4; A[o + 2] = v[e][0]; A[o + 3] = v[e][1]; S[o] = m.cell % 4; S[o + 1] = m.cell >> 2; S[o + 2] = 1; }
+      }
+      g.setAttribute('aPaint', new THREE.BufferAttribute(A, 4)); g.setAttribute('aSkin', new THREE.BufferAttribute(S, 4));
+    }
   }
+  /* the parts of an aircraft that get painted: not the glass, the nozzles, the radar nose, the bare metal */
+  const SKIN = G.SKIN = new Set(['body', 'wing', 'tail', 'fin', 'tank', 'frame', 'pod', 'bay']);
   G.GB = GB;
 
   /* InstancedMesh with add/set/colour, so destroyed things can change in place */

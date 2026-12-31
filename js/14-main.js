@@ -18,9 +18,9 @@
 
   /* ---------- first screen: the chosen aircraft flying over the theatre ---------- */
   let show = null, ma = 2.2, mt = 0, my = 700; const mv = new V3(), mq = new THREE.Quaternion();
-  G.showcase = (type, year, navy = false) => {
-    if (W.year !== year) { if (G.theatreOf(year) !== W.th) { W.generate(W.gen.seed, year); G.hud.makeMap(); } else W.setYear(year); } if (show && show.type === type && show.wh === navy) return; if (show) { show.dispose(); const i = G.planes.indexOf(show); if (i >= 0) G.planes.splice(i, 1); }
-    show = new G.Plane(type, { navy }); show.wh = navy; G.planes.splice(G.planes.indexOf(show), 1); show.speed = 200; show.thr = .8; show.ab = !!show.T.ab && !show.T.big; if (show.soot) show.soot.forEach(t => { t.a *= .7; });
+  G.showcase = (type, year, navy = false, cam = 0) => {
+    if (W.year !== year) { if (G.theatreOf(year) !== W.th) { W.generate(W.gen.seed, year); G.hud.makeMap(); } else W.setYear(year); } if (show && show.type === type && show.wh === navy && show.cam === cam) return; if (show) { show.dispose(); const i = G.planes.indexOf(show); if (i >= 0) G.planes.splice(i, 1); }
+    show = new G.Plane(type, { navy, cam }); show.wh = navy; G.planes.splice(G.planes.indexOf(show), 1); show.speed = 200; show.thr = .8; show.ab = !!show.T.ab && !show.T.big; if (show.soot) show.soot.forEach(t => { t.a *= .7; });
   };
   const menuStep = dt => {
     if (!show) return; mt += dt; const T = show.T, a = 2.5 - mt * .021, R = 5400, x0 = W.CITY.x + 1900, z0 = W.CITY.z + 4400, x = x0 + Math.cos(a) * R, z = z0 + Math.sin(a) * R; let hi = 0; for (let i = 0; i < 6; i++) hi = Math.max(hi, W.ground(x0 + Math.cos(a - i * .05) * R, z0 + Math.sin(a - i * .05) * R)); my = U.damp(my, Math.max(640, hi + 260), .5, dt); const y = my;

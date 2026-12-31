@@ -222,27 +222,27 @@
 
   /* ---------- wrecks. An aircraft that is shot down breaks in three (nose, tail with one wing, the other wing); each piece falls on its own, can be flown into, and burns for BURN seconds from when it comes to rest.
      Whole ones (left by their pilot, or with the engine dead) break when they hit the ground or when the fire reaches the tanks (fuse) ---------- */
-  const BURN = 30, cuts = {}; let wreckM = null;
+  const BURN = 30, cuts = {};
   const cut = p => {
-    const id = p.type + (p.livery ? 1 : 0); if (cuts[id]) return cuts[id]; const M = G.model(p.type, p.livery), src = [[M.body, 0, 0, 0]]; if (M.wingR) src.push([M.wingR, ...M.pivot], [M.wingL, -M.pivot[0], M.pivot[1], M.pivot[2]]);
-    const T = p.T, B = M.body.boundingBox || (M.body.computeBoundingBox(), M.body.boundingBox), zc = B.min.z + (B.max.z - B.min.z) * .42, xc = T.heli ? 1e9 : Math.min(T.span * .1, 3) + .2, out = [0, 1, 2].map(() => ({ P: [], N: [], C: [] }));
+    const M = G.model(p.type, p.livery), id = M.body.uuid; if (cuts[id]) return cuts[id]; const src = [[M.body, 0, 0, 0]]; if (M.wingR) src.push([M.wingR, ...M.pivot], [M.wingL, -M.pivot[0], M.pivot[1], M.pivot[2]]);
+    const T = p.T, B = M.body.boundingBox || (M.body.computeBoundingBox(), M.body.boundingBox), zc = B.min.z + (B.max.z - B.min.z) * .42, xc = T.heli ? 1e9 : Math.min(T.span * .1, 3) + .2, out = [0, 1, 2].map(() => ({ P: [], N: [], C: [], A: [], S: [] }));
     for (const [e, x, y, z] of src) {
       const A = e.attributes, I = e.index, n = I ? I.count : A.position.count, cs = A.color ? A.color.itemSize : 4;
       for (let t = 0; t < n; t += 3) {
         const v = [0, 1, 2].map(k => I ? I.getX(t + k) : t + k), X = v.reduce((s, k) => s + A.position.getX(k), 0) / 3 + x, Z = v.reduce((s, k) => s + A.position.getZ(k), 0) / 3 + z, o = out[X > xc ? 2 : Z < zc ? 0 : 1];
-        for (const k of v) { o.P.push(A.position.getX(k) + x, A.position.getY(k) + y, A.position.getZ(k) + z); o.N.push(A.normal.getX(k), A.normal.getY(k), A.normal.getZ(k)); if (A.color) for (let c = 0; c < cs; c++) o.C.push(A.color.array[k * cs + c]); }
+        for (const k of v) { o.P.push(A.position.getX(k) + x, A.position.getY(k) + y, A.position.getZ(k) + z); o.N.push(A.normal.getX(k), A.normal.getY(k), A.normal.getZ(k)); if (A.color) for (let c = 0; c < cs; c++) o.C.push(A.color.array[k * cs + c]); for (let c = 0; c < 4; c++) { o.A.push(A.aPaint.array[k * 4 + c]); o.S.push(A.aSkin.array[k * 4 + c]); } }
       }
       if (e.attributes.color) { out.cs = cs; out.CA = e.attributes.color; }
     }
-    if (T.heli) { const o = out[1], P = out[2]; const cutZ = zc + (B.max.z - zc) * .45; for (const k of ['P', 'N', 'C']) P[k] = []; const Q0 = { P: [], N: [], C: [] }; for (let t = 0; t < o.P.length / 9; t++) { const z = (o.P[t * 9 + 2] + o.P[t * 9 + 5] + o.P[t * 9 + 8]) / 3, d = z > cutZ ? P : Q0; d.P.push(...o.P.slice(t * 9, t * 9 + 9)); d.N.push(...o.N.slice(t * 9, t * 9 + 9)); d.C.push(...o.C.slice(t * 3 * out.cs, (t + 1) * 3 * out.cs)); } out[1] = Q0; }
+    if (T.heli) { const o = out[1], P = out[2]; const cutZ = zc + (B.max.z - zc) * .45; for (const k in P) P[k] = []; const Q0 = { P: [], N: [], C: [], A: [], S: [] }; for (let t = 0; t < o.P.length / 9; t++) { const z = (o.P[t * 9 + 2] + o.P[t * 9 + 5] + o.P[t * 9 + 8]) / 3, d = z > cutZ ? P : Q0; d.P.push(...o.P.slice(t * 9, t * 9 + 9)); d.N.push(...o.N.slice(t * 9, t * 9 + 9)); d.C.push(...o.C.slice(t * 3 * out.cs, (t + 1) * 3 * out.cs)); d.A.push(...o.A.slice(t * 12, t * 12 + 12)); d.S.push(...o.S.slice(t * 12, t * 12 + 12)); } out[1] = Q0; }
     return cuts[id] = out.map(o => {
       const c = [0, 0, 0], n = o.P.length / 3; if (!n) return null; for (let k = 0; k < o.P.length; k++) c[k % 3] += o.P[k] / n; let R0 = 0; for (let k = 0; k < o.P.length; k++) { o.P[k] -= c[k % 3]; } for (let k = 0; k < n; k++) R0 = Math.max(R0, Math.hypot(o.P[k * 3], o.P[k * 3 + 1], o.P[k * 3 + 2]));
-      const e = new THREE.BufferGeometry(), CA = out.CA; e.setAttribute('position', new THREE.BufferAttribute(new Float32Array(o.P), 3)); e.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(o.N), 3)); if (CA) e.setAttribute('color', new THREE.BufferAttribute(new CA.array.constructor(o.C), out.cs, CA.normalized)); e.boundingSphere = new THREE.Sphere(new V3(), R0); return { e, c, r: R0 };
+      const e = new THREE.BufferGeometry(), CA = out.CA; e.setAttribute('position', new THREE.BufferAttribute(new Float32Array(o.P), 3)); e.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(o.N), 3)); if (CA) e.setAttribute('color', new THREE.BufferAttribute(new CA.array.constructor(o.C), out.cs, CA.normalized)); e.setAttribute('aPaint', new THREE.BufferAttribute(new Float32Array(o.A), 4)); e.setAttribute('aSkin', new THREE.BufferAttribute(new Uint8Array(o.S), 4)); e.boundingSphere = new THREE.Sphere(new V3(), R0); return { e, c, r: R0 };
     });
   };
   /* low: it hit the ground. from: the whole wreck that breaks up, if there is one; otherwise the aircraft itself */
   G.shatter = (p, low, from) => {
-    const T = p.T, at = from ? from.pos : p.pos, v = from ? from.vel : p.vel, o = from ? from.o.quaternion : p.q; if (low && W.isWater(at.x, at.z) && !W.hitAt(at.x, at.y, at.z, 2)) return; wreckM = wreckM || G.mat({ gloss: 1, burnt: 1, double: true });
+    const T = p.T, at = from ? from.pos : p.pos, v = from ? from.vel : p.vel, o = from ? from.o.quaternion : p.q; if (low && W.isWater(at.x, at.z) && !W.hitAt(at.x, at.y, at.z, 2)) return; const wreckM = G.matSkin(p.cam, 'burnt');      // the same paint, scorched
     cut(p).forEach((k, i) => {
       if (!k) return; const m = new THREE.Mesh(k.e, wreckM), s = T.big ? .35 : 1, far = p.pos.distanceToSquared(G.camPos) > 1.6e7, w = { piece: i + 1, o: m, pos: new V3(...k.c).applyQuaternion(o).add(at), vel: v.clone().multiplyScalar(low ? .22 : .86), w: new V3(R(-1.6, 1.6) * s, R(-1.2, 1.2) * s, R(-2.6, 2.6) * s), t: 0, big: T.big, plane: p, len: Math.max(3, k.r * 1.6), r: Math.max(1.5, k.r * .62), rest: 0, low, done: low };
       a.set(...k.c).applyQuaternion(o).normalize(); w.vel.addScaledVector(a, low ? R(6, 14) : R(9, 20)); if (low) { w.vel.y = R(9, 17); w.pos.y = Math.max(w.pos.y, W.ground(w.pos.x, w.pos.z) + w.r); } m.quaternion.copy(o); m.position.copy(w.pos); m.frustumCulled = true; G.burn(m, G.SENSE.wreck); G.scene.add(m);

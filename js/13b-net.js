@@ -56,13 +56,13 @@
   /* on, off: what is packed into one number */
   const pack = p => {
     const s = p.seek, sk = s && s.kind === 'radar' && s.state >= 2 && s.target && s.target.T ? nid(s.target) : 0, w = p.w;
-    return [nid(p), p.type, (p.ab ? 1 : 0) | (p.ground ? 2 : 0) | (p.firing ? 4 : 0) | (p.mayday ? 8 : 0) | (p.radar ? 16 : 0) | (p.gearDn ? 32 : 0) | (p.eng ? 64 : 0) | (p.player || p.human ? 128 : 0) | (p.safe > 0 ? 256 : 0) | (p.flown ? 512 : 0) | (p.livery ? 1024 : 0) | (p.brk > .5 ? 2048 : 0),
+    return [nid(p), p.type, (p.ab ? 1 : 0) | (p.ground ? 2 : 0) | (p.firing ? 4 : 0) | (p.mayday ? 8 : 0) | (p.radar ? 16 : 0) | (p.gearDn ? 32 : 0) | (p.eng ? 64 : 0) | (p.player || p.human ? 128 : 0) | (p.safe > 0 ? 256 : 0) | (p.flown ? 512 : 0) | (p.livery ? 1024 : 0) | (p.brk > .5 ? 2048 : 0) | (p.cam || 0) << 12,
       r1(p.pos.x), r1(p.pos.y), r1(p.pos.z), r4(p.q.x), r4(p.q.y), r4(p.q.z), r4(p.q.w), r1(p.vel.x), r1(p.vel.y), r1(p.vel.z), r2(w.x), r2(w.y), r2(w.z), r2(p.thr), r2(p.rpm), Math.round(p.hp), r2(p.gearK), r2(p.bay), Math.max(0, p.wi), p.wpn.map(o => o.n), sk, p.aimDir ? [r4(p.aimDir.x), r4(p.aimDir.y), r4(p.aimDir.z)] : 0, p.player ? nick() : p.nick || 0, p.ai ? p.ai.role || 0 : 0, p.fit || 0, (z => z ? [r1(z.pos.x), r1(z.pos.y), r1(z.pos.z)] : 0)(G.spotOf(p)), p.mirror ? p.own | 0 : 0];
   };
   const take = (l, t, own) => {
     const id = l[0], T = Object.prototype.hasOwnProperty.call(G.TYPES, l[1]) && G.TYPES[l[1]]; if (!T || typeof id !== 'number') return; let p = ids.get(id), fresh = false; if (p && (!p.mirror || !p.alive)) return; const b = l[2] | 0;
     if (!p) {
-      p = new G.Plane(l[1], { navy: !!(b & 1024) && T.navy !== 2, fit: l[27] || undefined, name: T.name }); p.mirror = true; p.nid = id; ids.set(id, p); p.update = fly; p.human = !!(b & 128); p.own = own; p.ai = { role: p.human ? 'umano' : String(l[26] || ''), update() { /* flown elsewhere */ } }; if (typeof l[25] === 'string') p.nick = l[25].slice(0, 14);
+      p = new G.Plane(l[1], { navy: !!(b & 1024) && T.navy !== 2, cam: Math.min(2, b >> 12 & 3), fit: l[27] || undefined, name: T.name }); p.mirror = true; p.nid = id; ids.set(id, p); p.update = fly; p.human = !!(b & 128); p.own = own; p.ai = { role: p.human ? 'umano' : String(l[26] || ''), update() { /* flown elsewhere */ } }; if (typeof l[25] === 'string') p.nick = l[25].slice(0, 14);
       p.net = { t: 0, p: new V3(), v: new V3(), a: new V3(), w: new V3(), q: new Q(), e: new V3(), b, gk: 0, bay: 0 }; p.gearK = num(l[19]); p.bay = num(l[20]); fresh = true;
       if (p.human) { if (N.host && p.type === G.vip()) for (const e of G.planes) if (e.type === p.type && !e.mirror && e.ai && e.ai.role !== 'drone') e.gone = true; if (!known.has(p.nick)) { known.add(p.nick); G.say(p.nick + TX(' is flying for ', ' vola con ') + G.sideName(p.side), 'radio', 3.5); } }
     }

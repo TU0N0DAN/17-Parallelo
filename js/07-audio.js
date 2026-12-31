@@ -222,8 +222,8 @@
       for (const m of G.missiles) if (!m.rung && !m.sam && m.target === p && m.W.kind === 'radar') m.rung = shot = true;
       if (air && us && shot) once('usMissile', .45); say('usLock', us && lkT > 0, .45); }      // the other one goes on for as long as a radar holds us, missile or no missile
     if (rad && st === 2 && beep <= 0) { beep = U.lerp(.3, .12, U.clamp(k.t / Math.max(.2, (p.weapon ? p.weapon.W.lock : 1) * (p.lockK || 1)), 0, 1)); blip(980, .05, .05); }
-    /* the F-16: TWS LOCK for as long as the radar holds, TWS LAUNCH in its place from the moment an AIM-120 leaves until it gets there (or misses), whatever the radar does. The steady note is not for it */
-    const f16 = live && p.T.base === 'f16' && !!REC.twsLock.b, tws = f16 && p.lock && p.lockT >= G.ACQ, gone = f16 && G.missiles.some(m => m.owner === p && m.W.active && !m.out && !m.fooled); if (gone && saying('twsLock')) rec('twsLock', 0); say('twsLock', tws && !gone && !saying('twsShot'), .4); say('twsShot', gone, .4);
+    /* the F-16: TWS LOCK for as long as the radar holds, TWS LAUNCH in its place from the moment an AIM-120 leaves with a full LOCK (m.held) until it gets there (or misses), whatever the radar does; never for one sent without a LOCK. The steady note is not for it */
+    const f16 = live && p.T.base === 'f16' && !!REC.twsLock.b, tws = f16 && p.lock && p.lockT >= G.ACQ, gone = f16 && G.missiles.some(m => m.owner === p && m.W.active && m.held && !m.out && !m.fooled); if (gone && saying('twsLock')) rec('twsLock', 0); say('twsLock', tws && !gone && !saying('twsShot'), .4); say('twsShot', gone, .4);
     to(S.tone.gain, rad && st === 3 && !f16 ? .17 : 0, .015);
     /* MISSILE WARNING: the beep of an incoming missile, from 3 nm, faster as it closes */
     const m = live ? p.threat : 0; wb -= dt; if (m > 0 && m <= 3 * 1852 && wb <= 0) { wb = U.clamp(m / 4200, .09, .5); blip(1480, wb * .5, .085); }

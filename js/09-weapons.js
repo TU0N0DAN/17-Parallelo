@@ -67,7 +67,7 @@
     else { const n = p.weapon.n, s = n & 1 ? -1 : 1; p.at([s * (p.T.heli ? 1.5 : p.T.span * .2), p.T.heli ? -.9 : -1.3, -1], m.pos); m.dir.copy(p.f); m.speed = p.speed; m.v1 = p.speed * .75 + K.spd; if (K.run) { m.run = 0; m.life = 1e9; } }      // K.run: it flies until the motor goes out, however long that takes
     if (!at && p.player && K.kind === 'ir' && target) m.locked = true;
     if (K.cam) { m.t = -.5; m.fall = 4; m.dv = p.vel.clone(); }      // the LGM drops clear for half a second before its motor lights
-    if (K.active && p.player) { m.risk = target ? 0 : .2; m.free = !target; m.luck = Math.random(); }      // how likely it is to miss: see stepMissiles
+    if (K.active && p.player) { m.risk = target ? 0 : .2; m.free = !target; m.held = !!target; m.luck = Math.random(); }      // how likely it is to miss: see stepMissiles
     if (m.sa) { m.err = 0; m.ev = new V3(R(-1, 1), R(-1, 1), R(-1, 1)).normalize(); }
     if (k === 'aim7') { m.t = -1.5; m.fall = 4; m.dv = p.vel.clone(); }      // let go first, the motor lights a second and a half later
     m.prev.copy(m.pos); m.obj = new THREE.Mesh(G.store(k), W.matGloss()); m.obj.sense = K.tv ? G.SENSE.bomb : G.SENSE.missile; m.obj.scale.setScalar(at ? 1 : 1.35); G.scene.add(m.obj); if (at) G.launches.push({ x: at.x, z: at.z, side: p.side, t: 0, m, to: target });

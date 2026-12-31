@@ -7,7 +7,7 @@
   let WW = 1, HH = 1, q = 1, up = false;                 // up: everything is built, sizes may be applied
 
   /* the optical axis: a little above the middle of what the bars leave free */
-  const mid = () => (S.t + S.uh * (G.viewNow === 'cabina' ? .385 : .44)) / S.h;
+  const mid = () => (S.t + S.uh * (G.viewNow === 'cabina' ? .315 : .44)) / S.h;
   let seen = -1; G.resize = force => {
     if (!up) return; S.fit(); const w = S.w, h = S.h; $('m-flip').hidden = !S.rot; if (!force && seen === S.v) return; seen = S.v; WW = w; HH = h; const d = window.devicePixelRatio || 1, g = G.opt.gfx; body.classList.toggle('retro', g === 'retro'); body.classList.toggle('turned', !!S.rot);
     G.pr = (g === 'retro' ? .42 * Math.max(1, Math.min(1.2, 420 / h)) : g === 'bassa' ? Math.min(d, 1) : Math.min(d, 1.75)) * q; gl.setPixelRatio(G.pr); gl.setSize(w, h, false); cam.aspect = w / h; G.hud.size(w, h, d); { const b = G.hud.box(true), r = $('b-radar').style; r.left = b.x + 'px'; r.top = b.y + 'px'; r.width = b.W + 'px'; r.height = b.h + 'px'; } G.midY = mid(); fx.uPx.value = 2 / (h * G.pr) * Math.max(1, G.pr * .7); fx.uAsp.value.set(w / h, 1);
@@ -51,7 +51,7 @@
     gl.setRenderTarget(tvT); gl.clear(true, true, false); gl.render(scene, pcam); gl.setRenderTarget(null); G.env.uHot.value = 0;
   };
   const drawPip = () => {
-    const p = G.player, play = G.state === 'play', tube = !!p && p.type === 'a4' && G.viewNow === 'cabina'; G.tv.live = false; let kind = '';      // tube: in the Skyhawk's cockpit the bomb's picture is on the panel
+    const p = G.player, play = G.state === 'play', tube = !!p && p.type === 'a4' && G.viewNow === 'cabina' && G.eyeZ < 1.3; G.tv.live = false; let kind = '';      // tube: in the Skyhawk's cockpit the bomb's picture is on the panel
     if (play && G.pip && !(G.pip.k === 'tv' && G.viewNow === 'tv') && !(G.pip.k === 'stick' && G.viewNow === 'mirino') && G.pipCam(pcam)) kind = G.pip.k; else if (play && p && p.alive && (G.viewNow === 'laser' || G.viewNow === 'tv' || G.viewNow === 'mirino' && p.T.broad)) { kind = 'volo'; backCam(pcam, p); } else if (play && G.opt.pip && p && p.alive && p.T.broad && !p.ground && G.gunAt) { kind = 'gun'; G.gunEye(p, pcam.position); pcam.up.set(0, 1, 0); pcam.lookAt(G.gunAt); pcam.fov = G.GUNFOV; } else if (play && G.opt.pip && p && p.alive && G.sight.ok && G.viewNow !== 'mirino') { kind = 'mirino'; sightCam(pcam, p); } else if (play && (G.opt.pip || tube) && p && p.alive && !p.ground && (p.lz || (p.weapon && p.weapon.W.tv && !p.weapon.W.gps && p.weapon.n > 0) || G.podOn(p))) { kind = 'tv'; tvCam(pcam, p); }
     if (tube && kind === 'tv') { pipShow(''); pcam.aspect = 1.225; pcam.updateProjectionMatrix(); pcam.updateMatrixWorld(); pcam.layers.disable(1); tvShow(); Object.assign(G.tv, { t: tvT.texture, live: true, ok: !!G.pip || p.seek.state === 3, snow: !!(G.pip && (G.pip.end || G.pip.m && G.pip.m.nosig)) }); return; }
     pipShow(kind); if (!kind) return; pcam.aspect = pbox.w / pbox.h; pcam.updateProjectionMatrix(); pcam.updateMatrixWorld(); if (kind === 'mirino' || kind === 'tv' || kind === 'gun') pcam.layers.disable(1); else pcam.layers.enable(1); const y = HH - pbox.y - pbox.h, b = 2;

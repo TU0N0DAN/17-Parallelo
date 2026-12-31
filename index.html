@@ -83,6 +83,7 @@ body{padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(saf
     <button type="button" id="b-fire" aria-label="Fire"><svg viewBox="0 0 32 32"><path id="i-fire" d=""/></svg></button>
     <button type="button" class="pl" id="b-view"><span>VIEW</span></button>
     <div class="row">
+      <button type="button" class="pl" id="b-brk" aria-pressed="false"><span>BRK</span></button>
       <button type="button" class="pl" id="b-gear" aria-pressed="true"><span>GEAR</span></button>
       <button type="button" class="pl" id="b-auto"><span id="n-auto">Auto</span></button>
       <button type="button" class="pl" id="b-flare"><span>Flare <b id="n-flare"></b></span></button>
@@ -90,7 +91,7 @@ body{padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(saf
   </div>
 </div>
 <div id="thr" role="slider" aria-label="Throttle" aria-valuemin="0" aria-valuemax="100" aria-valuenow="80" tabindex="-1">
-  <div id="thr-r"><i id="thr-f"></i><span class="ab" id="thr-ab">PB</span><span class="br">BRAKE</span><span class="up">UP</span><span class="hv">HOLD</span><span class="dw">DOWN</span><span class="of">OFF</span><b id="thr-h"><em id="thr-n">80%</em></b></div>
+  <div id="thr-r"><i id="thr-f"></i><span class="ab" id="thr-ab">PB</span><span class="up">UP</span><span class="hv">HOLD</span><span class="dw">DOWN</span><span class="of">OFF</span><b id="thr-h"><em id="thr-n">80%</em></b></div>
 </div>
 <button type="button" id="b-pause" aria-label="Pause"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button>
 <button type="button" id="b-gyro"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7h10v10H7zM4 12a8 8 0 0 1 3-6.200M20 12a8 8 0 0 1-3 6.200M12 10.500v3M10.500 12h3"/></svg><span>Center</span></button>

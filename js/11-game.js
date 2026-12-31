@@ -11,7 +11,7 @@
   };
   G.level = G.LEVELS.recluta;
   G.SIDES = { us: 'USAF', vp: 'VPAF' };
-  G.state = 'menu'; G.view = 'insegui'; G.inp = { x: 0, y: 0, fwd: 0, rim: 0, yaw: 0, fire: false, drop: false, thr: .8, look: false, back: false }; G.look = { x: 0, y: 0, held: false };
+  G.state = 'menu'; G.view = 'insegui'; G.inp = { x: 0, y: 0, fwd: 0, rim: 0, yaw: 0, fire: false, drop: false, thr: .8, brk: false, look: false, back: false }; G.look = { x: 0, y: 0, held: false };
   G.zoom = 1; G.zoomShow = 0; G.lean = G.eyeZ = 1;                          // two fingers on the free part of the picture; it stays where they leave it
   G.setZoom = z => { z = U.clamp(z, .45, G.viewNow === 'mirino' ? 4 : G.viewNow === 'laser' ? 8 : G.viewNow === 'cabina' && G.lean > .5 ? G.cockpit.near : 6); if (Math.abs(z - 1) < .04) z = 1; if (Math.abs(z - G.zoom) > .004) { G.zoom = z; G.zoomShow = 1.2; } };
   /* volo: 'libero' = straight roll and pitch, any attitude, nothing levels itself; 'assistito' = banks and levels for you */
@@ -142,7 +142,7 @@
   /* ---------- the laser turret of an F-117 and a B-2. It hangs under the belly and turns all the way round, so it can look behind; upwards it stops 75 degrees from
      straight down, measured on the aircraft and not on the horizon: any higher and it would see the wing. PD.at: the piece of ground it is laid on, which it keeps
      whatever the aircraft does; null when it is looking at the sky. In the big picture (view 'laser') a finger moves it, in the small one it looks ahead by itself ---------- */
-  const PMAX = 75 * U.D2R, PC = Math.cos(PMAX), PS = Math.sin(PMAX), pe = new V3(), pd = new V3(), pv = new V3(), PD = G.pod = { dir: new V3(0, -.3, -1).normalize(), at: null, pt: new V3(), edge: false, live: false, off: 0, tug: 0, gt: 0, los: 0, back: null, told: false };
+  const PMAX = 75 * U.D2R, PC = Math.cos(PMAX), PS = Math.sin(PMAX), pe = new V3(), pd = new V3(), pv = new V3(), PD = G.pod = { dir: new V3(0, -.3, -1).normalize(), at: null, pt: new V3(), edge: false, live: false, off: 0, tug: 0, gt: 0, los: 0, back: null, told: false, ses: 0 };      // ses: which time it is that its picture has been opened
   G.podEye = (p, out) => p.at([0, -1.6, -p.T.len * .42], out); G.podFull = () => G.view === 'laser';
   /* a television bomb is the weapon in hand, even if the last one has just left: only then is there a television picture */
   const tvWp = G.tvWp = p => !!p && !!p.weapon && !!p.weapon.W.tv && !p.weapon.W.gps && !p.weapon.W.laser;
@@ -159,16 +159,21 @@
       if (!s.alive || s.of || s.side !== p.foe || s.kind === 'pier') return; pv.copy(G.markOf(s).pos).sub(pe); const d = pv.length(); if (d > podMax(p) || !within(p, pv.divideScalar(d))) return; const an = Math.acos(U.clamp(pv.dot(PD.dir), -1, 1)); if (an > Math.max(lim, 22 / d)) return;
       const k = an - (s === c0 ? lim * .2 : 0); if (k < bs) { bs = k; best = s; } }); p.gt = best;
   };
-  /* where a LGM is going, settled the moment it is fired and never moved by the camera afterwards: the laser lock, or what an SR-71 holds on its ground radar; with neither, the place the turret is looking at in that moment.
-     The turret itself is not held by the shot: it keeps its angle to the aircraft, and the next one goes where it looks by then. m.aim.src: what is held, followed while the light is on (the radar's to the end), then the last place.
+  /* where a LGM is going: the laser lock, or what an SR-71 holds on its ground radar; with neither, the place the turret is looking at. Fired without opening the camera, that place is settled in that moment and the camera never moves it afterwards:
+     the turret is not held by the shot, it keeps its angle to the aircraft, and the next one goes where it looks by then. Fired from the camera's own picture (live), it goes after the cross moment by moment, as long as that picture stays up; closed, on to the last place it showed.
+     A LASER lock made meanwhile takes it like the others. m.aim.src: what is held, followed while the light is on (the radar's to the end), then the last place.
      mark: a place taken without the camera, shown on the ground as LOCK. Never shown the ground (sky), it goes straight on */
   G.camMark = (p, m) => {
     const lz = p.lz && p.lz.alive ? p.lz : null, src = lz || G.gndLock(p) || null, full = G.podFull(); let at = null;
     if (!src) { G.podEye(p, pe); if (!full) podHome(p, PD.dir); if (p.gt && p.gt.alive) at = G.markOf(p.gt).pos.clone(); else if (full && PD.at) at = PD.at.clone(); else { const o = new V3(); if (ray(pe, PD.dir, o)) at = o; } }
-    m.target = m.aim = { pos: src ? src.pos.clone() : at || new V3(), dir: PD.dir.clone(), vel: new V3(), alive: true, sky: !src && !at, src, lz: !!lz, name: 'LOCK', mark: !src && !full && !!at };
+    m.target = m.aim = { pos: src ? src.pos.clone() : at || new V3(), dir: PD.dir.clone(), vel: new V3(), alive: true, sky: !src && !at, src, lz: !!lz, name: 'LOCK', mark: !src && !full && !!at, live: !src && full ? PD.ses : 0 };
   };
   G.camAim = m => {
     const p = m.owner, z = m.aim; if (!z) { const L = p.alive && G.gndLock(p); if (L) m.gl = L; return p.alive && p.lz && p.lz.alive ? p.lz : m.gl && m.gl.alive ? m.gl : m.target; }
+    if (z.live) {
+      if (p.lz && p.lz.alive) { z.src = p.lz; z.lz = true; z.live = 0; z.sky = false; } else if (!p.alive || !G.podFull() || PD.ses !== z.live) z.live = 0;
+      else { const at = p.gt && p.gt.alive ? G.markOf(p.gt).pos : PD.at; z.sky = !at; if (at) z.pos.copy(at); else z.dir.copy(PD.dir); }
+    }
     const s = z.src; if (s) { if (s.alive && (!z.lz || p.alive && p.lz === s)) { z.pos.copy(s.pos); z.vel.copy(s.vel); } else { z.src = null; z.vel.set(0, 0, 0); } } if (z.sky) z.pos.copy(m.pos).addScaledVector(z.dir, 3000); return z;
   };
   const podStep = (p, dt) => {
@@ -191,7 +196,7 @@
   G.podView = on => {
     const p = G.player; if (on === G.podFull()) return; if (on) {
       if (!podOn(p)) return; G.podEye(p, pe); if (p.lz && p.lz.alive) PD.at = PD.pt.copy(p.lz.pos); else { podHome(p, PD.dir); PD.at = ray(pe, PD.dir, PD.pt) ? PD.pt : null; }
-      PD.off = PD.tug = 0; eyeIn('laser'); if (!PD.told) { PD.told = true; G.say(TX('Drag to move the camera, tap the inset to exit', 'Trascina per muovere la camera, tocca il riquadro per uscire'), 'info', 3.2); }
+      PD.off = PD.tug = 0; PD.ses++; eyeIn('laser'); if (!PD.told) { PD.told = true; G.say(TX('Drag to move the camera, tap the inset to exit', 'Trascina per muovere la camera, tocca il riquadro per uscire'), 'info', 3.2); }
     } else { eyeOut(); PD.at = null; if (p && !p.lz) podHome(p, PD.dir); }      // out of it: back to where it looks by itself
   };
   /* ---------- the television bomb. Its eye looks along the nose and picks nothing by itself: with its picture on the whole screen (view 'tv') a finger touches a point, and that point
@@ -302,12 +307,12 @@
     else if (start === 'nave' && W.cat()) { const k = W.cat(); p.place(k.x, k.y + T.gear, k.z, 0, 0); p.ground = true; p.flown = false; p.naval = true; p.arrest = 'pronto'; p.gearK = 1; p.safe = 1e9; p.eng = false; p.rpm = 0; G.inp.thr = 0; }
     else if (start !== 'volo' && T.navy !== 2) { const g = gate(home); p.place(g.B.x, g.B.y + T.gear, g.z + g.d * seat * 92, g.B.out, 0); p.ground = true; p.flown = false; p.gearK = 1; p.safe = 1e9; p.eng = false; p.rpm = 0; G.inp.thr = 0; }
     else { const s = T.navy === 2 && W.cat(); if (s) { p.naval = true; p.place(s.x, 2300, s.z + 2500, -1.35, 240); } else p.place(q.x + seat * 160, over(q.x + seat * 160, q.z, T.big ? 2900 : T.tfr ? 900 : q.y), q.z, q.h, T.broad ? 125 : T.big ? 230 : 255); p.flown = true; p.gearDn = false; p.gearK = 0; G.inp.thr = .8; }
-    if (T.big && !T.broad) p.wi = -1; p.call = 0; G.lever(p, G.inp.thr); G.playerType = type; G.auto = null; G.nv = ''; G.gunAt = null; G.mapUp = false; gearT = 0; rim = 0; camSnap = true; G.view = G.opt.vista; G.zoom = 1; G.deadT = 0; G.pip = null; G.stick = null; G.bombCam = null; G.look.x = G.look.y = 0; PD.at = PD.back = null; PD.live = false; if (G.gyro) G.gyro.centre(); if (G.onSpawn) G.onSpawn(p); return p;
+    if (T.big && !T.broad) p.wi = -1; p.call = 0; G.inp.brk = false; G.lever(p, G.inp.thr); G.playerType = type; G.auto = null; G.nv = ''; G.gunAt = null; G.mapUp = false; gearT = 0; rim = 0; camSnap = true; G.view = G.opt.vista; G.zoom = 1; G.deadT = 0; G.pip = null; G.stick = null; G.bombCam = null; G.look.x = G.look.y = 0; PD.at = PD.back = null; PD.live = false; if (G.gyro) G.gyro.centre(); if (G.onSpawn) G.onSpawn(p); return p;
   };
-  /* the throttle lever, 0 to 1. At zero the engine is cut; up to 10% the air brakes are out; from 90% the afterburner lights */
+  /* the throttle lever, 0 to 1. At zero the engine is cut; from 90% the afterburner lights. The air brakes, which on the ground are the brakes of the wheels, have a key of their own, BRK (G.toggleBrake), on or off */
   G.lever = (p, v) => {
     p.eng = v > .004 && p.fuel > 0; if (p.T.heli) { p.ctrl.coll = !p.eng ? -1 : v < .42 ? (v - .42) / .42 : v > .58 ? (v - .58) / .42 : 0; p.ctrl.brake = 0; p.ab = false; p.thr = U.clamp(.55 + .45 * p.ctrl.coll, 0, 1); return; }
-    p.ctrl.brake = v <= .1 ? 1 : 0; p.thr = U.clamp((v - .1) / .8, 0, 1); p.ab = !!p.T.ab && !p.mayday && v >= .9 && p.rpm > .85; p.abk = .45 + .55 * U.clamp((v - .9) / .1, 0, 1); };
+    p.ctrl.brake = G.inp.brk ? 1 : 0; p.thr = U.clamp((v - .01) / .89, 0, 1); p.ab = !!p.T.ab && !p.mayday && v >= .9 && p.rpm > .85; p.abk = .45 + .55 * U.clamp((v - .9) / .1, 0, 1); };
 
   const orders = secs => {
     const T = G.player.T, us = G.side === 'us', g = WAR.goal, V = G.vipName(), il = TX('the ', W.iraq ? 'l’' : 'il '); if (!g) return; if (G.onBrief) G.onBrief();
@@ -436,6 +441,7 @@
     p.load(); p.resetSeek(); for (const [i, w] of p.wpn.entries()) if (p.wi < 0 && !T.big && i === 0 && w.n) p.wi = 0; const nk = p.wpn.find(w => w.k === 'nuke'); G.say(nk ? TX('Fully resupplied, with ', 'Rifornito di tutto, con ') + nk.n + ' NUKE' : TX('Resupplied: fuel, weapons and repairs', 'Rifornito: carburante, armi e riparazioni'), 'good', 4); G.audio.sel(); G.audio.servo(.7);
   };
   /* the undercarriage lever */
+  G.toggleBrake = () => { const p = G.player; if (!p || !p.alive || p.T.heli || G.state !== 'play') return; G.inp.brk = !G.inp.brk; G.audio.notch(); if (navigator.vibrate) try { navigator.vibrate(15); } catch (e) { /* not allowed here */ } };
   G.toggleGear = () => {
     const p = G.player; if (!p || !p.alive || G.state !== 'play' || (p.T.heli && !p.T.rgear)) return; if (p.ground) { G.audio.deny(); G.say(TX('Gear locked: you are on the ground', 'Carrello bloccato: sei a terra'), 'info', 1.8); return; }
     if (!p.gearDn && !p.T.heli && p.speed > p.T.vGear) { G.audio.deny(); G.say(TX('Too fast for the gear: slow below ', 'Troppo veloce per il carrello: scendi sotto ') + Math.round(p.T.vGear * 3.6) + ' km/h', 'warn', 2.4); return; }
@@ -501,7 +507,7 @@
   const circle = (p, A, dt) => {
     const o = A.ring, x = p.pos.x - o.x, z = p.pos.z - o.z, d = Math.hypot(x, z) || 1, v = Math.max(45, p.speed), g = g0 * G.GK / v, MB = 1.1, T = p.T, need = v * v / (g0 * G.GK * Math.tan(MB * .93)), slow = Math.max(T.vStall * 1.3, 62);
     if (!A.s) A.s = T.broad || Math.sin(U.wrap(Math.atan2(-x, z) - p.heading)) <= 0 ? 1 : -1;      // 1: the point on the left, -1: on the right
-    const R = Math.max(A.R, need * (v < slow * 1.08 ? 1 : .8)); if (need > A.R * .6 || v > (A.v || 1e9)) { A.v = Math.max(slow, Math.min(A.v || v, Math.sqrt(A.R * .5 * g0 * G.GK * Math.tan(MB * .93)))); if (v > A.v) { p.thr = 0; p.ab = false; p.ctrl.brake = v > A.v * 1.04 ? 1 : 0; } }
+    const R = Math.max(A.R, need * (v < slow * 1.08 ? 1 : .8)); if (need > A.R * .6 || v > (A.v || 1e9)) { A.v = Math.max(slow, Math.min(A.v || v, Math.sqrt(A.R * .5 * g0 * G.GK * Math.tan(MB * .93)))); if (v > A.v) { p.thr = 0; p.ab = false; if (v > A.v * 1.04) p.ctrl.brake = 1; } }
     const vr = (p.vel.x * x + p.vel.z * z) / d, e = (d + vr * Math.min(18, need / v * .6) - R) / Math.max(R, 400), near = Math.abs(e) < .12, H = Math.atan2(z, x) + (A.s < 0 ? Math.PI : 0) - A.s * U.clamp(e * 2.6, -.9, 1.45), dh = U.wrap(H - p.heading);
     A.i = near ? U.clamp((A.i || 0) + e * dt * .6, -.25, .25) : (A.i || 0) * Math.exp(-dt); const w = dh * .45 - A.s * (v / d * (1 - U.smooth(.25, 1, Math.abs(e))) * (1 + A.i * 2)), b = U.clamp(Math.atan(w / g), -MB, MB);
     G.level2d(p, p.heading + b / 1.5, Math.max(A.alt, G.ahead(p, T.big ? 10 : 6) + 110), MB);
@@ -674,7 +680,7 @@
         const less = v === 'cabina' || G.opt.volo === 'libero' ? 0 : .5; q2.copy(p.q); if (T.heli && v !== 'cabina') q2.setFromAxisAngle(Y, -p.att.h).multiply(q1.setFromAxisAngle(X, U.clamp(p.att.p * .12, -.06, .06))); else if (less) q2.multiply(q1.setFromAxisAngle(a.set(0, 0, 1), p.bank * less * Math.max(0, Math.cos(p.climb)) ** 2)); const eyed = p.gscope && (p.glock || p.gpick) || p.target, watch = G.inp.look && eyed && eyed.alive;
         if (watch) { a.copy(eyed.pos).sub(p.pos).normalize(); m4.lookAt(o3, a, v === 'cabina' ? p.u : Y); q2.setFromRotationMatrix(m4); }
         const turnBy = q => { if (G.inp.back) q.multiply(q3.setFromAxisAngle(Y, Math.PI)); if (lk.x) q.multiply(q3.setFromAxisAngle(Y, -lk.x)); if (lk.y) q.multiply(q3.setFromAxisAngle(X, lk.y)); };
-        G.gaze = gz; if (v === 'cabina') { cq.copy(q2); if (!watch) turnBy(cq); p.at(T.eye, c.position); c.quaternion.copy(cq); gz.set(0, 0, -1).applyQuaternion(cq); fov = 68 + (p.ab ? 3 : 0); G.lean = 1 - U.smooth(.35, .75, Math.acos(U.clamp(gz.dot(p.f), -1, 1))); G.eyeZ = 1 + (U.clamp(zm, 1, G.cockpit.near) - 1) * G.lean; }
+        G.gaze = gz; if (v === 'cabina') { cq.copy(q2); if (!watch) turnBy(cq); p.at(T.eye, c.position); c.quaternion.copy(cq); gz.set(0, 0, -1).applyQuaternion(cq); fov = 68 + (p.ab ? 3 : 0); G.lean = 1 - U.smooth(.35, .75, Math.acos(U.clamp(gz.dot(p.f), -1, 1))); const B = G.cockpit.base(p.type); G.eyeZ = 1 + ((zm < 1 ? U.lerp(1, B, U.clamp((zm - .6) / .4, 0, 1)) : B * Math.min(zm, G.cockpit.near)) - 1) * G.lean; }
         else {
           if (camSnap) cq.copy(q2); else cq.slerp(q2, 1 - Math.exp(-(watch ? 5 : T.big ? 3.4 : 5.6) * dt)); q1.copy(cq); turnBy(q1); gz.set(0, 0, -1).applyQuaternion(q1); const near = p.ground ? .8 : 1, sp = U.clamp((p.speed - 150) / 300, 0, 1);
           a.set(0, T.cam[1] * near, T.cam[0] * (near + sp * .1)).multiplyScalar(back).applyQuaternion(q1); cp.copy(p.pos).add(a); cp.y = Math.max(cp.y, W.ground(cp.x, cp.z) + 3.5); c.position.copy(cp); c.quaternion.copy(q1).multiply(q2.setFromAxisAngle(X, -.075 / Math.max(1, zm))); fov = 60 + sp * 9 + (p.ab ? 3 : 0);
@@ -685,7 +691,7 @@
     if (G.shake > .02 && !calm && G.viewNow !== 'laser' && G.viewNow !== 'tv') { const s = G.shake * .014; c.rotateX(R(-s, s)); c.rotateY(R(-s, s)); c.rotateZ(R(-s, s)); }
     /* a wide, low page (the phone turned, the app's bar on top) shows the same width of world as a taller one, only less sky and ground:
        so nothing on the screen changes size when the app turns */
-    lens = snap || G.viewNow === 'mirino' || G.viewNow === 'laser' || G.viewNow === 'tv' ? fov : U.damp(lens, fov, 4, dt); c.fov = 2 * Math.atan(Math.tan(lens * U.D2R / 2) / Math.max(1, c.aspect / 1.9) / Math.max(.75, G.viewNow === 'cabina' && zm > 1 ? U.lerp(zm, 1, G.lean) : zm)) / U.D2R;      // in the cockpit, looking ahead, it is not the lens that closes: the head goes up to the glass (eyeZ, 12a-cockpit)
+    lens = snap || G.viewNow === 'mirino' || G.viewNow === 'laser' || G.viewNow === 'tv' ? fov : U.damp(lens, fov, 4, dt); c.fov = 2 * Math.atan(Math.tan(lens * U.D2R / 2) / Math.max(1, c.aspect / 1.9) / Math.max(.75, G.viewNow === 'cabina' ? zm > 1 ? U.lerp(zm, 1, G.lean) : Math.min(1, zm / .6) : zm)) / U.D2R;      // in the cockpit, looking ahead, it is not the lens that closes: the head goes up to the glass (eyeZ, 12a-cockpit)
   };
   const m4 = new THREE.Matrix4(), o3 = new V3();
 }

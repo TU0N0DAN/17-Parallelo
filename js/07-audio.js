@@ -6,7 +6,7 @@
      The two American files are named after what they warn of: the names Vincenzo gave the recordings were swapped at his request. breath: the pilot in a blackout or a redout */
   const FILE = { cerca: 'heatseeker', preso: 'heatseek-lock', mayday: 'mayday', mig: 'miglock', usLock: 'rwr-lock-alarm-usa', usMissile: 'rwr-missile-alarm-usa', scan: 'rwr-scan-alarm',
     dead: 'heatseeker-dead', launch1: 'launch-1', launch2: 'launch-2', laser: 'missile-laser', bomb: 'fischio-loop', airborne: 'airborne', pullUs: 'pullup-usaf', pullMig: 'pullup-mig', flareUs: 'flare-usa', flareMig: 'flare-mig', ejectMig: 'eject-mig', gearMig: 'gear-mig',
-    lockF16: 'lock-f16', lockMig: 'lock-mig', twsLock: 'tws-lock', twsShot: 'tws-launch', migMissile: 'rwr-missile-mig', r77: 'missile-launch-mig', broken: 'warning-f16',
+    lockF16: 'lock-f16', lockMig: 'lock-mig', twsLock: 'tws-lock', twsShot: 'tws-launch', migMissile: 'rwr-missile-mig', stinger: 'stinger-mig', r77: 'missile-launch-mig', broken: 'warning-f16',
     flare: 'flareshot', trafUs: 'traffic-usa', trafMig: 'traffic-mig', bankUs: 'bank-angle-usa', aoaMig: 'aoa-mig', altUs: 'alt-usa', altMig: 'alt-mig', stallUs: 'stall-usa', stallMig: 'stall-mig', breath: 'gbreath' }, REC = {};
   /* seconds of silence between one round and the next of the voices that go on in a loop */
   const PAUSE = { flareUs: 3, flareMig: 3, ejectMig: 2 }, pad = (b, s) => { if (!s) return b; const q = C.createBuffer(b.numberOfChannels, b.length + Math.round(s * b.sampleRate), b.sampleRate); for (let i = 0; i < b.numberOfChannels; i++) q.getChannelData(i).set(b.getChannelData(i)); return q; };
@@ -187,7 +187,7 @@
     { const air = live && !heli && !p.ground, us = p && p.west; lkT = !air ? 0 : G.rwr.some(q => q.lock) ? .5 : lkT - dt; miT = !air ? 0 : G.missiles.some(m => m.target === p && !m.fooled && m.W.kind === 'radar') ? .5 : miT - dt;
       say('mig', !us && (lkT > 0 || miT > 0), .3); 
       /* MISSILE ALARM: once for each missile sent at us and nobody else, when its circle comes up on the all-round set or when an aircraft sends a radar missile */
-      let shot = false; for (const l of G.launches) if (!l.rung) { l.rung = true; if (p && l.to === p) shot = true; } if (shot && air && !us && p.type !== 'mig21') once('migMissile', .75);      // VPAF and Iraq: only for a launch from the ground, when its circle comes up (the MiG-21's SPO-10 has no circles)
+      let shot = false, sting = false; for (const l of G.launches) if (!l.rung) { l.rung = true; if (p && l.to === p) { if (!us && l.m.k === 'chap') sting = true; else shot = true; } } if (sting && air) once('stinger', .8); else if (shot && air && !us && p.type !== 'mig21') once('migMissile', .75);      // aircraft that are not American: only for a launch from the ground, when its circle comes up (the MiG-21's SPO-10 has no circles). A Stinger sent at us has a voice of its own, STINGER, in place of that one, on the MiG-21 too
       for (const m of G.missiles) if (!m.rung && !m.sam && m.target === p && m.W.kind === 'radar') m.rung = shot = true;
       if (air && us && shot) once('usMissile', .45); say('usLock', us && lkT > 0, .45); }      // the other one goes on for as long as a radar holds us, missile or no missile
     if (rad && st === 2 && beep <= 0) { beep = U.lerp(.3, .12, U.clamp(k.t / Math.max(.2, (p.weapon ? p.weapon.W.lock : 1) * (p.lockK || 1)), 0, 1)); blip(980, .05, .05); }

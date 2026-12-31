@@ -14,14 +14,9 @@
     b52: { w: 1.32, dx: .56, pw: 1.14, front: 'band', yoke: 1, eng: 8, pal: 'us' }, ac130: { w: 1.3, dx: .54, pw: 1.14, front: 'band', yoke: 1, eng: 4, pal: 'us' }, huey: { w: 1.16, dx: .58, pw: 1.06, front: 'huey', coll: 1, pal: 'heli' }, ah1: { w: .5, dx: 0, pw: .9, front: 'cobra', sight: 1, coll: 1, pal: 'heli' }, mi24: { w: .57, dx: 0, pw: .94, front: 'flat', sight: 2, coll: 1, pal: 'vp' },
     mig21: { w: .49, dx: 0, pw: .88, front: 'round', art: 1, pal: 'vp' }, mig17: { w: .48, dx: 0, pw: .86, front: 'round', sight: 2, pal: 'old' }, tu16: { w: 1.12, dx: .46, pw: 1.08, front: 'band', yoke: 1, eng: 2, pal: 'vp' }, tu95: { w: 1.22, dx: .5, pw: 1.1, front: 'band', yoke: 1, eng: 4, pal: 'vp' }, tu22: { w: .58, dx: 0, pw: .96, front: 'flat', yoke: 1, eng: 2, pal: 'vp' }
   };
-  /* the head-up display of each cockpit. With a sight (L.sight): k half width and top of its glass, in metres from the eye. Art cockpits give the corners in the pixels of their drawing (hud in ART). Who has no sight reads it on
-     a piece of the windscreen: pane [x0, x1, y0, y1, z]. eye: how the seat is set, so that the nose is well inside the glass; lo: the share of the glass the coaming hides at the bottom; near: the most it is brought closer; inset: how far in from the sides and from the top the figures stand, where the glass has no corners */
-  const HUD = {
-    f4: { k: .1, top: .11 }, f105: { k: .1, top: .11 }, f5: { k: .098, top: .11 }, a4: { k: .1, top: .15, eye: [0, .055], lo: .05 }, mig17: { k: .092, top: .11, lo: .16 },
-    f16: { k: .125, top: .125 }, f15: { k: .125, top: .12 }, f18: { k: .125, top: .12 }, f22: { k: .13, top: .13 }, f35: { k: .13, top: .13 }, f117: { k: .125, top: .12 }, a10: { k: .12, top: .12 },
-    su25: { k: .108, top: .115, lo: .16 }, mig29k: { k: .112, top: .115, lo: .16 }, su57: { k: .125, top: .125, lo: .16 }, s70: { k: .125, top: .125, lo: .16 }, ah1: { k: .095, top: .11, lo: .16 }, mi24: { k: .1, top: .11, lo: .16 },
-    f111: { lo: .06, inset: [.06, .17] }, mig21: { lo: .24, inset: [.07, .24], near: 2.5 }, sr71: { pane: [-.1, .1, -.02, .15, -.75], eye: [0, .02] }, tu22: { pane: [-.13, .13, -.1, .13, -.8] }, huey: { pane: [-.13, .13, -.13, .12, -.8] }
-  };
+  /* the head-up display of each cockpit, laid out as on the F-16 (12-hud, TOP and WIDE): a glass nine tenths as high as it is wide. With a sight (L.sight): k half width and top of its glass, in metres from the seat. Who has no sight
+     (or has it in a drawn cockpit, ART) reads it on a pane that is not seen: [x0, x1, y0, y1, z] */
+  const HUD = { a4: { k: .13, top: .213 }, sr71: { pane: [-.1, .1, -.02, .16, -.75] }, tu22: { pane: [-.13, .13, -.1, .134, -.8] }, huey: { pane: [-.13, .13, -.11, .124, -.8] }, f111: { pane: [-.0836, .0836, -.0606, .0894, -.7] }, mig21: { pane: [-.0836, .0836, -.0716, .0784, -.7] } };
   G.alias(LOOK); G.alias(HUD);
   const PAL = {
     sky: { wall: 0x3a3f40, rib: 0x8f938c, panel: 0x26292a, frame: 0x17191b, dark: 0x0d0f10, hood: 0x64676a, seat: 0x55603f, plate: '#a7a99f', edge: '#d3d4cb' },
@@ -46,7 +41,7 @@
   const shade = o => { const p = o.attributes.position, c = o.attributes.color; for (let i = 0; i < p.count; i++) { const k = .46 + .54 * U.smooth(-1.15, -.16, p.getY(i)); for (let e = 0; e < 3; e++) c.array[i * 4 + e] = c.array[i * 4 + e] * k; } return o; };
 
   const build = type => {
-    mats(); const T = G.TYPES[type], L = LOOK[type], R = L.art && ART[type], c = R ? R.pal : PAL[L.pal], su = SUIT[T.west ? 'us' : 'vp'], g = new GB(), gs = new GB(), gh = new GB(), hc = { ...HUD[type] }, mr = new GB(), w = L.w, dx = L.dx, pw = L.pw, ph = pw * (L.dome ? DH : TH) / TW, top = L.top || -.215, px = dx * .12, tilt = .3, py = top - .058 - ph / 2 * Math.cos(tilt), pz = -.665, sill = R ? R.sill : L.front === 'huey' ? -.36 : -.2, big = w > .9;
+    mats(); const T = G.TYPES[type], L = LOOK[type], R = L.art && ART[type], c = R ? R.pal : PAL[L.pal], su = SUIT[T.west ? 'us' : 'vp'], g = new GB(), gs = new GB(), gh = new GB(), hc = { k: .16, top: .152, ...HUD[type] }, mr = new GB(), w = L.w, dx = L.dx, pw = L.pw, ph = pw * (L.dome ? DH : TH) / TW, top = L.top || -.215, px = dx * .12, tilt = .3, py = top - .058 - ph / 2 * Math.cos(tilt), pz = -.665, sill = R ? R.sill : L.front === 'huey' ? -.36 : -.2, big = w > .9;
     const at = (x, y, z = 0) => [px + x, py + y * Math.cos(tilt) + z * Math.sin(tilt), pz - y * Math.sin(tilt) + z * Math.cos(tilt)];      // on the panel, which leans back to face the eye
     const pq = (x0, y0, x1, y1, z, col) => g.quad(at(x0, y0, z), at(x1, y0, z), at(x1, y1, z), at(x0, y1, z), col, at((x0 + x1) / 2, (y0 + y1) / 2, z - 1));
     const arch = (z, W0, H, y0, t, col, lean = 0, tz = t * 1.35) => { let p = null; const n = 12; for (let i = 0; i <= n; i++) { const a = i / n * Math.PI, q = [dx - Math.cos(a) * W0, y0 + Math.sin(a) ** .72 * H, z + lean * Math.sin(a)]; if (p) { g.beam(p, q, t, col, tz); g.beam([p[0] * .985, p[1] - .004, p[2] + tz * .5], [q[0] * .985, q[1] - .004, q[2] + tz * .5], t * .34, c.rib); if (i % 2) { const m = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2, (p[2] + q[2]) / 2 + tz * .52]; g.box(m[0], m[1], m[2], .009, .009, .006, 0xb9c0c0); } } p = q; } };
@@ -81,19 +76,19 @@
 
     /* windscreen and canopy: frames, then panes between them */
     if (R) {
-      const on = R.on, far = d => [0, 0, -d - 2]; R.solid({ g, gs, gh, on, poly: (q, d, col) => { for (let i = 1; i < q.length - 1; i++) g.tri(on(...q[0], d), on(...q[i], d), on(...q[i + 1], d), col, far(d)); }, strip: (m, n, d0, d1, col) => { for (let i = 0; i < m.length - 1; i++) g.quad(on(...m[i], d0), on(...m[i + 1], d0), on(...n[i + 1], d1), on(...n[i], d1), col, far(d0)); }, dot: (x, y, r, d, col) => { const e = on(x, y, d), t = r * 2 * d / R.s; g.box(e[0], e[1], e[2], t, t, t * .6, col); } });
+      const on = R.on, far = d => [0, 0, -d - 2]; R.solid({ g, gs, on, poly: (q, d, col) => { for (let i = 1; i < q.length - 1; i++) g.tri(on(...q[0], d), on(...q[i], d), on(...q[i + 1], d), col, far(d)); }, strip: (m, n, d0, d1, col) => { for (let i = 0; i < m.length - 1; i++) g.quad(on(...m[i], d0), on(...m[i + 1], d0), on(...n[i + 1], d1), on(...n[i], d1), col, far(d0)); }, dot: (x, y, r, d, col) => { const e = on(x, y, d), t = r * 2 * d / R.s; g.box(e[0], e[1], e[2], t, t, t * .6, col); } });
       arch(.55, w, sill < -.4 ? .8 : .7, sill, .055, c.wall); shell(-.3, .53, w * .98, sill < -.4 ? .79 : .69, sill, 0, 0);
     } else if (L.front === 'flat' || L.front === 'vee') {
-      const vee = L.front === 'vee', a = vee ? .2 : .25, b = vee ? .1 : .205, yt = .35; for (const s of [-1, 1]) { post([s * a, sill, -1.05], [s * b, yt, -.66], .024); g.beam([s * w * .99, sill + .02, -.6], [s * b, yt, -.66], .02, c.frame, .03); g.beam([s * b, yt, -.66], [s * w * .8, .33, -.4], .026, c.frame); gs.quad([s * a, sill, -1.05], [s * b, yt, -.66], [s * w * .99, sill, -.6], [s * w * .99, sill, -.6], 0xffffff, [0, -.3, 0]); }
-      if (vee) { post([0, sill, -1.1], [0, yt, -.68], .018); gs.quad([-a, sill, -1.05], [0, sill, -1.1], [0, yt, -.68], [-b, yt, -.66], 0xffffff, [0, 0, 0]); gs.quad([a, sill, -1.05], [0, sill, -1.1], [0, yt, -.68], [b, yt, -.66], 0xffffff, [0, 0, 0]); } else gs.quad([-a, sill, -1.05], [a, sill, -1.05], [b, yt, -.66], [-b, yt, -.66], 0xffffff, [0, 0, 0]);
+      const vee = L.front === 'vee', a = .335, b = vee ? .2 : .25, yt = .35; for (const s of [-1, 1]) { post([s * a, sill, -1.05], [s * b, yt, -.66], .024); g.beam([s * w * .99, sill + .02, -.6], [s * b, yt, -.66], .02, c.frame, .03); g.beam([s * b, yt, -.66], [s * w * .8, .33, -.4], .026, c.frame); gs.quad([s * a, sill, -1.05], [s * b, yt, -.66], [s * w * .99, sill, -.6], [s * w * .99, sill, -.6], 0xffffff, [0, -.3, 0]); }
+      if (vee) { post([0, sill, -1.1], [0, yt, -.68], L.sight ? .006 : .018); gs.quad([-a, sill, -1.05], [0, sill, -1.1], [0, yt, -.68], [-b, yt, -.66], 0xffffff, [0, 0, 0]); gs.quad([a, sill, -1.05], [0, sill, -1.1], [0, yt, -.68], [b, yt, -.66], 0xffffff, [0, 0, 0]); } else gs.quad([-a, sill, -1.05], [a, sill, -1.05], [b, yt, -.66], [-b, yt, -.66], 0xffffff, [0, 0, 0]);
       g.beam([-b, yt, -.66], [b, yt, -.66], .028, c.frame, .04); arch(-.37, w, .62, sill, .036, c.frame, .06); arch(.62, w, .62, sill, .05, c.frame); shell(-.35, .6, w, .62, sill, .06, 0);
     } else if (L.front === 'skyhawk') {                  // two thick dark posts that open round the sight and close above it, inside one broad bow with a pale stripe
-      const zp = y => -.98 + (y - sill) * .62, pt = [[.16, sill - .02], [.2, -.03], [.205, .07], [.17, .17], [.12, .25]].map(q => [q[0], q[1], zp(q[1])]); for (const s of [-1, 1]) { for (let i = 0; i < pt.length - 1; i++) { const p = pt[i], q = pt[i + 1]; g.beam([s * p[0], p[1], p[2]], [s * q[0], q[1], q[2]], .085, c.frame, .05); } g.box(s * .2, .07, zp(.07), .088, .06, .05, c.frame); g.box(s * .2, -.03, zp(-.03), .088, .06, .05, c.frame); gs.quad([s * .16, sill, -.98], [s * .12, .25, zp(.25)], [s * w * .8, .2, -.42], [s * w * .98, sill, -.42], 0xffffff, [0, -.3, 0]); }
-      g.beam([-.17, .265, zp(.26)], [.17, .265, zp(.26)], .09, c.frame, .06); gs.quad([-.16, sill, -.98], [.16, sill, -.98], [.12, .25, zp(.25)], [-.12, .25, zp(.25)], 0xffffff, [0, 0, 0]);
+      const zp = y => -.98 + (y - sill) * .62, pt = [[.3, sill - .02], [.3, -.03], [.285, .07], [.24, .17], [.17, .25]].map(q => [q[0], q[1], zp(q[1])]); for (const s of [-1, 1]) { for (let i = 0; i < pt.length - 1; i++) { const p = pt[i], q = pt[i + 1]; g.beam([s * p[0], p[1], p[2]], [s * q[0], q[1], q[2]], .085, c.frame, .05); } g.box(s * .28, .07, zp(.07), .088, .06, .05, c.frame); g.box(s * .3, -.03, zp(-.03), .088, .06, .05, c.frame); gs.quad([s * .3, sill, -.98], [s * .17, .25, zp(.25)], [s * w * .8, .2, -.42], [s * w * .98, sill, -.42], 0xffffff, [0, -.3, 0]); }
+      g.beam([-.22, .265, zp(.26)], [.22, .265, zp(.26)], .09, c.frame, .06); gs.quad([-.3, sill, -.98], [.3, sill, -.98], [.17, .25, zp(.25)], [-.17, .25, zp(.25)], 0xffffff, [0, 0, 0]);
       const bow = (r, z, t, col, tz) => { let p = null; const n = 34; for (let i = 0; i <= n; i++) { const a = i / n * Math.PI, q = [-Math.cos(a) * w * r, sill - .12 + Math.sin(a) ** .85 * .55 * r, z - .05 * Math.sin(a)]; if (p) g.beam(p, q, t, col, tz); p = q; } }; bow(1, -.4, .085, c.frame, .05); bow(1.02, -.372, .014, 0xa9aca6, .012); bow(1.13, -.4, .062, 0x8b8e88, .05);
       arch(.62, w, .62, sill, .05, c.frame); shell(-.35, .6, w, .56, sill, .06, 0);
     } else if (L.front === 'round') {
-      const m17 = type === 'mig17', a = m17 ? .17 : .19, yt = .27; arch(-.5, w * .97, .53, sill, .04, c.frame, .1); arch(.55, w, .55, sill, .055, c.frame); shell(-.46, .53, w * .98, .54, sill, .1, 0);
+      const a = .32, yt = .27; arch(-.5, w * .97, .53, sill, .04, c.frame, .1); arch(.55, w, .55, sill, .055, c.frame); shell(-.46, .53, w * .98, .54, sill, .1, 0);
       for (const s of [-1, 1]) { post([s * a, sill, -1.02], [s * a * .86, yt, -.62], .03); g.beam([s * a * .86, yt, -.62], [s * w * .6, .3, -.48], .028, c.frame); gs.quad([s * a, sill, -1.02], [s * a * .86, yt, -.62], [s * w * .97, sill, -.5], [s * w * .97, sill, -.5], 0xffffff, [0, -.3, 0]); } g.beam([-a * .86, yt, -.62], [a * .86, yt, -.62], .032, c.frame, .045); gs.quad([-a, sill, -1.02], [a, sill, -1.02], [a * .86, yt, -.62], [-a * .86, yt, -.62], 0xffffff, [0, 0, 0]);
     } else if (L.front === 'wide') {
       const y1 = .37; post([dx, sill, -1.16], [dx, y1, -.62], .04); for (const s of [-1, 1]) { post([dx + s * w * .74, sill, -1.02], [dx + s * w * .62, y1 - .02, -.52], .036); gs.quad([dx, sill, -1.16], [dx, y1, -.62], [dx + s * w * .62, y1 - .02, -.52], [dx + s * w * .74, sill, -1.02], 0xffffff, [dx, 0, 0]); gs.quad([dx + s * w * .74, sill, -1.02], [dx + s * w * .62, y1 - .02, -.52], [dx + s * w, sill, -.45], [dx + s * w, sill, -.45], 0xffffff, [dx, 0, 0]); g.beam([dx, y1, -.62], [dx + s * w * .62, y1 - .02, -.52], .034, c.frame, .05); }
@@ -102,7 +97,7 @@
       const y1 = .5, A = [dx, sill + .02, -1.22], B = [dx, y1, -.62]; post(A, B, .045); for (const s of [-1, 1]) { const a = [dx + s * w * .97, sill, -.78], b = [dx + s * w * .9, y1 - .02, -.36]; post(a, b, .045); g.beam(B, b, .05, c.frame, .07); g.beam(A, a, .05, c.frame, .07); gs.quad(A, B, b, a, 0xffffff, [dx, 0, 0]); g.beam(b, [dx + s * w * .9, .62, .6], .05, c.frame, .07); gs.quad([dx + s * .1, .55, -.45], [dx + s * w * .86, .55, -.36], [dx + s * w * .86, .62, .3], [dx + s * .1, .62, .3], 0xffffff, [dx, 0, 0]); }
       g.box(dx, .58, .1, .34, .1, 1.3, c.panel); for (let j = 0; j < 7; j++) for (let i = 0; i < 4; i++) g.box(dx - .12 + i * .08, .515, -.42 + j * .13, .022, .03, .022, [0xb9bfbd, 0xb9bfbd, 0xd9a72e][(i + j) % 3]); g.quad([dx - w * .9, .64, .3], [dx + w * .9, .64, .3], [dx + w * .9, .64, 1], [dx - w * .9, .64, 1], c.wall, [dx, 3, 0]);
     } else if (L.front === 'cobra') {                    // a slim greenhouse: thin frames, glass overhead, and the gunner's helmet in front below
-      const y1 = .44, a = .25, b = .2; for (const s of [-1, 1]) { post([s * a, sill, -1.12], [s * b, y1 - .02, -.7], .024); g.beam([s * w * .98, sill, -.55], [s * w * .74, y1 - .04, -.42], .026, c.frame, .04); g.beam([s * b, y1 - .02, -.7], [s * w * .74, y1 - .04, -.42], .022, c.frame); g.beam([s * w * .74, y1 - .04, -.42], [s * w * .74, y1, .62], .026, c.frame, .04); g.beam([s * b, y1 - .02, -.7], [s * b * .9, y1 + .1, .62], .02, c.frame); post([s * w * .98, sill, .6], [s * w * .74, y1, .62], .036);
+      const y1 = .44, a = .365, b = .26; for (const s of [-1, 1]) { post([s * a, sill, -1.12], [s * b, y1 - .02, -.7], .024); g.beam([s * w * .98, sill, -.55], [s * w * .74, y1 - .04, -.42], .026, c.frame, .04); g.beam([s * b, y1 - .02, -.7], [s * w * .74, y1 - .04, -.42], .022, c.frame); g.beam([s * w * .74, y1 - .04, -.42], [s * w * .74, y1, .62], .026, c.frame, .04); g.beam([s * b, y1 - .02, -.7], [s * b * .9, y1 + .1, .62], .02, c.frame); post([s * w * .98, sill, .6], [s * w * .74, y1, .62], .036);
         gs.quad([s * a, sill, -1.12], [s * b, y1 - .02, -.7], [s * w * .74, y1 - .04, -.42], [s * w * .98, sill, -.55], 0xffffff, [0, 0, 0]); gs.quad([s * w * .98, sill, -.55], [s * w * .74, y1 - .04, -.42], [s * w * .74, y1, .62], [s * w * .98, sill, .6], 0xffffff, [0, 0, 0]); gs.quad([s * b, y1 - .02, -.7], [s * b * .9, y1 + .1, .62], [s * w * .74, y1, .62], [s * w * .74, y1 - .04, -.42], 0xffffff, [0, 0, 0]); }
       g.beam([-b, y1 - .02, -.7], [b, y1 - .02, -.7], .026, c.frame, .04); gs.quad([-a, sill, -1.12], [a, sill, -1.12], [b, y1 - .02, -.7], [-b, y1 - .02, -.7], 0xffffff, [0, 0, 0]); gs.quad([-b, y1 - .02, -.7], [b, y1 - .02, -.7], [b * .9, y1 + .1, .62], [-b * .9, y1 + .1, .62], 0xffffff, [0, 0, 0]);
       g.loft([[-1.66, -.265, .1, .1], [-1.58, -.235, .23, .22], [-1.45, -.225, .27, .26], [-1.33, -.235, .24, .24], [-1.27, -.265, .12, .12]], 8, 0x5c6647); g.box(0, -.46, -1.24, .4, .36, .08, c.seat); for (const s of [-1, 1]) g.box(s * .135, -.265, -1.46, .03, .09, .08, 0x23282b);
@@ -113,16 +108,15 @@
       g.box(px, .235, -.98, .1, .07, .05, c.dark); g.box(px, .235, -.952, .075, .045, .01, 0xe8e2c8);          // standby compass on the centre frame
     }
     /* no sight: the display stands on the pane in front of the pilot. On the flight decks it is the window straight ahead, between two posts, and the seat is set in the middle of it as far as it goes */
-    if (R && R.hud) { const [a, b, x, y, d] = R.hud, p = R.on(a, y, d), q = R.on(x, b, d); hc.at = [p, [q[0] - p[0], 0, 0], [0, q[1] - p[1], 0]]; }
-    else if (!L.sight) {
-      if (!hc.pane) { const n = 6, i = Math.floor((w - dx) / (2 * w) * n), l = dx - w + i / n * 2 * w, r = l + 2 * w / n; hc.eye = [Math.max(-.08, (l + r) / 2), 0]; const z = .85, x0 = hc.eye[0], h = Math.min(.15, (Math.min(r - x0, x0 - l) - .03) / 1.1 * z); hc.pane = [x0 - h, x0 + h, -.1, .14, -z]; }
+    if (!L.sight) {
+      if (!hc.pane) { const n = 6, i = Math.floor((w - dx) / (2 * w) * n), l = dx - w + i / n * 2 * w, r = l + 2 * w / n; hc.eye = [Math.max(-.08, (l + r) / 2), 0]; const z = .85, x0 = hc.eye[0], h = Math.min(.15, (Math.min(r - x0, x0 - l) - .03) / 1.1 * z); hc.pane = [x0 - h, x0 + h, .13 - 1.8 * h, .13, -z]; }
       const [a, b, y0, y1, z] = hc.pane; hc.at = [[a, y0, z], [b - a, 0, 0], [0, y1 - y0, 0]]; gh.quad([a, y0, z], [b, y0, z], [b, y1, z], [a, y1, z], 0xffffff, [0, 0, 1]); hc.bare = true;
     }
     /* gun sight: a sheet of glass in a thin frame on its pedestal */
     if (L.sight) {
       const asp = L.sight === 2, gz = -.68, y0 = top + .045; g.box(0, y0 + .012, gz - .05, asp ? .17 : .12, asp ? .085 : .05, .17, c.dark); if (asp) { g.box(0, y0 + .02, gz + .045, .11, .05, .03, 0x3a4144); g.box(-.1, y0 + .01, gz, .035, .05, .06, 0x596163); g.box(.1, y0 + .01, gz, .035, .05, .06, 0x596163); }
       const h0 = y0 + .035, h1 = hc.top, k = hc.k; hc.at = [[-k, h0, gz + .012], [2 * k, 0, 0], [0, h1 - h0, -.047]]; for (const s of [-1, 1]) g.beam([s * k, h0 - .02, gz + .015], [s * k, h1, gz - .035], .007, 0x59615f, .011); g.beam([-k, h1, gz - .035], [k, h1, gz - .035], .007, 0x59615f, .011); gh.quad([-k, h0, gz + .012], [k, h0, gz + .012], [k, h1, gz - .035], [-k, h1, gz - .035], 0xffffff, [0, 0, 1]);
-      if (!L.dome) for (const s of [-1, 1]) for (let i = 0; i < 3; i++) g.box(s * .17, top + .062 + i * .021, -.72, .02, .017, .014, [0xa8382e, 0xb8903a, 0x47885a][i]);        // angle-of-attack lights
+      if (!L.dome) for (const s of [-1, 1]) for (let i = 0; i < 3; i++) g.box(s * (k + .035), top + .062 + i * .021, -.72, .02, .017, .014, [0xa8382e, 0xb8903a, 0x47885a][i]);        // angle-of-attack lights
     }
     for (let i = 0; i < (L.mirrors || 0); i++) { const s = L.mirrors === 3 ? i - 1 : i * 2 - 1, x = dx + s * (L.mirrors === 3 ? .3 : .24), y = s && L.mirrors === 3 ? .285 : .355, z = -.335, m = [[-.085, -.026], [.085, -.026], [.085, .026], [-.085, .026]].map(q => [x + q[0], y + q[1], z]); g.box(x, y, z - .016, .19, .068, .024, c.dark); mr.quad(m[0], m[1], m[2], m[3], 0xffffff, [x, y, -2]); }
     /* seat behind the pilot, with its own pair of striped loops */
@@ -148,7 +142,9 @@
     let art = null; if (R) art = artPanel(R, add); else { const pn = add(new THREE.PlaneGeometry(pw, ph), L.dome ? pm4 : pm); pn.position.set(px, py, pz); pn.rotation.x = -tilt; if (L.dome) tvPn = pn; } const glass = add(gs.geo(), mGlass); glass.renderOrder = 9;
     /* the combiner, apart from the rest: it is drawn last, with the display on it. nn: its normal; x and y already divided by the square of their length */
     { const [a, b, c] = hc.at.map(q => new V3(...q)), geo = gh.geo(), P = geo.attributes.position, uv = new Float32Array(P.count * 2), q = new V3(), x = b.clone().divideScalar(b.lengthSq()), y = c.clone().divideScalar(c.lengthSq()); for (let i = 0; i < P.count; i++) { q.fromBufferAttribute(P, i).sub(a); uv[i * 2] = q.dot(x); uv[i * 2 + 1] = q.dot(y); } geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
-      hc.m = new THREE.Mesh(geo, mHud); hc.m.frustumCulled = false; hc.g = { o: a, x, y, nn: new V3().crossVectors(b, c).normalize(), e: new V3(), q: new Q(), wd: b.length(), ht: Math.hypot(c.y, 0), lo: hc.lo || (hc.bare ? .03 : .08), inx: hc.inset ? hc.inset[0] : hc.bare ? 0 : .035, iny: hc.inset ? hc.inset[1] : 0, d: 1, n: 0 }; hc.eye = hc.eye || [0, 0]; hc.z = -(a.z + c.z / 2); hc.y1 = a.y + c.y; hc.m.layers.set(1); }
+      hc.m = new THREE.Mesh(geo, mHud); hc.m.frustumCulled = false; hc.g = { o: a, x, y, nn: new V3().crossVectors(b, c).normalize(), e: new V3(), q: new Q(), wd: b.length(), ht: c.y, d: 1, n: 0 }; hc.z = -(a.z + c.z / 2); hc.m.layers.set(1);
+      /* where the head is: in front of the middle of the glass and as high as it takes to see the nose TOP units (12-hud) under its upper edge; base: how many times closer than the seat the glass is read from, so that it is as wide on every aircraft */
+      hc.eye = [a.x + b.x / 2, a.y + c.y * (1 - .223)]; hc.base = hc.z / (1.18 * b.x); }
     o.traverse(e => { e.layers.set(1); }); return { hud: hc, o, stick, lever, lp, base, arms, L, yoke: !!L.yoke, plate: null, art };
   };
   const cache = {}, get = t => cache[t] || (cache[t] = build(t));
@@ -244,7 +240,7 @@
 
   const ART = {
     f111: {
-      hud: [914, 355, 1086, 500, .7], cx: 1000, cy: 447, s: 720, d: .62, x0: 540, x1: 1800, y0: 512, y1: 992, W: 1280, sill: -.45, shut: -.45, more: 64,
+      cx: 1000, cy: 447, s: 720, d: .62, x0: 540, x1: 1800, y0: 512, y1: 992, W: 1280, sill: -.45, shut: -.45, more: 64,
       pal: { wall: 0x34372f, rib: 0x4a4d44, panel: 0x232522, frame: 0x262825, dark: 0x131413, hood: 0x1c1d1c, seat: 0x4b5342 },
       solid(k) {
         const { poly, strip, on, g, gs, dot } = k;
@@ -253,7 +249,7 @@
         strip([[1180, -200], [1212, -200], [1380, -200], [1540, -200], [1770, -200], [2000, -200], [2300, -200]], [[1165, 50], [1212, 222], [1380, 222], [1540, 235], [1770, 330], [1960, 475], [2300, 700]], .62, .62, 0x1b1c1a); poly([[1560, 60], [1690, 60], [1760, 205], [1560, 170]], .615, 0x4a4524); strip([[1212, 222], [1380, 222], [1540, 235], [1770, 330], [1960, 475]], [[1212, 236], [1376, 236], [1534, 250], [1758, 344], [1942, 488]], .62, .7, 0x343630);
         const a = on(1212, 222, .66), b = on(1384, 222, .66), c = on(1176, 478, .84), e = on(1080, 508, .84); g.quad(a, b, c, e, 0x1d1e1c, [0, 0, -3]); for (let i = 0; i < 13; i++) { const t = (i + .5) / 13; dot(U.lerp(1236, 1124, t), U.lerp(240, 492, t), 8 - t * 2.5, U.lerp(.65, .82, t), 0x77765c); }
         poly([[1296, 200], [1352, 200], [1356, 274], [1288, 274]], .56, 0x20211d); poly([[1236, 270], [1408, 270], [1436, 300], [1417, 430], [1390, 451], [1240, 451], [1214, 430], [1216, 330]], .55, 0x34362d); poly([[1216, 330], [1236, 270], [1206, 290], [1198, 335]], .56, 0x24261f); poly([[1296, 294], [1366, 294], [1393, 322], [1393, 408], [1368, 437], [1298, 437], [1274, 408], [1274, 322]], .548, 0x0d0e0d);
-        for (const s of [-1, 1]) poly([[1000 + s * 86, 400], [1000 + s * 95, 398], [1000 + s * 96, 510], [1000 + s * 78, 510]], .7, 0x141514); k.gh.quad(on(914, 500, .7), on(1086, 500, .7), on(1086, 385, .7), on(914, 385, .7), 0xffffff, [0, 0, 1]); k.gh.quad(on(914, 385, .7), on(1086, 385, .7), on(1062, 355, .7), on(938, 355, .7), 0xffffff, [0, 0, 1]); g.beam(on(938, 355, .7), on(1062, 355, .7), .0025, 0x9aa5a2); for (const s of [-1, 1]) g.beam(on(1000 + s * 62, 355, .7), on(1000 + s * 86, 385, .7), .0025, 0x9aa5a2);
+        for (const s of [-1, 1]) poly([[1000 + s * 86, 400], [1000 + s * 95, 398], [1000 + s * 96, 510], [1000 + s * 78, 510]], .7, 0x141514); gs.quad(on(914, 500, .7), on(1086, 500, .7), on(1086, 385, .7), on(914, 385, .7), 0xffffff, [0, 0, 1]); gs.quad(on(914, 385, .7), on(1086, 385, .7), on(1062, 355, .7), on(938, 355, .7), 0xffffff, [0, 0, 1]); g.beam(on(938, 355, .7), on(1062, 355, .7), .0025, 0x9aa5a2); for (const s of [-1, 1]) g.beam(on(1000 + s * 62, 355, .7), on(1000 + s * 86, 385, .7), .0025, 0x9aa5a2);
         strip([[470, 870], [690, 690], [898, 508], [1078, 508], [1174, 475], [2300, 475]], [[560, 960], [668, 742], [908, 532], [1078, 532], [1174, 534], [2300, 540]], .6, .6, 0x1e201e); for (const q of [[[690, 690], [898, 508]], [[898, 508], [1078, 508]], [[1078, 508], [1174, 475]], [[1174, 475], [2300, 475]]]) g.beam(on(...q[0], .6), on(...q[1], .6), .006, 0x3a3d39);
         poly([[1790, 530], [2300, 530], [2300, 1000], [1790, 1000]], .625, 0x1a1c1a); poly([[560, 985], [2300, 985], [2300, 1400], [560, 1400]], .625, 0x151615);
       },
@@ -314,12 +310,12 @@
     },
 
     mig21: {
-      hud: [914, 282, 1086, 444, .7], cx: 1000, cy: 362, s: 720, d: .62, x0: 655, x1: 1335, y0: 368, y1: 900, W: 1024, sill: -.355, shut: -.36, more: 0,
+      cx: 1000, cy: 362, s: 720, d: .62, x0: 655, x1: 1335, y0: 368, y1: 900, W: 1024, sill: -.355, shut: -.36, more: 0,
       pal: { wall: 0x31474c, rib: 0x47636a, panel: 0x24373b, frame: 0xc4b48a, dark: 0x1a2a2d, hood: 0x1f2627, seat: 0x5a4433 },
       solid(k) {
         const { poly, strip, on, g, gs, dot } = k, ring = (rx, ry, y) => { const l = []; for (let i = 0; i <= 26; i++) { const a = (-34 + i / 26 * 248) * D; l.push([1000 - Math.cos(a) * rx, y - Math.sin(a) * ry]); } return l; };
         const O2 = ring(172, 171, 375), O = ring(165, 164, 375), M = ring(140, 134, 379), I = ring(106, 92, 385), I2 = ring(101, 87, 385); strip(O2, O, .66, .64, 0x9a8a68); strip(O, M, .64, .66, 0x4b6a70); strip(M, I, .66, .84, 0x365056); strip(I, I2, .84, .9, 0x1b2a2d); for (let i = 3; i < 24; i += 2) dot((M[i][0] + I[i][0]) / 2, (M[i][1] + I[i][1]) / 2, 5, .72, 0x24373b);
-        for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI, b = (i + 1) / 8 * Math.PI, q = t => on(1000 - Math.cos(t) * 86, 368 - Math.sin(t) * 86, .7); k.gh.tri(q(a), q(b), on(1000, 368, .7), 0xffffff, [0, 0, 1]); } k.gh.quad(on(914, 368, .7), on(1086, 368, .7), on(1066, 444, .7), on(934, 444, .7), 0xffffff, [0, 0, 1]);
+        for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI, b = (i + 1) / 8 * Math.PI, q = t => on(1000 - Math.cos(t) * 86, 368 - Math.sin(t) * 86, .7); gs.tri(q(a), q(b), on(1000, 368, .7), 0xffffff, [0, 0, 1]); } gs.quad(on(914, 368, .7), on(1086, 368, .7), on(1066, 444, .7), on(934, 444, .7), 0xffffff, [0, 0, 1]);
         poly([[680, 893], [1320, 893], [1320, 1300], [680, 1300]], .625, 0x1d2e31); for (const s of [-1, 1]) poly([[1000 + s * 298, 605], [1000 + s * 455, 700], [1000 + s * 455, 1300], [1000 + s * 298, 1300]], .7, 0x1c2c30);
       },
       plate() {
@@ -382,11 +378,12 @@
   /* is this point of the picture (-1..1) on the television screen of the Skyhawk's panel */
   const rc = new THREE.Raycaster(); rc.layers.enableAll(); C.onTv = (x, y) => { if (!tvPn || !G.tv.live) return false; cam.updateMatrixWorld(); rc.setFromCamera({ x, y }, cam); const h = rc.intersectObject(tvPn)[0]; if (!h) return false; const u = h.uv.x * TW, v = (1 - h.uv.y) * DH; return u > TVS.x - 20 && u < TVS.x + TVS.w + 20 && v > TVS.y - 20 && v < TVS.y + TVS.h + 20; };
   /* ---------- the head-up display on the combiner ---------- */
-  const hcv = document.createElement('canvas'), hx = hcv.getContext('2d'); hcv.width = hcv.height = 256; let ht2 = null; const hh = new V3(); C.near = 2.4;      // near: how many times bigger the glass can get, by going up to it
+  const hcv = document.createElement('canvas'), hx = hcv.getContext('2d'); hcv.width = hcv.height = 256; let ht2 = null; const hh = new V3(); C.near = 1.3;      // near: how many times bigger the glass can still get, by going up to it
+  C.base = type => get(type).hud.base;
   C.glass = (gl, main, p, dt, touch) => {
     const c = get(p.type), h = c.hud, g = h.g, u = mHud.uniforms;
     if (G.state === 'play') {
-      g.e.copy(hh); g.q.copy(p.q).invert(); g.d = Math.max(.1, h.z + hh.z); g.t = g.nn.dot(e1.copy(g.o).sub(hh)); g.n = U.smooth(1.3, 1.7, G.eyeZ);
+      g.e.copy(hh); g.q.copy(p.q).invert(); g.d = Math.max(.1, h.z + hh.z); g.t = g.nn.dot(e1.copy(g.o).sub(hh)); g.n = U.smooth(.6, .85, G.eyeZ / h.base);
       G.hud.glass(main, dt, touch, g, (w, k) => { const s = Math.min(gl.getPixelRatio() * 1.3, 1600 / Math.max(w, k)), W = Math.ceil(w * s), H = Math.ceil(k * s), fit = (n, a) => n > a || n < a * .4 ? Math.ceil(n * 1.2 / 64) * 64 : a, a = fit(W, hcv.width), b = fit(H, hcv.height); if (a !== hcv.width || b !== hcv.height) { hcv.width = a; hcv.height = b; if (ht2) ht2.dispose(); } u.s.value.set(w * s / a, k * s / b); return [hx, s]; });
       if (!ht2) { ht2 = new THREE.CanvasTexture(hcv); ht2.generateMipmaps = false; ht2.minFilter = THREE.LinearFilter; ht2.premultiplyAlpha = true; u.m.value = ht2; } ht2.needsUpdate = true;
     }
@@ -399,8 +396,8 @@
     /* the head gives under load, sways with the roll, and leans when it turns to look aside */
     const g1 = U.clamp((p.gload || 1) - 1, -3, 7), lk = G.look, ax = G.inp.back ? Math.PI : lk.x; ht.set(U.clamp(p.w.z, -3, 3) * .006 + Math.sin(ax) * .1, -g1 * .0085 - (p.ground ? 0 : 0), (p.ab ? .012 : 0) - p.brk * .012 + (1 - Math.cos(ax)) * .06); if (p.ground && p.speed > 3) ht.y += Math.sin(p.pos.z * .3) * .0022 * Math.min(1, p.speed / 40); if (T.heli) ht.y += Math.sin(now * .068) * .0013 * p.rpm;
     e1.copy(ht).sub(hp).multiplyScalar(60 * dt); hv.addScaledVector(hv, -Math.min(1, 11 * dt)).add(e1); hp.addScaledVector(hv, dt); if (hp.lengthSq() > .06) hp.setLength(.24);
-    /* zoom: the head goes from the seat (h.eye) up to the glass, until it is G.eyeZ times bigger, and rises enough to keep its top edge in the picture */
-    { const h = c.hud, tn = Math.tan(main.fov * D / 2), D0 = h.z; C.near = U.clamp(1.56 * tn * D0 / (h.y1 - h.g.o.y), 1.8, h.near || 2.8); const d = D0 / Math.max(1, G.eyeZ), k = U.clamp(d / D0, 0, 1); hh.set(h.eye[0], Math.max(h.eye[1], h.y1 - d * 2 * tn * G.midY * .9), d - D0).addScaledVector(hp, k); }
+    /* zoom: the head goes from the seat up to the glass, until it is G.eyeZ times bigger, always at the height that keeps the nose where it is on it */
+    { const h = c.hud, D0 = h.z, d = D0 / Math.max(1, G.eyeZ), k = U.clamp(d / D0, 0, 1) ** 2; hh.set(h.eye[0], h.eye[1], d - D0).addScaledVector(hp, k); }
     c.o.quaternion.copy(p.q); c.o.position.copy(hh).negate().applyQuaternion(p.q); const s = p.ctrl;
     if (c.yoke) { c.stick.rotation.set(-s.pitch * .1, 0, -s.roll * .6); c.stick.position.set(c.base[0], c.base[1], c.base[2] + s.pitch * .06); } else c.stick.rotation.set(s.pitch * (T.heli ? .3 : .2), 0, -s.roll * (T.heli ? .26 : .22)); if (L.coll) c.lever.rotation.x = (s.coll || 0) * .26 + .05; else c.lever.position.z = c.lp[2] + .1 - G.inp.thr * .3; c.o.updateMatrixWorld(true);
     for (const a of c.arms) { a.hand.getWorldPosition(e1); c.o.worldToLocal(e1); dir.copy(e1).sub(a.el); const l = dir.length(); a.position.copy(a.el); a.quaternion.copy(q0.setFromUnitVectors(F0, dir.divideScalar(l))); a.scale.set(1, 1, l - .06); }

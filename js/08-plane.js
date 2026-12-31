@@ -452,7 +452,7 @@
 
     /* what the missile heads can see */
     seeker(dt) {
-      const s = this.seek, wp = this.weapon, K = wp && wp.W; s.kind = K && (K.kind === 'ir' || K.kind === 'radar' || K.kind === 'agm') ? K.kind : null; if (!s.kind || wp.n <= 0 || this.ground) { this.resetSeek(); return; }
+      const s = this.seek, wp = this.weapon, K = wp && wp.W; s.kind = K && (K.kind === 'ir' || K.kind === 'radar' || K.kind === 'agm') ? K.kind : null; if (!s.kind || (wp.n <= 0 && !(this.player && s.kind === 'ir')) || this.ground) { this.resetSeek(); return; }      // the player's heat seeker looks and takes its LOCK with the rails empty too
       if (s.kind === 'radar' && this.player) {            // the player's Sparrows see through the aircraft's own radar: what LOCK or BORE holds, out to its full range
         const L = this.lock; s.target = L; s.t = L ? Math.min(1, this.lockT / G.ACQ) * K.lock : 0; s.state = !L ? 0 : this.lockT >= G.ACQ ? 3 : 2; return;
       }

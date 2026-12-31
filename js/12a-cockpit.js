@@ -293,10 +293,12 @@
       solid(k) {
         const { poly, strip, on, g, gs, dot } = k, X = y => 545 + (440 - y) * .52, ys = [455, 330, 200, 92, -20, -140, -300];
         for (const s of [-1, 1]) {
-          const m = x => s < 0 ? x : 1934 - x, L = o => ys.map(y => [m(X(y) + o), y]); strip(L(-50), L(-20), .66, .64, 0x4b4f4e); strip(L(-20), L(28), .64, .65, 0x232526); strip(L(28), L(36), .65, .7, 0x8a3422); const r = U.rng(71 + s); for (let y = 420; y > -290; y -= 38 + r() * 26) { dot(m(X(y) + 4 + r() * 8), y, 8 + r() * 4, .635, 0xd1491c); dot(m(X(y) + 2 + r() * 8), y - 3, 4, .625, 0xf07a3c); }
-          strip([[m(X(455) - 50), 455], [m(X(455) - 160), 520], [m(X(455) - 330), 600]], [[m(X(455) + 36), 455], [m(X(455) + 10), 560], [m(X(455) - 120), 760]], .66, .66, 0x1c1e1f); gs.quad(on(m(X(440) + 30), 440, .7), on(m(X(-300) + 30), -300, .7), on(967, -300, .95), on(967, 140, .95), 0xffffff, [0, 0, 0]);
+          const m = x => s < 0 ? x : 1934 - x, L = o => [...ys.slice(0, -1), 440 - (422 - o) / .52].map(y => [m(X(y) + o), y]);      /* every line of the frame runs on until it meets its twin from the other side: the triangle closes */
+          strip(L(-50), L(-20), .66, .64, 0x4b4f4e); strip(L(-20), L(28), .64, .65, 0x232526); strip(L(28), L(36), .65, .7, 0x8a3422); const r = U.rng(71 + s); for (let y = 420; y > -290; y -= 38 + r() * 26) { dot(m(X(y) + 4 + r() * 8), y, 8 + r() * 4, .635, 0xd1491c); dot(m(X(y) + 2 + r() * 8), y - 3, 4, .625, 0xf07a3c); }
+          strip([[m(X(455) - 50), 455], [m(X(455) - 160), 520], [m(X(455) - 330), 600]], [[m(X(455) + 36), 455], [m(X(455) + 10), 560], [m(X(455) - 120), 760]], .66, .66, 0x1c1e1f); gs.quad(on(m(X(440) + 30), 440, .7), on(m(X(-300) + 30), -304, .7), on(967, -304, .69), on(967, 140, .95), 0xffffff, [0, 0, 0]);
         }
-        poly([[963, 160], [963, -300], [971, -300], [971, 160]], .9, 0x3b3f40); g.beam(on(972, 160, .89), on(972, -300, .89), .002, 0x8a3422); poly([[330, 845], [1604, 845], [1604, 1300], [330, 1300]], .625, 0x17191a);
+        g.quad(on(963, 160, .9), on(964, -304, .69), on(970, -304, .69), on(971, 160, .9), 0x3b3f40, [0, 0, -3]); g.beam(on(972, 160, .89), on(972, -304, .68), .002, 0x8a3422);      // the post leans in to the top of the frame
+        poly([[330, 845], [1604, 845], [1604, 1300], [330, 1300]], .625, 0x17191a);
       },
       plate() {
         const wing = s => { const m = x => s < 0 ? x : 1934 - x; shape([[m(912), 168], [m(556), 396], [m(566), 420], [m(640), 432], [m(830), 392], [m(912), 320]], '#0f1111', '#3a3e3d'); P.lineWidth = 5; P.strokeStyle = '#4a4f4d'; P.beginPath(); P.moveTo(m(905), 182); P.lineTo(m(578), 396); P.stroke(); P.lineWidth = 15; P.strokeStyle = '#26292a'; P.beginPath(); P.moveTo(m(702), 378); P.lineTo(m(768), 330); P.stroke(); P.lineWidth = 11; P.strokeStyle = '#4b4f50'; P.beginPath(); P.moveTo(m(715), 368); P.lineTo(m(738), 351); P.stroke(); P.lineWidth = 5; P.strokeStyle = '#6b7170'; P.beginPath(); P.moveTo(m(768), 330); P.lineTo(m(792), 292); P.stroke(); };

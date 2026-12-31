@@ -36,7 +36,7 @@
   const rowY = () => cy - (touch ? 46 : 14) * S;          // the numbers stand clear of the thumbs
   const bare = p => !!p.T.heli;                          // helicopters carry no radar
   /* how high up the picture a mark may stand: lower where buttons, levers and radar hang */
-  const roof = x => GL ? 0 : I.t + (x < I.l + 218 * I.k || (!bare(G.player) && x > box().x - 90 * I.k) ? (G.player.T.nv && x < I.l + 138 * I.k ? 106 : 66) * I.k : G.warShow > 0 ? 46 : 22);
+  const roof = x => GL ? 0 : I.t + (x < I.l + 218 * I.k || (!bare(G.player) && x > box().x - 90 * I.k) ? (G.player.T.nv && x < I.l + 138 * I.k ? 106 : 66) * I.k : (G.warShow > 0 ? 46 : 22) + (G.gyro.live ? 18 * I.k : 0));
   /* the data of flight (the scales, the heading, the pitch ladder and the rest) are up unless the gun is selected: then they make room for the funnel, and only g, speed, height and bank are left. An AC-130's gunner has a picture of his own */
   const full = p => !p.gunSel || p.ground || p.T.broad;
   /* with a heat seeker or a radar missile chosen nothing tells how the aircraft is tilted: no pitch ladder, on the glass or from outside, and no roll scale */
@@ -85,7 +85,7 @@
   /* everything that is written over the world: on the screen in the views from outside, on the glass in the cockpit */
   const symbols = (p, cam, dt, view) => { reserve(p, cam); rungs = []; (GL ? glassData : view === 'insegui' ? airData : tapes)(p, cam); others(p, cam); if (p.T.broad) gunsight(p, cam, view === 'mirino'); else if (view === 'laser') pod(p, cam); else if (view === 'tv') tvEye(p, cam); else if (view !== 'mirino') (p.T.heli ? eyes : sights)(p, cam); else aimText(p, h0); if (p.gscope) { held(p, cam); raid(p, cam, view); } ground(p, cam); flak(p, cam); gliders(p, cam); if (view !== 'mirino' && view !== 'tv') lockX(p, cam); crews(p, cam); places(p, cam); home(p, cam); strip(p, cam); warnings(p, cam, dt); };
   /* in the cockpit the names and the distances of aircraft, objectives and bases, the locks and the BORE circle are not shut inside the combiner: past its edge they go on over the whole screen */
-  const ringOut = (p, cam) => { const s = p.seek; if (s.kind !== 'ir' || s.state !== 3 || !s.target || !p.weapon || !(p.weapon.n > 0) || RG.n < .25) return; proj(s.target.pos, cam, A); if (A.z > 0) { RG.r = ringR(half(s.target)); RG.k = 1; hotRing(A.x, A.y, s, foc(cam)); } };      // the ring of the heat seeker goes with its target past the edge of the glass too
+  const ringOut = (p, cam) => { const s = p.seek; if (s.kind !== 'ir' || s.state !== 3 || !s.target || !p.weapon || RG.n < .25) return; proj(s.target.pos, cam, A); if (A.z > 0) { RG.r = ringR(half(s.target)); RG.k = 1; hotRing(A.x, A.y, s, foc(cam)); } };      // the ring of the heat seeker goes with its target past the edge of the glass too
   const beyond = (p, cam) => { if (p.bore && p.radar && !p.ground && G.gaze) boreRing(p, cam); if (!LG) return; OUT = true; try { reserve(p, cam); others(p, cam); marksOf(p, cam); ringOut(p, cam); ground(p, cam); places(p, cam); home(p, cam); lockX(p, cam); gliders(p, cam); } finally { OUT = false; } };
   /* the head-up display proper. g, from the cockpit: o a corner of the glass, x and y its sides, e the eye, all in the cabin's axes; q turns the world into them; wd and ht its size in metres, d its distance, n how close the head is.
      size() is given the size the drawing will have on the screen and answers with the canvas to draw on */
@@ -152,7 +152,7 @@
     let n = 0; for (const g of W.guns) { if (!g.s.alive || g.side === p.side || g.t !== p || !G.groundFire) continue; const d = Math.hypot(g.x - p.pos.x, g.y - p.pos.y, g.z - p.pos.z); if (d > 6500 && g.kind !== 'sam' && g.kind !== 'gbr') continue; proj(w.set(g.x, g.y + 14, g.z), cam, A); if (!seen(A) || A.y < roof(A.x) + 4 || ++n > 7) continue; X.beginPath(); X.moveTo(A.x, A.y - 7 * S); X.lineTo(A.x + 6 * S, A.y + 4 * S); X.lineTo(A.x - 6 * S, A.y + 4 * S); X.closePath(); X.globalAlpha = haze(d, 6500, .35); X.lineWidth = 3; X.strokeStyle = edge(FOE); X.stroke(); X.fillStyle = FOE; X.fill(); X.globalAlpha = 1; if (d < 3200) label(km(d), A.x, A.y - 11 * S, FOE, 11); }
   }
   /* our own guided weapons on their way. LGM and LGB: a dot and nothing else; JDAM and MOAB their name, the television bombs TV 1, TV 2..., always under the thing itself */
-  function gliders(p, cam) { let i = 0; for (const m of G.missiles) { if (m.owner !== p || !(m.nav || m.W.laser || m.W.cam || m.W.tv) || ++i > 8) continue; proj(m.pos, cam, A); if (!seen(A) || A.y < roof(A.x)) continue; if (m.W.laser || m.W.cam) { X.beginPath(); X.arc(A.x, A.y, 3 * S, 0, 7); X.fillStyle = GRN; X.fill(); } else label(m.tag || m.W.short, A.x, A.y + 17 * S, GRN, 13, true); } }
+  function gliders(p, cam) { let i = 0; for (const m of G.missiles) { if (m.owner !== p || !(m.nav || m.W.laser || m.W.cam || m.W.tv) || ++i > 8) continue; proj(m.pos, cam, A); if (!seen(A) || A.y < roof(A.x)) continue; if (m.W.laser || m.W.cam) { X.beginPath(); X.arc(A.x, A.y, 3 * S, 0, 7); X.fillStyle = m.W.cam ? FOE : GRN; X.fill(); } else label(m.tag || m.W.short, A.x, A.y + 17 * S, GRN, 13, true); } }
   /* the LOCK points of the laser: a square on the ground, LOCK blinking under it, the distance over it. There is one from the moment LASER is pressed, and one for each LGM fired without looking through the turret (G.camMark). Points in the same place share one square */
   const spots = p => {
     const l = [], add = pos => { if (!l.some(o => o.pos.distanceTo(pos) < 25)) l.push({ pos }); };
@@ -261,7 +261,7 @@
     if (p.gunSel && !p.ground) funnel(p, cam);
     if (p.bore && p.radar && !p.ground && G.gaze && !GL) boreRing(p, cam); marksOf(p, cam);
     if (!k || p.ground) return;
-    if (k.kind === 'ir' && wp.n > 0) {                   // the heat seeker: its ring stands round the nose while it looks for a target; once it holds one it goes with it, wherever that flies (a fifth of a second to get there, and to come back). In the cockpit what it can take reaches further than the ring drawn on the glass (G.ircNow)
+    if (k.kind === 'ir') {                   // the heat seeker: its ring stands round the nose while it looks for a target; once it holds one it goes with it, wherever that flies (a fifth of a second to get there, and to come back). In the cockpit what it can take reaches further than the ring drawn on the glass (G.ircNow)
       const held = s.state === 3 && s.target, now = performance.now(), dt = (now - RG.t) / 1e3; let x = 0, y = 0; RG.t = now; if (dt > .5) RG.x = RG.y = RG.n = RG.k = 0; if (held) { proj(s.target.pos, cam, A); if (A.z > 0) { x = A.x - bx; y = A.y - by; RG.r = ringR(half(s.target)); } }
       RG.n = held ? RG.n + dt : 0; const q = RG.n > .25 ? 1 : 1 - Math.exp(-dt * 20); RG.x += (x - RG.x) * q; RG.y += (y - RG.y) * q; RG.k += ((held ? 1 : 0) - RG.k) * q; x = bx + RG.x; y = by + RG.y; if (!GL || x > 0 && x < w0 && y > 0 && y < h0) hotRing(x, y, s, f);
     } else if (k.cam) { /* the LGM: its LOCK points are in lockX */
@@ -451,14 +451,15 @@
   /* how the war stands: the battles each side has won, and once a side may end it, what is left standing of what it has to destroy. It comes up when a B-52, the city
      or the American base has just been hit, stays a few seconds after the last blow and goes away again; the half that changed blinks */
   function bars(p) {
-    if (G.mode === 'aria') { const m = G.war, t = I.t + 34 * S; text(G.sideName('us') + ' ' + m.us + '/' + m.n, cx - 7 * S, t, col.ink, 14, 'right'); text(G.sideName('vp') + ' ' + m.vp + '/' + m.n, cx + 7 * S, t, col.ink, 14, 'left'); return; }
+    const team = s => s === G.side ? OWN : FOE, dn = G.gyro.live ? 18 * I.k : 0;      // our side blue, the other red, whichever we fly for; with the gyroscope on, its button stands above: everything goes down a little
+    if (G.mode === 'aria') { const m = G.war, t = I.t + 34 * S + dn; text(G.sideName('us') + ' ' + m.us + '/' + m.n, cx - 7 * S, t, team('us'), 14, 'right'); text(G.sideName('vp') + ' ' + m.vp + '/' + m.n, cx + 7 * S, t, team('vp'), 14, 'left'); return; }
     if (G.mode !== 'battaglia') { if (G.mode === 'duello') text(TX('Wave ', 'Ondata ') + G.wave + TX('   Kills ', '   Abbattuti ') + G.stats.kills, cx, I.t + 34 * S, col.ink, 14); return; }
     const T = G.warShow; if (!(T > 0) || G.over) return; X.globalAlpha = Math.min(1, T / .45);
-    const k = I.k, no = bare(p), l = I.l + (no && !p.T.rgear ? 64 : 196) * k, r = no ? w0 - I.r : box().x - 70 * k, y = I.t + 18 * S, c0 = Math.min(cx - l, r - cx) - 6, m = c0 < 96 ? (l + r) / 2 : cx, bw = Math.min(c0 < 96 ? (r - l) / 2 - 6 : c0, 176 * S), WR = G.war, dark = performance.now() % 300 < 110;
+    const k = I.k, no = bare(p), l = I.l + (no && !p.T.rgear ? 64 : 196) * k, r = no ? w0 - I.r : box().x - 70 * k, y = I.t + 18 * S + dn, c0 = Math.min(cx - l, r - cx) - 6, m = c0 < 96 ? (l + r) / 2 : cx, bw = Math.min(c0 < 96 ? (r - l) / 2 - 6 : c0, 176 * S), WR = G.war, dark = performance.now() % 300 < 110;
     const half = (side, name, left, what) => G.open(side) ? [left, 0, what + ' ' + Math.ceil(left * 100) + '%'] : [WR[side] / WR.n, WR.n, name + ' ' + WR[side] + '/' + WR.n];
     const us = half('us', G.sideName('us'), W.city.left, W.CITY.name), vp = half('vp', G.sideName('vp'), G.baseLeft(), 'Base');
     /* each half: a thin line as long as it can get, and over it a block for every battle won, or one that shortens as the thing is destroyed */
-    for (const [[f, n, t], d, hit] of [[us, -1, G.warC], [vp, 1, G.warB]]) { const x = d < 0 ? m - 4 - bw : m + 4, N = Math.max(1, n), e = bw / N; X.fillStyle = col.ink; X.fillRect(x, y + 8, bw, 1.2); if (!(hit > 0 && dark)) for (let i = 0; i < N; i++) { const u = U.clamp(f * N - i, 0, 1) * e - (i < N - 1 ? 1.6 : 0); if (u > 0) X.fillRect(d < 0 ? x + bw - i * e - u : x + i * e, y, u, 7); } text(t, d < 0 ? m - 6 : m + 6, y + 25 * S, col.ink, 13, d < 0 ? 'right' : 'left'); }
+    for (const [[f, n, t], d, hit, c] of [[us, -1, G.warC, team('us')], [vp, 1, G.warB, team('vp')]]) { const x = d < 0 ? m - 4 - bw : m + 4, N = Math.max(1, n), e = bw / N; X.fillStyle = c; X.fillRect(x, y + 8, bw, 1.2); if (!(hit > 0 && dark)) for (let i = 0; i < N; i++) { const u = U.clamp(f * N - i, 0, 1) * e - (i < N - 1 ? 1.6 : 0); if (u > 0) X.fillRect(d < 0 ? x + bw - i * e - u : x + i * e, y, u, 7); } text(t, d < 0 ? m - 6 : m + 6, y + 25 * S, c, 13, d < 0 ? 'right' : 'left'); }
     X.globalAlpha = 1;
   }
   /* ---------- the radar scope, as in the back of a Phantom: bearing across, range upwards, a line of light going from side to side. Every contact,

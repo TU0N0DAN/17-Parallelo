@@ -23,9 +23,10 @@
     return [az, p.rmode === 'irst' ? U.clamp(.5 + Math.atan2(y, Math.hypot(x, h)) / EL / 2, 0, 1) : Math.min(1, Math.hypot(x, y, h) / N.rng)];
   };
 
-  /* ---------- the offset of RWS: two arrows just outside the scope, ^ under it and < at its right (p.gate: az across, r upwards, as on the scope; drawn by radar in 12-hud). The antenna goes from the left edge to ^ and no further, and only what is under < is shown. In OFS the green stick moves them. What is held in LOCK stays, wherever it goes ---------- */
-  G.gated = p => p.rmode === 'rws' && !p.gscope && !!p.gate; G.inGate = (p, e) => { if (!G.gated(p) || p.gate.az >= 1 && p.gate.r >= 1) return true; const [az, r] = G.scopeAt(p, e); return az <= p.gate.az && r <= p.gate.r; };
-  G.moveGate = (p, x, y) => { const g = p.gate; g.az = U.clamp(g.az + x, -.8, 1); g.r = U.clamp(g.r + y, .1, 1); };
+  /* ---------- the offset of RWS: four arrows just outside the scope, two ^ under it, at its left and right ends, and two < at its right, at the bottom and at the top (drawn by radar in 12-hud). The antenna goes from one ^ to the other, and only what is between the two < is shown. In OFS the green stick moves them, one of each pair at a time: to the right the left ^ comes in, at most SHUT of the way across, and the right one only moves while the left one is at its end, to the left; up and down the same, < at the bottom and < at the top. So one number for each pair is enough (p.gate.x, y, -1 to 1): above 0 the first one is in, below 0 the second. What is held in LOCK stays, wherever it goes ---------- */
+  G.gated = p => p.rmode === 'rws' && !p.gscope && !!p.gate; const SHUT = .75; G.gateAt = p => { const { x, y } = p.gate; return { az0: 2 * SHUT * Math.max(0, x) - 1, az1: 1 + 2 * SHUT * Math.min(0, x), r0: SHUT * Math.max(0, y), r1: 1 + SHUT * Math.min(0, y) }; };      // where the four arrows are, as on the scope
+  G.gateOk = (g, az, r) => (g.az0 <= -1 || az >= g.az0) && (g.az1 >= 1 || az <= g.az1) && (g.r0 <= 0 || r >= g.r0) && (g.r1 >= 1 || r <= g.r1); G.inGate = (p, e) => !G.gated(p) || G.gateOk(G.gateAt(p), ...G.scopeAt(p, e));
+  G.moveGate = (p, x, y) => { const g = p.gate; g.x = U.clamp(g.x + x, -1, 1); g.y = U.clamp(g.y + y, -1, 1); };
 
   /* ---------- TWS: the files. A contact is hit when the scan goes over it; the second hit makes a track, with its speed. Between hits the track moves on by itself (dead reckoning); missed for COAST seconds it is thrown away ---------- */
   const TW = G.tracks = new Map(), SEC = 30 * D, PASS = 1.1, COAST = 5, MAX = 10; let of = null, no = 0;
@@ -57,7 +58,7 @@
   /* ---------- the cursor of the scope (TDC): its own small stick moves it (G.tdc.x, .y, from 13-ui), and the contact under it is designated, the one that LOCK takes. In BORE there is nothing on the scope to point at: the stick turns the eyes, and the BORE circle with them. On the ground radar it picks a target on the map (mapCursor) ---------- */
   const C = G.tdc = { x: 0, y: 0, az: 0, r: .5, on: false, t: 99, under: null };
   const cursor = (p, dt) => {
-    if (p.gscope) return; const live = (p.radar || p.irst) && !p.bore; C.live = live; if (live && C.on && G.subNow(p) === 'ofs') { G.moveGate(p, C.x * 1.25 * dt, -C.y * .8 * dt); return; } if (!live) { C.under = null; C.t = 99; if (C.on && p.bore && p.radar) { const L = G.look, v = G.viewNow; if (v === 'cabina' || v === 'insegui') { L.x = v === 'cabina' ? U.clamp(L.x + C.x * 1.1 * dt, -2.7, 2.7) : U.wrap(L.x + C.x * 1.1 * dt); L.y = U.clamp(L.y - C.y * .9 * dt, -1.2, 1.2); } } return; } C.t = C.on ? 0 : C.t + dt;
+    if (p.gscope) return; const live = (p.radar || p.irst) && !p.bore; C.live = live; if (live && C.on && G.subNow(p) === 'ofs') { G.moveGate(p, C.x * .85 * dt, -C.y * .85 * dt); return; } if (!live) { C.under = null; C.t = 99; if (C.on && p.bore && p.radar) { const L = G.look, v = G.viewNow; if (v === 'cabina' || v === 'insegui') { L.x = v === 'cabina' ? U.clamp(L.x + C.x * 1.1 * dt, -2.7, 2.7) : U.wrap(L.x + C.x * 1.1 * dt); L.y = U.clamp(L.y - C.y * .9 * dt, -1.2, 1.2); } } return; } C.t = C.on ? 0 : C.t + dt;
     if (C.on) { C.az = U.clamp(C.az + C.x * 1.25 * dt, -1, 1); C.r = U.clamp(C.r - C.y * .8 * dt, 0, 1); }
     let t = null, s = .13; for (const e of G.contacts) { const [u, v] = G.scopeAt(p, e), d = Math.hypot((u - C.az) * .62, v - C.r); if (d < s) { s = d; t = e; } }
     if (t && t !== C.under && C.on) { p.target = t; G.tgtLock = true; G.audio.sel(); } C.under = C.t < 15 ? t : null;

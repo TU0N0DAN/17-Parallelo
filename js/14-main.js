@@ -48,7 +48,7 @@
   /* the television picture is drawn small, then shown in grey with its lines */
   let tvT = null, tvS = null, tvC = null; const tvShow = () => {
     if (!tvT) { tvT = new THREE.WebGLRenderTarget(300, 210); tvC = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1); tvS = new THREE.Scene(); const q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, uniforms: { t: { value: tvT.texture }, f: { value: 0 } }, vertexShader: 'varying vec2 v; void main() { v = uv; gl_Position = vec4(position.xy, 0., 1.); }', fragmentShader: 'uniform sampler2D t; uniform float f; varying vec2 v; void main() { vec3 c = texture2D(t, v).rgb; if (f > 1.5) { gl_FragColor = vec4(c, 1.); return; } float g = dot(c, vec3(.3, .59, .11)); if (f < .5) g = clamp((g - .45) * 1.5 + .45, 0., 1.); g *= .92 + .08 * sin(v.y * 660.); gl_FragColor = vec4(vec3(g), 1.); }' })); q.frustumCulled = false; tvS.add(q); tvS.q = q; }
-    const p = G.player; G.env.uHot.value = p && !G.tvWp(p) ? 1 : 0; tvS.q.material.uniforms.f.value = G.env.uHot.value;      // the laser turret looks through the FLIR
+    const p = G.player; G.env.uHot.value = p && !G.tvWp(p) && !G.tvFly() ? 1 : 0; tvS.q.material.uniforms.f.value = G.env.uHot.value;      // the laser turret looks through the FLIR
     if (due('tv')) { gl.setRenderTarget(tvT); gl.clear(true, true, false); gl.render(scene, pcam); gl.setRenderTarget(null); } G.env.uHot.value = 0;
   };
   /* the inset is the whole scene drawn a second time: on every picture only with the high graphics, otherwise 15 or 10 times a second, kept aside in between */

@@ -326,10 +326,15 @@
     path(() => { X.moveTo(u + R, v); X.arc(u, v, R, 0, 7); }, w1, 1.6); path(() => { X.moveTo(u, v - 6 * S); X.lineTo(u, v + 5 * S); X.moveTo(u - 6 * S, v + 3 * S); X.lineTo(u, v - 2 * S); X.lineTo(u + 6 * S, v + 3 * S); }, c, 1.4); X.beginPath(); X.arc(u + q.dot(p.r) / l * an * R, v - q.dot(p.f) / l * an * R, 3.4 * S, 0, 7); X.fillStyle = w1; X.fill();
   }
   /* ---------- the television bomb's eye on the whole screen: a frame on the point that was touched; once the bomb is on its way, what the bomb sees ---------- */
+  const HZ = new THREE.Vector3();
   function tvEye(p, cam) {
     const P = G.pip && G.pip.k === 'tv' ? G.pip : null, s = p.seek, t = p.tvp, ok = !P && s.state === 3, a = 22 * S, e = Math.min(w0 * .085, 86 * S), h = Math.min(h0 * .16, e), x = cx, y = cy;
     if (P && (P.end || P.m.nosig)) { X.fillStyle = '#111'; X.fillRect(0, 0, w0, h0); X.fillStyle = 'rgba(255,255,255,.4)'; for (let i = 0; i < 420; i++) X.fillRect(Math.random() * w0, Math.random() * h0, 6 + Math.random() * 26, 2); return; }
     path(() => { X.moveTo(x - e, y); X.lineTo(x - a, y); X.moveTo(x + a, y); X.lineTo(x + e, y); X.moveTo(x, y - h); X.lineTo(x, y - a); X.moveTo(x, y + a); X.lineTo(x, y + h); }, col.ink, 1.5); const q = P ? P.m.target && P.m.target.pos : t && t.pos;
+    if (P && P.m.W.hyper) {      // the Kinzhal: the horizon, and a small cross on the point it is meant for
+      const f = P.m.dir, l = Math.hypot(f.x, f.z); if (l > .05) { const o = cam.position, g = s => { HZ.set(o.x + (f.x / l - s * f.z / l * .35) * 9000, o.y, o.z + (f.z / l + s * f.x / l * .35) * 9000); proj(HZ, cam, A); return A.z > 0 ? [A.x, A.y] : null; }, u = g(-1), v = g(1); if (u && v) path(() => { for (const [i, j] of [[0, .38], [.62, 1]]) { X.moveTo(u[0] + (v[0] - u[0]) * i, u[1] + (v[1] - u[1]) * i); X.lineTo(u[0] + (v[0] - u[0]) * j, u[1] + (v[1] - u[1]) * j); } }, col.ink, 1.3); }
+      if (q) { proj(P.m.nk.to, cam, A); if (A.z > 0) { const d = 7 * S; path(() => { X.moveTo(A.x - d, A.y); X.lineTo(A.x + d, A.y); X.moveTo(A.x, A.y - d); X.lineTo(A.x, A.y + d); }, col.ink, 1.8); } }
+    }
     if (q && !P) { proj(q, cam, A); if (A.z > 0) bracket(A.x, A.y, (ok ? 14 : 20) * S, ok ? RED : AMB, 2.2); }      // no frame once the bomb is on its way
     text(P ? (P.m.tag || 'TV') + ' ' + (q ? km(P.m.pos.distanceTo(q)) : '') : ok ? TX('RELEASE', 'SGANCIA') : !t ? 'TV' : s.state === 2 ? 'LOCK' : s.why, x, y + h + 17 * S, ok ? RED : t && !P ? AMB : col.ink, ok ? 18 : 14); if (t && !P) text(km(t.pos.distanceTo(p.pos)), x, y + h + 34 * S, col.ink, 13);
   }
@@ -356,18 +361,18 @@
     if (hot) text(TX('RELEASE', 'SGANCIA'), x, b.y + b.h - 6, RED, 12);
   }
 
-  /* the Kinzhal's panel (09c-kinzhal), in the place where others have a camera. Before the launch: what it is aimed at, how far, how long it will take and what is missing; in the air: phase, speed, height, distance and
+  /* the Kinzhal's panel (09c-kinzhal), in the place where others have a camera, or right under the picture when there is one. Before the launch: what it is aimed at, how far, how long it will take and what is missing; in the air: phase, speed, height, distance and
      time to go, what its sensors say, and its path from the side with the missile on it; for a few seconds after the end, how close it came */
   function kinz(p) {
-    const Z = G.KINZ, w = Z.held(p), m = Z.up(p), e = !m && Z.last && performance.now() - Z.last.t < 7000 ? Z.last : null; if (!w && !m && !e || G.pipKind) return;
-    const q = box(), k = I.k, wd = 138 * k, ht = (m ? 112 : 86) * k, x = q.x1 - 2 * q.q - 8 * k - wd - q.gyro, y = q.y + Math.max(q.h, 84 * k) + 8 * k, c = LAWN, T = (s, u, v, sz = 11, al = 'left', mx = wd - 12 * k) => { X.font = '700 ' + sz * k + 'px ' + FONT; X.textAlign = al; X.fillStyle = c; X.fillText(s, u, v, mx); }, l = x + 6 * k, r = x + wd - 6 * k;
+    const Z = G.KINZ, w = Z.held(p), m = Z.up(p), e = !m && Z.last && performance.now() - Z.last.t < 7000 ? Z.last : null; if (!w && !m && !e) return;
+    const q = box(), k = I.k, wd = 138 * k, ht = (m ? 112 : 86) * k, x = q.x1 - 2 * q.q - 8 * k - wd - q.gyro, y = G.pipKind ? G.pipBox.y + G.pipBox.h + 8 * k : q.y + Math.max(q.h, 84 * k) + 8 * k, c = LAWN, T = (s, u, v, sz = 11, al = 'left', mx = wd - 12 * k) => { X.font = '700 ' + sz * k + 'px ' + FONT; X.textAlign = al; X.fillStyle = c; X.fillText(s, u, v, mx); }, l = x + 6 * k, r = x + wd - 6 * k;
     X.fillStyle = p.west ? 'rgba(4,20,11,.66)' : 'rgba(28,14,3,.66)'; X.fillRect(x, y, wd, ht); X.lineWidth = 1.4; X.strokeStyle = c; X.strokeRect(x, y, wd, ht); let v = y + 14 * k; const row = (s, t, sz = 11) => { if (t) { T(t, r, v, sz, 'right', wd * .5); T(s, l, v, sz, 'left', wd * .5 - 8 * k); } else T(s, l, v, sz); v += 14 * k; };
     if (m) {
-      row(m.tag || 'KINZHAL', Z.PHASE[m.ph], 12); row('M ' + (m.mach || 0).toFixed(1), (m.pos.y / 1000).toFixed(1) + ' km'); const d = m.togo === undefined ? m.d0 : m.togo; row(m.what || TX('TARGET', 'BERSAGLIO')); row(TX('TO GO', 'MANCANO'), km(d) + '  ' + Math.ceil(d / Math.max(m.t < Z.BURN ? 900 : 500, m.speed)) + ' s'); row(m.st.slice(-2).join('  '), '', 9.5);
+      row(m.tag || 'KINZHAL', m.hand ? TX('BY HAND', 'A MANO') : Z.PHASE[m.ph], 12); row('M ' + (m.mach || 0).toFixed(1), (m.pos.y / 1000).toFixed(1) + ' km'); const d = m.togo === undefined ? m.d0 : m.togo; row(m.what || TX('TARGET', 'BERSAGLIO')); row(TX('TO GO', 'MANCANO'), km(d) + '  ' + Math.ceil(d / Math.max(m.t < Z.BURN ? 900 : 500, m.speed)) + ' s'); row(m.st.slice(-2).join('  '), '', 9.5);
       const gx = l, gy = y + ht - 7 * k, gw = wd - 12 * k, gh = 30 * k, tr = m.tr || (m.tr = []), f = 1 - U.clamp(Math.hypot(m.nk.to.x - m.pos.x, m.nk.to.z - m.pos.z) / Math.max(1, m.d0), 0, 1), h = U.clamp(m.pos.y / Math.max(m.top, 1), 0, 1.15) / 1.15; if (!tr.length || f - tr[tr.length - 1][0] > .012) tr.push([f, h]);
       X.lineWidth = 1; X.beginPath(); X.moveTo(gx, gy); X.lineTo(gx + gw, gy); for (const s of [-1, 1]) { X.moveTo(gx + gw, gy); X.lineTo(gx + gw + s * 3 * k, gy - 5 * k); } X.stroke(); X.lineWidth = 1.6; X.beginPath(); tr.forEach(([a, b], i) => X[i ? 'lineTo' : 'moveTo'](gx + a * gw, gy - b * gh)); X.lineTo(gx + f * gw, gy - h * gh); X.stroke(); X.beginPath(); X.arc(gx + f * gw, gy - h * gh, 2.6 * k, 0, 7); X.fill(); return;
     }
-    if (e) { row(e.tag, TX('IMPACT', 'IMPATTO'), 12); if (e.what) row(e.what); row(e.got ? TX('SEEKER HIT', 'TESTATA A SEGNO') : TX('ERROR ', 'ERRORE ') + Math.round(e.miss) + ' m'); row('M ' + e.mach.toFixed(1)); return; }
+    if (e) { row(e.tag, TX('IMPACT', 'IMPATTO'), 12); if (e.what) row(e.what); row(e.hand ? TX('FLOWN BY HAND', 'GUIDATO A MANO') : e.got ? TX('SEEKER HIT', 'TESTATA A SEGNO') : TX('ERROR ', 'ERRORE ') + Math.round(e.miss) + ' m'); row('M ' + e.mach.toFixed(1)); return; }
     const why = Z.ready(p), g = p.gps, d = g ? Math.hypot(g.pos.x - p.pos.x, g.pos.z - p.pos.z) : 0; row('KINZHAL ' + w.n, Z.PATHS[Z.set.path].name, 12); row(Z.GUIDE[Z.set.guide].name); if (g) { row(Z.what(g)); row(km(d), '~' + Math.round(Z.time(d)) + ' s'); } else row(TX('TARGET: GPS/INS key', 'BERSAGLIO: tasto GPS/INS')); if (w.n <= 0) row(TX('EMPTY', 'FINITO'), '', 12); else if (!why) row(TX('READY', 'PRONTO'), '', 12); else if (why && performance.now() % 1000 < 650) row(why, '', 12);
   }
 

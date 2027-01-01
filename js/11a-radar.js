@@ -1,28 +1,31 @@
 /* The modes of the player's search set, one module for all of them. The antenna, the LOCK and the scope are where they always were (beam, radarStep, lockOn in 11-game; sweep, scopeOn in 12-hud): here is what each mode sees and remembers.
-   rws   range while search: one wide scan, contacts painted and forgotten. Three settings: cursor (TDC), offset of the scan, range
+   rws   range while search: one wide scan, contacts painted and forgotten. Three settings: cursor (TDC), offset (two arrows that close the scan, gate), range
    tws   track while scan: a narrower, faster scan that keeps a file on every contact (TW) and goes on searching with one of them in LOCK
    bore  nothing is searched: what is looked at is taken (inBore in 11-game)
    irst  infrared: no transmitter at all. Plane.radar is false for as long as it is chosen (08-plane), so nothing that looks for a radar, in this game or online, can find one
    gnd   the ground radar of an SR-71, which has both */
 {
-  const U = G.U, W = G.W, V3 = THREE.Vector3, D = U.D2R, a = new V3(), ax = new V3(), c = new V3();
+  const U = G.U, W = G.W, V3 = THREE.Vector3, D = U.D2R, a = new V3(), c = new V3();
   /* keys of before, switched off, not gone: Range, Cycle and the tabs of the modes beside the scope. true brings one back, and everything it did still works */
   G.OLDKEYS = { tabs: false, range: false, cycle: false };
   const FULL = G.alias({ f16: 1, f15: 1, f18: 1, f22: 1, f35: 1, mig29k: 1, su57: 1, mig31: 1 });      // who has TWS and IRST; the sets of the sixties have RWS and BORE only
   G.fullSet = p => !!FULL[p.type];
   G.rmodes = p => !p.T.scope ? [] : p.T.gscope ? ['gnd', 'rws'] : !G.sparrow(p) ? ['rws'] : FULL[p.type] ? ['rws', 'tws', 'bore', 'irst'] : ['rws', 'bore'];
   G.rmodeOf = p => p.gscope ? 'gnd' : p.rmode;
-  /* which setting is under the finger: the cursor (TDC), always there; the offset of the scan, RWS only; the range, where the set has more than one and distance counts */
+  /* which setting is under the finger: the cursor (TDC), always there; the offset, RWS only: the two arrows outside the scope; the range, where the set has more than one and distance counts */
   G.rsubs = p => { if (!p.T.scope && !p.T.gscope) return []; const m = G.rmodeOf(p); return ['tdc', ...(m === 'rws' ? ['ofs'] : []), ...(m !== 'irst' && G.ranges(p) ? ['rng'] : [])]; }; G.rsub = 'tdc';
   G.subNow = p => { const l = G.rsubs(p); return l.includes(G.rsub) ? G.rsub : l[0] || ''; };
 
   /* ---------- where the antenna looks, and where a thing goes on the scope: across -1 to 1, upwards 0 to 1. With IRST upwards is not distance but height over the horizon, because distance is what it does not measure ---------- */
-  const OFS = G.OFS = 30 * D, EL = G.IREL = 30 * D; G.ofsOf = p => p.rmode === 'rws' ? (p.ofs || 0) * OFS : 0;
-  G.radarAxis = p => { const o = G.ofsOf(p); return o ? ax.copy(p.f).multiplyScalar(Math.cos(o)).addScaledVector(p.r, Math.sin(o)) : p.f; };
+  const EL = G.IREL = 30 * D;
   G.scopeAt = (p, e) => {
-    const z = p.rmode === 'tws' && TW.get(e), q = z || e, x = q.pos.x - p.pos.x, y = q.pos.y - p.pos.y, h = q.pos.z - p.pos.z, N = G.radarOf(p), az = U.clamp(U.wrap(Math.atan2(x, -h) - p.heading - G.ofsOf(p)) / N.half, -1, 1);
+    const z = p.rmode === 'tws' && TW.get(e), q = z || e, x = q.pos.x - p.pos.x, y = q.pos.y - p.pos.y, h = q.pos.z - p.pos.z, N = G.radarOf(p), az = U.clamp(U.wrap(Math.atan2(x, -h) - p.heading) / N.half, -1, 1);
     return [az, p.rmode === 'irst' ? U.clamp(.5 + Math.atan2(y, Math.hypot(x, h)) / EL / 2, 0, 1) : Math.min(1, Math.hypot(x, y, h) / N.rng)];
   };
+
+  /* ---------- the offset of RWS: two arrows just outside the scope, ^ under it and < at its right (p.gate: az across, r upwards, as on the scope; drawn by radar in 12-hud). The antenna goes from the left edge to ^ and no further, and only what is under < is shown. In OFS the green stick moves them. What is held in LOCK stays, wherever it goes ---------- */
+  G.gated = p => p.rmode === 'rws' && !p.gscope && !!p.gate; G.inGate = (p, e) => { if (!G.gated(p) || p.gate.az >= 1 && p.gate.r >= 1) return true; const [az, r] = G.scopeAt(p, e); return az <= p.gate.az && r <= p.gate.r; };
+  G.moveGate = (p, x, y) => { const g = p.gate; g.az = U.clamp(g.az + x, -.8, 1); g.r = U.clamp(g.r + y, .1, 1); };
 
   /* ---------- TWS: the files. A contact is hit when the scan goes over it; the second hit makes a track, with its speed. Between hits the track moves on by itself (dead reckoning); missed for COAST seconds it is thrown away ---------- */
   const TW = G.tracks = new Map(), SEC = 30 * D, PASS = 1.1, COAST = 5, MAX = 10; let of = null, no = 0;
@@ -54,7 +57,7 @@
   /* ---------- the cursor of the scope (TDC): its own small stick moves it (G.tdc.x, .y, from 13-ui), and the contact under it is designated, the one that LOCK takes. In BORE there is nothing on the scope to point at: the stick turns the eyes, and the BORE circle with them. On the ground radar it picks a target on the map (mapCursor) ---------- */
   const C = G.tdc = { x: 0, y: 0, az: 0, r: .5, on: false, t: 99, under: null };
   const cursor = (p, dt) => {
-    if (p.gscope) return; const live = (p.radar || p.irst) && !p.bore; C.live = live; if (!live) { C.under = null; C.t = 99; if (C.on && p.bore && p.radar) { const L = G.look, v = G.viewNow; if (v === 'cabina' || v === 'insegui') { L.x = v === 'cabina' ? U.clamp(L.x + C.x * 1.1 * dt, -2.7, 2.7) : U.wrap(L.x + C.x * 1.1 * dt); L.y = U.clamp(L.y - C.y * .9 * dt, -1.2, 1.2); } } return; } C.t = C.on ? 0 : C.t + dt;
+    if (p.gscope) return; const live = (p.radar || p.irst) && !p.bore; C.live = live; if (live && C.on && G.subNow(p) === 'ofs') { G.moveGate(p, C.x * 1.25 * dt, -C.y * .8 * dt); return; } if (!live) { C.under = null; C.t = 99; if (C.on && p.bore && p.radar) { const L = G.look, v = G.viewNow; if (v === 'cabina' || v === 'insegui') { L.x = v === 'cabina' ? U.clamp(L.x + C.x * 1.1 * dt, -2.7, 2.7) : U.wrap(L.x + C.x * 1.1 * dt); L.y = U.clamp(L.y - C.y * .9 * dt, -1.2, 1.2); } } return; } C.t = C.on ? 0 : C.t + dt;
     if (C.on) { C.az = U.clamp(C.az + C.x * 1.25 * dt, -1, 1); C.r = U.clamp(C.r - C.y * .8 * dt, 0, 1); }
     let t = null, s = .13; for (const e of G.contacts) { const [u, v] = G.scopeAt(p, e), d = Math.hypot((u - C.az) * .62, v - C.r); if (d < s) { s = d; t = e; } }
     if (t && t !== C.under && C.on) { p.target = t; G.tgtLock = true; G.audio.sel(); } C.under = C.t < 15 ? t : null;

@@ -463,13 +463,13 @@
     ills(p).forEach(([t, c], i) => write(t, x - 545 * u, y + (-212 + i * 46) * u, z, 'left', c));
   }
   /* ---------- in the view from behind, as on the F/A-18 ---------- */
-  const RUNGS = { a: 16, b: 46, c: 61, h: 17, i: 52, foot: 12, foot0: 19, out: true, hid: true, k: .5 }, two = n => String(n).padStart(2, '0');
+  const RUNGS = { a: 16, b: 46, c: 61, h: 17, i: 52, foot: 12, foot0: 19, out: true, hid: true, k: .5 };
   function airData(p, cam) {
     hang(p, cam); const T = p.T, { x, y, e, z, l: X0 } = N, lw = 1.3, all = full(p), at = (t, a, b, al) => write(t, x + a * e, y + b * e, z, al), fly = all && !p.ground;
     if (fly) { const y0 = I.t + 30 * S, y1 = h0 - I.b - 58 * I.k, lim = Math.tan(27 * D) * foc(cam); RUNGS.on = (a, b) => a > I.l + 80 * I.k && a < w0 - I.r - 120 * I.k && b > y0 && b < y1 && Math.hypot(a - B.x, b - B.y) < lim; nose(p, cam); if (B.z > 0 && !flat(p)) ladder(p, cam, e, z, lw, RUNGS); marker(p, cam, 6.5 * e, 19 * e, 14 * e, lw); }
     path(() => { X.rect(x - X0 * e, y + 61 * e, (X0 - 78) * e, 22 * e); X.rect(x + 72 * e, y + 61 * e, 66 * e, 22 * e); }, LAWN, lw); at(String(Math.round(p.speed * 3.6)), -(X0 + 78) / 2, 72); at(String(Math.round(Math.max(0, p.pos.y))), 105, 72);
     if ((all || T.heli) && !p.ground) at(climb(p), 136, 50, 'right');
-    const g = ['G', p.gload.toFixed(1)], L = !fly ? p.ground ? [] : [g] : T.heli ? [g] : [['α', (Math.atan2(-p.vel.dot(p.u), p.vel.dot(p.f)) / D).toFixed(1)], ['M', p.mach.toFixed(2)], g]; let q = 104; for (const [n, t] of L) { at(n, 1 - X0, q, 'left'); at(t, -79, q, 'right'); q += 26; } if (fly) { const d = new Date(); at([d.getHours(), d.getMinutes(), d.getSeconds()].map(two).join(':'), 1 - X0, q, 'left'); }
+    const g = ['G', p.gload.toFixed(1)], L = !fly ? p.ground ? [] : [g] : T.heli ? [g] : [['α', (Math.atan2(-p.vel.dot(p.u), p.vel.dot(p.f)) / D).toFixed(1)], ['M', p.mach.toFixed(2)], g]; let q = 104; for (const [n, t] of L) { at(n, 1 - X0, q, 'left'); at(t, -79, q, 'right'); q += 26; }
     q = 104; if (p.agl < G.GND) { at('GND ' + Math.max(0, Math.round(p.agl)), 138, q, 'right'); q += 26; } for (const [t, c] of ills(p)) { write(t, x + 138 * e, y + q * e, z, 'right', c); q += 26; }
     if (!all) return; const h = (U.wrap(p.heading) / D + 360) % 360, s = 5.1 * e; X.save(); X.beginPath(); X.rect(x - 76 * e, y - 60 * e, 152 * e, 36 * e); X.clip();
     path(() => { for (let a = Math.ceil((h - 16) / 5) * 5; a <= h + 16; a += 5) { const v = x + (a - h) * s; X.moveTo(v, y - (a % 10 ? 30.5 : 34) * e); X.lineTo(v, y - 27 * e); } }, LAWN, lw); for (let a = Math.ceil((h - 20) / 10) * 10; a <= h + 20; a += 10) write(String((a + 360) % 360), x + (a - h) * s, y - 45 * e, z); X.restore();

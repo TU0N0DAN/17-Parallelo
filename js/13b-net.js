@@ -52,7 +52,7 @@
     const g = W.ground(this.pos.x, this.pos.z); if (this.ground) this.pos.y = Math.max(this.pos.y, g + T.gear * .9);
     this.q.slerp(dq.set(s.w.x * t / 2, s.w.y * t / 2, s.w.z * t / 2, 1).normalize().premultiply(s.q), 1 - Math.exp(-16 * dt)); this.basis(); if (this.speed > 4) this.dir.copy(this.vel).divideScalar(this.speed); else this.dir.copy(this.f); this.w.copy(s.w); this.gload = this.u.y + this.w.x * this.speed / 9.81; if (T.heli) this.att.h = this.heading;
     this.brk = U.damp(this.brk, s.b & 2048 ? 1 : 0, 5, dt); this.flapK += U.clamp(Math.min(2, s.b >> 19 & 3) * .2 - this.flapK, -dt * .16, dt * .16); this.gearK = U.clamp(this.gearK + U.clamp(s.gk - this.gearK, -dt, dt), 0, 1); this.bay = U.clamp(this.bay + U.clamp(s.bay - this.bay, -dt, dt), 0, 1); if (this.mayday) this.mdT += dt;
-    this.trigger = !!(s.b & 4); this.ammo = 999; this.dropping = false; this.dropMin = 0; if (!T.heli) this.sonic(dt); this.arms(dt); this.look(dt);
+    this.trigger = this.gunKey = !!(s.b & 4); this.ammo = 999; this.dropping = false; this.dropMin = 0; if (!T.heli) this.sonic(dt); this.arms(dt); this.look(dt);
   };
   /* on, off: what is packed into one number */
   const pack = p => {

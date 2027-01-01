@@ -2,6 +2,7 @@
 {
   const U = G.U, W = G.W, fx = G.fx, V3 = THREE.Vector3, Q = THREE.Quaternion, R = U.rand, g0 = 9.81;
   const a1 = new V3(), a2 = new V3(), a3 = new V3(), dq = new Q(), Y = new V3(0, 1, 0);
+  const isBomb = W => W.kind === 'bomb' || (W.kind === 'agm' && !!(W.tv || W.laser || W.gps));
   const CONE = .088;                                     // 5 degrees between the nose and the axis she rolls round (see fly)
 
   /* stores hung under the wings: positions in firing order, last one drawn goes first */
@@ -138,7 +139,7 @@
       const T = this.T = G.TYPES[type]; this.type = type; this.side = T.side; this.west = T.west; this.foe = T.side === 'us' ? 'vp' : 'us'; this.id = ++ids;
       this.pos = new V3(); this.prev = new V3(); this.vel = new V3(); this.q = new Q(); this.dir = new V3(0, 0, -1); this.w = new V3(); this.f = new V3(0, 0, -1); this.u = new V3(0, 1, 0); this.r = new V3(1, 0, 0);
       this.speed = T.vMil * .8; this.thr = .85; this.ab = false; this.abk = 1; this.eng = true; this.rpm = 1; this.brk = 0; this.flap = 0; this.flapK = 0; this.cmCd = 0; this.fall = 0; this.gload = 1; this.ctrl = { pitch: 0, roll: 0, yaw: 0, brake: 0, over: 0, ox: 0, oy: 0 };
-      this.alive = true; this.ground = false; this.gearK = 0; this.safe = o.safe || 0; this.age = 0; this.trigger = false; this.firing = false; this.turretOn = false; this.gAcc = 0; this.tAcc = 0;
+      this.alive = true; this.ground = false; this.gearK = 0; this.safe = o.safe || 0; this.age = 0; this.trigger = this.gunKey = this.jett = false; this.firing = false; this.turretOn = false; this.gAcc = 0; this.tAcc = 0;
       this.seek = { kind: null, state: 0, target: null, t: 0, why: '' }; this.target = null; this.threat = 0; this.dropping = false; this.dAcc = 0; this.flCd = 0; this.lastHit = null; this.smokeCd = 0; this.sweep = 0; this.stalling = false; this.fuel = 1; this.bay = 0; this.nose = 0; this.nr = 0; this.off = 1; this.tko = 0; this.radar = !!(T.scope || T.gscope); this.glock = this.gpick = null; this.glockT = this.glockOut = 0; this.rr = 25; this.lock = null; this.lockT = 0; this.lockOut = 0; this.bore = false; this.gt = null; this.aimDir = null; this.crew = 0; this.gearDn = true; this.inv = false; this.ov = 0; this.gust = 0; this.spin = Math.random() * 6; this.ctrl.coll = 0;
       this.name = o.name || T.name; this.player = !!o.player; this.cannon = false; this.naval = false; this.arrest = null; this.fit = o.fit; this.cam = G.camFor(T, o.cam); this.paint = G.paintOf(T, this.cam); this.load();
       /* model */
@@ -186,7 +187,7 @@
       const T = this.T, c = this.ctrl; this.age += dt; if (this.safe > 0) this.safe -= dt;
       this.prev.copy(this.pos); this.basis(); if (this.player) this.burn(dt);
       const h = T.heli, up = h ? .17 : this.rpm < .3 ? .13 : .42, want = this.eng ? (h && this.mayday ? .87 : 1) : 0; this.rpm = U.clamp(this.rpm + U.clamp(want - this.rpm, -dt * (h ? .12 : .4), dt * up), 0, 1); this.brk = U.clamp(this.brk + U.clamp(this.ctrl.brake - this.brk, -dt * 2.4, dt * 2.4), 0, 1); this.flapK += U.clamp(this.flap * .2 - this.flapK, -dt * .16, dt * .16); if (this.rpm < .85) this.ab = false; if (this.tko > 0) this.tko -= dt;
-      if (T.bay) { const k = this.weapon && this.weapon.W.kind, open = this.player ? k === 'bomb' || k === 'nuke' || !!this.weapon && !!(this.weapon.W.tv || this.weapon.W.cam) : !!this.bayAI, b0 = this.bay; this.bay = U.clamp(this.bay + (open ? dt : -dt) / 1.6, 0, 1); if (this.player && b0 !== this.bay && (b0 === 0 || b0 === 1)) G.audio.servo(1.6); }
+      if (T.bay) { const k = this.weapon && this.weapon.W.kind, open = this.jett || (this.player ? k === 'bomb' || k === 'nuke' || !!this.weapon && !!(this.weapon.W.tv || this.weapon.W.cam) : !!this.bayAI), b0 = this.bay; this.bay = U.clamp(this.bay + (open ? dt : -dt) / 1.6, 0, 1); if (this.player && b0 !== this.bay && (b0 === 0 || b0 === 1)) G.audio.servo(1.6); }
       if (this.mayday) { this.mdT += dt; this.hp -= T.hp * .01 / 3 * dt; if (this.hp <= 0) { if (this.ground) this.hp = T.hp * .001; else { this.die(this.downed, 'esploso'); return; } } }      // burning: 1% every three seconds, and at zero she blows up in the air
       if (this.player) this.peak(dt); if (this.ground) this.roll(dt); else if (h) { if (this.player && G.opt.volo === 'libero') this.loose(dt); else this.hover(dt); } else this.fly(dt);
       if (!this.alive) return; if (this.hookM) this.hooks(dt); if (!h) this.sonic(dt);
@@ -424,7 +425,7 @@
     /* guns, bombs, tail turret, flares */
     arms(dt) {
       const T = this.T, gn = T.gun; this.firing = false;
-      if (gn && this.trigger && this.ammo > 0 && !this.ground && this.wi >= 0) {
+      if (gn && this.trigger && this.ammo > 0 && !this.ground && (this.wi >= 0 || this.gunKey)) {
         this.firing = true; this.gAcc += dt * gn.rps / gn.per;
         while (this.gAcc >= 1 && this.ammo > 0) {
           this.gAcc--; this.ammo = Math.max(0, this.ammo - gn.per); if (gn.two) gn.off[0] *= -1; this.at(gn.off, a1); const s = gn.spread * (this.spreadK || 1);
@@ -448,8 +449,13 @@
       if (wp && wp.W.kind === 'shell') { this.dAcc = .99; if ((this.dropping || this.dropMin > 0) && wp.n > 0 && !(wp.cd > 0) && !this.ground && this.aimPt) { wp.n--; wp.cd = 1 / wp.W.rate; this.dropMin = 0; G.fireShell(this, wp.k, this.aimPt); if (wp.n === 0 && this.player && G.mode !== 'libero') G.say(wp.W.short + TX(': out of rounds, land at base to rearm', ': colpi finiti, atterra alla base per rifornirti'), 'warn'); } }
       else if (wp && wp.W.kind === 'rocket' && (this.dropping || this.dropMin > 0) && wp.n > 0 && !this.ground) { this.dAcc += dt * wp.W.rate; while (this.dAcc >= 1 && wp.n > 0) { this.dAcc--; wp.n--; if (this.dropMin > 0) this.dropMin--; G.fireRocket(this, wp); if (wp.n === 0 && this.player && G.mode !== 'libero') G.say(TX('Out of rockets: land at base to rearm', 'Razzi finiti: atterra alla base per rifornirti'), 'warn'); } }
       else if (wp && (wp.W.kind === 'bomb') && (this.dropping || this.dropMin > 0) && wp.n > 0 && !this.ground && (!T.bay || this.bay > .95)) { this.dAcc += dt * wp.W.rate; while (this.dAcc >= 1 && wp.n > 0) { this.dAcc--; wp.n--; if (this.dropMin > 0) this.dropMin--; G.dropBomb(this, wp.k); } } else this.dAcc = .99;
+      /* jettison: every bomb on board leaves, one after the other */
+      if (this.jett && !this.ground && (!T.bay || this.bay > .95)) { this.jAcc += dt * 12; while (this.jAcc >= 1 && this.jett) { this.jAcc--; const w = this.wpn.find(o => o.n > 0 && isBomb(o.W)); if (w) { w.n--; G.dropBomb(this, w.k); } if (!this.bombLoad) { this.jett = false; this.dropMin = 0; if (this.weapon && this.weapon.n <= 0) this.nextFull(); } } }
       if (this.flCd > 0) this.flCd -= dt; if (this.cmCd > 0) this.cmCd -= dt;
     }
+    /* bombs still on board: free-fall and guided (laser, television, GPS), never the NUKE nor the missiles */
+    get bombLoad() { let n = 0; for (const w of this.wpn) if (isBomb(w.W)) n += w.n; return n; }
+    jettison() { if (!this.alive || this.ground || this.jett || !this.bombLoad) return false; this.jett = true; this.jAcc = 1; return true; }
     /* a missile leaves no sooner than a second and a half after the one before; bombs and rockets are not held back */
     /* which radar is working: an SR-71 has both, the one for the ground and the one for the air, and uses one at a time (airR, G.toggleBore) */
     get gscope() { return !!this.T.gscope && !(this.T.scope && this.airR); }

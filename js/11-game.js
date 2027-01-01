@@ -11,7 +11,7 @@
   };
   G.level = G.LEVELS.recluta;
   G.SIDES = { us: 'USAF', vp: 'VPAF' };
-  G.state = 'menu'; G.view = 'insegui'; G.inp = { x: 0, y: 0, fwd: 0, rim: 0, yaw: 0, fire: false, drop: false, thr: .8, brk: false, look: false, back: false }; G.look = { x: 0, y: 0, held: false };
+  G.state = 'menu'; G.view = 'insegui'; G.inp = { x: 0, y: 0, fwd: 0, rim: 0, yaw: 0, fire: false, gun: false, drop: false, thr: .8, brk: false, look: false, back: false }; G.look = { x: 0, y: 0, held: false };
   G.zoom = 1; G.zoomShow = 0; G.lean = G.eyeZ = 1;                          // two fingers on the free part of the picture; it stays where they leave it
   G.setZoom = z => { z = U.clamp(z, .45, G.viewNow === 'mirino' ? 4 : G.viewNow === 'laser' ? 8 : G.viewNow === 'cabina' && G.lean > .5 ? G.cockpit.near : 6); if (Math.abs(z - 1) < .04) z = 1; if (Math.abs(z - G.zoom) > .004) { G.zoom = z; G.zoomShow = 1.2; } };
   /* volo: 'libero' = straight roll and pitch, any attitude, nothing levels itself; 'assistito' = banks and levels for you */
@@ -592,7 +592,7 @@
       /* a light hand on the stick when the lead mark is close to the nose */
       if (G.opt.aim && T.gun && !T.heli && !T.broad && !p.ground && !G.auto && p.target && p.target.alive) { G.lead(p, p.target, a); a.sub(p.pos); const d = a.length(); a.divideScalar(d); const z = a.dot(p.f); if (d < 1500 && z > .994) { const k = (1 - Math.abs(x) * .7) * .55; c.yaw = U.clamp(c.yaw + a.dot(p.r) * 26 * k, -1, 1); c.pitch = U.clamp(c.pitch + a.dot(p.u) * 15 * k, -1, 1); } }
     if (T.broad) gunner(p, dt); else if (!T.heli) { podStep(p, dt); if (!PD.live) p.gt = null; tvStep(p, dt); if (p.weapon && p.weapon.W.kind === 'rocket') G.rktAim(p, p.f, G.rktPt); } p.limp();
-    const nm = p.wpn[p.wi] && p.wpn[p.wi].W.kind; p.trigger = i.fire && p.gunSel && (!T.broad || !!p.aimPt); p.dropping = i.drop && !p.cannon && (nm === 'bomb' || nm === 'rocket' || nm === 'shell');
+    const nm = p.wpn[p.wi] && p.wpn[p.wi].W.kind; p.gunKey = !!i.gun && !!T.gun && (!T.broad || !!p.aimPt); p.trigger = p.gunKey || (i.fire && p.gunSel && (!T.broad || !!p.aimPt)); p.dropping = i.drop && !p.cannon && (nm === 'bomb' || nm === 'rocket' || nm === 'shell');
     radarStep(p, dt); laserStep(p, dt); if (p.gscope) { mapStep(p, dt); navStep(p, dt); }
     /* nearest aircraft to the nose becomes the target unless one was picked */
     if (!p.target || !p.target.alive || !G.senses(p, p.target)) { p.target = null; G.tgtLock = false; } G.tgtT = (G.tgtT || 0) - dt; if (G.tgtT < 0 && (!p.target || !G.tgtLock)) { G.tgtT = .4; p.target = bestTarget(p); }

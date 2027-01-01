@@ -221,7 +221,7 @@
       const o = G.bombs[i]; if (o.rocket) { rocketStep(o, i, dt); continue; } fall(o, dt); const x = o.pos.x, y = o.pos.y, z = o.pos.z, h = W.ground(x, z);
       if (o.k === 'nuke') { if (y < h + 360) { G.bombs.splice(i, 1); fx.nuke(x, y, z, o.owner); } continue; }
       let hit = y <= h; if (!hit && y < h + 175 && W.hitAt(x, y, z, 1.5)) hit = true;
-      if (hit) { G.bombs.splice(i, 1); fx.boom(x, Math.max(y, h), z, o.W.boom, 'bomb'); W.blast(x, Math.max(y, h), z, o.W.r, o.W.dmg, o.owner); for (const p of G.planes) if (p.alive) { const d = p.pos.distanceTo(o.pos), r = o.W.r * 1.25; if (d < r) p.hurt(o.W.dmg * .75 * (1 - d / r), p === o.owner ? null : o.owner, 'schegge'); } }
+      if (hit) { G.bombs.splice(i, 1); if (o.W.col) { fx.tower(x, Math.max(y, h), z, o.W.col, o.owner); continue; } fx.boom(x, Math.max(y, h), z, o.W.boom, 'bomb'); W.blast(x, Math.max(y, h), z, o.W.r, o.W.dmg, o.owner); for (const p of G.planes) if (p.alive) { const d = p.pos.distanceTo(o.pos), r = o.W.r * 1.25; if (d < r) p.hurt(o.W.dmg * .75 * (1 - d / r), p === o.owner ? null : o.owner, 'schegge'); } }
     }
   };
   G.drawBombs = () => {

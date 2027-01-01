@@ -33,6 +33,13 @@
     const h = H(); let s = 0, e = 1, k = Math.max(M.aloft(a), M.aloft(b)); if (a.y >= h && b.y >= h) return k; if (a.y > h || b.y > h) { const c = (h - a.y) / (b.y - a.y); if (a.y > h) s = c; else e = c; }
     for (let i = 0; i < 8; i++) { const t = s + (e - s) * i / 7; pt.x = a.x + (b.x - a.x) * t; pt.y = a.y + (b.y - a.y) * t; pt.z = a.z + (b.z - a.z) * t; k = Math.max(k, M.inside(pt)); } return k;
   };
+  /* the radar suffers more than the laser: from where the storm begins on, more often than not, nothing comes back (beam in 11-game, mapSees, the heads of the AIM-120 and R-77) */
+  M.radar = (a, b, id = 0) => { const k = M.through(a, b); return k > .05 && U.noise(G.time * .9 + id * 7.3, id * 3.1 + .5) < Math.min(.64, k * .9); };
+  /* how far from a point, looking along a heading, a storm begins: 0 inside one, 1e9 with none that way. For the static on the scope */
+  M.front = (p, h) => { const dx = Math.sin(h), dz = -Math.cos(h); let m = 1e9; for (const c of M.cells) { const x = c.x - p.x, z = c.z - p.z, r = c.R * .85, l = x * dx + z * dz, q = r * r - (x * x + z * z - l * l); if (x * x + z * z < r * r) return 0; if (l > 0 && q > 0) m = Math.min(m, l - Math.sqrt(q)); } return m; };
+  M.high = () => H(); M.over = (x, z) => M.cells.some(c => Math.hypot(x - c.x, z - c.z) < c.R); M.puffs = i => tops[i];      // seen from above (the satellite map): is that place under a storm; the clouds on top of it
+  /* satellites: no signal through a storm */
+  M.gps = p => M.inside(p) > .3;
   M.jam = (a, b, id = 0) => { const k = M.through(a, b); return k > .05 && U.noise(G.time * .9 + id * 7.3, id * 3.1 + .5) < k * .6; };
 
   /* ---------- what it does: buffeting inside, and the whirlwind takes hold of whoever flies into it ---------- */

@@ -12,12 +12,12 @@
     { const q = U.rng(W.gen.seed * 91 + 7), h = H(); tops = M.cells.map(c => { const l = [], put = (d, a, s, y) => { const w = q() * 6.28; l.push({ x: Math.cos(a) * d, y: h * y, z: Math.sin(a) * d, w, s, t: s * (.42 + q() * .16) }); };
       for (let k = 0; k < 46; k++) put(c.R * (.86 + q() * .16), k / 46 * 6.283 + q() * .1, 700 + q() * 600, .86 + q() * .16); for (let k = 0; k < 96; k++) put(c.R * .92 * Math.sqrt((k + .5) / 96), k * 2.39996, 900 + q() * 800, .93 + q() * .17); return l; }); } shoot();
   };
-  /* ---------- the storm from above: one picture of each, the same for the satellite map (M.photo) and for the echo on the radar (M.thick). Clouds wound into a spiral, torn at the edge; in the middle an eye, only where there are
-     whirlwinds. Painted a few rows at a time while the game goes on; world axes, x to the right and z down, so that it turns anticlockwise as it should north of the equator ---------- */
-  const PN = 384, PW = 1.3, SPIN = -.0105, smooth = U.smooth;      // points a side, half side in radii, radians a second
-  const shoot = () => { shots = M.cells.map((c, i) => ({ c, d: new Float32Array(PN * PN), h: new Float32Array(PN * PN), row: 0, img: null, cv: null, shade: null, o: U.hash(W.gen.seed, i + 77) * 300, eye: M.twisters.some(q => q.c === c) })); };
+  /* ---------- the storm from above: one picture of each, the same for the satellite map (M.photo) and for the echo on the radar (M.thick). Clouds wound into a spiral, torn at the edge. Over each whirlwind, and only there, a smaller spiral of its own
+     with an eye in the middle (EYE), which goes where the whirlwind goes. Painted a few rows at a time while the game goes on; world axes, x to the right and z down, so that it turns anticlockwise as it should north of the equator ---------- */
+  const PN = 384, PW = 1.3, SPIN = -.014, WHIRL = .46, EYE = [.04, .075], smooth = U.smooth;      // points a side, half side in radii, radians a second; how far the spiral round a whirlwind reaches and where its eye ends, in radii of the storm
+  const shoot = () => { shots = M.cells.map((c, i) => ({ c, d: new Float32Array(PN * PN), h: new Float32Array(PN * PN), row: 0, img: null, cv: null, shade: null, o: U.hash(W.gen.seed, i + 77) * 300 })); if (M.twisters.length) shots.push({ vort: true, d: new Float32Array(PN * PN), h: new Float32Array(PN * PN), row: 0, img: null, cv: null, o: U.hash(W.gen.seed, 99) * 300 }); };
   const paint = ms => {
-    const q = shots.find(e => !e.cv); if (!q) return; const end = performance.now() + ms, wind = W.snow ? 1.35 : 1.9, N2 = PN / 2;
+    const q = shots.find(e => !e.cv); if (!q) return; const end = performance.now() + ms, wind = q.vort ? 1.7 : W.snow ? 1.35 : 1.9, N2 = PN / 2;
     while (performance.now() < end && q.row < PN * 2) {
       const j = q.row++; if (j < PN) for (let i = 0; i < PN; i++) {       // first pass: how thick the clouds are (d) and how high they stand (h)
         const x = (i + .5 - N2) / N2 * PW, y = (j + .5 - N2) / N2 * PW, r = Math.hypot(x, y); if (r > 1.28) continue;
@@ -25,20 +25,28 @@
         const arm = U.fbm(Math.cos(a) * 2.4 + q.o, Math.sin(a) * 2.4 + l * 1.5 + q.o, 4), puff = U.fbm(u * 7 + arm * 2.2 + q.o, v * 7 - arm * 2.2 - q.o, 5), e = r + (arm - .5) * 1.15 * smooth(.3, 1, r) + (puff - .5) * .3;
         let d = (1 - smooth(.72, 1.1, e)) * (.62 + 1.5 * (arm - .46) * smooth(.12, .65, r) + .9 * (puff - .5) * smooth(.2, .7, r) + .34 * (1 - smooth(.05, .55, r)));
         if (W.snow) d -= .34 * smooth(.3, .95, Math.cos(a - 1)) * smooth(.12, .5, r);      // the dry slot of a winter storm
-        if (q.eye) { d += .3 * Math.exp(-(((r - .15) / .05) ** 2)); d *= smooth(.055, .1, r + (puff - .5) * .05); }
+        if (q.vort) d = (1 - smooth(.5, 1, r / 1.25 + (puff - .5) * .5 + (arm - .5) * .7)) * (.72 + .9 * (arm - .46) * smooth(.15, .6, r) + .5 * (puff - .5) + .35 * Math.exp(-(((r - .26) / .12) ** 2)));
         d = U.clamp(d, 0, 1.1); q.d[j * PN + i] = d; q.h[j * PN + i] = d * .7 + puff * (.3 + .35 * smooth(.15, .7, r)) * Math.min(1, d * 3) + (d > 0 ? .07 * U.noise(u * 48, v * 48) : 0);
       } else {                                            // second pass: light and shade
         if (!q.img) { q.cv0 = document.createElement('canvas'); q.cv0.width = q.cv0.height = PN; q.img = q.cv0.getContext('2d').createImageData(PN, PN); }
-        const k = j - PN, h = (i, n) => q.h[U.clamp(n, 0, PN - 1) * PN + U.clamp(i, 0, PN - 1)], D = q.img.data, [lo, hi] = W.iraq ? [[128, 92, 54], [233, 200, 148]] : [[116, 131, 152], [255, 255, 255]];
+        const k = j - PN, h = (i, n) => q.h[U.clamp(n, 0, PN - 1) * PN + U.clamp(i, 0, PN - 1)], D = q.img.data, [lo, hi] = W.iraq ? [[128, 92, 54], [233, 200, 148]] : W.snow ? [[116, 131, 152], [255, 255, 255]] : [[58, 64, 72], [174, 179, 185]];
         for (let i = 0; i < PN; i++) { const n = k * PN + i, d = q.d[n]; if (d <= .02) continue; const c = h(i, k), far = (h(i - 6, k) + h(i + 6, k) + h(i, k - 6) + h(i, k + 6)) / 4, near = (h(i - 2, k) + h(i + 2, k) + h(i, k - 2) + h(i, k + 2)) / 4, g = U.clamp(.34 + .5 * smooth(.1, .95, d) + 1.7 * (c - far) + 1.5 * (c - near) + .9 * (c - h(i - 3, k - 3)), 0, 1), f = n * 4; for (let m = 0; m < 3; m++) D[f + m] = lo[m] + (hi[m] - lo[m]) * g; D[f + 3] = 255 * (W.iraq ? smooth(.03, .6, d) * .97 : smooth(.05, .4, d)); }
       }
     }
-    if (q.row < PN * 2) return; q.cv0.getContext('2d').putImageData(q.img, 0, 0); q.img = null; const s = q.shade = document.createElement('canvas'); s.width = s.height = PN; const X = s.getContext('2d'); X.drawImage(q.cv0, 0, 0); X.globalCompositeOperation = 'source-in'; X.fillStyle = '#060c12'; X.fillRect(0, 0, PN, PN); q.cv = q.cv0;
+    if (q.row < PN * 2) return; q.cv0.getContext('2d').putImageData(q.img, 0, 0); q.img = null; q.cv = q.cv0;
   };
-  /* the picture, its shadow, half its side in metres and how far it has turned; null until it is ready (ms: how long it may be worked on now) */
-  M.photo = (i, ms = 0) => { if (ms) paint(ms); const q = shots[i]; return q && q.cv ? { cv: q.cv, shade: q.shade, half: PW * q.c.R, turn: SPIN * (G.time || 0), n: PN } : null; };
+  /* the picture as it is now, put together anew each time: the storm turned as far as it has come, the spirals of its whirlwinds where they are, then their eyes, through which the land shows. With its shadow and half its side
+     in metres; null until it is ready (ms: how long it may be worked on now) */
+  const sheetOf = () => { const s = document.createElement('canvas'); s.width = s.height = PN; return s; };
+  M.photo = (i, ms = 0) => {
+    if (ms) paint(ms); const q = shots[i]; if (!q || shots.some(e => !e.cv)) return null; const vort = shots.find(e => e.vort), t = G.time || 0, n2 = PN / 2, c = q.c; q.out = q.out || sheetOf(); q.shade = q.shade || sheetOf();
+    const X = q.out.getContext('2d'), put = (img, x, y, a, s) => { X.setTransform(s * Math.cos(a), s * Math.sin(a), -s * Math.sin(a), s * Math.cos(a), x, y); X.drawImage(img, -n2, -n2); }, own = M.twisters.filter(w => w.c === c).map(w => [n2 + (w.x - c.x) / c.R / PW * n2, n2 + (w.z - c.z) / c.R / PW * n2, w]);
+    X.setTransform(1, 0, 0, 1, 0, 0); X.globalCompositeOperation = 'source-over'; X.clearRect(0, 0, PN, PN); put(q.cv, n2, n2, SPIN * t, 1); for (const [x, y, w] of own) put(vort.cv, x, y, SPIN * 3 * t + w.seed, WHIRL / PW); X.setTransform(1, 0, 0, 1, 0, 0);
+    X.globalCompositeOperation = 'destination-out'; for (const [x, y] of own) { const r = EYE[1] / PW * n2, g = X.createRadialGradient(x, y, EYE[0] / PW * n2 * .8, x, y, r); g.addColorStop(0, '#000'); g.addColorStop(1, 'rgba(0,0,0,0)'); X.fillStyle = g; X.fillRect(x - r, y - r, 2 * r, 2 * r); }
+    const Y = q.shade.getContext('2d'); Y.globalCompositeOperation = 'source-over'; Y.clearRect(0, 0, PN, PN); Y.drawImage(q.out, 0, 0); Y.globalCompositeOperation = 'source-in'; Y.fillStyle = '#060c12'; Y.fillRect(0, 0, PN, PN); return { cv: q.out, shade: q.shade, half: PW * c.R, n: PN };
+  };
   /* how thick the clouds are over a place, 0 to 1 */
-  M.thick = (x, z) => { let k = 0; for (const q of shots) { const c = q.c, dx = (x - c.x) / c.R, dz = (z - c.z) / c.R, r = Math.hypot(dx, dz); if (r > PW) continue; if (!q.cv) { k = Math.max(k, 1 - smooth(.75, 1.05, r)); continue; } const t = -SPIN * (G.time || 0), ct = Math.cos(t), st = Math.sin(t), i = ((dx * ct - dz * st) / PW + 1) * PN / 2 | 0, j = ((dx * st + dz * ct) / PW + 1) * PN / 2 | 0; if (i >= 0 && j >= 0 && i < PN && j < PN) k = Math.max(k, Math.min(1, q.d[j * PN + i])); } return k; };
+  M.thick = (x, z) => { let k = 0; for (const q of shots) { if (q.vort) continue; const c = q.c, dx = (x - c.x) / c.R, dz = (z - c.z) / c.R, r = Math.hypot(dx, dz); if (r > PW) continue; if (!q.cv) { k = Math.max(k, 1 - smooth(.75, 1.05, r)); continue; } const t = -SPIN * (G.time || 0), ct = Math.cos(t), st = Math.sin(t), i = ((dx * ct - dz * st) / PW + 1) * PN / 2 | 0, j = ((dx * st + dz * ct) / PW + 1) * PN / 2 | 0; if (i >= 0 && j >= 0 && i < PN && j < PN) k = Math.max(k, Math.min(1, q.d[j * PN + i])); } for (const w of M.twisters) { const r = Math.hypot(x - w.x, z - w.z) / w.c.R; if (r < WHIRL) k = Math.max(k, 1 - smooth(.14, WHIRL * .85, r)) * smooth(EYE[0], EYE[1], r); } return k; };
   const place = () => {
     deal(); const t = G.time || 0;
     for (const c of M.cells) { c.x = c.x0 + c.ax * Math.sin(c.w * t + c.ph); c.z = c.z0 + c.az * Math.cos(c.w * .7 * t + c.ph); }

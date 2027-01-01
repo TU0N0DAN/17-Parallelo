@@ -197,7 +197,7 @@
     /* the storms, where they are now: their clouds hide the land and whatever stands on it (wet, below) */
     X.save(); X.beginPath(); X.rect(L, T, R - L, B - T); X.clip(); G.meteo.cells.forEach((m, i) => {
       const f = G.meteo.photo(i, 5), [u, v] = at(m.x, m.z); if (!f) { const r = m.R * 1.1 * s, g = X.createRadialGradient(u, v, 0, u, v, r), c = W.iraq ? '206,170,120' : '226,232,240'; g.addColorStop(0, `rgba(${c},.95)`); g.addColorStop(.65, `rgba(${c},.8)`); g.addColorStop(1, `rgba(${c},0)`); X.fillStyle = g; X.fillRect(u - r, v - r, 2 * r, 2 * r); return; }
-      const q = f.half * 2 * s / f.n; for (const [img, al, o] of [[f.shade, .42, 5 * S], [f.cv, 1, 0]]) { X.save(); X.translate(u + o, v + o); X.transform(0, 1, -1, 0, 0, 0); X.rotate(f.turn); X.scale(q, q); X.globalAlpha = al; X.drawImage(img, -f.n / 2, -f.n / 2); X.restore(); }
+      const q = f.half * 2 * s / f.n; for (const [img, al, o] of [[f.shade, .42, 5 * S], [f.cv, 1, 0]]) { X.save(); X.translate(u + o, v + o); X.transform(0, 1, -1, 0, 0, 0); X.scale(q, q); X.globalAlpha = al; X.drawImage(img, -f.n / 2, -f.n / 2); X.restore(); }
     }); X.restore(); const wet = o => G.meteo.over(o.x, o.z);
     X.lineJoin = 'round'; X.fillStyle = 'rgba(20,20,18,.75)'; for (const c of W.cities) for (const o of c.parts) if (o.alive && !o.of) { const [u, v] = at(o.x, o.z); X.fillRect(u - .7, v - .7, 1.4, 1.4); }
     X.lineWidth = 1.5; X.strokeStyle = 'rgba(255,255,255,.55)'; X.strokeRect(L, T, R - L, B - T);

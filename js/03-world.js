@@ -19,7 +19,7 @@
     2024: { snow: 1, op: TX('Kyiv, winter 3', 'Kiev, inverno 3'), light: 'notte', tu: 'u_su25', az: 40, el: 42, sun: [.2, .25, .36], sky: [.15, .19, .3], gnd: [.1, .12, .19], cloud: 0x3a4d6c, hor: 0x32486a, fogSun: 0x64809f, zen: 0x080e24, fog: 6.8e-5, night: 1, sea: 0x34597a, riv: 0x35526a }
   };
   /* what the fixed places are called in the three theatres; the map underneath is the same */
-  const THEATRE = [{ city: 'Gia Lâm', us: 'Nakhon Phanom', vp: 'Vinh', gl: 'Gia Lâm', foe: 'VPAF' }, { city: 'Baghdad', us: 'Al Jaber', vp: 'Tallil', gl: 'Al Rasheed', foe: 'IRAQ' }, { city: TX('Kyiv', 'Kiev'), us: 'Belgorod', vp: 'Uman', gl: 'Boryspil', foe: 'UKRAINE' }];
+  const THEATRE = [{ city: 'Gia Lâm', us: 'Nakhon Phanom', vp: 'Vinh', gl: 'Gia Lâm', foe: 'VPAF' }, { city: 'Baghdad', us: 'Al Jaber', vp: 'Tallil', gl: 'Al Rasheed', foe: 'IRAQ' }, { city: TX('Kyiv', 'Kiev'), us: 'Belgorod', vp: 'Uman', gl: 'Boryspil', port: 'Odessa', foe: 'UKRAINE' }];
   /* which theatre a year belongs to: 0 Vietnam, 1 Iraq, 2 Ukraine. W.iraq and W.snow say the same of the one being flown; W.modern: jets of today on both sides */
   G.theatreOf = y => G.YEARS[y].snow ? 2 : G.YEARS[y].iraq ? 1 : 0; W.th = 0; W.snow = W.modern = false;
   W.iraq = false; W.theatre = y => { const q = W.th = G.theatreOf(y), n = W.names = THEATRE[q]; W.iraq = q === 1; W.snow = q === 2; W.modern = q > 0; CITY.name = n.city; for (const k of BK) BASE[k].name = n[k]; return q; };
@@ -55,7 +55,9 @@
 
   /* ---------- everything else is rolled from a seed ---------- */
   let gen = null, PADS = [], KARST = [], RIV = [];
-  const cityD = (x, z) => Math.hypot((x - CITY.x) / CITY.rx, (z - CITY.z) / CITY.rz);
+  /* Ukraine has a second, smaller city on the sea (W.PORT, null elsewhere). Its streets follow the shore: off is how far inland the middle of it lies */
+  let PORT = W.PORT = null; const portD = (x, z) => { const P = PORT, q = (z - P.z) / P.rz; return q > 2.2 || q < -2.2 ? 9 : Math.hypot((x - coast(z) + P.off) / P.rx, q); };
+  const cityD = W.cityD = (x, z) => { const d = Math.hypot((x - CITY.x) / CITY.rx, (z - CITY.z) / CITY.rz); return PORT ? Math.min(d, portD(x, z)) : d; };
   const inPad = W.pads = (x, z, m = 0) => PADS.some(p => Math.abs(x - p[0]) < p[2] + m && Math.abs(z - p[1]) < p[3] + m);
   const coast = W.coast = z => gen.cx + gen.ca * (U.noise(z / 5200 + gen.o[0], 3.7) - .5) + gen.cb * (U.noise(z / 1700 + gen.o[1], 9.1) - .5);
   /* how far the nearest bank is, up to four kilometres. The rivers run from west to east, so only the stretch around x is looked at */
@@ -100,7 +102,7 @@
   const roll = seed => {
     const r = U.rng(seed * 7919 + 13), R = (a, b) => a + r() * (b - a), an = R(0, Math.PI);
     gen = W.gen = { seed, r, o: Array.from({ length: 12 }, () => r() * 400), cx: R(8900, 10800), ca: R(1200, 3600), cb: R(400, 1300), mA: R(.5, 1.15), mF: R(5000, 7800), mS: R(.55, 1.5), mT: R(.36, .52), mB: R(.1, .7), mN: R(0, .6), hB: R(.55, 1.35), co: Math.cos(an), si: Math.sin(an), lakes: [], hue: r() * 900 | 0 }; if (W.modern) { gen.mA *= .34; gen.hB *= W.snow ? .45 : .3; gen.mB *= .3; gen.mN *= .3; }
-    PADS = FIXED.slice(); KARST = []; RIV = W.rivers = [];
+    PADS = FIXED.slice(); KARST = []; RIV = W.rivers = []; PORT = W.PORT = null;
     /* the big river always crosses the city, then wanders off as it likes */
     const C = CITY, A = BASE.us, V = BASE.vp, Z0 = W.MID - BZ, Z1 = W.MID + BZ;
     const mid = [[-3400, -1650], [-1900, -1000], [-500, -520], [800, -200], [2600, -250], [3700, -450]].map(q => [C.x + q[0], C.z + q[1]]), west = [], east = []; let [x, z] = mid[0];
@@ -112,6 +114,8 @@
     RIV.push({ p: U.spline(p2, 7), w: R(250, 360), red: 0 });
     const p3 = []; z = R(-16500, -12000); for (x = -30000; x < 16500; x += R(2800, 4300)) { z = U.clamp(z + R(-1700, 1700), -19500, V.z - 10000); p3.push([x, z]); }
     RIV.push({ p: U.spline(p3, 7), w: R(250, 330), red: 0 });
+    /* Odessa: on the shore between Uman and Boryspil, as far as it can be from the mouth of the third river */
+    if (W.snow) { let bs = -1e9, bz = -6000; for (let q = -16500; q <= -5000; q += 250) { let m = 2600; for (const dz of [-1500, -750, 0, 750, 1500]) for (const dx of [-1500, -750, 0]) m = Math.min(m, W.riverDist(coast(q + dz) + dx, q + dz)); m -= Math.abs(q + 10500) * .04; if (m > bs) { bs = m; bz = q; } } PORT = W.PORT = { x: coast(bz) - 750, z: bz, rx: 1050, rz: 1500, off: 750, y: CITY.y, name: W.names.port }; }
     /* sometimes a tributary comes down to the second */
     if (r() < .7) for (let t = 0; t < 30; t++) {
       const sx = R(-13000, 2500), sz = R(-2500, 5000), k = RIV[1].p.reduce((a, q) => Math.abs(q[0] - sx - 2600) < Math.abs(a[0] - sx - 2600) ? q : a), q = [[sx, sz]]; for (let i = 1; i < 5; i++) q.push([U.lerp(sx, k[0], i / 5) + R(-700, 700), U.lerp(sz, k[1], i / 5) + R(-400, 400)]); q.push(k);
@@ -136,6 +140,8 @@
     gen.fleet = { x: 0, z: R(C.z - 1500, C.z + 4500) }; gen.fleet.x = Math.min(14800, coast(gen.fleet.z) + R(2600, 4200));      // in the gulf, off Gia Lam
     /* the desert's own targets: oil fields, launchers, plants, bunkers */
     gen.oil = []; gen.more = []; if (W.modern) { const wide = (x, z) => x < coast(z) - 1300 && from(gen.fort, x, z) > 6800; if (W.iraq) for (const [z0, z1] of [[C.z - 6500, C.z - 1500], [-24500, -17500], [-15500, -8000], [-6500, 5500]]) gen.oil.push(place(-12500, 7500, z0, z1, 460, 380, 420, wide)); for (const [z0, z1] of [[C.z - 7000, C.z + 5500], [-23500, -12000], [-13000, -1500], [V.z - 3500, V.z + 5200]]) gen.more.push(place(-12800, 5500, z0, z1, 380, 320, 420, wide)); }
+    /* Ukraine: the nuclear power plant, alone in the plain, far enough from the landing zones for its guns to stand all round it; where the ground is low, a cooling pond beside it */
+    gen.nuke = null; if (PORT) { const n = gen.nuke = place(-10500, 4500, -20500, -4000, 620, 460, 520, (x, z) => from(gen.fort, x, z) > 8000 && from(V, x, z) > 4800 && from(BASE.gl, x, z) > 5500 && from(PORT, x, z) > 5500 && from(gen.trail, x, z) > 3200 && gen.more.every(o => from(o, x, z) > 3000)), y = PADS[PADS.length - 1][4]; if (y < 60) for (const [dx, dz] of [[0, -1250], [0, 1250], [-1450, 0], [1450, 0]]) { const lx = n.x + dx, lz = n.z + dz; if (W.riverDist(lx, lz) > 700 && cityD(lx, lz) > 1.6 && PADS.slice(0, -1).every(p => Math.abs(lx - p[0]) > p[2] + 1100 || Math.abs(lz - p[1]) > p[3] + 1100)) { gen.lakes.push([lx, lz, 400]); break; } } }
     const free = (x, z, m) => cityD(x, z) > 1.5 && W.riverDist(x, z) > m && !inPad(x, z, m + 900) && x < coast(z) - m - 400 && calm(x, z) > .25;
     for (let i = 0, n = 1 + r() * 6 | 0; i < n; i++) for (let t = 0; t < 40; t++) { const lx = R(-13000, 7000), lz = R(Z0 + 4000, Z1 - 5000), lr = R(260, 760); if (free(lx, lz, lr * 1.3)) { gen.lakes.push([lx, lz, lr]); break; } }
     /* limestone towers: always some at sea, now and then a group among the paddies */

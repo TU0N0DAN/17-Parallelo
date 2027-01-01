@@ -6,8 +6,8 @@
   let dealt = '', tops = [];                                                                   // tops: the clouds on top of each storm, where each one is and how big
   const deal = () => {
     const key = W.gen.seed + '_' + W.th; if (key === dealt) return; dealt = key; const r = U.rng(W.gen.seed * 37 + [5, 11, 23][W.th]);
-    /* one over the south-east, one between Vinh and the city: away from the runways and from where a flight starts in the air */
-    M.cells = [[6500, 9500, 11000, 15000], [-6500, 6500, -14000, -9000]].map(([c, d, a, b]) => ({ x0: c + r() * (d - c), z0: a + r() * (b - a), ax: 2000 + r() * 1000, az: 1500 + r() * 1000, w: .005 + r() * .003, ph: r() * 6.28, R: (W.iraq ? 4800 : 6000) + r() * 1200, x: 0, z: 0 }));
+    /* one over the south-east, one between Vinh and the city: away from the runways and from where a flight starts in the air; in Ukraine further inland, so that it does not sit over Odessa */
+    M.cells = [[6500, 9500, 11000, 15000], W.snow ? [-10500, -1500, -14000, -9000] : [-6500, 6500, -14000, -9000]].map(([c, d, a, b]) => ({ x0: c + r() * (d - c), z0: a + r() * (b - a), ax: 2000 + r() * 1000, az: 1500 + r() * 1000, w: .005 + r() * .003, ph: r() * 6.28, R: (W.iraq ? 4800 : 6000) + r() * 1200, x: 0, z: 0 }));
     for (const q of M.twisters) if (q.mesh) { G.scene.remove(q.mesh); q.mesh.geometry.dispose(); q.mesh.material.dispose(); } M.twisters = []; if (!W.snow) for (const c of M.cells) for (let i = 0; i < 2; i++) M.twisters.push({ c, a: r() * 6.28, d: .25 + r() * .4, w: (i ? -1 : 1) * (.006 + r() * .006), x: 0, z: 0, seed: r() * 6.28, h: W.iraq ? 1500 + r() * 500 : 2400 + r() * 600, puff: 0, mesh: null });
     { const q = U.rng(W.gen.seed * 91 + 7), h = H(); tops = M.cells.map(c => { const l = [], put = (d, a, s, y) => { const w = q() * 6.28; l.push({ x: Math.cos(a) * d, y: h * y, z: Math.sin(a) * d, w, s, t: s * (.42 + q() * .16) }); };
       for (let k = 0; k < 46; k++) put(c.R * (.86 + q() * .16), k / 46 * 6.283 + q() * .1, 700 + q() * 600, .86 + q() * .16); for (let k = 0; k < 96; k++) put(c.R * .92 * Math.sqrt((k + .5) / 96), k * 2.39996, 900 + q() * 800, .93 + q() * .17); return l; }); }

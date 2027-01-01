@@ -154,7 +154,7 @@
   G.ZONE = 'ZONE'; G.zones = p => { const l = p.gps ? [p.gps] : []; for (const m of G.missiles) if (m.owner === p && m.zone && !l.includes(m.zone)) l.push(m.zone); return l; };
   G.zoneTag = (m, z) => { const n = z.n[m.k] = (z.n[m.k] || 0) + 1; m.zone = z; m.tag = m.W.short + ' ' + z.L + (n > 1 ? n : ''); };
   G.setGps = (x, z) => {      // from the map: the place touched, or the building next to it. It stays what it is: a point on the ground, it follows nothing
-    const p = G.player; let y = W.ground(x, z), s = null, m = 170; if (!p) return false; for (const o of W.objectives) if (!o.dead && o.side !== p.side && o !== W.city) { const d = Math.hypot(o.x - x, o.z - z) * .4; if (d < m) { m = d; s = o; } } if (s) { x = s.x; z = s.z; } else W.near(x, z, 60, q => { if (!q.alive || q.of || q.kind === 'pier') return; const d = Math.hypot(q.x - x, q.z - z); if (d < m) { m = d; s = q; } }); if (s && !s.parts) { x = s.x; z = s.z; } if (G.meteo.gps(p.pos)) { x += R(-150, 150); z += R(-150, 150); } y = W.ground(x, z);      // in a storm the satellites are disturbed: the point lands somewhere near
+    const p = G.player; let y = W.ground(x, z), s = null, m = 170; if (!p) return false; for (const o of W.objectives) if (!o.dead && o.side !== p.side && o.kind !== 'città') { const d = Math.hypot(o.x - x, o.z - z) * .4; if (d < m) { m = d; s = o; } } if (s) { x = s.x; z = s.z; } else W.near(x, z, 60, q => { if (!q.alive || q.of || q.kind === 'pier') return; const d = Math.hypot(q.x - x, q.z - z); if (d < m) { m = d; s = q; } }); if (s && !s.parts) { x = s.x; z = s.z; } if (G.meteo.gps(p.pos)) { x += R(-150, 150); z += R(-150, 150); } y = W.ground(x, z);      // in a storm the satellites are disturbed: the point lands somewhere near
     const g = { pos: new V3(x, y, z), vel: new V3(), alive: true }; if (!G.inZone(p, g.pos)) { G.audio.deny(); G.say(TX('Out of range: pick a point in the green zone', 'Fuori portata: scegli un punto nella zona verde'), 'warn', 2.2); return false; }
     if (!p.gps || p.gps.pos.distanceTo(g.pos) > 1) { let i = -1; for (const m of G.missiles) if (m.owner === p && m.zone) i = Math.max(i, m.zone.i); g.i = i + 1; g.L = String.fromCharCode(65 + g.i % 26); g.n = {}; g.name = G.ZONE + ' ' + g.L; p.gps = g; }
     G.mapT = .9; G.audio.sel(); G.say(p.gps.name, 'good', 1.8); return true;
@@ -303,7 +303,7 @@
     const p = near ? spawn(type, side, [near.x + R(-1100, 1100), over(near.x, near.z, near.y + R(-200, 500)), near.z + R(-600, 600)], near.h, 250, ai) : lineUp(type, side, slot, ai); if (type === 'f105') p.wi = 1; return p;
   };
   /* bombers aim at a block of the city, not always at the same square */
-  const block = o => { if (o.kind !== 'città') return o; const a1 = R(0, 6.28), r1 = Math.sqrt(Math.random()) * .8; return { name: o.name, kind: o.kind, side: o.side, y: o.y, x: o.x + Math.cos(a1) * W.CITY.rx * r1, z: o.z + Math.sin(a1) * W.CITY.rz * r1, get dead() { return o.dead; } }; };
+  const block = o => { if (o.kind !== 'città') return o; const a1 = R(0, 6.28), r1 = Math.sqrt(Math.random()) * .8; return { name: o.name, kind: o.kind, side: o.side, y: o.y, x: o.x + Math.cos(a1) * o.rx * r1, z: o.z + Math.sin(a1) * o.rz * r1, get dead() { return o.dead; } }; };
   /* in the war only the B-52 (the AC-130) and the people go for the battle's objective; the computer's other American bombers hunt the guns and missile sites, so that the objectives are not all used up by the second battle */
   const gunMark = g => ({ name: g.name, kind: 'gun', side: g.side, x: g.x, y: g.y, z: g.z, get dead() { return !g.s.alive; } });
   G.pickObjective = (side, city = .5, vip) => {
@@ -381,13 +381,14 @@
   const isBase = o => o.side === 'us' && (o.kind === 'hangar' || o.kind === 'radar'), baseParts = () => W.objectives.filter(isBase);
   const inWar = () => G.mode === 'battaglia', inAir = G.inAir = () => G.mode === 'aria';
   G.open = side => inWar() && WAR[side] >= WAR.n;      // that side may now end the war
-  G.locked = o => !!o && inWar() && (o === W.city ? !G.open('us') || !!G.over && !WAR.done : isBase(o) && (!G.open('vp') || !!G.over && !WAR.done));
+  /* in Ukraine the capital waits for the other city: Odessa first, then Kyiv (W.nextCity, 05-sites) */
+  G.locked = o => !!o && inWar() && (o.kind === 'città' ? !G.open('us') || o !== W.nextCity() || !!G.over && !WAR.done : isBase(o) && (!G.open('vp') || !!G.over && !WAR.done));
   /* the objective worth a yellow mark at any distance: the battle's one, and whichever of the two last ones can be destroyed. In free flight the city */
-  G.prime = o => inWar() ? o === WAR.goal || (o === W.city || isBase(o)) && !G.locked(o) : o === W.city && !inAir();
+  G.prime = o => inWar() ? o === WAR.goal || (o.kind === 'città' || isBase(o)) && !G.locked(o) : o.kind === 'città' && !inAir();
   G.baseLeft = () => { const l = baseParts(); return l.length ? l.reduce((s, o) => s + o.left, 0) / l.length : 0; };
-  let warnedAt = -9; G.warLocked = o => { const t = performance.now() / 1000; if (G.over || t - warnedAt < 8) return; warnedAt = t; G.say((o === W.city ? W.CITY.name : TX(W.BASE.us.name + ' Air Base', 'La base di ' + W.BASE.us.name)) + TX(': can only be destroyed after ', ': si può distruggere solo dopo ') + WAR.n + TX(' battles won', ' battaglie vinte'), 'warn', 3); };
+  let warnedAt = -9; G.warLocked = o => { const t = performance.now() / 1000; if (G.over || t - warnedAt < 8) return; warnedAt = t; G.say((o.kind === 'città' ? o.name : TX(W.BASE.us.name + ' Air Base', 'La base di ' + W.BASE.us.name)) + TX(': can only be destroyed after ', ': si può distruggere solo dopo ') + (o.kind === 'città' && o !== W.nextCity() ? W.nextCity().name : WAR.n + TX(' battles won', ' battaglie vinte')), 'warn', 3); };
   /* the lot: indices in W.objectives, which come out the same on every phone. Not the column beside the American base: it would be gone before anybody could come */
-  const lot = fresh => { if (WAR.us >= WAR.n) return { i: W.objectives.indexOf(W.city), rebuild: false }; const all = W.objectives.filter(o => o.side === 'vp' && o !== W.city && Math.hypot(o.x - W.BASE.us.x, o.z - W.BASE.us.z) > 10000), up = all.filter(o => !o.dead), pool = up.length && !fresh ? up : all, l = pool.length > 1 ? pool.filter(o => fresh || o !== WAR.goal) : pool; return { i: W.objectives.indexOf(U.pick(l)), rebuild: !fresh && !up.length }; };
+  const lot = fresh => { if (WAR.us >= WAR.n) return { i: W.objectives.indexOf(W.nextCity()), rebuild: false }; const all = W.objectives.filter(o => o.side === 'vp' && o.kind !== 'città' && Math.hypot(o.x - W.BASE.us.x, o.z - W.BASE.us.z) > 10000), up = all.filter(o => !o.dead), pool = up.length && !fresh ? up : all, l = pool.length > 1 ? pool.filter(o => fresh || o !== WAR.goal) : pool; return { i: W.objectives.indexOf(U.pick(l)), rebuild: !fresh && !up.length }; };
   WAR.start = o => { WAR.n = LENGTHS.includes(o.war) ? o.war : 3; WAR.us = WAR.vp = 0; WAR.battle = 1; WAR.done = false; WAR.why = ''; WAR.next = null; WAR.last = null; WAR.goal = o.mode === 'battaglia' && !G.net.client ? W.objectives[lot().i] : null; };
   /* between phones */
   WAR.pack = rebuild => [WAR.n, WAR.us, WAR.vp, WAR.battle, W.objectives.indexOf(WAR.goal), WAR.done ? 1 : 0, WAR.why, rebuild ? 1 : 0];
@@ -403,6 +404,7 @@
   const warWon = (side, why) => { WAR.done = true; WAR.why = why; finish(side); };
   const judge = o => {
     if (o === W.city) { if (G.open('us')) warWon('us', W.CITY.name + TX(' is destroyed', ' è distrutta')); }
+    else if (o.kind === 'città') { if (G.open('us')) { WAR.why = o.name + TX(' is destroyed', ' è distrutta'); finish('us'); } }      // the city before the last: a battle won, but the count is already full
     else if (isBase(o)) { if (G.open('vp') && baseParts().every(q => q.dead)) warWon('vp', TX(W.BASE.us.name + ' Air Base is destroyed', 'La base di ' + W.BASE.us.name + ' è distrutta')); }
     else if (o === WAR.goal) battleWon('us', TX('Target destroyed: ', 'Obiettivo distrutto: ') + o.name);
   };
@@ -450,7 +452,7 @@
   };
   G.onObjective = (o, src) => {
     if (WAR.replay) return; drain(o.side, o.value * 2.2); const mine = src && src.player && o.side !== G.side; if (mine) mark('ground'); else if (src && src.player) mark('friendly');      // our own can be destroyed too, and it costs a point
-    if (o.kind === 'città') { if (mine) G.stats.objs++; G.stats.score += mine ? 1500 : 0; G.say(W.CITY.name + TX(' is destroyed', ' è distrutta'), o.side === G.side ? 'danger' : 'good', 5); if (inWar() && !G.over && !G.net.client) judge(o); return; } if (mine) { G.stats.objs++; G.stats.score += 600; }
+    if (o.kind === 'città') { if (mine) G.stats.objs++; G.stats.score += mine ? 1500 : 0; G.say(o.name + TX(' is destroyed', ' è distrutta'), o.side === G.side ? 'danger' : 'good', 5); if (inWar() && !G.over && !G.net.client) judge(o); return; } if (mine) { G.stats.objs++; G.stats.score += 600; }
     G.say((o.side === G.side ? TX('We lost: ', 'Abbiamo perso: ') : TX('Target destroyed: ', 'Obiettivo distrutto: ')) + o.name, o.side === G.side ? 'danger' : 'good', 4); if (mine) G.audio.radio(); if (inWar() && !G.over && !G.net.client) judge(o);
   };
   const AAK = { gbr: 1, sam: 1, aaa: 1, zsu: 1, ir: 1 };

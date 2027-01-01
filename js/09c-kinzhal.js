@@ -40,7 +40,7 @@
 
   /* ---------- the launch: let go, it falls clear for a second and a quarter, then the motor lights ---------- */
   Z.launch = (m, target) => {
-    const own = m.owner.player, g = Z.GUIDE[own ? Z.set.guide : 'eye'], p = Z.PATHS[own ? Z.set.path : 'high'], to = target.pos.clone(), cty = W.city, near = !cty.dead && Math.hypot(to.x - cty.x, to.z - cty.z) < 5500;
+    const own = m.owner.player, g = Z.GUIDE[own ? Z.set.guide : 'eye'], p = Z.PATHS[own ? Z.set.path : 'high'], to = target.pos.clone(), near = W.cities.some(q => !q.dead && Math.hypot(to.x - q.x, to.z - q.z) < 5500);
     m.target = { pos: to.clone(), vel: new V3(), alive: true }; m.gd = g; m.path = p; m.ph = 0; m.t = -1.25; m.fall = 3; m.dv = m.owner.vel.clone(); m.d0 = Math.hypot(to.x - m.pos.x, to.z - m.pos.z); m.y0 = m.pos.y; m.top = p.top(m.d0, m.pos.y); m.vmax = 0; m.what = Z.what(target); m.up = new V3(0, 1, 0); m.cx = m.cy = 0; if (own) G.tvBomb = m;      // its eye has a picture from now on
     m.nk = { to, aim: to.clone(), e: new V3(), eye: new V3(), d: new V3(R(-1, 1), 0, R(-1, 1)).normalize(), v: .5, fix: false, got: null, at: Math.random() < (near ? .6 : .25) ? R(3, 16) : 1e9, till: 0 }; m.st = g.by.map(() => '');
   };

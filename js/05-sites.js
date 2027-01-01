@@ -34,10 +34,10 @@
   W.blast = (x, y, z, r, dmg, src) => W.near(x, z, r, s => {
     if (!s.alive || s.of) return; const d = dist3(s, x, y, z); if (d < r) W.hurt(s, dmg * (1 - (d / r) ** 1.4), src);
   });
-  W.hurt = (s, d, src) => { if (!s.alive) return; if (s.of) { W.hurt(s.of, d, src); return; } if (shut(s, src)) return; if (G.net.on && G.net.struct(s, d, src)) return; if (s.obj === W.city && src && !src.player && !src.human) d *= G.raze || 1; s.hp -= d; if (s.hp <= 0) W.kill(s, src); else hit(s); };
+  W.hurt = (s, d, src) => { if (!s.alive) return; if (s.of) { W.hurt(s.of, d, src); return; } if (shut(s, src)) return; if (G.net.on && G.net.struct(s, d, src)) return; if (s.obj && s.obj.kind === 'città' && src && !src.player && !src.human) d *= G.raze || 1; s.hp -= d; if (s.hp <= 0) W.kill(s, src); else hit(s); };
   /* the city and the American base cannot be touched until the war lets them (G.locked, 11-game); a guest does as the host says */
   const shut = (s, src) => { if (!s.obj || !G.locked || !G.locked(s.obj)) return false; if (src && src.player) G.warLocked(s.obj); return true; };
-  const hit = s => { if (!s.obj || !G.warHit) return; if (s.obj === W.city) G.warHit('città'); else if (s.obj.side === 'us' && (s.obj.kind === 'hangar' || s.obj.kind === 'radar') && G.mode === 'battaglia') G.warHit('base'); };
+  const hit = s => { if (!s.obj || !G.warHit) return; if (s.obj.kind === 'città') G.warHit('città'); else if (s.obj.side === 'us' && (s.obj.kind === 'hangar' || s.obj.kind === 'radar') && G.mode === 'battaglia') G.warHit('base'); };
   /* quiet: true = already a heap, 'soft' = collapses without smoke */
   W.kill = (s, src, quiet) => {
     if (!s.alive || (G.net.client && G.net.wait()) || (quiet !== true && !G.net.client && shut(s, src))) return; s.alive = false; s.hp = 0; if (G.net.on) G.net.razed(s, src, quiet);
@@ -99,16 +99,18 @@
     const cylG = new GB(); { const n = 10; for (let i = 0; i < n; i++) { const a = i / n * U.TAU, b = (i + 1) / n * U.TAU, p = [Math.cos(a) / 2, 0, Math.sin(a) / 2], q = [Math.cos(b) / 2, 0, Math.sin(b) / 2], P = [p[0], 1, p[2]], K = [q[0], 1, q[2]]; cylG.quad(p, q, K, P, 0xffffff, [0, .5, 0]); cylG.tri(P, K, [0, 1.06, 0], 0xd9dcd6, [0, 0, 0]); } }
     const stackG = new GB(); { const n = 8; for (let k = 0; k < 6; k++) for (let i = 0; i < n; i++) { const w = y => .5 - y * .2, P = (t, y) => [Math.cos(t) * w(y), y, Math.sin(t) * w(y)], a = i / n * U.TAU, b = (i + 1) / n * U.TAU; stackG.quad(P(a, k / 6), P(b, k / 6), P(b, (k + 1) / 6), P(a, (k + 1) / 6), k === 5 ? 0xc0453a : k === 4 ? 0xf0ece2 : 0xd0c8ba, [0, (k + .5) / 6, 0]); } }
     const hangG = new GB(); { const n = 6; for (let i = 0; i < n; i++) { const P = (k, z) => [-Math.cos(k / n * Math.PI) / 2, Math.sin(k / n * Math.PI), z]; hangG.quad(P(i, -.5), P(i + 1, -.5), P(i + 1, .5), P(i, .5), 0xffffff, [0, 0, 0]); hangG.tri(P(i, -.5), P(i + 1, -.5), [0, 0, -.5], 0xc9c9bf, [0, .2, 0]); hangG.tri(P(i, .5), P(i + 1, .5), [0, 0, .5], 0x3a3f3c, [0, .2, 0]); } }
-    const CAP = 1450, bg = boxG.geo(); bg.setAttribute('aLive', new THREE.InstancedBufferAttribute(new Float32Array(CAP).fill(1), 1));
+    const CAP = W.snow ? 1900 : 1450, bg = boxG.geo(); bg.setAttribute('aLive', new THREE.InstancedBufferAttribute(new Float32Array(CAP).fill(1), 1));
     const I = W.inst = {
       bld: new G.Inst(bg, W.matWin = W.matWin || G.matWindows(), CAP, scene), box: new G.Inst(boxG.geo(), mats.inst, 2600, scene), roof: new G.Inst(roofG.geo(), mats.inst, 1150, scene),
       cyl: new G.Inst(cylG.geo(), mats.inst, 140, scene), stack: new G.Inst(stackG.geo(), mats.inst, 20, scene), hang: new G.Inst(hangG.geo(), mats.inst, 60, scene)
     };
     if (W.modern) {                                        // dome, oil derrick, beam pump, missile on its lorry
       const N = (n, f) => { const g = new GB(); f(g); return new G.Inst(g.geo(), mats.inst, n, scene); };
-      I.dome = N(24, g => { const n = 12, m = 5, P = (a, b) => [Math.cos(a) * Math.cos(b) / 2, Math.sin(b), Math.sin(a) * Math.cos(b) / 2]; for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) { const a = i / n * U.TAU, b = (i + 1) / n * U.TAU, c = j / m * Math.PI / 2, d = (j + 1) / m * Math.PI / 2; g.quad(P(a, c), P(b, c), P(b, d), P(a, d), 0xffffff, [0, 0, 0]); } });
+      I.dome = N(48, g => { const n = 12, m = 5, P = (a, b) => [Math.cos(a) * Math.cos(b) / 2, Math.sin(b), Math.sin(a) * Math.cos(b) / 2]; for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) { const a = i / n * U.TAU, b = (i + 1) / n * U.TAU, c = j / m * Math.PI / 2, d = (j + 1) / m * Math.PI / 2; g.quad(P(a, c), P(b, c), P(b, d), P(a, d), 0xffffff, [0, 0, 0]); } });
       I.der = N(20, g => { const c = 0x6b6f6c; for (const s of [-1, 1]) for (const t of [-1, 1]) g.beam([s * 5, 0, t * 5], [s * 1.1, 36, t * 1.1], .7, c); for (let k = 0; k < 5; k++) { const h = 3 + k * 7, w = 5 - h / 36 * 3.9, h2 = h + 7, w2 = 5 - h2 / 36 * 3.9; for (const s of [-1, 1]) { g.beam([-w, h, s * w], [w, h, s * w], .4, 0x858a86); g.beam([s * w, h, -w], [s * w, h, w], .4, 0x858a86); g.beam([-w, h, s * w], [w2, h2, s * w2], .35, 0x858a86); g.beam([s * w, h, w], [s * w2, h2, -w2], .35, 0x858a86); } } g.box(0, 1, 0, 14, 2, 14, 0x5a5650); g.box(0, 37, 0, 3.4, 2, 3.4, 0xb8463a); });
       I.pump = N(40, g => { g.box(0, .5, 1, 5, 1, 15, 0x6b6557); for (const s of [-1, 1]) g.beam([s * 1.6, 1, 1], [0, 9, 0], .7, 0x4f5a5c); g.beam([0, 10.4, -7], [0, 8.6, 7], 1.1, 0xc98a2c, .8); g.box(0, 9.6, -7.4, 1.1, 3.6, 1.6, 0x3b3f40); g.beam([0, 9.4, -7.8], [0, .5, -7.8], .22, 0x2b2d2e); g.box(0, 2.6, 7, 2.6, 4, 2.6, 0x3b4a50); g.beam([0, 8.6, 6.6], [0, 2.4, 6.6], .5, 0x8c3b2e); });
+      /* cooling tower: wide at the foot, narrow at three quarters, open at the top */
+      if (W.snow) I.cool = N(4, g => { const n = 18, m = 7, w = y => .5 * Math.sqrt(.3 + 1.15 * (y - .78) ** 2), P = (a, y) => [Math.cos(a) * w(y), y, Math.sin(a) * w(y)]; for (let i = 0; i < n; i++) { const a = i / n * U.TAU, b = (i + 1) / n * U.TAU; for (let j = 0; j < m; j++) g.quad(P(a, j / m), P(b, j / m), P(b, (j + 1) / m), P(a, (j + 1) / m), j ? 0xffffff : 0x6f7476, [0, (j + .5) / m, 0]); g.tri(P(a, .985), P(b, .985), [0, .97, 0], 0x3c4144, [0, 0, 0]); } });
       I.scud = N(8, g => { g.box(0, 1.6, 0, 3, 1.2, 13, 0x7a6f4c); for (const s of [-1, 1]) for (const z of [-4.6, -1.8, 1.8, 4.6]) g.box(s * 1.4, .9, z, .8, 1.8, 1.8, 0x1e1f1c); g.box(0, 3, -5.2, 2.9, 2, 2.4, 0x85794f); g.loft([[-6.6, 6.2, .1, .1], [-4.4, 6.2, .9, .9], [4.6, 6.2, .9, .9], [5.2, 6.2, .7, .7]], 8, 0x6e7a52); g.beam([0, 2.2, 5], [0, 5.6, 5], .8, 0x4c4a3a); g.beam([0, 2.2, -1], [0, 5.6, -1], .6, 0x4c4a3a); });
     }
     const put = (k, x, y, z, w, h, d, col, ang = 0, o = {}) => {
@@ -198,22 +200,23 @@
     const S = 156, dry = W.iraq, snow = W.snow, white = [0xeef3f6, 0xe4ebef, 0xf4f7f8, 0xdbe3e8], walls = snow ? [0xc9c4ba, 0xb9bcbf, 0xd6cfc0, 0xa9b0b5, 0xcdb9a0, 0xbfc7cc, 0xb8a48e, 0xdedad0, 0x9fa7ac] : dry ? [0xd8c096, 0xcdb384, 0xe2cfa8, 0xc4a878, 0xd0bb98, 0xbda27a, 0xdccbab, 0xc9b28c, 0xb59a70] : [0xd9c9a3, 0xcdbb98, 0xe3d9c2, 0xbfc3bd, 0xc9a27c, 0xd6b45f, 0xa9b3b5, 0xdcd2c8, 0xb58f78], tiles = snow ? white : [0xa9553b, 0x96482f, 0xb5674a, 0x7c5142];
     const keep = (x, z, m) => W.riverDist(x, z) > m && !W.pads(x, z, 60) && Object.values(ends).every(e => e.every(p => Math.hypot(p[0] - x, p[1] - z) > 95)) && !W.nearBridge(x, z);
     W.nearBridge = (x, z) => W.objectives.some(o => { if (o.kind !== 'ponte') return false; const dx = x - o.x, dz = z - o.z, c = Math.cos(o.ang), s = Math.sin(o.ang); return Math.abs(dx * c - dz * s) < o.len / 2 + 200 && Math.abs(dx * s + dz * c) < 60; });
-    let nB = 0; const town = [];
-    for (let j = -12; j <= 12; j++) for (let i = -15; i <= 15; i++) {
-      const bx = C.x + i * S, bz = C.z + j * S, d = Math.hypot(i * S / C.rx, j * S / C.rz);
+    /* block after block of houses, higher in the middle. spot(i, j): where a block stands and how far out it is (1: the edge); tall: how high the middle is, 1 in the capital */
+    const houses = (town, I0, J0, spot, cap, tall) => { let nB = 0; for (let j = -J0; j <= J0; j++) for (let i = -I0; i <= I0; i++) {
+      const [bx, bz, d] = spot(i, j);
       if (d > .97) continue;
       if (rnd() < .05 + d * .3) continue;
       const core = d < .36, n = core ? 2 : 2 + (rnd() * 2.7 | 0);
       for (let k = 0; k < n; k++) {
         const x = bx + (n === 1 ? R(-22, 22) : (k % 2 ? 1 : -1) * (core ? R(38, 44) : R(32, 42))), z = bz + (n < 3 ? R(-32, 32) : (k > 1 ? 1 : -1) * R(32, 42));
-        const big = core && rnd() < .6, w = big ? R(46, 74) : R(28, 50), dd = big ? R(46, 74) : R(28, 50), h = big ? R(56, 135) : core ? R(28, 58) : R(15, 36);
+        const big = core && rnd() < .6, w = big ? R(46, 74) : R(28, 50), dd = big ? R(46, 74) : R(28, 50), h = big ? R(56, 135) * tall : core ? R(28, 58) : R(15, 36);
         const col = pick(walls), tl = pick(tiles), fl = pick(snow ? white : dry ? [0xb8a27a, 0xa89570, 0xc4b088, 0x9c8a68] : [0x8b8478, 0x9a9184, 0x77716a, 0x8f5b44]), gable = rnd() < (snow ? .35 : .8) && !big && h < 30 && !dry, rc = gable ? tl : fl;
-        if (!keep(x, z, 60) || gy(x, z) < 6 || nB >= 900) continue; nB++;
+        if (!keep(x, z, 60) || gy(x, z) < 6 || nB >= cap) continue; nB++;
         town.push(block('bld', x, z, w, h, dd, col, { hp: 30 + w * dd * h * .00055, extra: y => [gable ? put('roof', x, y + h, z, w + 4, h * .38 + 2, dd + 4, rc) : put('box', x, y + h, z, w + 1.6, 1.8, dd + 1.6, rc)] }));
       }
-    }
+    } }, town = []; houses(town, 15, 12, (i, j) => [C.x + i * S, C.z + j * S, Math.hypot(i * S / C.rx, j * S / C.rz)], 900, 1);
     for (let i = -8; i <= 8; i++) { const x = C.x + (i * 2 + .5) * S; if (Math.abs(i * 2 * S / C.rx) < .96) { const h = C.rz * Math.sqrt(1 - ((x - C.x) / C.rx) ** 2) * .97; strip(x, C.z - h, x, C.z + h, 15, 0x77736a, 1); } }
     for (let j = -6; j <= 6; j++) { const z = C.z + (j * 2 + .5) * S; if (Math.abs((z - C.z) / C.rz) < .96) { const h = C.rx * Math.sqrt(1 - ((z - C.z) / C.rz) ** 2) * .97; strip(C.x - h, z, C.x + h, z, 15, 0x77736a, 1); } }
+    let holy = null;
     /* pagoda and flag tower: two things to recognise the centre by */
     if (dry) {
       const mosque = (x, z, k) => { const y = gy(x, z), ps = [put('box', x, y, z, 62 * k, 20 * k, 62 * k, 0xe4d6b4), put('cyl', x, y + 20 * k, z, 38 * k, 8 * k, 38 * k, 0xdccba4), put('dome', x, y + 28 * k, z, 40 * k, 24 * k, 40 * k, 0x2f8f9a)]; for (const e of [-1, 1]) for (const f of [-1, 1]) { ps.push(put('cyl', x + e * 36 * k, y, z + f * 36 * k, 7 * k, 62 * k, 7 * k, 0xe9dcbc)); ps.push(put('dome', x + e * 36 * k, y + 62 * k, z + f * 36 * k, 9 * k, 11 * k, 9 * k, 0x2f8f9a)); } town.push(W.add({ x, y: y - 5, z, hx: 38 * k, hy: 48 * k, hz: 38 * k, hp: 220, kind: 'bld', side: 'vp', parts: ps })); };
@@ -222,14 +225,36 @@
       const x = C.x - 1120, z = C.z + 800, y = gy(x, z), ps = [put('box', x - 34, y, z, 9, 13, 9, 0x8d8a80), put('box', x + 34, y, z, 9, 13, 9, 0x8d8a80)]; for (const e of [-1, 1]) for (let i = 0; i < 7; i++) { const t = i / 7, u = (i + 1) / 7, X = q => x + e * (34 - 44 * q), H = q => y + 13 + 34 * Math.sin(q * 1.75), l = Math.hypot(X(u) - X(t), H(u) - H(t)); ps.push(put('box', X(t), H(t), z + e * 1.6, 2.4 - t * 1.3, l + .4, 1.4, 0xcfd3d2, 0, { q: new Q().setFromUnitVectors(Y, T.p.set(X(u) - X(t), H(u) - H(t), 0).normalize()) })); } town.push(W.add({ x, y: y - 5, z, hx: 38, hy: 52, hz: 5, hp: 220, kind: 'bld', side: 'vp', parts: ps }));
     } else if (snow) {
       /* white churches under gilded domes, and a tall obelisk on the hill */
-      const church = (x, z, k) => { const y = gy(x, z), ps = [put('box', x, y, z, 52 * k, 24 * k, 44 * k, 0xeceae2), put('box', x, y + 24 * k, z, 40 * k, 8 * k, 34 * k, 0xf4f3ee)]; for (const [a, b, w, h] of [[0, 0, 16, 26], [-17, -13, 9, 14], [17, -13, 9, 14], [-17, 13, 9, 14], [17, 13, 9, 14]]) { ps.push(put('cyl', x + a * k, y + 28 * k, z + b * k, w * k, h * k, w * k, 0xf0eee6)); ps.push(put('dome', x + a * k, y + (28 + h) * k, z + b * k, w * 1.3 * k, w * k, w * 1.3 * k, 0xd9a92c)); ps.push(put('box', x + a * k, y + (27 + h + w) * k, z + b * k, .8 * k, 7 * k, .8 * k, 0xe0b43a)); } town.push(W.add({ x, y: y - 5, z, hx: 27 * k, hy: 60 * k, hz: 23 * k, hp: 220, kind: 'bld', side: 'vp', parts: ps })); };
-      church(C.x + 840, C.z + 940, 1.15); church(C.x - 760, C.z + 420, .85);
+      const church = (x, z, k, to = town) => { const y = gy(x, z), ps = [put('box', x, y, z, 52 * k, 24 * k, 44 * k, 0xeceae2), put('box', x, y + 24 * k, z, 40 * k, 8 * k, 34 * k, 0xf4f3ee)]; for (const [a, b, w, h] of [[0, 0, 16, 26], [-17, -13, 9, 14], [17, -13, 9, 14], [-17, 13, 9, 14], [17, 13, 9, 14]]) { ps.push(put('cyl', x + a * k, y + 28 * k, z + b * k, w * k, h * k, w * k, 0xf0eee6)); ps.push(put('dome', x + a * k, y + (28 + h) * k, z + b * k, w * 1.3 * k, w * k, w * 1.3 * k, 0xd9a92c)); ps.push(put('box', x + a * k, y + (27 + h + w) * k, z + b * k, .8 * k, 7 * k, .8 * k, 0xe0b43a)); } to.push(W.add({ x, y: y - 5, z, hx: 27 * k, hy: 60 * k, hz: 23 * k, hp: 220, kind: 'bld', side: 'vp', parts: ps })); };
+      holy = church; church(C.x + 840, C.z + 940, 1.15); church(C.x - 760, C.z + 420, .85);
       { const x = C.x - 1120, z = C.z + 800, y = gy(x, z), ps = [put('box', x, y, z, 42, 10, 42, 0xc3c6c6), put('box', x, y + 10, z, 22, 8, 22, 0xd2d5d5), put('box', x, y + 18, z, 7, 74, 7, 0xdfe2e2), put('dome', x, y + 92, z, 10, 8, 10, 0xd9a92c)]; town.push(W.add({ x, y: y - 5, z, hx: 21, hy: 62, hz: 21, hp: 220, kind: 'bld', side: 'vp', parts: ps })); }
     } else {
     { const x = C.x + 840, z = C.z + 940, y = gy(x, z), ps = []; for (let k = 0; k < 5; k++) { const w = 34 - k * 5; ps.push(put('box', x, y + k * 13, z, w * .72, 13, w * .72, 0xd8b25a)); ps.push(put('roof', x, y + k * 13 + 9.5, z, w * 1.35, 6, w * 1.35, 0xa23b2c)); } town.push(W.add({ x, y: y - 5, z, hx: 14, hy: 72, hz: 14, hp: 140, kind: 'bld', side: 'vp', parts: ps })); }
     { const x = C.x - 1120, z = C.z + 800, y = gy(x, z); const ps = [put('box', x, y, z, 42, 12, 42, 0xb9a88a), put('box', x, y + 12, z, 28, 12, 28, 0xc6b698), put('box', x, y + 24, z, 10, 34, 10, 0xb9a88a), put('box', x, y + 58, z, .9, 26, .9, 0xe8e4d8), put('box', x + 9, y + 71, z, 17, 11, .6, 0xd32a22)]; town.push(W.add({ x, y: y - 5, z, hx: 21, hy: 62, hz: 21, hp: 220, kind: 'bld', side: 'vp', parts: ps })); }
     }
-    W.city = W.objective(C.name, 'vp', 'città', C.x, C.z, town, .7, 0); W.city.y = 90;       // seven tenths of it in ruins and the city is lost
+    W.city = W.objective(C.name, 'vp', 'città', C.x, C.z, town, .7, 0); W.city.y = 90; W.city.rx = C.rx; W.city.rz = C.rz;       // seven tenths of it in ruins and the city is lost
+    /* ---- Odessa, only in Ukraine: lower houses along the shore, the opera house, and a harbour with its breakwater and lighthouse. It has to fall before the capital ---- */
+    W.port = null; const Q0 = W.PORT; if (Q0) {
+      rnd = U.rng(gen.seed * 17 + 3); const port = [], sh = z => W.coast(z), solid = (x, y, z, w, h, d, hp, ps) => port.push(W.add({ x, y: y - 4, z, hx: w / 2, hy: h + 4, hz: d / 2, hp, kind: 'bld', side: 'vp', parts: ps }));
+      houses(port, 7, 10, (i, j) => { const z = Q0.z + j * S, x = sh(z) - Q0.off + i * S; return [x, z, x > sh(z) - 190 ? 9 : Math.hypot(i * S / Q0.rx, j * S / Q0.rz)]; }, 320, .55);
+      for (const k of [-1260, -640, -20]) for (let j = -9; j < 9; j++) { const a = Q0.z + j * 156, b = a + 156; if (Math.hypot((k + Q0.off) / Q0.rx, (a + 78 - Q0.z) / Q0.rz) < .95 && k < -100 || k === -20 && Math.abs(j + .5) < 8) strip(sh(a) + (k === -20 ? -150 : k), a, sh(b) + (k === -20 ? -150 : k), b, k === -20 ? 20 : 15, 0x77736a, 1); }
+      for (const j of [-3, -1, 1, 3]) { const z = Q0.z + (j * 2 + .5) * S, h = Q0.rx * Math.sqrt(1 - ((z - Q0.z) / Q0.rz) ** 2) * .97; strip(sh(z) - Q0.off - h, z, sh(z) - 150, z, 15, 0x77736a, 1); }
+      { const z = Q0.z - 78, x = sh(z) - 330, y = gy(x, z); solid(x, y, z, 74, 44, 92, 220, [put('box', x, y, z, 60, 22, 92, 0xe6d3a0), put('cyl', x + 34, y, z, 46, 26, 46, 0xf0e4c0), put('box', x - 6, y + 22, z, 40, 14, 54, 0xdcc894), put('dome', x + 30, y + 26, z, 42, 15, 42, 0x8c6a4c), put('dome', x - 8, y + 36, z, 34, 12, 34, 0x7c9a8c)]); }
+      holy(sh(Q0.z + 390) - 700, Q0.z + 390, .95, port);
+      /* three piers with cranes, containers and a ship alongside */
+      for (const k of [-1, 0, 1]) {
+        const z = Q0.z + k * 430 + 30, x0 = sh(z) - 60, L = 430, y = 5; put('box', x0 + L / 2, -32, z, L, 32 + y, 62, 0xa7a9a6);
+        for (let i = 0; i < 3; i++) { const x = x0 + 150 + i * 105, c = [0xc8642c, 0x3f6f9c, 0xd0a83a][(i + k + 3) % 3], ps = []; for (const e of [-1, 1]) for (const f of [-1, 1]) ps.push(put('box', x + e * 8, y, z + f * 12, 2.2, 38, 2.2, c)); ps.push(put('box', x, y + 36, z, 19, 4, 27, c), put('box', x, y + 40, z + 12, 4, 3.4, 92, c), put('box', x, y + 43, z - 8, 9, 7, 9, 0xe6e9ea), put('box', x, y + 40, z, 2.6, 22, 2.6, c)); solid(x, y, z, 20, 62, 28, 70, ps); }
+        for (let i = 0; i < 8; i++) { const x = x0 + 30 + i * 46, h = 5 + (rnd() * 3 | 0) * 5; if (rnd() < .75) solid(x, y, z - 20, 30, h, 13, 30, [put('box', x, y, z - 20, 30, h, 13, pick([0x9c4a34, 0x3e5f7c, 0x4f7a58, 0xb08a3c, 0x8a8f92]))]); }
+        if (k < 1) { const x = x0 + L * .6, w = z + 54, c = pick([0x7a2f2a, 0x2c4256, 0x33443a]), ps = [put('box', x, -4, w, 168, 12, 25, c), put('box', x + 92, -3, w, 20, 11, 15, c), put('box', x - 66, 8, w, 24, 22, 22, 0xeceeec), put('box', x - 66, 30, w, 8, 9, 8, 0xc8642c)]; for (let i = 0; i < 6; i++) ps.push(put('box', x - 38 + i * 20, 8, w, 18, 5 + (rnd() * 3 | 0) * 4, 21, pick([0x9c4a34, 0x3e5f7c, 0x4f7a58, 0xb08a3c, 0xd9dde0]))); solid(x, 0, w, 190, 30, 25, 160, ps); }
+      }
+      /* the breakwater and its lighthouse */
+      for (let i = 0; i < 10; i++) { const z = Q0.z - 560 + i * 120, x = sh(Q0.z) + 640; put('box', x, -48, z, 22, 53, 124, i % 2 ? 0x94989a : 0xa0a4a5); }
+      { const x = sh(Q0.z) + 640, z = Q0.z - 600; solid(x, 5, z, 16, 48, 16, 60, [put('box', x, -48, z, 40, 54, 40, 0x94989a), put('cyl', x, 6, z, 11, 34, 11, 0xf2f4f4), put('cyl', x, 40, z, 8, 6, 8, 0x3a3f42), put('dome', x, 46, z, 10, 5, 10, 0xb8322a)]); }
+      W.port = W.objective(Q0.name, 'vp', 'città', Q0.x, Q0.z, port, .7, 0); W.port.y = 80; W.port.rx = Q0.rx * .8; W.port.rz = Q0.rz;
+    }
+    /* the cities in the order they have to fall, and the one that comes next */
+    W.cities = W.port ? [W.port, W.city] : [W.city]; W.nextCity = () => W.port && !W.port.dead ? W.port : W.city;
 
     /* ---- northern industry ---- */
     rnd = wild;                                          // from here on the dice belong to this map
@@ -310,6 +335,21 @@
       { const { x, z } = bun, P = [block('box', x, z, 90, 13, 60, 0xa79a80, { hp: 420, kind: 'bunker' })]; for (const e of [-1, 1]) { P.push(block('hang', x + e * 105, z + 20, 40, 17, 52, 0xb09f7c, { hp: 170, kind: 'bunker' })); P.push(block('box', x + e * 60, z - 90, 26, 9, 20, 0x9c8c66, { hp: 80, kind: 'bunker' })); } P.push(block('box', x + 20, z + 70, 3, 44, 3, 0x7c8488, { hp: 40, kind: 'tower' })); W.objective(TX('Command Bunker', 'Bunker di comando'), 'vp', 'base', x, z, P, .7, 9).y = 40; }
     }
 
+    /* ---- Ukraine: the nuclear power plant. Three reactors under their domes, the turbine halls, two cooling towers ---- */
+    if (gen.nuke) {
+      const { x, z } = gen.nuke, P = [], y = gy(x, z) - 1, big = (s, h) => { s.onKill = (q, by, quiet) => { if (quiet !== true) G.fx.boom(s.x, s.y + h, s.z, 3, 'fuel'); }; return s; };
+      for (let k = 0; k < 3; k++) {
+        const X0 = x - 400 + k * 185, Z0 = z - 60;
+        P.push(big(W.add({ x: X0, y: y - 8, z: Z0, hx: 37, hy: 82, hz: 37, hp: 330, kind: 'plant', side: 'vp', parts: [put('box', X0, y, Z0, 74, 26, 74, 0xc9ccc8), put('cyl', X0, y + 26, Z0, 50, 28, 50, 0xe2e4e0), put('dome', X0, y + 54, Z0, 50, 20, 50, 0xd4d7d3), put('cyl', X0 + 30, y + 26, Z0 - 30, 5, 52, 5, 0xc0453a)] }), 50));
+        P.push(block('bld', X0, z + 62, 150, 34, 62, k % 2 ? 0xb4bcc2 : 0xa9b4bd, { hp: 190, kind: 'plant', y }));
+      }
+      for (const k of [-1, 1]) { const X0 = x + 330, Z0 = z + k * 125, s = W.add({ x: X0, y: y - 8, z: Z0, hx: 46, hy: 138, hz: 46, hp: 170, kind: 'plant', side: 'vp', low: .25, parts: [put('cool', X0, y, Z0, 92, 130, 92, 0xcfd3d2)] }); P.push(s); W.smokes.push({ s, x: X0, y: y + 130, z: Z0, steam: 1 }); }
+      P.push(block('box', x + 190, z - 150, 110, 18, 44, 0xb9b3a4, { hp: 110, kind: 'plant' }), block('stack', x + 190, z - 60, 15, 120, 15, 0xffffff, { hp: 80, kind: 'plant' }));
+      for (let i = 0; i < 12; i++) put('box', x - 430 + (i % 6) * 70, y, z + 190 + (i / 6 | 0) * 60, 3, 30, 3, 0x5f6a66);
+      strip(x - 560, z + 130, x + 480, z + 130, 14, 0x6c6e6e, .7, 60); strip(x + 60, z + 130, x + 60, z + 430, 14, 0x6c6e6e, .7, 60);
+      W.objective(TX('Nuclear Power Plant', 'Centrale nucleare'), 'vp', 'centrale', x, z, P, .7, 10).y = 90;
+    }
+
     /* ---- carrier ---- */
     {
       const { x, z } = gen.fleet, g = new GB(), grey = 0x8f979b;
@@ -373,6 +413,10 @@
     const guard = (side, o, l) => { const e = W.BASE[side === 'us' ? 'vp' : 'us'], h = Math.atan2(e.x - o.x, o.z - e.z); for (const [k, an, d] of l) { const a = h + an * Math.PI / 180, x = o.x + Math.sin(a) * d, z = o.z - Math.cos(a) * d; k === 'sam' ? sam(side, x, z) : dig(k, side, x, z); } };
     /* the city: a ring of guns, two groups of missiles in front and one behind it, on the side of the railway yard */
     guard('vp', C, [['sam', -38, 4300], ['sam', 34, 4300], ['sam', 165, 3900], ['aaa', -65, 2700], ['aaa', -22, 2500], ['aaa', 22, 2500], ['aaa', 65, 2700], ['aaa', 180, 2500], ['zsu', -40, 1500], ['zsu', 40, 1500], ['ir', 0, 3100], ['ir', 120, 2500]]);
+    /* Odessa: missiles on the landward sides, guns round it and by the shore */
+    if (W.PORT) guard('vp', W.PORT, [['sam', 20, 2900], ['sam', 100, 2700], ['aaa', -25, 1950], ['aaa', 12, 1700], ['aaa', 50, 1500], ['aaa', 90, 1500], ['aaa', 135, 1900], ['zsu', 0, 1500], ['zsu', 70, 1300], ['ir', 32, 2100], ['ir', 120, 1700]]);
+    /* the nuclear plant: the strongest ring of all, three groups of missiles and guns on every side */
+    if (gen.nuke) guard('vp', gen.nuke, [['sam', -32, 1900], ['sam', 32, 1900], ['sam', 178, 1700], ['aaa', 0, 1050], ['aaa', -38, 950], ['aaa', 38, 950], ['aaa', -80, 1000], ['aaa', 80, 1000], ['aaa', -130, 950], ['aaa', 130, 950], ['aaa', 180, 1000], ['zsu', -18, 720], ['zsu', 18, 720], ['zsu', -105, 800], ['zsu', 105, 800], ['ir', -58, 1350], ['ir', 58, 1350], ['ir', 150, 1300]]);
     /* the two airfields the war is fought from: a gun at each corner, the rest towards the enemy */
     for (const side of ['us', 'vp']) { const b = W.BASE[side], ex = side === 'us' ? 1 : -1; for (const q of [[-520, -1250], [-520, 1150], [1010, 1350], [980, -1500]]) dig('aaa', side, b.x + ex * q[0], b.z + q[1]); dig('zsu', side, b.x - ex * 420, b.z - 300); dig('zsu', side, b.x + ex * 1000, b.z + 560); dig('ir', side, b.x - ex * 700, b.z + 620); guard(side, b, [['sam', 24, 3300], ['ir', -30, 2700]]); }
     /* bridges: a gun at each end, missiles by the Dragon's Jaw */
@@ -414,6 +458,7 @@
       const asph = snow ? 0x77797a : 0x5d5a52, dirt = snow ? 0xa8a297 : 0x94795a, so = (k, s) => ends[k].slice().sort((a, b) => s * (a[1] - b[1]))[0], U0 = W.BASE.us, V0 = W.BASE.vp;
       /* the road north: Nakhon Phanom, the southern bridge, the Dragon's Jaw, the city; and a branch to Vinh */
       route([C.x - 40, C.z + C.rz * .9], so(TX('Dragon’s Jaw', 'Fauci del Drago'), 1), 13, asph); route(so(TX('Dragon’s Jaw', 'Fauci del Drago'), -1), so(south, 1), 13, asph); route(so(south, -1), [U0.x + 60, U0.z - 1950], 13, asph); route(so(TX('Dragon’s Jaw', 'Fauci del Drago'), -1), [V0.x - 700, V0.z - 1900], 13, asph); route([gen.plant.x, gen.plant.z + 300], [C.x, C.z + C.rz * .9], 9, dirt); route([gen.refinery.x, gen.refinery.z + 300], [C.x + 1300, C.z + C.rz * .8], 9, dirt);
+      if (W.PORT) { const q = W.PORT; route([W.coast(q.z) - q.off - q.rx * .9, q.z], so(TX('Dragon’s Jaw', 'Fauci del Drago'), q.z < jaw.z ? 1 : -1), 13, asph); route([gen.nuke.x + 60, gen.nuke.z + 430], so(TX('Dragon’s Jaw', 'Fauci del Drago'), gen.nuke.z < jaw.z ? 1 : -1), 9, asph); }
       for (const q of [gen.ammo, gen.fuel, gen.fort]) route([q.x, q.z + 330], [U0.x + 1100, U0.z + 300], 9, dirt);
       { const hubs = [[C.x, C.z + C.rz * .9], so(TX('Dragon’s Jaw', 'Fauci del Drago'), 1), so(TX('Dragon’s Jaw', 'Fauci del Drago'), -1), [V0.x - 700, V0.z - 1900], so(south, 1), so(south, -1), [U0.x + 60, U0.z - 1950]]; gen.villages.forEach((v, i) => { if (i % 2) route([v.x, v.z], hubs.reduce((a, q) => Math.hypot(q[0] - v.x, q[1] - v.z) < Math.hypot(a[0] - v.x, a[1] - v.z) ? q : a), 7, dirt); }); }
     }
@@ -440,7 +485,7 @@
     for (const g of W.guns) { if (g.reload > 0) g.reload -= dt; if (g.s.alive && Math.abs(g.x - G.camPos.x) < 6000 && Math.abs(g.z - G.camPos.z) < 6000) W.aimGun(g); }
     for (const b of W.beams) { const t = G.env.uTime.value * .16 + b.i * 2.1; b.m.visible = b.q.s.alive && G.env.uNight.value > .6; b.m.rotation.set(Math.sin(t * 1.3) * .5, 0, Math.cos(t) * .55); if (b.m.visible) { const p = b.m.position; G.fx.lamp(p.x, p.y + 6, p.z, G.SENSE.BY_SEARCHLIGHT[1], G.SENSE.BY_SEARCHLIGHT[0]); if (G.seeing) G.fx.spot(p.x, p.y + 4, p.z, 7, 0xffffff, 0, G.SENSE.lamp); } }
     for (let i = anims.length - 1; i >= 0; i--) if (!anims[i](dt)) anims.splice(i, 1);
-    sm -= dt; if (sm < 0) { sm = .34; for (const s of W.smokes) if (s.s.alive === !s.burn && G.camPos.distanceToSquared(T.p.set(s.x, s.y, s.z)) < 9e7) { if (s.burn) { G.fx.glow(s.x, s.y + 6, s.z, 0, 24, 0, 12, 5, .9, 0xff8a30, .95, G.SENSE.fire); G.fx.puff(s.x, s.y + 14, s.z, U.rand(6, 11), U.rand(13, 18), U.rand(-2, 2), 10, 46, 9, 0x17140f, 0x3a352e, { drag: .06 }); } else if (s.flame) G.fx.glow(s.x, s.y + 5, s.z, 0, 9, 0, 9, 3, .8, 0xffa040, .9, G.SENSE.fire); else G.fx.puff(s.x, s.y, s.z, U.rand(3, 8), U.rand(7, 11), U.rand(-2, 2), 7, 27, 7.5, 0x8d8a86, 0xb9b8b4, { drag: .1 }); } }
+    sm -= dt; if (sm < 0) { sm = .34; for (const s of W.smokes) if (s.s.alive === !s.burn && G.camPos.distanceToSquared(T.p.set(s.x, s.y, s.z)) < 9e7) { if (s.burn) { G.fx.glow(s.x, s.y + 6, s.z, 0, 24, 0, 12, 5, .9, 0xff8a30, .95, G.SENSE.fire); G.fx.puff(s.x, s.y + 14, s.z, U.rand(6, 11), U.rand(13, 18), U.rand(-2, 2), 10, 46, 9, 0x17140f, 0x3a352e, { drag: .06 }); } else if (s.steam) G.fx.puff(s.x, s.y, s.z, U.rand(3, 8), U.rand(8, 13), U.rand(-2, 2), 26, 62, 9, 0xe4eaee, 0xf3f6f8, { drag: .1 }); else if (s.flame) G.fx.glow(s.x, s.y + 5, s.z, 0, 9, 0, 9, 3, .8, 0xffa040, .9, G.SENSE.fire); else G.fx.puff(s.x, s.y, s.z, U.rand(3, 8), U.rand(7, 11), U.rand(-2, 2), 7, 27, 7.5, 0x8d8a86, 0xb9b8b4, { drag: .1 }); } }
   };
   W.resetSites = () => {
     if (W.sites) { W.scene.remove(W.sites); W.sites.traverse(o => { if (o.isInstancedMesh) o.dispose(); if (o.geometry && !o.geometry.shared) o.geometry.dispose(); }); }

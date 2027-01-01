@@ -150,6 +150,8 @@
 
   /* ---------- flares: they burn for BURN seconds, and for as long a heat seeker can take one; DECOY: how likely each pair is to draw off a missile, or to break the LOCK of one still on the rail ---------- */
   G.BURN = 5; G.DECOY = .3;
+  /* an all-aspect head (W.all) in the half in front of its target e sees less of the engine: flares fool it half as often again */
+  G.decoy = (K, from, e) => G.DECOY * (K && K.all && (e.pos.x - from.x) * e.f.x + (e.pos.y - from.y) * e.f.y + (e.pos.z - from.z) * e.f.z < 0 ? 1.5 : 1);
   G.stepFlares = dt => {
     for (let i = G.flares.length - 1; i >= 0; i--) {
       const f = G.flares[i]; f.t += dt; if (f.t > f.life) { f.alive = false; G.flares.splice(i, 1); continue; }
@@ -340,7 +342,6 @@
   };
   const stinger = g => (g.side === 'us') !== !!W.snow;      // whose heat seekers on the ground are Stingers: the Americans', and in Ukraine the Ukrainians'; the other side's are Strelas
   const firer = (g, n) => ({ site: g, side: g.side, name: 'SAM ' + n, alive: true, seek: {} });
-  const tailOn = (g, p) => (p.pos.x - g.x) * p.f.x + (p.pos.y - g.y) * p.f.y + (p.pos.z - g.z) * p.f.z > 0;      // a heat seeker on the ground too needs the engine in sight: the rear half of the aircraft
   G.stepGuns = dt => {
     stepShells(dt); const L = G.level, on = G.groundFire;
     for (const g of W.guns) {
@@ -348,13 +349,13 @@
       if (g.kind === 'gbr') { if (g.look <= 0) samLook(g, G.AA.sam); if (g.t) g.hold += dt; }
       else if (g.kind === 'sam') { const r = g.radar && g.radar.s.alive ? g.radar : null; g.t = r ? r.t : null; g.hold = r && r.t ? r.hold : 0; }      // without its radar a launcher is dead weight
       else if (g.look <= 0) {                              // pick the nearest thing in reach
-        g.look = R(.4, .6); let best = 1e9; g.t = null; if (on) for (const p of G.planes) if (p.alive && p.side !== g.side && !p.ground && !(p.ai && p.ai.role === 'rescue')) { const d = Math.hypot(p.pos.x - g.x, p.pos.y - g.y, p.pos.z - g.z); if (d < K.rng && d < best && (g.kind !== 'ir' || (d > 550 && p.agl > 45 && tailOn(g, p)))) { best = d; g.t = p; } }
+        g.look = R(.4, .6); let best = 1e9; g.t = null; if (on) for (const p of G.planes) if (p.alive && p.side !== g.side && !p.ground && !(p.ai && p.ai.role === 'rescue')) { const d = Math.hypot(p.pos.x - g.x, p.pos.y - g.y, p.pos.z - g.z); if (d < K.rng && d < best && (g.kind !== 'ir' || (d > 550 && p.agl > 45))) { best = d; g.t = p; } }
       }
       const t = g.t && g.t.alive ? g.t : null; if (t) { a.copy(t.pos).sub(b.set(g.x, g.y, g.z)); const yw = Math.atan2(a.x, -a.z), el = Math.atan2(a.y, Math.hypot(a.x, a.z)); g.yaw += U.clamp(U.wrap(yw - g.yaw), -dt * 1.5, dt * 1.5); g.el += U.clamp(U.clamp(el, .05, 1.45) - g.el, -dt, dt); g.on = Math.abs(U.wrap(yw - g.yaw)) < .16; } else { g.yaw = U.wrap(g.yaw + dt * (g.kind === 'gbr' ? 1.6 : g.kind === 'sam' && !(g.radar && g.radar.s.alive) ? 0 : .22) * g.dir); g.el += U.clamp(.5 - g.el, -dt * .3, dt * .3); g.on = false; }
       if (g.kind === 'gbr' || !t || !g.on || g.cd > 0 || (g.kind === 'sam' && g.hold < K.hold)) continue; const d = a.length(), err = t.player || t.human ? L.flak : 1.5; b.set(g.x, g.y, g.z);
       if (g.kind === 'sam' || g.kind === 'ir') { if (G.net.client) continue;      // a guest is told by the host
         const big = g.kind === 'sam', at = big ? 'samAt' : 'irAt'; g.cd = (big ? (g.side === 'us' ? R(26, 40) : R(17, 28)) : R(13, 22)) / L.sam; if (t.age < (t[at] || (big ? 11 : 6))) { g.cd = R(1, 3); continue; }
-        if (W.los(b, t.pos) && (big || tailOn(g, t))) { t[at] = t.age + R(11, 17) / L.sam; b.y += big ? 3 : 1; G.fireMissile(firer(g, big ? K[g.side] : K[stinger(g) ? 'us' : 'vp']), big ? (g.side === 'vp' || W.snow ? 'sam' : 'hawk') : stinger(g) ? 'chap' : 'strela', t, b); if (g.fired) g.fired(); } continue;
+        if (W.los(b, t.pos)) { t[at] = t.age + R(11, 17) / L.sam; b.y += big ? 3 : 1; G.fireMissile(firer(g, big ? K[g.side] : K[stinger(g) ? 'us' : 'vp']), big ? (g.side === 'vp' || W.snow ? 'sam' : 'hawk') : stinger(g) ? 'chap' : 'strela', t, b); if (g.fired) g.fired(); } continue;
       }
       if (g.kind === 'aaa' && t.agl > 330) { g.burst++; g.cd = g.burst % 5 ? .24 : R(1.4, 2.8); if (d < K.rng) shoot(g, t, d, err); continue; }
       /* streams of tracer at anything low */

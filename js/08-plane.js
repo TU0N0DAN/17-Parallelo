@@ -484,10 +484,10 @@
     flare() {
       if (this.flCd > 0 || this.flares <= 0 || this.ground) return false; this.flares--; this.flCd = .45;
       for (const s of [-1, 1]) { const v = this.vel.clone().multiplyScalar(.72).addScaledVector(this.r, s * R(14, 24)).addScaledVector(this.u, -R(12, 20)); G.flares.push({ pos: this.at([s * .6, -.6, this.T.len * .35], new V3()), vel: v, t: 0, life: G.BURN, alive: true }); }
-      /* a heat seeker still on the rail that holds this aircraft: the same three chances in ten to lose its LOCK to the flare. While that one burns, inside the ring, it cannot take the aircraft again (seeker) */
-      for (const q of G.planes) { const s = q.seek; if (q !== this && !q.mirror && q.alive && s.kind === 'ir' && s.state === 3 && s.target === this && Math.random() < G.DECOY) { s.decoy = s.target = G.flares[G.flares.length - 1]; s.from = this; s.t = 0; s.state = 2; } }
-      if (G.net.on) G.net.flared(this); for (const m of G.missiles) if (m.target === this && !m.ghost && m.W.kind === 'ir' && m.pos.distanceTo(this.pos) < 2600) {      // heat only: a radar does not see them; three chances in ten for each pair of flares
-        if (Math.random() < G.DECOY) { m.target = G.flares[G.flares.length - 1]; m.fooled = true; } }
+      /* a heat seeker still on the rail that holds this aircraft: the same chances (G.decoy) to lose its LOCK to the flare. While that one burns, inside the ring, it cannot take the aircraft again (seeker) */
+      for (const q of G.planes) { const s = q.seek; if (q !== this && !q.mirror && q.alive && s.kind === 'ir' && s.state === 3 && s.target === this && Math.random() < G.decoy(q.weapon && q.weapon.W, q.pos, this)) { s.decoy = s.target = G.flares[G.flares.length - 1]; s.from = this; s.t = 0; s.state = 2; } }
+      if (G.net.on) G.net.flared(this); for (const m of G.missiles) if (m.target === this && !m.ghost && m.W.kind === 'ir' && m.pos.distanceTo(this.pos) < 2600) {      // heat only: a radar does not see them; three chances in ten for each pair of flares, four and a half for an all-aspect head in front of the aircraft
+        if (Math.random() < G.decoy(m.W, m.pos, this)) { m.target = G.flares[G.flares.length - 1]; m.fooled = true; } }
       if (this.player) G.audio.flare(); return true;
     }
     /* a cloud of chaff: six times in ten (G.BREAK, 09-weapons) every radar that holds this aircraft lets go of it, and for as long as the cloud lasts (G.CHAFF) none can take it again; radar missiles on their way go for the cloud. No use against heat seekers */
@@ -520,7 +520,7 @@
         const ally = e.side !== this.foe; if (!e.alive || (ally && (!this.player || e === this || e.ground))) continue; a1.copy(e.pos).sub(this.pos); const d = a1.length(); if (d > Math.max(K.max * 1.5, this.player ? G.IRMAX * 1.12 : 5600)) continue; a1.divideScalar(d);
         const mine = s.kind === 'ir' && this.player, off = mine ? G.offRing(this, e) : Math.acos(U.clamp(a1.dot(this.f), -1, 1)), held = s.state === 3 && s.target === e, cone = mine ? G.ircNow() : held ? K.gimbal : K.cone; if (off > cone * (held || mine ? 1 : 1.25)) continue;      // the player's heat seeker sees what is inside its ring and nothing else: out of the ring, no lock
         const asp = Math.acos(U.clamp(e.f.dot(a1), -1, 1)); let max = K.max, ok = true, no = '';
-        if (s.kind === 'ir' && this.player) { max = G.IRMAX; if (asp > Math.PI / 2) { ok = false; no = TX('Get behind the target', 'Mettiti dietro al bersaglio'); } }      // the player's: 5 nm, anywhere in the rear half
+        if (s.kind === 'ir' && this.player) { max = G.IRMAX; if (!K.all && asp > Math.PI / 2) { ok = false; no = TX('Get behind the target', 'Mettiti dietro al bersaglio'); } }      // the player's: 5 nm, anywhere in the rear half; AIM-9X and R-73 from every side
         else if (s.kind === 'ir') { max *= (e.ab ? 1.25 : .45 + e.rpm * .3 + e.thr * .25) * U.lerp(1, .5, U.clamp(asp / Math.PI, 0, 1)); if (asp > K.aspect) { ok = false; no = K === G.WPN.k13 ? TX('K-13: get on the enemy’s tail', 'K-13: mettiti in coda al nemico') : TX('Get behind the target', 'Mettiti dietro al bersaglio'); } }
         if (s.kind !== 'ir' || !this.player) max = Math.min(max, K.life * (K.mean * (this.speed * .75 + K.spd) - e.vel.dot(a1)));      // and never where the missile would run out before getting there
         if (d > max) { ok = false; no = no || TX('Target too far', 'Bersaglio lontano'); } if (d < K.min * .8) { ok = false; no = TX('Too close', 'Troppo vicino'); } if (s.kind === 'radar' && (G.chaffed(e) || G.inClutter(e) || G.low(this) || G.meteo.jam(this.pos, e.pos, this.id))) ok = false; if (off > cone) ok = false;

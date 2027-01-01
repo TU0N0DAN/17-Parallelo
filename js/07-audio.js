@@ -281,7 +281,7 @@
       if (v > 0) { say('mayday', true, v); if (REC.mayday.s) to(REC.mayday.s.playbackRate, src ? dop(src) : 1, .04); } else if (live || paused) say('mayday', false); else rec('mayday', 0); }
     /* blackout and redout: GBREATH over and over for as long as it lasts (kept half a second, so that it does not start again at every flicker); then it stops and BREATH goes on in its place, over and over, until the next one or the end of this aircraft's flight */
     gbT = !live ? 0 : G.strain !== 0 ? .5 : gbT - dt; if (gbT > 0) puff = true; rec('gbreath', gbT > 0 ? .85 : 0); rec('breath', live && puff && gbT <= 0 ? .85 : 0);
-    say('ejectMig', live && p.mayday && !p.ground && !heli && !p.west, .8);      // and on their aircraft the voice that says to get out, two seconds between rounds
+    say('ejectMig', live && p.mayday && (p.doom || p.dmg.fire > 0) && !p.ground && !heli && !p.west, .8);      // and on their aircraft the voice that says to get out, two seconds between rounds
     whistle(paused);
     /* guns */
     for (const q in N) { let w = 0, o = null; const up = (g, a) => { if (g > w) { w = g; o = a; } }; for (const a of G.planes) if (a.alive && !paused) { if (a.firing && !a.mute && a.T.gun && a.T.gun.snd === q) up(a === p ? (q === 'gsh' || q === 'gau' ? .75 : .62) * (far ? ear(a.pos.x, a.pos.y, a.pos.z)[1] : 1) : ear(a.pos.x, a.pos.y, a.pos.z)[1] * .42, a); if (a.turretOn && q === 'quad') up(a === p && !far ? .4 : ear(a.pos.x, a.pos.y, a.pos.z)[1] * .3, a); } if (o) { to(N[q].s.playbackRate, dop(o), .02); to(N[q].l.frequency, o === p ? N[q].f : veil(N[q].f, 800, shut), .03); } if (w !== N[q].v) { N[q].v = w; to(N[q].g.gain, w, w ? .006 : .035); } }

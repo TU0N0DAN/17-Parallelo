@@ -3,7 +3,7 @@
 const { chromium } = require('playwright'), fs = require('fs'), path = require('path'), R = path.join(__dirname, '..');
 (async () => {
   const [, , forma = 'wide', caso, foto] = process.argv, b = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'] });
-  const c = await b.newContext({ viewport: forma === 'tall' ? { width: 440, height: 840 } : { width: 832, height: 362 }, hasTouch: true, isMobile: true, serviceWorkers: 'block' }), pg = await c.newPage();
+  const c = await b.newContext({ viewport: forma === 'tall' ? { width: 440, height: 840 } : { width: 832, height: 362 }, deviceScaleFactor: +process.env.DPR || 1, hasTouch: true, isMobile: true, serviceWorkers: 'block' }), pg = await c.newPage();
   pg.on('pageerror', e => { console.log('ERRORE', e.message); process.exitCode = 1; });
   await c.route('**/*', r => { const u = new URL(r.request().url()), f = path.join(R, u.pathname === '/' ? 'index.html' : u.pathname); return u.host === 'g.test' && fs.existsSync(f) ? r.fulfill({ path: f }) : r.abort(); });
   await pg.goto('https://g.test/'); await pg.waitForFunction(() => window.G && G.start && G.frame && document.getElementById('m-go'), { timeout: 60000 }); await pg.waitForTimeout(2500);

@@ -1,0 +1,65 @@
+/* The Kinzhal of the MiG-31: its flight, and what guides it. Everything here is the game's own model, scaled to a map eighty kilometres long: speeds, heights, ranges and errors are chosen to play well and are not
+   measurements of the real missile, whose guidance and accuracy have only been described by those who make it and those who were shot at with it.
+   Three pieces, each on its own:
+   PATHS: the shape of the flight. GUIDE: who tells the missile where it is and where its target is; each is a list of sensors, run one after the other on the same navigation state n. fly: motor, drag and steering, which
+   know nothing of the sensors and only chase the point they are given (n.aim). A new kind of guidance is a new sensor and a line of GUIDE */
+{
+  const G = window.G, U = G.U, W = G.W, V3 = THREE.Vector3, R = U.rand, a = new V3(), b = new V3(), c = new V3(), GR = 9.8;
+  const K = G.WPN.kinzhal, sound = y => 340.3 - .0041 * U.clamp(y, 0, 11000);
+  const Z = G.KINZ = { LOW: 2500, MIN: 4000, MAX: 60000, BURN: 13, PUSH: 124, DRAG: 3.1e-5, TURN: 380 };      // m, m, m, seconds of motor, m/s² of its push, drag at sea level (1/m), the hardest it can turn (m/s²)
+  Z.PATHS = {
+    high: { name: TX('HIGH', 'ALTA'), top: (d, y) => Math.min(25000, Math.max(y + 1500, 5000 + d * .42)), dive: 1.25, weave: 0 },       // a tall arc and a steep fall: fast to the end, seen from far
+    low: { name: TX('LOW', 'BASSA'), top: (d, y) => Math.min(11000, Math.max(y, 4500 + d * .12)), dive: 2.1, weave: 1 }                // flatter, in thicker air: slower, and it weaves on the way down
+  };
+  const say = (m, t, c) => { if (m.owner.player) G.say((m.tag || K.short) + ': ' + t, c, 2.6); };
+  /* the sensors. n.e: how far the place it believes in is from the true coordinates; n.to: the coordinates; each returns what the status panel writes */
+  Z.SENSORS = {
+    /* the inertial platform is always on. Alone it drifts, slowly at first and then faster; nothing can jam it */
+    ins: { name: 'INS', run(m, n, dt) { n.v += .11 * dt; if (!n.fix) n.e.addScaledVector(n.d, n.v * dt); return n.fix ? 'INS' : 'INS ±' + Math.round(n.e.length()) + ' m'; } },
+    /* satellites take the drift away. Round the city, and at random elsewhere, the enemy jams them for a while */
+    sat: { name: 'SAT', run(m, n, dt) { if (m.t > n.at && !n.till) { n.till = m.t + R(8, 30); say(m, TX('satellites jammed, continuing on inertial', 'satelliti disturbati, continua con l’inerziale'), 'warn'); } n.fix = !(n.till && m.t < n.till); if (n.fix) { if (n.till) { n.till = 0; n.at = 1e9; say(m, TX('satellites regained', 'satelliti ritrovati'), 'info'); } n.e.multiplyScalar(Math.exp(-.9 * dt)); n.v = Math.min(n.v, .6); } return n.fix ? 'SAT OK' : TX('SAT JAMMED', 'SAT DISTURBATO'); } },
+    /* an eye in the nose, in the last seconds only: it compares what it sees with the target it was given and takes the nearest enemy structure round the point. It follows a ship that moves; a storm blinds it */
+    eye: { name: TX('SEEKER', 'TESTATA'), run(m, n) {
+      if (m.ph !== 3) return TX('SEEKER OFF', 'TESTATA SPENTA'); if (G.meteo.inside(a.copy(n.aim)) > .3 || G.meteo.inside(m.pos) > .3) { n.got = null; return TX('SEEKER BLIND', 'TESTATA CIECA'); }
+      if (n.got && !n.got.alive) n.got = null; if (!n.got && m.pos.distanceTo(n.aim) < 16000) { let s = 420; W.near(n.aim.x, n.aim.z, 420, o => { if (!o.alive || o.of || o.side === m.side || o.kind === 'pier') return; const d = Math.hypot(o.x - n.to.x, o.z - n.to.z); if (d < s) { s = d; n.got = o; } }); }
+      if (!n.got) return TX('SEEKER SEARCH', 'TESTATA CERCA'); n.eye.set(n.got.x, Math.max(n.got.y || 0, W.ground(n.got.x, n.got.z)), n.got.z); return TX('SEEKER ON TARGET', 'TESTATA SUL BERSAGLIO'); } }
+  };
+  Z.GUIDE = { ins: { name: 'INS', by: ['ins'] }, sat: { name: 'INS+SAT', by: ['ins', 'sat'] }, eye: { name: TX('INS+SAT+SEEKER', 'INS+SAT+TESTATA'), by: ['ins', 'sat', 'eye'] } };
+  Z.PHASE = [TX('RELEASE', 'SGANCIO'), TX('BOOST', 'SPINTA'), TX('CRUISE', 'CROCIERA'), TX('TERMINAL', 'FINALE')];
+  Z.set = Object.assign({ guide: 'eye', path: 'high' }, U.load('kinzhal', {})); if (!Z.GUIDE[Z.set.guide]) Z.set.guide = 'eye'; if (!Z.PATHS[Z.set.path]) Z.set.path = 'high';
+  Z.pick = (k, v) => { Z.set[k] = v; U.save('kinzhal', Z.set); G.audio.click(); };
+
+  /* ---------- where it can be sent from here (the green zone of the map, G.reach): further the higher and the faster the aircraft is, less to the sides, nothing below LOW ---------- */
+  Z.reach = (p, th) => { th = Math.abs(th); return th > 1.3 || p.ground || p.pos.y < Z.LOW ? 0 : Math.min(Z.MAX, 8000 + p.pos.y * 2 + p.speed * 35) * Math.max(.3, .4 + .6 * Math.cos(th)); };
+  Z.held = p => p && p.weapon && p.weapon.W.hyper ? p.weapon : null;
+  /* can it go now: what the panel says before the launch */
+  Z.ready = p => p.ground ? TX('ON THE GROUND', 'A TERRA') : p.pos.y < Z.LOW ? TX('CLIMB ABOVE ', 'SALI OLTRE ') + Z.LOW / 1000 + ' km' : !p.gps ? TX('NO COORDINATES', 'NESSUNA COORDINATA') : !G.inZone(p, p.gps.pos) ? TX('OUT OF RANGE', 'FUORI PORTATA') : '';
+  /* what stands at the coordinates: an objective by its name, anything else as a point */
+  Z.what = g => { if (!g) return ''; for (const o of W.objectives) if (!o.dead && Math.hypot(o.x - g.pos.x, o.z - g.pos.z) < 400) return o.name; return g.name || ''; };
+  Z.time = d => 4 + d / 1400;      // rough time of flight before the launch, seconds
+
+  /* ---------- the launch: let go, it falls clear for a second and a quarter, then the motor lights ---------- */
+  Z.launch = (m, target) => {
+    const own = m.owner.player, g = Z.GUIDE[own ? Z.set.guide : 'eye'], p = Z.PATHS[own ? Z.set.path : 'high'], to = target.pos.clone(), cty = W.city, near = !cty.dead && Math.hypot(to.x - cty.x, to.z - cty.z) < 5500;
+    m.target = { pos: to.clone(), vel: new V3(), alive: true }; m.gd = g; m.path = p; m.ph = 0; m.t = -1.25; m.fall = 3; m.dv = m.owner.vel.clone(); m.d0 = Math.hypot(to.x - m.pos.x, to.z - m.pos.z); m.y0 = m.pos.y; m.top = p.top(m.d0, m.pos.y); m.vmax = 0; m.what = Z.what(target);
+    m.nk = { to, aim: to.clone(), e: new V3(), eye: new V3(), d: new V3(R(-1, 1), 0, R(-1, 1)).normalize(), v: .5, fix: false, got: null, at: Math.random() < (near ? .6 : .25) ? R(3, 16) : 1e9, till: 0 }; m.st = g.by.map(() => '');
+  };
+  /* ---------- one step of the flight. true when it has come to the ground or to its point ---------- */
+  Z.fly = (m, dt) => {
+    if (m.t < 0) { m.pos.addScaledVector(m.dv, dt); m.fall += GR * dt; m.pos.y -= m.fall * dt; m.speed = m.dv.length(); return false; }
+    const n = m.nk; for (let i = 0; i < m.gd.by.length; i++) m.st[i] = Z.SENSORS[m.gd.by[i]].run(m, n, dt); n.aim.copy(n.to).add(n.e); n.aim.y = Math.max(n.to.y, W.ground(n.aim.x, n.aim.z)); if (n.got) n.aim.lerp(n.eye, 1);
+    m.target.pos.copy(n.aim); const dx = n.aim.x - m.pos.x, dz = n.aim.z - m.pos.z, d = Math.hypot(dx, dz), h = m.pos.y - n.aim.y, v = m.speed;
+    m.ph = m.ph === 3 || d < h * m.path.dive + v * 1.2 ? 3 : m.t < Z.BURN ? 1 : 2; m.togo = Math.hypot(d, h);
+    /* where the nose should point: in the climb and on the way the height of the path ahead, at the end straight at the point, with a weave that dies out before the impact */
+    if (m.ph === 3) { b.set(dx, -h, dz).normalize(); if (m.path.weave && m.togo > 4000) { c.set(-dz, 0, dx).normalize(); b.addScaledVector(c, Math.sin(m.t * 1.7) * .16 * Math.min(1, (m.togo - 4000) / 5000)).normalize(); } }
+    else { const up = U.clamp((m.top - m.pos.y) / (v * 5), -.35, m.ph === 1 ? .95 : .35), f = Math.sqrt(1 - up * up) / (d || 1); b.set(dx * f, up, dz * f); }
+    const an = Math.acos(U.clamp(b.dot(m.dir), -1, 1)), mx = Z.TURN / Math.max(300, v) * dt * (m.ph === 3 ? 1 : .55); if (an > 1e-4) { c.crossVectors(m.dir, b); if (c.lengthSq() > 1e-10) m.dir.applyAxisAngle(c.normalize(), Math.min(an, mx)).normalize(); }
+    const air = Math.exp(-Math.max(0, m.pos.y) / 7800), burn = m.t < Z.BURN; m.speed = Math.max(260, v + ((burn ? Z.PUSH : 0) - Z.DRAG * air * v * v - GR * m.dir.y) * dt); m.vmax = Math.max(m.vmax, m.speed); m.mach = m.speed / sound(m.pos.y);
+    m.pos.addScaledVector(m.dir, m.speed * dt); if (m.fall > .05) { m.pos.y -= m.fall * dt; m.fall *= Math.exp(-3 * dt); }
+    const gy = W.ground(m.pos.x, m.pos.z); if (m.togo < 25 || m.pos.y <= gy || (m.pos.y < gy + 150 && W.hitAt(m.pos.x, m.pos.y, m.pos.z, 1))) { if (m.pos.y < gy) m.pos.y = gy; return true; }
+    /* past its point without touching anything: down on the ground below */ if (m.ph === 3 && m.togo < 400 && a.copy(n.aim).sub(m.pos).dot(m.dir) < 0) { m.pos.copy(n.aim); return true; } return false;
+  };
+  /* what the panel keeps showing for a few seconds after the end: how far from the coordinates it came down */
+  Z.end = m => { if (m.owner.player) Z.last = { t: performance.now(), tag: m.tag || K.short, miss: Math.hypot(m.pos.x - m.nk.to.x, m.pos.z - m.nk.to.z), got: !!m.nk.got, mach: m.speed / sound(m.pos.y), what: m.what }; };
+  Z.up = p => { let l = null; for (const m of G.missiles) if (m.owner === p && m.W.hyper && !m.ghost) l = m; return l; };      // the last one still in the air
+}

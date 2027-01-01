@@ -125,7 +125,7 @@
       /* the slices lie across the shortest way through the box as the eye sees it, so that they fall as close together as they can; from close by, across the way it looks */
       const R = m1.copy(top).sub(lo).length() / 2, d = m1.copy(top).add(lo).multiplyScalar(.5).sub(eye), D = d.length(), dir = u.uDir.value.set(0, 0, -1).transformDirection(cam.matrixWorld).transformDirection(mi); if (D > R) dir.lerp(d.multiplyScalar(1 / D), U.smooth(R, 1.6 * R, D)).normalize(); for (const k of ['x', 'y', 'z']) dir[k] *= (dir[k] / (top[k] - lo[k]) * R) ** 4; dir.normalize();
       m2.copy(top).add(lo).multiplyScalar(.5); const W = Math.abs(dir.x) * (top.x - lo.x) + Math.abs(dir.y) * (top.y - lo.y) + Math.abs(dir.z) * (top.z - lo.z), near = Math.max(0, eye.sub(m2).dot(dir) + W / 2 + cam.near), size = R / Math.max(D, R) / Math.tan(cam.fov * .00873); eye.add(m2);
-      const n = near >= W ? 0 : Math.min(CUTS, Math.ceil((size > 1.6 ? 22 : 10 + 70 * size) * (G.opt.gfx === 'bassa' || G.opt.gfx === 'retro' ? .5 : 1))); mistG.setDrawRange(0, n * 12); u.uCut.value.set(near, W, n || 1);
+      const n = near >= W ? 0 : Math.ceil(Math.min(CUTS, size > 1.6 ? 22 : 10 + 70 * size) * (G.fine() > 1 ? 1 : .4)); mistG.setDrawRange(0, n * 12); u.uCut.value.set(near, W, n || 1);
       u.uMap.value = M.t; u.uAt.value.set(M.z0, M.z1 - M.z0, M.X); u.uYs.value.set(M.y0, M.y1 - M.y0); u.uEnd.value.set(M.end, M.fade); u.uH.value = M.h; u.uAmt.value.set(g, s, w, (W - near) / (n || 1)); const f = 1 / M.k, z = e.t * 34 * .55; u.uFlow.value.set(z * 1.15 % 64, z * 1.25 * 3.1 % 64, f, Math.random());
       u.uS.value.copy(G.env.uSun.value).transformDirection(mi); u.uU.value.set(0, 1, 0).transformDirection(mi); mistM.uniformsNeedUpdate = true;
     };
@@ -341,8 +341,8 @@
     }
     haze(s, g, swell) {
       const on = (s > .03 || Math.abs(g) > .03) && this.pos.distanceToSquared(G.camPos) < 4e6 || this.player && this.age < .4;      // a moment at the start, empty, so that the first hard turn does not wait for the graphics card to get it ready
-      if (on && !this.vapM) { this.vapM = mist(); this.vapM.layers.mask = this.body.layers.mask; this.obj.add(this.vapM); }
-      if (this.vapM) { const e = this.vapM; e.visible = on; if (on) { e.map = mistMap(this.T, G.model(this.type, this.livery), Math.round((this.sweep || 0) * 5)); e.amt[0] = g; e.amt[1] = s; e.amt[2] = swell; e.t = this.age % 1000; } }
+      if (on && !this.vapM && G.fine()) { this.vapM = mist(); this.vapM.layers.mask = this.body.layers.mask; this.obj.add(this.vapM); }
+      if (this.vapM) { const e = this.vapM; e.visible = on && G.fine() > 0; if (on) { e.map = mistMap(this.T, G.model(this.type, this.livery), Math.round((this.sweep || 0) * 5)); e.amt[0] = g; e.amt[1] = s; e.amt[2] = swell; e.t = this.age % 1000; } }
     }
 
     /* how much of her weight the wings carry, for the angle between the nose and the way she goes */
@@ -587,7 +587,7 @@
     }
     /* visuals that follow the state */
     look(dt) {
-      const T = this.T, p = this.pos, far = p.distanceToSquared(G.camPos) > 1.4e6; this.hood(dt); for (const e of this.cabin) e.visible = !far && !this.left; this.wheels(dt); this.sync();
+      const T = this.T, p = this.pos, far = p.distanceToSquared(G.camPos) > 1.4e6; this.hood(dt); for (const e of this.cabin) e.visible = !far && !this.left && (e !== this.crewM || G.fine() > 1); this.wheels(dt); this.sync();
       { const k = this.gearK; this.gearM.visible = k > .04; if (this.gearM.visible) { this.gearM.scale.y = .1 + .9 * k; this.gearM.position.y = (1 - k) * T.gear * -.12; } }
       if (this.rotor) {
         const H = T.heli, k = this.rpm; this.spin += dt * k * H.main[4]; this.rotor.rotation.y = this.spin; this.tailR.rotation.x = this.spin * 4.7; this.disc.visible = k > .45; this.rotor.visible = !far || k < .5;

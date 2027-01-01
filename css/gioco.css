@@ -214,3 +214,5 @@ body.down #b-pause{display:none}
 .pick{display:grid;grid-template-columns:repeat(auto-fit,minmax(calc(76*var(--u)),1fr));gap:calc(4*var(--u))}.pick button{min-height:calc(60*var(--u));background:var(--deep);padding:calc(9*var(--u)) calc(2*var(--u));font-size:calc(11.5*var(--u));line-height:1.15}.pick b{display:block;font:400 calc(23*var(--u))/1.1 var(--head)}.pick button[aria-pressed=true]{background:var(--ink);color:var(--field)}
 .stats{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:calc(4*var(--u))}.stats div{background:var(--deep);padding:calc(9*var(--u)) calc(9*var(--u))}.stats b{display:block;font:400 calc(26*var(--u))/1.05 var(--head)}.stats span{display:block;font-size:calc(13.5*var(--u));line-height:1.15;color:var(--soft)}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+/* the four levels of the graphics on one row */
+.seg:has(button:nth-child(4)) button{padding-left:0;padding-right:0;font-size:calc(13*var(--u))}

@@ -16,6 +16,8 @@
   G.setZoom = z => { z = U.clamp(z, .45, G.viewNow === 'mirino' ? 4 : G.viewNow === 'laser' ? 8 : G.viewNow === 'cabina' && G.lean > .5 ? G.cockpit.near : 6); if (Math.abs(z - 1) < .04) z = 1; if (Math.abs(z - G.zoom) > .004) { G.zoom = z; G.zoomShow = 1.2; } };
   /* volo: 'libero' = straight roll and pitch, any attitude, nothing levels itself; 'assistito' = banks and levels for you */
   G.opt = Object.assign({ volo: 'libero', vista: 'insegui', gyro: false, flip: false, invert: false, aim: true, sens: 1, pip: true, gfx: 'media', real: true }, U.load('opt', {}));
+  /* how much the phone is asked to draw: 2 high, every detail; 1 medium; 0 low and retro. What it turns off: the mirrors' picture (C.rear, 12a-cockpit), glass and crew seen from outside (G.panes, crewM), the slices of the mist (08-plane), how far the trees go (W.updateTrees), how often the inset is drawn again (drawPip), the definition (G.resize) */
+  G.fine = () => ({ alta: 2, media: 1 })[G.opt.gfx] || 0;
   G.shake = 0; G.flash = 0; G.hurtFx = 0; G.hitMark = 0;
   const calm = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
 

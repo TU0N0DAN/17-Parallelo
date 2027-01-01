@@ -488,9 +488,10 @@
     c.beam([0, 0, 0], [0, .2, 0], .07, 0x5a4636); for (const [y0, y1, R0] of [[.12, .5, .3], [.34, .74, .23], [.58, 1, .15]]) for (let i = 0; i < 6; i++) { const a0 = i / 6 * U.TAU, a1 = (i + 1) / 6 * U.TAU, P = (a, k) => [Math.cos(a) * R0 * k, y0 + (y1 - y0) * (1 - k), Math.sin(a) * R0 * k]; const t = .52, g = i % 2 ? 0x2f4f40 : 0x27453a, s = i % 2 ? 0xf3f7f9 : 0xe2eaef; c.tri(P(a0, 0), P(a1, t), P(a0, t), s, [0, y0, 0]); c.quad(P(a0, t), P(a1, t), P(a1, 1), P(a0, 1), g, [0, y0, 0]); }
     const mat = G.mat({ double: true }), C = new G.Inst(c.geo(), mat, 2600, scene, G.SENSE.tree);
     const A = new G.Inst(up(a.geo()), mat, 2600, scene, G.SENSE.tree), B = new G.Inst(b.geo(), mat, 700, scene, G.SENSE.tree);
-    const T = 300, R = 2300, m = new M4(), q = new Q(), s = new V3(), p = new V3(), Y = new V3(0, 1, 0), cols = [0x3f7a38, 0x4c8a40, 0x35692f, 0x5c9447];
-    let li = 1e9, lj = 1e9;
+    const T = 300, m = new M4(), q = new Q(), s = new V3(), p = new V3(), Y = new V3(0, 1, 0), cols = [0x3f7a38, 0x4c8a40, 0x35692f, 0x5c9447];
+    let li = 1e9, lj = 1e9, R = 0;
     W.updateTrees = cam => {
+      { const r = [1200, 1900, 2300][G.fine()]; if (r !== R) { R = r; li = 1e9; } }
       const ci = Math.round(cam.x / T), cj = Math.round(cam.z / T), far = cam.y > 2600;
       if (far) { if (A.mesh.visible || C.mesh.visible) { A.mesh.visible = B.mesh.visible = C.mesh.visible = false; li = 1e9; } return; }
       if (ci === li && cj === lj) return;

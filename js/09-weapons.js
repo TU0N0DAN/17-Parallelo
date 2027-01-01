@@ -89,6 +89,8 @@
     const mine = m.owner.player && (m.k === 'aim7' || m.k === 'aim9' || m.W.sure) && m.target && m.target.T ? m.target : null; if (mine && mine.alive) shot(m, mine);
     for (const p of G.planes) if (p !== mine && p.alive && fair(m.owner, p)) { const e = p.pos.distanceTo(m.pos) - p.T.len * .12, r = m.W.fuze * 2.4; if (e < r) p.hurt(m.W.dmg * (1 - (Math.max(0, e) / r) ** 2), m.owner, m.W.short); }
   };
+  /* the crew have gone but the aircraft flies on: the missiles that were after her do not know, and follow her down */
+  const hulk = p => p.left && p.wreck && p.wreck.hulk && p.wreck.alive ? p.wreck : null; G.smash = w => { w.plane.wreck = null; G.shatter(w.plane, false, w); scrap(w); if (!w.plane.wreck) w.plane.wreck = w; };
   const off = (i, how) => { const m = G.missiles[i]; if (G.net.on) G.net.ended(m, how); G.scene.remove(m.obj); m.trail.end(); G.missiles.splice(i, 1); };
   G.stepMissiles = dt => {
     for (const p of G.planes) p.threat = 0; for (let i = G.launches.length - 1; i >= 0; i--) { const l = G.launches[i]; if ((l.t += dt) > 8 && !G.missiles.includes(l.m)) G.launches.splice(i, 1); }
@@ -103,7 +105,7 @@
       if (m.run !== undefined && m.t >= 0) { if (!m.out) { if (m.t > 2.4) m.speed = Math.max(m.speed, m.v1 * .6); if ((m.run += m.speed * dt) > K.run) { m.out = m.t; m.target = null; } } else { const d = Math.exp(-.02 * dt); if (K.cam) { a.copy(m.dir).multiplyScalar(m.speed); a.x *= d; a.z *= d; } else a.copy(m.dir).multiplyScalar(m.speed * Math.exp(-.12 * dt)); a.y -= GR * dt; m.speed = a.length(); m.dir.copy(a).divideScalar(m.speed); if (m.t - m.out > 90) m.life = 0; } }
       if (m.tag && K.tv && !m.nav) m.nosig = G.meteo.inside(m.pos) > .3 || G.meteo.inside(m.owner.pos) > .3;      // no television picture through a storm
       if (m.way) { const e = G.tvTop(m); if (m.way.y > Math.sin(e)) { const k = Math.cos(e) / (Math.hypot(m.way.x, m.way.z) || 1); m.way.set(m.way.x * k, Math.sin(e), m.way.z * k); } m.dir.lerp(m.way, 1 - Math.exp(-5 * dt)).normalize(); }
-      let g = m.target; if (g && !g.alive && !K.tv) g = m.target = null;      // the television bomb goes on to the place it was shown
+      let g = m.target; if (g && !g.alive && !K.tv) g = m.target = hulk(g);      // the television bomb goes on to the place it was shown
       /* GPS and inertial platform: where it believes the coordinates are. With the satellites jammed the error grows by itself, once they are back it goes away */
       if (m.nav) { const n = m.nav, me = m.owner.player; if (!n.till && m.t > n.at) { n.till = m.t + R(10, 45); n.at = 1e9; if (me) G.say((m.tag || K.short) + TX(': GPS jammed, continuing on inertial', ': GPS disturbato, continua con l’inerziale'), 'warn', 3); } if (n.till && m.t < n.till) { n.v = (n.v || .8) + .5 * dt; n.e.addScaledVector(n.d, n.v * dt); } else { if (n.till) { n.till = 0; n.v = 0; if (me) G.say((m.tag || K.short) + TX(': GPS regained', ': GPS ritrovato'), 'info', 2.4); } n.e.multiplyScalar(Math.exp(-.7 * dt)); } g.pos.copy(n.to).add(n.e); g.pos.y = Math.max(n.to.y, W.ground(g.pos.x, g.pos.z)); }
       if (K.cam) g = m.target = m.out ? null : G.camAim(m);             // the point settled when it was fired (G.camMark)
@@ -117,12 +119,12 @@
       }
       /* a storm in between shakes what follows a laser */
       if ((K.laser || K.cam) && (m.jt = (m.jt || 0) - dt) < 0) { m.jt = .2; const o = m.target || m.owner; m.js = G.meteo.through(m.pos, o.pos); }
-      if (m.sa && !m.fooled && !m.out) {                             // rides the player's own beam: takes up whatever is held, and goes straight on while nothing is
+      if (m.sa && !m.fooled && !m.out && !(g && g.hulk)) {                             // rides the player's own beam: takes up whatever is held, and goes straight on while nothing is
         const o = m.owner, L = o.alive && o.lock && o.lockT >= G.ACQ ? o.lock : null; g = L && Math.acos(U.clamp(a.copy(L.pos).sub(m.pos).normalize().dot(m.dir), -1, 1)) < K.gimbal ? L : null;
         if (g) m.led = true; else if (m.led) { m.led = false; if (o.alive && m.target && m.target.alive) G.say(TX('AIM-7: guidance lost', 'AIM-7: guida persa'), 'warn'); } m.target = g;
       } else if (g && K.active) { m.lost = G.inClutter(g) ? m.lost + dt : 0; if (m.lost > .7) g = m.target = null; }      // sees for itself; only the ground can hide a target
       else if (g && K.kind === 'radar' && !m.sam && !m.fooled) { const o = m.owner; a.copy(g.pos).sub(o.pos).normalize(); m.lost = o.alive && a.dot(o.f) > Math.cos(K.gimbal) && !(g.f && G.inClutter(g)) ? 0 : m.lost + dt; if (m.lost > .7) { if (m.owner.player) G.say(TX('AIM-7: guidance lost', 'AIM-7: guida persa'), 'warn'); g = m.target = null; } }
-      else if (g && m.sam && K.kind === 'radar' && g.f) { if (m.owner.site && (m.sl = (m.sl || 0) - dt) < 0) { m.sl = .25; const r = m.owner.site.radar; m.hid = r ? !r.s.alive || !G.groundSees(r, g.pos) : !G.groundSees(m.owner.site, g.pos); } m.lost = G.inClutter(g) || m.hid ? m.lost + dt : 0; if (m.lost > .7) g = m.target = null; }      // down in the clutter or behind a hill the site loses its picture
+      else if (g && m.sam && K.kind === 'radar' && (g.f || g.hulk)) { if (m.owner.site && (m.sl = (m.sl || 0) - dt) < 0) { m.sl = .25; const r = m.owner.site.radar; m.hid = r ? !r.s.alive || !G.groundSees(r, g.pos) : !G.groundSees(m.owner.site, g.pos); } m.lost = G.inClutter(g) || m.hid ? m.lost + dt : 0; if (m.lost > .7) g = m.target = null; }      // down in the clutter or behind a hill the site loses its picture
       /* the player's Sparrow is as good as his steering: with the dot outside the circle its aim drifts off, back inside it settles again */
       if (m.sa && g) m.err = U.damp(m.err, G.offNose(m.owner, g) > G.ASE ? 320 : 0, m.err && G.offNose(m.owner, g) <= G.ASE ? 2.5 : 1, dt);
       /* the player's AIM-120 and R-77 are certain to hit only if the LOCK is kept to the end with the dot always inside the circle (ASE). Dot outside: 20 in 100 miss, LOCK or no LOCK. LOCK left with the dot inside: 10 in 100.
@@ -142,7 +144,7 @@
       if (m.t < 0) m.pos.addScaledVector(m.dv, dt); else m.pos.addScaledVector(m.dir, m.speed * dt); if (m.fall) { m.pos.y -= m.fall * dt; if (m.t >= 0) m.fall *= Math.exp(-3 * dt); }
       if (g && m.t >= 0) {                                // closest approach during this step
         const px = g.prev || g.pos; a.copy(m.prev).sub(px); b.copy(m.pos).sub(g.pos).sub(a); const s = U.clamp(-a.dot(b) / (b.lengthSq() + 1e-6), 0, 1), d = a.addScaledVector(b, s).length();
-        if (d < K.fuze + (g.T ? g.T.len * .1 : 0) && s < 1 || d < 4) { m.pos.copy(g.pos).add(a); burst(m); if (!g.chaff && (m.fooled || (K.kind === 'ir' && !g.T))) { g.alive = false; g.t = 99; } off(i); continue; }
+        if (d < K.fuze + (g.T || g.hulk ? (g.T || g).len * .1 : 0) && s < 1 || d < 4) { m.pos.copy(g.pos).add(a); burst(m); if (g.hulk) G.smash(g); else if (!g.chaff && (m.fooled || (K.kind === 'ir' && !g.T))) { g.alive = false; g.t = 99; } off(i); continue; }
         if (g.T && !m.fooled) g.threat = g.threat ? Math.min(g.threat, d) : d;
       }
       const h = W.ground(m.pos.x, m.pos.z); if (K.kind === 'agm' && m.t > .3 && (m.pos.y < h || (m.pos.y < h + 150 && W.hitAt(m.pos.x, m.pos.y, m.pos.z, 1)))) { m.pos.y = Math.max(h, m.pos.y); burst(m); off(i); continue; }
@@ -288,7 +290,7 @@
     m.quaternion.copy(p.q); m.position.copy(w.pos); m.holes = .8; G.scene.add(m); w.smoke = fx.trail({ w0: .8, w1: 5, life: 5, col: 0x3a3633, a: .6, gap: .12 }); G.wrecks.push(w);
     for (let i = 0; i < 14; i++) fx.puff(w.pos.x, w.pos.y, w.pos.z, w.vel.x + R(-22, 22), w.vel.y + R(-16, 16), w.vel.z + R(-22, 22), .5, .3, R(.5, 1.6), 0x8b8f8c, 0x4a4d4c, { drag: .6, grav: 9 });
   };
-  const scrap = w => { G.scene.remove(w.o); w.smoke.end(); const i = G.wrecks.indexOf(w); if (i >= 0) G.wrecks.splice(i, 1); w.done = true; };
+  const scrap = w => { G.scene.remove(w.o); w.smoke.end(); const i = G.wrecks.indexOf(w); if (i >= 0) G.wrecks.splice(i, 1); w.done = true; w.alive = false; };
   G.stepWrecks = dt => {
     for (let i = G.wrecks.length - 1; i >= 0; i--) {
       const w = G.wrecks[i]; if (!w || w.idle) continue; w.t += dt;

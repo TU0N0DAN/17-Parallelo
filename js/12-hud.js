@@ -44,9 +44,9 @@
   const flat = p => { const k = p.weapon && p.weapon.W.kind; return !p.ground && (k === 'ir' || k === 'radar'); };
   /* on the glass everything stands as on the F-16 and hangs from the gun cross, as many units from it as on the picture it was measured on: WIDE of them go across the glass (GL.u: pixels for one of them, GL.bx and GL.by: the cross) */
   const WIDE = 1250, fwd = new V3(), nose = (p, cam) => proj(w.copy(p.pos).addScaledVector(p.f, 1400), cam, B);
-  /* in the view from behind they stand as on the F/A-18, and hang from the nose; when the eyes go elsewhere they slide to the middle of the picture. e: a point of the picture they were measured on; z: the size of the figures; l: how far to the left they begin */
+  /* in the view from behind they stand as on the F/A-18, and hang from the nose, and there they stay: with the camera turned elsewhere they do not come along, they go out of the picture with the nose. e: a point of the picture they were measured on; z: the size of the figures; l: how far to the left they begin */
   const N = { x: 0, y: 0, e: 1, z: 9, l: 142 }, hang = (p, cam) => {
-    nose(p, cam); const t = B.z > 0 ? U.smooth(.35, .7, Math.acos(U.clamp(cam.getWorldDirection(fwd).dot(p.f), -1, 1))) : 1; N.e = Math.max(.46, I.k * .55); N.z = Math.max(9, 17 * N.e); N.l = 80 + Math.max(62, 3.7 * N.z / N.e); N.x = U.clamp(t < 1 ? U.lerp(B.x, cx, t) : cx, w0 * .3, w0 * .7); N.y = U.clamp(t < 1 ? U.lerp(B.y, cy, t) : cy, I.t + 74 * I.k, h0 * .52);
+    nose(p, cam); const t = G.inp.back || G.inp.look ? 1 : U.smooth(.01, .2, Math.hypot(G.look.x, G.look.y)); N.e = Math.max(.46, I.k * .55); N.z = Math.max(9, 17 * N.e); N.l = 80 + Math.max(62, 3.7 * N.z / N.e); if (!(B.z > 0)) { N.x = N.y = -1e5; return; } N.x = U.lerp(U.clamp(B.x, w0 * .3, w0 * .7), B.x, t); N.y = U.lerp(U.clamp(B.y, I.t + 74 * I.k, h0 * .52), B.y, t);      // t: the camera has been turned. Otherwise, in a hard turn, they are kept clear of the edges
   };
   const path = (f, c = col.ink, lw = 1.6) => { X.beginPath(); f(); if (c === HOME) { X.strokeStyle = edge(c); X.lineWidth = lw + 2; X.stroke(); } X.strokeStyle = c; X.lineWidth = lw; X.stroke(); };
   /* world point to screen; z>0 when in front */
@@ -612,6 +612,7 @@
     const h = p.heading, sh = Math.sin(h), ch = Math.cos(h), at = q => { const dx = q.x - p.pos.x, dz = q.z - p.pos.z; return [x0 + (dx * ch + dz * sh) * k, y1 - (dx * sh - dz * ch) * k]; };
     for (const c of G.mapped) { if (!c.alive) continue; const [u, v] = at(c.pos), r = z * (c.gun ? .14 : .26); X.fillStyle = c.gun ? '#ff9c80' : '#ffe2d2'; X.fillRect(u - r, v - r, r * 2, r * 2); }
     const L = p.glock || p.gpick; if (L && L.alive) { const [u, v] = at(L.pos), r = z * .5; X.lineWidth = Math.max(.8, z * .09); X.strokeStyle = p.glock ? '#ff5b45' : 'rgba(255,91,69,.6)'; X.beginPath(); X.moveTo(x, v); X.lineTo(x + wd, v); X.moveTo(u, y); X.lineTo(u, y1); X.stroke(); if (p.glock && (p.glockT >= G.ACQ || performance.now() % 240 < 130)) { X.lineWidth = Math.max(1.2, z * .14); X.strokeStyle = SCR.grn; X.strokeRect(u - r, v - r, r * 2, r * 2); } }
+    { const c = G.tdc; if (c.live) { const u = x0 + c.az * N.rng * G.MAPW * k, v = y1 - c.r * ht, q = z * .5; X.fillStyle = `rgba(255,255,255,${c.under ? 1 : c.t < 15 ? .85 : .45})`; for (const i of [-1, 1]) X.fillRect(u + i * q - z * .07, v - q, z * .14, 2 * q); } }      // the cursor
     X.restore(); tx(String(N.far), x + z * .4, y + z * 1.05, 'left'); if (p.T.scope) tx('GND', x + wd - z * .4, y + z * 1.05, 'right');
   };
   function mapGlass(p) { const q = box(), r = 5; X.save(); panel(q.x, q.y, q.W, q.h, r); X.clip(); X.globalAlpha = .92; mapOn(X, p, q.x, q.y, q.W, q.h, Math.round(10 * S)); X.restore(); panel(q.x, q.y, q.W, q.h, r); X.lineWidth = 1.5; X.strokeStyle = `rgba(255,120,96,${p.radar ? .7 : .38})`; X.stroke(); }

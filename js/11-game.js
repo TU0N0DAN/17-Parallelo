@@ -102,7 +102,9 @@
   /* what is held is a place that can be hit: of a large target, the piece still standing nearest to its middle */
   const aimAt = c => { if (c.gun) return; let t = null, m = 1e12; for (const s of c.o.parts) if (s.alive && s.kind !== 'pier') { const d = (s.x - c.o.x) ** 2 + (s.z - c.o.z) ** 2; if (d < m) { m = d; t = s; } } if (t) c.pos.copy(G.markOf(t).pos); };
   const ungrab = p => { p.glock = null; p.glockT = p.glockOut = 0; };
+  G.takeGround = (p, t) => { if (p.glock && p.glock !== t) ungrab(p); p.gpick = t; aimAt(t); G.audio.sel(); };      // the cursor on the ground radar (11a-radar)
   const mapStep = (p, dt) => {
+    G.mapCursor(p, dt);
     if ((gscanT -= dt) < 0) {
       gscanT = .15; G.mapped.clear(); if (p.gscope && p.radar && !p.ground) { for (const o of W.objectives) if (!o.dead && o.side !== p.side && !G.locked(o) && G.mapSees(p, o.x, o.y, o.z)) G.mapped.add(cellOf(o, null)); for (const g of W.guns) if (g.s.alive && g.side !== p.side && G.mapSees(p, g.x, g.y, g.z)) G.mapped.add(cellOf(g, g.s)); }
       if (p.glock) aimAt(p.glock); if (p.gpick && p.gpick !== p.glock && !G.mapped.has(p.gpick)) p.gpick = null;
@@ -111,13 +113,13 @@
     if (G.mapSees(p, L.pos.x, L.pos.y, L.pos.z, true)) { const t = p.glockT; p.glockOut = 0; p.glockT += dt; if (t < G.ACQ && p.glockT >= G.ACQ) { G.audio.locked(); if (p.T.recon) G.say(TX('Laser on target: friendly LGBs will follow it', 'Laser sul bersaglio: le LGB alleate lo seguono'), 'good', 2.6); } }
     else { const gone = a.copy(L.pos).sub(p.pos).dot(p.f) < 0; if ((p.glockOut += dt) > (gone ? .8 : 4)) { ungrab(p); p.gpick = null; if (!gone) { G.audio.deny(); G.say(BROKEN, 'warn', 2); } } }      // flown over: nothing to say. With the echo gone the inertial platform carries on for four seconds
   };
-  const noMap = p => p.radar ? p.ground ? TX('The radar maps the ground only in flight', 'Il radar vede il terreno solo in volo') : TX('No ground target on radar', 'Nessun obiettivo sul radar') : TX('Radar off: press Range to turn it on', 'Radar spento: premi Range per accenderlo'), refuse = t => { G.audio.deny(); G.say(t, 'info', 2); };
+  const noMap = p => p.radar ? p.ground ? TX('The radar maps the ground only in flight', 'Il radar vede il terreno solo in volo') : TX('No ground target on radar', 'Nessun obiettivo sul radar') : TX('Radar off: tap its screen to turn it on', 'Radar spento: tocca il suo schermo per accenderlo'), refuse = t => { G.audio.deny(); G.say(t, 'info', 2); };
   const pickGround = p => {      // objectives first, then the batteries; nearest first
     const now = performance.now(), l = [...G.mapped].filter(c => c.alive).sort((m, n) => m.gun - n.gun || m.pos.distanceToSquared(p.pos) - n.pos.distanceToSquared(p.pos)); if (!l.length) return refuse(noMap(p));
     if (now - gAt > 7000) seenG.clear(); gAt = now; if (p.gpick) seenG.add(p.gpick); let t = l.find(c => !seenG.has(c)); if (!t) { seenG.clear(); t = l.find(c => c !== p.gpick) || l[0]; } seenG.add(t); if (p.glock && p.glock !== t) ungrab(p); p.gpick = t; aimAt(t); G.audio.sel();
   };
   const lockGround = p => {
-    if (p.glock) { ungrab(p); G.audio.notch(); return; } let t = p.gpick && p.gpick.alive && G.mapped.has(p.gpick) ? p.gpick : null;
+    if (p.glock) { ungrab(p); G.audio.notch(); return; } let t = G.tdc.under && G.mapped.has(G.tdc.under) && G.tdc.under.alive ? G.tdc.under : p.gpick && p.gpick.alive && G.mapped.has(p.gpick) ? p.gpick : null;
     if (!t) { let s = 1e9; for (const c of G.mapped) { if (!c.alive) continue; const k = Math.abs(U.wrap(Math.atan2(c.pos.x - p.pos.x, p.pos.z - c.pos.z) - p.heading)) + (c.gun ? .15 : 0); if (k < s) { s = k; t = c; } } }
     if (!t) return refuse(noMap(p)); G.audio.click(); p.glock = p.gpick = t; p.glockT = p.glockOut = 0; aimAt(t);
   };
@@ -217,7 +219,7 @@
   };
   /* ---------- the television bomb. Its eye looks along the nose and picks nothing by itself: with its picture on the whole screen (view 'tv') a finger touches a point, and that point
      of the ground or of a building (p.tvp) is where the bomb will go. The point is lost when it leaves the eye's field or something hides it. Once dropped, the picture is the bomb's own.
-     The picture never turns away from the nose, so a point can only be one that is in it. Until the release the stick flies the aircraft as always; from then on, with that picture up, the autopilot has the aircraft and the stick is the bomb's (tvSteer): to the sides, down, and up again but never over the angle it left with (m.top). Let go, it keeps its angle. A point touched, before or after, is final (m.locked) ---------- */
+     The picture never turns away from the nose, so a point can only be one that is in it. Until the release the stick flies the aircraft as always; from then on, with that picture up, the autopilot has the aircraft and the stick is the bomb's (tvSteer): to the sides, down, and up again but never over its own horizon (tvTop). Let go, it keeps its angle. A point touched, before or after, is final (m.locked) ---------- */
   const TE = { off: 0, out: 0, told: false }; G.TVFOV = 16; G.tvFull = () => G.view === 'tv';
   const tvHas = G.tvHas = p => tvWp(p) && p.alive && !p.ground && p.weapon.n > 0, tvFly = G.tvFly = () => tvWp(G.player) && (!!G.tvBomb || !!(G.pip && G.pip.k === 'tv')); G.tvOn = p => tvHas(p) || !!p && p.alive && tvFly();
   G.tvView = on => { if (on === G.tvFull()) return; const p = G.player; if (!on) { eyeOut(); if (TE.auto && G.auto === TE.auto) G.auto = null; TE.auto = null; return; } if (!G.tvOn(p)) return; eyeIn('tv'); TE.off = 0; if (!TE.told && !tvFly()) { TE.told = true; G.say(TX('Tap where the bomb should go. Tap the inset to exit', 'Tocca il punto dove mandare la bomba. Tocca il riquadro per uscire'), 'info', 3.4); } };
@@ -234,10 +236,12 @@
     const p = G.player, m = tvFly() ? G.tvBomb : null; if (m ? m.locked || m.nosig : !tvHas(p) || tvFly()) return; const no = t => { G.audio.deny(); G.say(t, 'warn', 1.8); }, hit = new V3(); if (!sight(o, d, hit)) return no(TX('Tap a point on the ground', 'Tocca un punto a terra'));
     if (hit.distanceTo(o) > 15000) return no(TX('Point too far', 'Punto troppo lontano')); if (!m && !inTv(p, hit)) return no(TX('TV: point outside the camera', 'TV: punto fuori dalla camera')); if (m) { m.target = { pos: hit, vel: new V3(), alive: true }; m.way = null; m.locked = true; G.audio.sel(); return; } p.tvp = { pos: hit, vel: new V3(), alive: true }; TE.out = 0; G.audio.sel();
   };
+  /* the horizon of the bomb: it can never look higher than this. At the release it is the angle it left with, or three degrees under the true horizon if it left level or nose up (it is a bomb: it never holds its height); then it goes down with the bomb, TVSINK lower by the time it is at the ground */
+  const TVSINK = 40 * U.D2R; G.tvTop = m => Math.max(-1.45, m.top - TVSINK * (1 - U.clamp((m.pos.y - m.g0) / m.h0, 0, 1)));
   const tvSteer = (m, x, y, dt) => {
     if (m.locked || m.nosig || m.t < .3) return; if (Math.abs(y) < .08) y = 0; if (Math.abs(x) < .08) x = 0; if (!m.hand) { if ((x || y) && m.t < 1.2) return; m.hand = true; }      // the stick was still flying the aircraft: first it comes back to the middle, or a second goes by
     if (!m.way) { if (!x && !y) return; m.way = m.dir.clone(); m.target = null; }
-    const az = Math.atan2(m.way.x, -m.way.z) + x * .5 * dt, el = U.clamp(Math.asin(U.clamp(m.way.y, -1, 1)) + y * .55 * dt, -1.5, m.top); m.way.set(Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el));
+    const az = Math.atan2(m.way.x, -m.way.z) + x * .5 * dt, el = U.clamp(Math.asin(U.clamp(m.way.y, -1, 1)) + y * .55 * dt, -1.5, G.tvTop(m)); m.way.set(Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el));
   };
   const tvStep = (p, dt) => {
     if (tvWp(p) && p.weapon.n <= 0 && !tvFly()) p.nextFull();
@@ -262,13 +266,14 @@
   G.cycleRange = () => { const p = ready(); const l = p && G.ranges(p); if (!l) return; const was = p.radar, i = Math.max(0, l.indexOf(p.rr)); if (!p.radar) { p.rr = l[0]; p.radar = true; } else if (i === 2) { p.radar = false; unlock(p); ungrab(p); G.contacts.clear(); } else p.rr = l[i + 1]; scanT = gscanT = 0; G.audio.notch(); if (p.radar !== was) radarSaid(p); };
   const noPower = p => { if (!p.dmg.elec) return false; G.audio.deny(); G.say(TX('No power: radar dead', 'Manca corrente: radar spento'), 'warn', 2); return true; };
   G.toggleRadar = () => { const p = ready(); if (!p || noPower(p)) return; p.rpow = !p.rpow; unlock(p); ungrab(p); G.contacts.clear(); gscanT = 0; if (p.rmode !== 'irst' || p.gscope) radarSaid(p); G.audio.notch(); };
-  /* the keys of the modes, beside the scope: straight to one of them. The cursor, the offset and the range of RWS: nextRSub goes round them, setOfs and setRange set them. The old Mode and Range keys did it one step at a time (toggleBore, cycleRange: still here, G.OLDKEYS) */
+  /* the modes: the Mode key goes round them (nextRMode), or turns the set on again. The cursor, the offset and the range: nextRSub goes round them, setOfs, setRange and stepRange set them. The old Range key did it one step at a time (cycleRange: still here, G.OLDKEYS) */
   const RSAID = { rws: TX('RWS: the radar searches ahead', 'RWS: il radar cerca davanti a te'), tws: TX('TWS: searches and keeps track of up to 10 aircraft', 'TWS: cerca e intanto segue fino a 10 aerei'), bore: TX('BORE: look at a contact and the radar takes it', 'BORE: guarda un contatto e il radar lo prende da solo'), irst: TX('IRST: infrared, the radar is silent', 'IRST: infrarosso, il radar tace') };
   G.setRMode = m => { const p = ready(); if (!p || noPower(p) || !G.rmodes(p).includes(m) || (m === G.rmodeOf(p) && p.rpow)) return; if (p.T.gscope) { if ((m === 'gnd') !== p.gscope) G.toggleBore(); p.rpow = true; return; } const t = p.lock; unlock(p); G.contacts.clear(); scanT = 0; p.rmode = m; p.rpow = true; if (t) p.target = t; G.audio.notch(); G.say(RSAID[m], 'info', 2.4); };
-  G.nextRMode = () => { const p = ready(), l = p ? G.rmodes(p) : []; if (l.length > 1) G.setRMode(l[(l.indexOf(G.rmodeOf(p)) + 1) % l.length]); };
+  G.nextRMode = () => { const p = ready(), l = p ? G.rmodes(p) : []; if (p && !p.rpow) G.setRMode(G.rmodeOf(p)); else if (l.length > 1) G.setRMode(l[(l.indexOf(G.rmodeOf(p)) + 1) % l.length]); };
   G.nextRSub = () => { const p = ready(), l = p ? G.rsubs(p) : []; if (!l.length) return; G.rsub = l[(l.indexOf(G.subNow(p)) + 1) % l.length]; G.audio.notch(); };
   G.setOfs = n => { const p = ready(); if (!p || p.rmode !== 'rws' || p.ofs === n) return; p.ofs = n; scanT = 0; G.audio.click(); };
   G.setRange = n => { const p = ready(), l = p && G.ranges(p); if (!l || !l.includes(n)) return; p.rr = n; p.rpow = true; scanT = gscanT = 0; G.audio.click(); };
+  G.stepRange = d => { const p = ready(), l = p && G.ranges(p); if (!l) return; const i = Math.max(0, l.indexOf(p.rr)), n = l[U.clamp(i - d, 0, l.length - 1)]; if (n === l[i]) G.audio.deny(); else G.setRange(n); };      // d: 1 further, -1 nearer
   G.toggleBore = () => { const p = ready(); if (p && p.T.scope && p.T.gscope) { unlock(p); ungrab(p); p.gpick = null; G.contacts.clear(); G.mapped.clear(); p.airR = !p.airR; p.radar = true; scanT = gscanT = 0; G.audio.notch(); return; } if (!p || !G.sparrow(p)) return; p.bore = !p.bore; scanT = 0; if (p.bore && !p.radar) p.radar = true; G.audio.notch(); G.say(p.bore ? TX('BORE: look at a contact and the radar takes it', 'BORE: guarda un contatto e il radar lo prende da solo') : TX('RWS: the radar searches ahead', 'RWS: il radar cerca davanti a te'), 'info', 2.4); };
   /* LOCK: the contact picked with Select, otherwise the one nearest the nose; pressed again it lets go and the radar is back in SCAN */
   G.pressLock = () => {
@@ -644,7 +649,7 @@
   };
   G.toggleAuto = () => { const p = G.player; if (!p || !p.alive || p.ground || (p.doom && !p.T.heli)) return; if (p.dmg.elec || p.dmg.hyd > G.FAIL.HYD) { G.audio.deny(); G.say(TX('Autopilot not available', 'Autopilota non disponibile'), 'warn', 2); return; } if (G.auto) { G.auto = null; G.say('Auto OFF', 'info', 1.6); } else if (p.T.heli) { G.auto = { heli: true, up: new V3(0, 1, 0).applyQuaternion(p.q.clone().conjugate()), p: p.att.p, r: p.att.r, roll: p.ctrl.roll, thr: G.inp.thr, arm: false }; G.say(TX('Autopilot: holding attitude and throttle', 'Autopilota: inclinazione e manetta mantenute'), 'good', 2.4); } else if (p.T.broad || G.podFull() && PD.at) { const m = p.T.broad ? G.gunAt && G.gunAt.distanceTo(p.pos) < 8500 ? G.gunAt : a.copy(p.pos).addScaledVector(p.r, -2300) : PD.at; G.auto = { h: p.heading, ring: m.clone(), R: Math.max(150, Math.hypot(m.x - p.pos.x, m.z - p.pos.z)), eye: !p.T.broad, alt: p.pos.y }; G.say(TX('Autopilot: orbiting the camera point', 'Autopilota: gira intorno al punto della camera'), 'good', 2.4); } else { G.auto = { h: p.heading, alt: Math.max(p.pos.y, W.ground(p.pos.x, p.pos.z) + 300) }; G.say(p.T.tfr ? TX('Terrain-following radar: automatic low flight', 'Radar di profilo: volo radente automatico') : 'Auto ON', 'good', 2.4); } G.audio.sel(); };
   G.fireSpecial = () => { const p = G.player; if (p && p.alive && G.state === 'play') p.launch(); };
-  G.views = () => { const p = G.player, l = ['insegui', 'cabina']; if (p && p.wpn.some(w => w.W.kind === 'bomb' || w.W.kind === 'nuke' || w.W.kind === 'shell')) l.push('mirino'); l.push('passby'); return l; };
+  G.views = () => { const p = G.player, l = ['insegui', 'passby', 'cabina']; if (p && p.wpn.some(w => w.W.kind === 'bomb' || w.W.kind === 'nuke' || w.W.kind === 'shell')) l.push('mirino'); return l; };
   G.recentre = () => { const p = G.player; G.look.x = G.look.y = 0; G.gunAt = null; G.setZoom(1); if (G.podFull() && p && p.alive && !p.lz) { podHome(p, PD.dir); PD.at = null; } };
   G.nextView = () => { if (G.podFull()) return G.podView(false); if (G.tvFull()) return G.tvView(false); if (G.view === 'mirino' && G.player && G.player.T.broad && PD.back) return G.gunView(false); const l = G.views(); G.view = l[(l.indexOf(G.view) + 1) % l.length]; camSnap = true; G.recentre(); if (G.view !== 'mirino') { G.opt.vista = G.view; U.save('opt', G.opt); } };
   G.orbitView = () => { if (G.podFull()) G.podView(false); else if (G.tvFull()) G.tvView(false); G.view = G.view === 'esterna' ? G.opt.vista : 'esterna'; camSnap = true; };

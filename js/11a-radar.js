@@ -6,15 +6,15 @@
    gnd   the ground radar of an SR-71, which has both */
 {
   const U = G.U, W = G.W, V3 = THREE.Vector3, D = U.D2R, a = new V3(), ax = new V3(), c = new V3();
-  /* the two keys of before, Mode and Range: switched off, not gone. true brings one back, in its place, and everything it did still works */
-  G.OLDKEYS = { mode: false, range: false };
+  /* keys of before, switched off, not gone: Range, Cycle and the tabs of the modes beside the scope. true brings one back, and everything it did still works */
+  G.OLDKEYS = { tabs: false, range: false, cycle: false };
   const FULL = G.alias({ f16: 1, f15: 1, f18: 1, f22: 1, f35: 1, mig29k: 1, su57: 1, mig31: 1 });      // who has TWS and IRST; the sets of the sixties have RWS and BORE only
   G.fullSet = p => !!FULL[p.type];
   G.rmodes = p => !p.T.scope ? [] : p.T.gscope ? ['gnd', 'rws'] : !G.sparrow(p) ? ['rws'] : FULL[p.type] ? ['rws', 'tws', 'bore', 'irst'] : ['rws', 'bore'];
   G.rmodeOf = p => p.gscope ? 'gnd' : p.rmode;
-  /* which of the RWS settings is under the finger */
-  G.rsubs = p => G.rmodeOf(p) === 'rws' && p.T.scope ? [...(G.sparrow(p) ? ['tdc'] : []), 'ofs', ...(G.ranges(p) ? ['rng'] : [])] : []; G.rsub = 'tdc';
-  G.subNow = p => { const l = G.rsubs(p); return p.gscope ? 'rng' : p.rmode === 'tws' ? 'tdc' : !l.length ? '' : l.includes(G.rsub) ? G.rsub : l[0]; };      // the cursor picks the files of TWS too; a ground radar has the range only
+  /* which setting is under the finger: the cursor (TDC), always there; the offset of the scan, RWS only; the range, where the set has more than one and distance counts */
+  G.rsubs = p => { if (!p.T.scope && !p.T.gscope) return []; const m = G.rmodeOf(p); return ['tdc', ...(m === 'rws' ? ['ofs'] : []), ...(m !== 'irst' && G.ranges(p) ? ['rng'] : [])]; }; G.rsub = 'tdc';
+  G.subNow = p => { const l = G.rsubs(p); return l.includes(G.rsub) ? G.rsub : l[0] || ''; };
 
   /* ---------- where the antenna looks, and where a thing goes on the scope: across -1 to 1, upwards 0 to 1. With IRST upwards is not distance but height over the horizon, because distance is what it does not measure ---------- */
   const OFS = G.OFS = 30 * D, EL = G.IREL = 30 * D; G.ofsOf = p => p.rmode === 'rws' ? (p.ofs || 0) * OFS : 0;
@@ -51,13 +51,20 @@
   const heat = (p, tick) => { if (!p.irst) { IR.clear(); return; } if (!tick) return; IR.clear(); for (const e of G.planes) if (e !== p && e.alive && !e.gone) { const s = sees(p, e); if (s > 1) IR.set(e, s); } };
   const range = (p, dt) => { const L = p.irst && p.lock; if (L !== hold) { hold = L || null; arc = 0; wrong = U.rand(.18, .4) * (Math.random() < .5 ? -1 : 1); if (L) was.copy(L.pos).sub(p.pos).normalize(); } if (!L) return; c.copy(L.pos).sub(p.pos).normalize(); arc += Math.min(.1, c.angleTo(was)) + Math.min(.4, Math.hypot(p.w.x, p.w.y)) * .12 * dt; was.copy(c); };
 
-  /* ---------- the cursor of the scope (TDC): its own small stick moves it (G.tdc.x, .y, from 13-ui), and the contact under it is designated, the one that LOCK takes ---------- */
+  /* ---------- the cursor of the scope (TDC): its own small stick moves it (G.tdc.x, .y, from 13-ui), and the contact under it is designated, the one that LOCK takes. In BORE there is nothing on the scope to point at: the stick turns the eyes, and the BORE circle with them. On the ground radar it picks a target on the map (mapCursor) ---------- */
   const C = G.tdc = { x: 0, y: 0, az: 0, r: .5, on: false, t: 99, under: null };
   const cursor = (p, dt) => {
-    const live = G.subNow(p) === 'tdc' && p.radar; C.live = live; if (!live) { C.on = false; C.under = null; C.t = 99; return; } C.t = C.on ? 0 : C.t + dt;
+    if (p.gscope) return; const live = (p.radar || p.irst) && !p.bore; C.live = live; if (!live) { C.under = null; C.t = 99; if (C.on && p.bore && p.radar) { const L = G.look, v = G.viewNow; if (v === 'cabina' || v === 'insegui') { L.x = v === 'cabina' ? U.clamp(L.x + C.x * 1.1 * dt, -2.7, 2.7) : U.wrap(L.x + C.x * 1.1 * dt); L.y = U.clamp(L.y - C.y * .9 * dt, -1.2, 1.2); } } return; } C.t = C.on ? 0 : C.t + dt;
     if (C.on) { C.az = U.clamp(C.az + C.x * 1.25 * dt, -1, 1); C.r = U.clamp(C.r - C.y * .8 * dt, 0, 1); }
     let t = null, s = .13; for (const e of G.contacts) { const [u, v] = G.scopeAt(p, e), d = Math.hypot((u - C.az) * .62, v - C.r); if (d < s) { s = d; t = e; } }
     if (t && t !== C.under && C.on) { p.target = t; G.tgtLock = true; G.audio.sel(); } C.under = C.t < 15 ? t : null;
+  };
+
+  G.mapCursor = (p, dt) => {
+    if (of !== p) { of = p; C.az = 0; C.r = .5; C.on = false; } C.live = p.radar && !p.ground; if (!C.live) { C.under = null; C.t = 99; return; } C.t = C.on ? 0 : C.t + dt;
+    if (C.on) { C.az = U.clamp(C.az + C.x * 1.25 * dt, -1, 1); C.r = U.clamp(C.r - C.y * .8 * dt, 0, 1); }
+    const R = G.radarOf(p).rng, h = p.heading, sh = Math.sin(h), ch = Math.cos(h); let t = null, s = .1; for (const e of G.mapped) { if (!e.alive) continue; const x = e.pos.x - p.pos.x, z = e.pos.z - p.pos.z, d = Math.hypot((x * ch + z * sh) / R - C.az * G.MAPW, (x * sh - z * ch) / R - C.r); if (d < s) { s = d; t = e; } }
+    if (t && t !== C.under && C.on) G.takeGround(p, t); C.under = C.t < 15 ? t : null;
   };
 
   /* who is on the scope now, mode by mode; RWS and BORE are still worked out in radarStep. beam: does the antenna of the first reach the second */

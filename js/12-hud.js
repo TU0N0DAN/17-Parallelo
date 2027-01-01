@@ -465,18 +465,19 @@
     (b.ship ? [[-20, -160], [14, -160], [14, 156], [-20, 156]] : [[-37, -1560], [37, -1560], [37, 1560], [-37, 1560]]).forEach(([x, z], i) => proj(cn[i].set(b.x + x, b.y + .5, b.z + z), cam, sc[i])); X.lineWidth = 1.8; X.strokeStyle = GRN;
     X.beginPath(); for (let i = 0; i < 4; i++) { const m = sc[i], n = sc[(i + 1) % 4]; if (m.z > 4 && n.z > 4) { X.moveTo(m.x, m.y); X.lineTo(n.x, n.y); } } X.stroke();
   }
-  /* how the war stands: the battles each side has won, and once a side may end it, what is left standing of what it has to destroy. It comes up when a B-52, the city
-     or the American base has just been hit, stays a few seconds after the last blow and goes away again; the half that changed blinks */
+  /* how the war stands: the battles each side has won, and once what a side has at home may be destroyed (the American base, the city), how much of it still stands in place
+     of that side's battles, which stay beside it, small. Each half in its side's colour. It comes up when a B-52, the city or the American base has just been hit, stays a few
+     seconds after the last blow and goes away again; the half that changed blinks */
   function bars(p) {
     const team = s => s === G.side ? OWN : FOE, dn = G.gyro.live ? 18 * I.k : 0;      // our side blue, the other red, whichever we fly for; with the gyroscope on, its button stands above: everything goes down a little
     if (G.mode === 'aria') { const m = G.war, t = I.t + 34 * S + dn; text(G.sideName('us') + ' ' + m.us + '/' + m.n, cx - 7 * S, t, team('us'), 14, 'right'); text(G.sideName('vp') + ' ' + m.vp + '/' + m.n, cx + 7 * S, t, team('vp'), 14, 'left'); return; }
     if (G.mode !== 'battaglia') { if (G.mode === 'duello') text(TX('Wave ', 'Ondata ') + G.wave + TX('   Kills ', '   Abbattuti ') + G.stats.kills, cx, I.t + 34 * S, col.ink, 14); return; }
     const T = G.warShow; if (!(T > 0) || G.over) return; X.globalAlpha = Math.min(1, T / .45);
     const k = I.k, no = bare(p), l = I.l + (no && !p.T.rgear ? 64 : 196) * k, r = no ? w0 - I.r : box().x - 70 * k, y = I.t + 18 * S + dn, c0 = Math.min(cx - l, r - cx) - 6, m = c0 < 96 ? (l + r) / 2 : cx, bw = Math.min(c0 < 96 ? (r - l) / 2 - 6 : c0, 176 * S), WR = G.war, dark = performance.now() % 300 < 110;
-    const half = (side, name, left, what) => G.open(side) ? [left, 0, what + ' ' + Math.ceil(left * 100) + '%'] : [WR[side] / WR.n, WR.n, name + ' ' + WR[side] + '/' + WR.n];
-    const us = half('us', G.sideName('us'), W.city.left, W.CITY.name), vp = half('vp', G.sideName('vp'), G.baseLeft(), 'Base');
+    const half = (side, foe, left, what) => G.open(foe) ? [left, 0, what + ' ' + Math.ceil(left * 100) + '%', WR[side] + '/' + WR.n] : [WR[side] / WR.n, WR.n, G.sideName(side) + ' ' + WR[side] + '/' + WR.n];      // foe: who may destroy what this side has at home
+    const us = half('us', 'vp', G.baseLeft(), 'Base'), vp = half('vp', 'us', W.city.left, W.CITY.name);
     /* each half: a thin line as long as it can get, and over it a block for every battle won, or one that shortens as the thing is destroyed */
-    for (const [[f, n, t], d, hit, c] of [[us, -1, G.warC, team('us')], [vp, 1, G.warB, team('vp')]]) { const x = d < 0 ? m - 4 - bw : m + 4, N = Math.max(1, n), e = bw / N; X.fillStyle = c; X.fillRect(x, y + 8, bw, 1.2); if (!(hit > 0 && dark)) for (let i = 0; i < N; i++) { const u = U.clamp(f * N - i, 0, 1) * e - (i < N - 1 ? 1.6 : 0); if (u > 0) X.fillRect(d < 0 ? x + bw - i * e - u : x + i * e, y, u, 7); } text(t, d < 0 ? m - 6 : m + 6, y + 25 * S, c, 13, d < 0 ? 'right' : 'left'); }
+    for (const [[f, n, t, won], d, hit, c] of [[us, -1, G.warC, team('us')], [vp, 1, G.warB, team('vp')]]) { const x = d < 0 ? m - 4 - bw : m + 4, N = Math.max(1, n), e = bw / N; X.fillStyle = c; X.fillRect(x, y + 8, bw, 1.2); if (!(hit > 0 && dark)) for (let i = 0; i < N; i++) { const u = U.clamp(f * N - i, 0, 1) * e - (i < N - 1 ? 1.6 : 0); if (u > 0) X.fillRect(d < 0 ? x + bw - i * e - u : x + i * e, y, u, 7); } text(t, d < 0 ? m - 6 : m + 6, y + 25 * S, c, 13, d < 0 ? 'right' : 'left'); if (won) text(won, m + d * (12 + X.measureText(t).width), y + 25 * S, c, 10, d < 0 ? 'right' : 'left'); }
     X.globalAlpha = 1;
   }
   /* ---------- the radar scope, as in the back of a Phantom: bearing across, range upwards, a line of light going from side to side. Every contact,

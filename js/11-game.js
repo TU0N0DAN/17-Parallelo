@@ -447,7 +447,7 @@
     else if (P.side === G.side) { if (P.mine) G.say(TX('Your pilot has been recovered', 'Il tuo pilota è stato recuperato'), 'info'); };
   };
   /* a B-52 or Gia Lam has been hit: the plate with the state of the war comes up for a few seconds */
-  G.warShow = G.warB = G.warC = 0; G.warHit = what => { if (G.mode !== 'battaglia' || G.state !== 'play' || G.over) return; G.warShow = 4.5; if (what === 'b52' || what === 'base') G.warB = 1.6; else G.warC = 1.6; };      // the right half of the plate is the defenders' doing, the left one the Americans'
+  G.warShow = G.warB = G.warC = 0; G.warHit = what => { if (G.mode !== 'battaglia' || G.state !== 'play' || G.over) return; G.warShow = 4.5; if (what === 'base') G.warC = 1.6; else G.warB = 1.6; };      // which half of the plate blinks: the left one the American base, the right one the city, and the defenders' for a B-52
   G.onPlayerHit = d => { G.hurtFx = Math.min(1, G.hurtFx + .25 + d / 60); G.shake = Math.min(1.4, G.shake + d / 40); G.audio.hit(); if (navigator.vibrate) try { navigator.vibrate(25); } catch (e) { /* not allowed here */ } };
   /* the moment the wheels touch down at home the aircraft has everything again: fuel, ammunition, repairs, and for a B-52 one atomic bomb */
   G.onLand = (p, base) => {

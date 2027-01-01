@@ -79,14 +79,16 @@
   /* the one stain a big explosion leaves, as wide as its power: a single patch laid on the land, not many small ones */
   const BIG = [], BIGN = 16; let bMat, bScene;
   const unstain = i => { const b = BIG[i]; bScene.remove(b.m); b.m.geometry.dispose(); BIG.splice(i, 1); };
-  const hot = () => [S.hotspot[0], -100, env.uClock.value];      // as G.Inst.burn with ground: goes back to exactly what it was
   fx.stain = (x, z, r) => {
     for (let i = BIG.length - 1; i >= 0; i--) if (Math.hypot(BIG[i].x - x, BIG[i].z - z) <= r - BIG[i].r * .5) unstain(i);      // covered by the new one
     const g = new G.GB(), NR = U.clamp(r / 25 | 0, 4, 20), NA = U.clamp(r / 8 | 0, 18, 56), P = [];
     for (let j = 0; j <= NR; j++) { P.push([]); for (let i = 0; i < NA; i++) { const a = i / NA * U.TAU, d = r * j / NR * (j === NR ? .85 + .15 * U.hash(i, 5) : 1), px = x + Math.cos(a) * d, pz = z + Math.sin(a) * d; P[j].push([px, W.height(px, pz) + 1.8, pz]); } }
     for (let j = 0; j < NR; j++) for (let i = 0; i < NA; i++) { const k = (i + 1) % NA; for (const t of [[P[j][i], P[j + 1][i], P[j + 1][k]], [P[j][i], P[j + 1][k], P[j][k]]]) if (t.every(v => v[1] > 2.3)) g.tri(t[0], t[1], t[2], 0x3a3026, [x, -1e5, z]); }      // nothing on the water
     if (!g.p.length) return;
-    const m = new THREE.Mesh(g.geo(), bMat); m.frustumCulled = false; m.matrixAutoUpdate = false; m.renderOrder = 1.5; m.burn = hot(); bScene.add(m);
+    /* in the visions: S.hotspot in the middle, half of it at the border; it all cools down little by little, back to exactly what the land was (kind() in 02-gfx) */
+    const q = g.geo(), at = q.attributes.position, n = at.count, sn = new Float32Array(n * 3), bn = new Float32Array(n * 3), now = env.uClock.value; for (let i = 0; i < n; i++) { sn.set([S.ground[0] / 100, S.ground[1] / 100, S.ground[2]], i * 3); bn.set([S.hotspot[0] / 100 * (1 - .5 * Math.min(1, Math.hypot(at.getX(i) - x, at.getZ(i) - z) / r)), -1, now], i * 3); }
+    q.setAttribute('aSense', new THREE.BufferAttribute(sn, 3)); q.setAttribute('aBurn', new THREE.BufferAttribute(bn, 3));
+    const m = new THREE.Mesh(q, bMat); m.frustumCulled = false; m.matrixAutoUpdate = false; m.renderOrder = 1.5; bScene.add(m);
     BIG.push({ x, z, r, m, t: env.uClock.value }); if (BIG.length > BIGN) unstain(0);
   };
   fx.scorch = (x, z, r) => {

@@ -16,11 +16,11 @@
     barrel: [85, 0, .8], aaa: [60, 0, .8], radar: [65, 0, .8], vehicle: [75, 0, .8], person: [60, 0, .3], missile: [50, 0, .6], plane: [40, 0, .6],               // barrel: canna che ha appena sparato; aaa: contraerea e artiglieria; radar: i GBR; vehicle: mezzi accesi
     ship: [35, 0, .6], boat: [28, 0, .6], parked: [45, 0, .8], bomb: [15, 0, .6], chute: [20, 0, .3],                       // parked: fermi e spenti, relitti ormai freddi; bomb: bombe in caduta o appese
     /* terreno e cielo */
-    building: [45, 0, .6], water: [25, 0, .1], road: [24, 0, .3], ground: [20, 0, .3], hotspot: [90, 0, .3], tree: [18, 0, .3],
+    building: [45, 0, .6], water: [25, 0, .1], road: [24, 0, .3], ground: [20, 0, .3], hotspot: [100, 0, .3], tree: [18, 0, .3],
     smoke: [25, 0, .7], cloud: [10, 0, .7], contrail: [10, 0, .7], moon: [5, 80, 0], star: [0, 40, 0], nightSky: [0, 5, 0], daySky: [0, 80, 0],
     /* luce che arriva: di notte (luna) e di giorno; poi quella vicina [quanta ne aggiunge, fin dove in metri] e cala con la distanza */
     MOONLIGHT: 50, DAYLIGHT: 100, BY_EXPLOSION: [100, 500], BY_FLARE: [100, 700], BY_SEARCHLIGHT: [100, 800],              // BY_EXPLOSION: metri per un'esplosione di grandezza 1 (Mk 82 e simili), le altre in proporzione
-    HOTSPOT_SECONDS: 60,   // hotspot: terra colpita da un'esplosione; torna uguale al terreno dopo questi secondi
+    HOTSPOT_SECONDS: 60,   // hotspot: terra colpita da un'esplosione (al centro; la metà al bordo della macchia, fx.stain); torna uguale al terreno dopo questi secondi
     BY_LIGHTNING: [100, 9000],
     COOLING: 60,           // secondi perché relitti e canne tornino freddi
     SMOKE_HIDES: .2,       // quanto il fumo copre in HEAT e FLIR (0 niente, 1 tutto); in IRNV copre sempre

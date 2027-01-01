@@ -2,7 +2,7 @@
 {
   const U = G.U, W = G.W, fx = G.fx, V3 = THREE.Vector3, Q = THREE.Quaternion, R = U.rand, g0 = 9.81;
   const a1 = new V3(), a2 = new V3(), a3 = new V3(), dq = new Q(), Y = new V3(0, 1, 0);
-  const CM = 1.5, isBomb = W => W.kind === 'bomb' || (W.kind === 'agm' && !!(W.tv || W.laser || W.gps) && !W.hyper);
+  const CM = 1, isBomb = W => W.kind === 'bomb' || (W.kind === 'agm' && !!(W.tv || W.laser || W.gps) && !W.hyper);
   const CONE = .088;                                     // 5 degrees between the nose and the axis she rolls round (see fly)
 
   /* stores hung under the wings: positions in firing order, last one drawn goes first */
@@ -491,8 +491,8 @@
       } else if (w.W.kind === 'ir' && this.player) {     // a heat seeker leaves at once; with nothing in its eye it goes straight on and is wasted
         const t = s.state === 3 ? s.target : null; w.n--; G.fireMissile(this, w.k, t);
       } else if (w.W.cam) { w.n--; G.fireMissile(this, w.k, this.lz && this.lz.alive ? this.lz : null);      // the LGM needs no lock: the turret steers it
-      } else if (w.W.tv && !w.W.laser && !w.W.gps && this.player && !this.tvp) {      // a television bomb with no point chosen goes to the middle of its picture
-        w.n--; G.fireMissile(this, w.k, G.tvAim(this));
+      } else if (w.W.tv && !w.W.laser && !w.W.gps && this.player && !this.tvp) {      // a television bomb with no point chosen goes straight on, as it was inclined
+        w.n--; G.fireMissile(this, w.k, null);
       } else if (w.W.gps && this.player) { w.n--; G.fireMissile(this, w.k, this.gps);
       } else if (s.state !== 3 || !s.target) { if (this.player) { G.audio.deny(); G.say(s.why || TX('The missile senses nothing', 'Il missile non sente nulla'), 'warn', 1.8); } return false; }
       else { w.n--; G.fireMissile(this, w.k, s.target); } if (w.n <= 0 && this.player && !G.tvWp(this)) this.nextFull(); return true;

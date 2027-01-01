@@ -486,6 +486,7 @@
       const wb = [4, 0, 12.6]; g.mirror(m => {
         for (const [a, b, c, k] of [[N, E1, C0], [C0, E1, C1], [C0, C1, A0, 'glass'], [C1, Cs, A0, 'glass'], [E1, S1, C1], [C1, S1, Cs], [A0, Cs, R1], [Cs, S1, R1], [E1, L2, S1], [S1, L2, S2], [S1, S2, R1, 'dark'], [R1, S2, R2], [S2, S3, R2], [R2, S3, TE], [S2, L2, W1], [S2, W1, S3], [S3, W1, TE, 'noz']]) m.tri(a, b, c, k || 'body', In);
         m.quad(L2, TL, TT, W1, 'wing', [4.4, -5, 13]); for (const [a, b, c] of [[N, E1, K0], [E1, L2, K0], [K0, L2, K1], [L2, W1, K1], [W1, TB, K1]]) m.tri(a, b, c, 'body', [0, 3, 9]); m.quad([3.3, -.13, 7.95], [6.6, -.1, 15.9], [6.6, -.1, 17], [2.3, -.1, 13.4], 'wing', [4.4, 5, 13]);
+        { const fl = (x, t, y) => { const p = [x, y, 13.35 + (x - 2.3) * .837 - t]; if (!t) p.d = [0, -1, 0, 7]; return p; }, plate = (y, r) => m.quad(fl(2.75, 1, y), fl(4.7, 1, y), fl(4.7, 0, y), fl(2.75, 0, y), 'wing', [3.7, r, 14]); plate(-.125, 5); plate(-.12, -5); }      // flaps: plates lying under the back edge, which swing down
         m.surf([[.2, .3, 15, 2.9, .14], [2.45, 2.7, 18.1, 2, .06]], 'fin', { t: [.73, -.68, 0] }); m.beam([.66, .47, 3.8], [0, 1.43, 4.7], .05, 'frame');
       });
     },

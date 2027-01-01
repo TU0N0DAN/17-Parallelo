@@ -10,11 +10,11 @@
   const SCR = { red: '#ff5b45', amb: '#ffbe3d', grn: '#7dffa0' };
   const FOE = '#ff0000', MID = '#ff8a00', OWN = '#2257f0', TGT = '#ffbe3d', STAR = '#ffd400', HOME = '#7dffa0', MEN = '#c25bff', edge = c => c === OWN ? 'rgba(226,236,255,.6)' : GL ? 'rgba(4,16,10,.5)' : 'rgba(8,14,18,.62)';
   const thrEl = document.getElementById('thr-r');
-  /* GL: set while the drawing goes on the combiner glass of the cockpit (H.glass) instead of the whole screen: w0 and h0 are then the glass, in the same pixels as the screen; f: pixels for a tangent of 1; n: 0 from the seat, 1 up close, when the names come up too */
-  let OUT = false, LG = null;      // OUT: in the cockpit, what goes on the whole screen around the combiner (beyond); LG: the glass as it was last drawn
+  /* GL: set while the drawing goes on the combiner glass of the cockpit (combiner) instead of the whole screen: w0 and h0 are then the glass, in the same pixels as the screen; f: pixels for a tangent of 1; n: 0 from the seat, 1 up close, when the names come up too */
+  let OUT = false;      // in the cockpit, what goes on the whole screen and not only on the combiner (beyond)
   let GL = null; const pad = n => GL ? 0 : n, foc = cam => GL ? GL.f : h0 / 2 / Math.tan(cam.fov * D / 2);
   const I = G.stage, side = () => GL ? w0 / 2 - 3 : U.clamp(I.uw * .3, 158, 340);                    // how far the numbers stand from the centre line
-  let C, X, w0 = 0, h0 = 0, dpr = 1, cx, cy, naut = false, S = 1, touch = false;
+  let C, X, w0 = 0, h0 = 0, dpr = 1, cx, cy, naut = false, S = 1, MS = 1, touch = false;      // MS: the size of the marks on what is held, the same on the glass and off it
 
   const still = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
   H.init = c => { C = c; X = c.getContext('2d'); };
@@ -27,10 +27,9 @@
   /* on the glass a long line is broken in two or three, the last where it was asked for, and one word too long gets smaller */
   const fold = (s, x, y, c, sz) => { const l = []; X.font = '700 ' + fs(sz) + 'px ' + FONT; for (const q of s.split(' ')) if (l.length && X.measureText(l[l.length - 1] + ' ' + q).width < GL.m) l[l.length - 1] += ' ' + q; else l.push(q); l.forEach((q, i) => text(q, x, y - (l.length - 1 - i) * fs(sz) * 1.1, c, sz * Math.min(1, GL.m / X.measureText(q).width))); };
   const text = (s, x, y, c = col.ink, sz = 14, al = 'center') => { if (GL && al === 'center') { X.font = '700 ' + fs(sz) + 'px ' + FONT; if (X.measureText(s).width > GL.m && s.includes(' ')) return fold(s, x, y, c, sz); } X.font = '700 ' + fs(sz) + 'px ' + FONT; X.textAlign = al; if (c !== LAWN || c === '#fff') { X.lineWidth = c === FOE || c === OWN ? 2 : 3.2; X.strokeStyle = edge(c); X.strokeText(s, x, y); } X.fillStyle = c; X.fillText(s, x, y); };
-  /* labels keep out of each other's way: whatever comes first in a frame keeps its place, the rest give up theirs. a: how much of it is seen (haze). clear: is that place free of the rungs of the pitch ladder too? */
-  let used = [], rungs = []; const take = (x, y, w, h) => { used.push([x, y, x + w, y + h]); }, free = (x, y, w, h) => !used.some(u => x < u[2] && x + w > u[0] && y < u[3] && y + h > u[1]);
-  const label = (s, x, y, c, sz = 13, must = false, a = 1) => { X.font = '700 ' + fs(sz) + 'px ' + FONT; const w = X.measureText(s).width + (GL ? 3 : 8), h = fs(sz) * 1.1; if (GL) { if (x < 0 || x > w0 || w > w0 - 6 || y < -h || y > h0 + h || !must && (y < h || y > h0)) return false; x = U.clamp(x, w / 2 + 3, w0 - w / 2 - 3); y = U.clamp(y, h, h0 - 2); } if (!must && !free(x - w / 2, y - h, w, h + 2)) return false; take(x - w / 2, y - h, w, h + 2); X.globalAlpha = a; text(s, x, y, c, sz); X.globalAlpha = 1; return true; };
-  const clear = (x, y, w, h) => !rungs.some(u => x < u[2] && x + w > u[0] && y < u[3] && y + h > u[1]);
+  /* what is written over the world stands where the thing is and stays there, whatever else is written on top of it or under it: nothing gives way and nothing is left out. What covers what is only the order it is drawn in (world, symbols): places and objectives first, then
+     aircraft, and the head-up display over everything. a: how much of it is seen (haze) */
+  const label = (s, x, y, c, sz = 13, a = 1) => { X.globalAlpha = a; text(s, x, y, c, sz); X.globalAlpha = 1; };
   /* the further away a thing, the fainter what is written on it: whole up close, low of it at the distance far and beyond */
   const haze = (d, far, low = .3) => U.lerp(1, low, U.clamp((d / far - .08) / .92, 0, 1)), ABROAD = 45000;
   /* the altitude moves a little to the left when the small second picture sits where it would be */
@@ -49,32 +48,15 @@
   const N = { x: 0, y: 0, e: 1, z: 9, l: 142 }, hang = (p, cam) => {
     nose(p, cam); const t = B.z > 0 ? U.smooth(.35, .7, Math.acos(U.clamp(cam.getWorldDirection(fwd).dot(p.f), -1, 1))) : 1; N.e = Math.max(.46, I.k * .55); N.z = Math.max(9, 17 * N.e); N.l = 80 + Math.max(62, 3.7 * N.z / N.e); N.x = U.clamp(t < 1 ? U.lerp(B.x, cx, t) : cx, w0 * .3, w0 * .7); N.y = U.clamp(t < 1 ? U.lerp(B.y, cy, t) : cy, I.t + 74 * I.k, h0 * .52);
   };
-  let SG = null, BK = null;      // the sight on this frame: where it is and how far round it nothing is written. BK: the chosen aircraft, from the top of its square down to the last of the words under it
-  const reserve = (p, cam) => {
-    used = []; SG = BK = null; const all = full(p), sight = r => { if (p.wi < 0 && !p.T.gun) return; if (p.T.heli && G.aimPt) proj(G.aimPt, cam, B); else nose(p, cam); if (B.z > 0) { SG = { x: B.x, y: B.y, r }; take(B.x - r, B.y - r, 2 * r, 2 * r); } };      // nothing is written over the sight
-    if (GL) {
-      const u = GL.u, f = (a, b, c, d) => take(GL.bx + a * u, GL.by + b * u, c * u, d * u); nose(p, cam); GL.bx = B.x; GL.by = B.y; sight(14 * S); f(-260, 700, 520, 165); f(-400, 205, 115, 52);
-      if (all) { f(-560, 255, 235, 350); f(340, 262, 235, 340); f(-385, 625, 540, 95); } else { f(-560, 398, 230, 64); f(385, 398, 190, 64); } if (p.agl < G.GND && (all || p.T.heli)) f(250, 630, 240, 64); if (p.T.heli) f(385, 205, 170, 52); if (GL.ills) f(-560, -235, 330, 46 * GL.ills); if (p.threat || p.stalling || G.pullUp(p)) f(-330, 445, 660, 155); return;
-    }
-    const v = G.viewNow; if (v !== 'cabina') sight(22 * S);
-    if (p.ground) take(cx - 160 * S, h0 * .72 - 16 * S, 320 * S, 22 * S); else if (p.threat || p.stalling || G.pullUp(p)) take(cx - 100 * S, h0 * .77 - 20 * S, 200 * S, 52 * S);      // nor over what warnings write
-    const x = side(), b = G.pipBox, k = I.k, q = box(), no = bare(p), ax = altX();
-    if (v === 'insegui') { hang(p, cam); const e = N.e; take(N.x - (N.l + 4) * e, N.y + 56 * e, (N.l - 72) * e, (all ? 172 : 88) * e); take(N.x + 64 * e, N.y + (all || p.T.heli ? 38 : 56) * e, 84 * e, (p.agl < G.GND ? 100 : 62) * e); if (all) take(N.x - 80 * e, N.y - 56 * e, 160 * e, 34 * e); }
-    else if (v !== 'cabina') { take(cx - x - 4, rowY() - 38 * S, 74 * S, 122 * S); take(ax - 92 * S, rowY() - 22 * S, 96 * S, 84 * S); }
-    if (!no) { take(q.x - 4, 0, w0, q.y + q.h + 4); take(q.x1 - 6 - 2 * q.q, 0, w0, q.y + q.all + 4); take(q.x - 90 * k, 0, 90 * k, I.t + 64 * k); }
-    take(0, 0, I.l + (no ? 130 : 218) * k, I.t + 64 * k); take(0, 0, I.l + 66 * k, h0); if (p.T.broad && G.viewNow === 'mirino') take(cx - 80 * S, cy + 26 * S, 160 * S, Math.min(h0 * .24, w0 * .2, x - 74 * S) + 16 * S); if (p.T.nv) take(0, 0, I.l + 136 * k, I.t + 104 * k); take(cx - 118 * S, 0, 236 * S, I.t + 20 * S); if (G.warShow > 0) take(cx - 200 * S, 0, 400 * S, I.t + 46 * S); if (G.viewNow === 'laser' || G.viewNow === 'tv') take(cx - 90 * S, cy - 80 * S, 180 * S, 180 * S);
-    if (G.pipKind) take(b.x, b.y, b.w, b.h); if (G.lines) take(cx - 160 * k, I.t + 42 * k, 320 * k, G.logH || 0); if (touch) { const bx = w0 - I.r, by = h0 - I.b; take(bx - 390 * k, by - 38 * k, 390 * k + I.r, 38 * k + I.b); take(bx - 196 * k, by - 78 * k, 196 * k + I.r, 78 * k); if (!no) { take(bx - 114 * k, by - 100 * k, 114 * k + I.r, 30 * k); take(bx - 62 * k, q.y + q.all, 62 * k + I.r, 106 * k); take(bx - 62 * k, by - 176 * k, 62 * k + I.r, 46 * k); } take(I.l + 72 * k, by - 144 * k, 146 * k, 144 * k + I.b); take(I.l + 232 * k, by - 50 * k, 146 * k, 50 * k + I.b); }
-  };
   const path = (f, c = col.ink, lw = 1.6) => { X.beginPath(); f(); if (c === HOME) { X.strokeStyle = edge(c); X.lineWidth = lw + 2; X.stroke(); } X.strokeStyle = c; X.lineWidth = lw; X.stroke(); };
   /* world point to screen; z>0 when in front */
-  /* on the glass: where the line of sight to that point goes through it, so the mark stays on the thing wherever the head is, as on a real collimated sight */
-  const pierce = (p, cam, o) => { v.copy(p).sub(cam.position); v.y -= G.env.uCurve.value * (v.x * v.x + v.z * v.z); const d = v.length(); v.applyQuaternion(GL.q); const t = GL.t / v.dot(GL.nn); if (!(t > 0) || v.z >= 0) { o.x = o.y = -1e5; o.z = -1; return o; } v.multiplyScalar(t).add(GL.e).sub(GL.o); o.x = v.dot(GL.x) * w0; o.y = (1 - v.dot(GL.y)) * h0; o.z = d; return o; };
-  /* OUT: what is already on the glass, or behind the panel and the floor, is left out */
-  const covered = (p, cam) => {
-    v.copy(p).sub(cam.position); const d = v.length(); if (!(d > 0) || !LG) return true; v.applyQuaternion(LG.q); const el = Math.asin(U.clamp(v.y / d, -1, 1)) / D, az = Math.abs(Math.atan2(v.x, -v.z)) / D; if (el < (az < 65 ? -13 : az < 100 ? -26 : -40)) return true;
-    const t = LG.t / v.dot(LG.nn); if (!(t > 0) || v.z >= 0) return false; v.multiplyScalar(t).add(LG.e).sub(LG.o); const x = v.dot(LG.x), y = v.dot(LG.y); return x > 0 && x < 1 && y > 0 && y < 1;
+  /* OUT: what is behind the panel and the floor is left out */
+  const covered = (p, cam) => { v.copy(p).sub(cam.position); const d = v.length(); if (!(d > 0)) return true; v.applyQuaternion(iq.copy(G.player.q).invert()); const el = Math.asin(U.clamp(v.y / d, -1, 1)) / D, az = Math.abs(Math.atan2(v.x, -v.z)) / D; return el < (az < 65 ? -13 : az < 100 ? -26 : -40); }, iq = new THREE.Quaternion();
+/* on the glass, the same point of the screen in the glass's own measures: so the mark stays on the thing wherever the head is, as on a real collimated sight */
+  const proj = (p, cam, o) => {
+    if (OUT && covered(p, cam)) { o.x = o.y = -1e5; o.z = -1; return o; } const W1 = GL ? GL.W : w0, H1 = GL ? GL.H : h0; v.copy(p); { const x = v.x - cam.position.x, z = v.z - cam.position.z; v.y -= G.env.uCurve.value * (x * x + z * z); } v.applyMatrix4(cam.matrixWorldInverse); const z = -v.z; v.applyMatrix4(cam.projectionMatrix); o.x = (v.x * .5 + .5) * W1; o.y = (-v.y * .5 + .5) * H1; o.z = z;
+    if (GL) { if (!(z > 0)) { o.x = o.y = -1e5; o.z = -1; return o; } const [e, f, a, b, c, d] = GL.at, x = o.x - e, y = o.y - f, q = a * d - b * c; o.x = (d * x - c * y) / q * w0; o.y = (a * y - b * x) / q * h0; } return o;
   };
-  const proj = (p, cam, o) => { if (GL) return pierce(p, cam, o); if (OUT && covered(p, cam)) { o.x = o.y = -1e5; o.z = -1; return o; } v.copy(p); { const x = v.x - cam.position.x, z = v.z - cam.position.z; v.y -= G.env.uCurve.value * (x * x + z * z); } v.applyMatrix4(cam.matrixWorldInverse); const z = -v.z; v.applyMatrix4(cam.projectionMatrix); o.x = (v.x * .5 + .5) * w0; o.y = (-v.y * .5 + .5) * h0; o.z = z; return o; };
   const A = {}, B = {}, km = d => { const v = d / (naut ? 1852 : 1000); return v.toFixed(v < .995 ? 2 : 1) + (naut ? ' nm' : ' km'); };      // the game reckons in metres and nothing else; only here, on being written, a distance becomes nautical miles for the USAF and kilometres for the others
   const bracket = (x, y, r, c, lw = 1.8) => path(() => { for (const [i, j] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { X.moveTo(x + i * r, y + j * r * .45); X.lineTo(x + i * r, y + j * r); X.lineTo(x + i * r * .45, y + j * r); } }, c, lw);
   const cross = (x, y, r, c) => path(() => { X.moveTo(x - r, y); X.lineTo(x + r, y); X.moveTo(x, y - r); X.lineTo(x, y + r); }, c, 1.8);
@@ -84,30 +66,44 @@
   const aside = (p, cam, c, note) => { proj(p, cam, A); let dx = A.x - cx, dy = A.y - cy; if (A.z < 0) { dx = -dx; dy = -dy; if (Math.abs(dx) + Math.abs(dy) < 1) dy = 1; } const an = Math.atan2(dy, dx), rx = GL ? w0 * .34 : Math.min(w0 * .19, side() - 100 * S), ry = Math.min(h0 * .3, 240), x = cx + Math.cos(an) * rx, y = cy + Math.sin(an) * ry; if (note) { X.font = '700 ' + Math.round(13 * S) + 'px ' + FONT; const e = X.measureText(note).width / 2, u = U.clamp(x - Math.cos(an) * (18 * S + e), pad(46), w0 - pad(46)), q = y - Math.sin(an) * 20 * S + 5; label(note, u, q, c, 13); } };
   const corner = o => { if (GL) return false; const q = box(); return !bare(G.player) && (o.x > q.x - 12 && o.y < q.y + q.h + 6 || o.x > q.x1 - 2 * q.q - 8 && o.y < q.y + q.all + 6) || G.pipKind && o.x > G.pipBox.x - 8 && o.y < G.pipBox.y + G.pipBox.h + 6 && o.y > G.pipBox.y - 8; }, seen = o => o.z > 0 && o.x > pad(-8) && o.x < w0 + pad(8) && o.y > pad(-8) && o.y < h0 + pad(8) && !corner(o);
 
-  /* everything that is written over the world: on the screen in the views from outside, on the glass in the cockpit */
-  const symbols = (p, cam, dt, view) => { reserve(p, cam); rungs = []; if (view === 'passby') { tapes(p, cam); others(p, cam); ground(p, cam); places(p, cam); strip(p, cam); warnings(p, cam, dt); return; }      // from the pass-by camera nobody aims: flight data, distances and warnings, no sights
-    (GL ? glassData : view === 'insegui' ? airData : tapes)(p, cam); others(p, cam); if (p.T.broad) gunsight(p, cam, view === 'mirino'); else if (view === 'laser') pod(p, cam); else if (view === 'tv') tvEye(p, cam); else if (view !== 'mirino') (p.T.heli ? eyes : sights)(p, cam); else aimText(p, h0); if (p.gscope) { held(p, cam); raid(p, cam, view); } ground(p, cam); flak(p, cam); gliders(p, cam); if (view !== 'mirino' && view !== 'tv') lockX(p, cam); crews(p, cam); places(p, cam); home(p, cam); strip(p, cam); warnings(p, cam, dt); };
-  /* in the cockpit the names and the distances of aircraft, objectives and bases, the locks and the BORE circle are not shut inside the combiner: past its edge they go on over the whole screen */
-  const ringOut = (p, cam) => { const s = p.seek; if (s.kind !== 'ir' || s.state !== 3 || !s.target || !p.weapon || RG.n < .25) return; proj(s.target.pos, cam, A); if (A.z > 0) { RG.r = ringR(half(s.target)); RG.k = 1; hotRing(A.x, A.y, s, foc(cam)); } };      // the ring of the heat seeker goes with its target past the edge of the glass too
-  const beyond = (p, cam) => { if (p.bore && p.radar && !p.ground && G.gaze) boreRing(p, cam); if (!LG) return; OUT = true; try { reserve(p, cam); others(p, cam); marksOf(p, cam); ringOut(p, cam); ground(p, cam); places(p, cam); home(p, cam); lockX(p, cam); gliders(p, cam); } finally { OUT = false; } };
-  /* the head-up display proper. g, from the cockpit: o a corner of the glass, x and y its sides, e the eye, all in the cabin's axes; q turns the world into them; wd and ht its size in metres, d its distance, n how close the head is.
-     size() is given the size the drawing will have on the screen and answers with the canvas to draw on */
-  let aimIn = false; H.glass = (cam, dt, isTouch, g, size) => {
-    const p = G.player, was = [X, w0, h0, cx, cy, S], f = foc(cam), k = f / g.d; hue(); touch = isTouch; naut = p.west; aimIn = false;
+  /* what stands in the world, from the bottom up: places and objectives, then our own weapons, then the aircraft. view: in the cockpit and from the pass-by camera only names, distances and locks */
+  const world = (p, cam, view) => {
+    const by = view === 'passby', all = !by && view !== 'cabina'; ground(p, cam, by); places(p, cam); if (!by) { home(p, cam); if (p.gscope) held(p, cam); if (view !== 'mirino' && view !== 'laser' && view !== 'tv') picked(p, cam); }
+    if (all) { flak(p, cam); crews(p, cam); } if (all || by) strip(p, cam); if (!by) gliders(p, cam); others(p, cam);
+  };
+  /* and over it the head-up display: on the screen in the views from outside, on the glass in the cockpit, where the words of the world go past its edges and are drawn before it (beyond) */
+  const symbols = (p, cam, dt, view) => {
+    if (!GL) world(p, cam, view); if (view === 'passby') { tapes(p, cam); warnings(p, cam, dt); return; }      // from the pass-by camera nobody aims: flight data, distances and warnings, no sights
+    if (GL) { flak(p, cam); crews(p, cam); strip(p, cam); } (GL ? glassData : view === 'insegui' ? airData : tapes)(p, cam); if (p.T.broad) gunsight(p, cam, view === 'mirino'); else if (view === 'laser') pod(p, cam); else if (view === 'tv') tvEye(p, cam); else if (view !== 'mirino') (p.T.heli ? eyes : sights)(p, cam); else aimText(p, h0);
+    if (p.gscope) raid(p, cam, view); if (!GL && view !== 'mirino' && view !== 'tv') lockX(p, cam); warnings(p, cam, dt);
+  };
+  const ringOut = (p, cam) => { const s = p.seek; if (s.kind !== 'ir' || s.state !== 3 || !s.target || !p.weapon || p.T.heli || RG.n < .25) return; proj(s.target.pos, cam, A); if (A.z > 0) { RG.r = ringR(half(s.target)); RG.k = 1; hotRing(A.x, A.y, s, foc(cam)); } };      // the ring of the heat seeker goes with its target past the edge of the glass too
+  /* in the cockpit: the words of the world over the whole screen, the combiner over them, and on top the locks and the BORE circle, which are not shut inside the glass either */
+  const beyond = (p, cam, dt) => {
+    OUT = true; try { world(p, cam, 'cabina'); } finally { OUT = false; } combiner(cam, dt);
+    if (p.bore && p.radar && !p.ground && G.gaze) boreRing(p, cam); OUT = true; try { marksOf(p, cam); ringOut(p, cam); lockX(p, cam); } finally { OUT = false; }
+  };
+  /* the head-up display proper. H.pane, set by the cockpit every frame, says where the combiner is. wd and ht: its size in metres; d: its distance; quad: its four corners on the screen; at: where its top left corner would be, its top and its left side, all as it is seen at the cross. The symbols are drawn straight on the screen's own canvas,
+     turned and squeezed as the glass is seen: painted on the glass itself they had the grain of the 3D picture, coarser than the screen, and looked out of focus */
+  H.pane = null; let aimIn = false; const glassS = (cam, g) => U.clamp(g.wd * foc(cam) / g.d / 350, .62, 1.1);
+  const combiner = (cam, dt) => {
+    const g = H.pane; if (!g || !g.at) return; const p = G.player, was = [w0, h0, cx, cy, S], f = foc(cam), k = f / g.d, m = g.at, b = G.pipBox; X.save();
+    if (G.pipKind) { X.beginPath(); X.rect(0, 0, w0, h0); X.rect(b.x, b.y, b.w, b.h); X.clip('evenodd'); }      // the small picture of the cameras stands in front of it
+    X.beginPath(); g.quad.forEach(([x, y], i) => X[i ? 'lineTo' : 'moveTo'](x, y)); X.closePath(); X.clip();
     try {
-      w0 = g.wd * k; h0 = g.ht * k; const [c, sc] = size(w0, h0); X = c; GL = LG = g; g.f = f; g.u = w0 / WIDE; g.m = 660 * g.u; cx = w0 / 2; cy = h0 / 2; S = U.clamp(w0 / 350, .62, 1.1);
-      X.setTransform(1, 0, 0, 1, 0, 0); X.clearRect(0, 0, X.canvas.width, X.canvas.height); X.setTransform(sc, 0, 0, sc, 0, 0); X.save(); X.beginPath(); X.rect(0, 0, w0, h0); X.clip(); X.lineJoin = X.lineCap = 'round'; symbols(p, cam, dt, 'cabina'); X.restore();
-    } finally { GL = null; [X, w0, h0, cx, cy, S] = was; }
+      g.W = w0; g.H = h0; S = glassS(cam, g); w0 = g.wd * k; h0 = g.ht * k; GL = g; g.f = f; g.u = w0 / WIDE; g.m = 660 * g.u; cx = w0 / 2; cy = h0 / 2;
+      X.transform(m[2] / w0, m[3] / w0, m[4] / h0, m[5] / h0, m[0], m[1]); X.lineJoin = X.lineCap = 'round'; symbols(p, cam, dt, 'cabina');
+    } finally { GL = null; [w0, h0, cx, cy, S] = was; X.restore(); }
   };
   H.draw = (cam, dt, isTouch) => {
     X.setTransform(dpr, 0, 0, dpr, 0, 0); X.clearRect(0, 0, w0, h0); const p = G.player; hue(); touch = isTouch; if (!p || G.state === 'menu') return;
-    S = U.clamp(I.k * .9, .8, 1.3); naut = p.west; cx = w0 / 2; cy = h0 * G.midY; X.lineJoin = 'round'; X.lineCap = 'round'; cam.updateMatrixWorld();
+    S = MS = U.clamp(I.k * .9, .8, 1.3); naut = p.west; cx = w0 / 2; cy = h0 * G.midY; X.lineJoin = 'round'; X.lineCap = 'round'; cam.updateMatrixWorld();
     const view = G.viewNow, live = p.alive && (G.state === 'play'); const fogK = W.inCloud(cam.position); if (fogK > .02 && view !== 'mirino') { const nv = G.nvOn, l = G.SENSE.cloud[2] * G.env.uLight.value, c = nv === 'ir' ? { r: .16 * l, g: .06 + .8 * l, b: .18 * l } : nv === 'bn' ? { r: .16, g: .16, b: .16 } : nv ? { r: .02, g: .06, b: .3 } : G.env.uFogCol.value; X.fillStyle = `rgba(${c.r * 255 | 0},${c.g * 255 | 0},${c.b * 255 | 0},${fogK * .86})`; X.fillRect(0, 0, w0, h0); }
     if (p.alive && view !== 'mirino' && view !== 'tv' && view !== 'laser') G.meteo.overlay(X, w0, h0, view === 'cabina' ? .6 : 1);
-    if (live && view === 'cabina') beyond(p, cam);
+    aimIn = false; if (live && view === 'cabina') { const s0 = S; if (H.pane) S = Math.max(S, glassS(cam, H.pane)); MS = S; beyond(p, cam, dt); S = s0; }
     if (live && view === 'mirino' && !p.T.broad) scope(p, cam);
     if (live) {
-      if (view !== 'cabina') symbols(p, cam, dt, view); else if (p.T.heli && !aimIn && p.wi >= 0 && !(p.ground && !p.flown)) { proj(G.aimPt, cam, B); if (B.z > 0) reticle(B.x, B.y); } board(p);      // in the cockpit it is all on the glass (H.glass); a helicopter's gun follows the eyes, and its cross is the sight on the helmet when they leave the glass
+      if (view !== 'cabina') symbols(p, cam, dt, view); else if (p.T.heli && !aimIn && p.wi >= 0 && !(p.ground && !p.flown)) { proj(G.aimPt, cam, B); if (B.z > 0) reticle(B.x, B.y); } board(p);      // in the cockpit it is all on the glass (combiner); a helicopter's gun follows the eyes, and its cross is the sight on the helmet when they leave the glass
       if (G.pipKind === 'mirino') insight(p); else if (G.pipKind === 'tv') tvMarks(p); else if (G.pipKind === 'gun') gunMarks();
     }
     if (!p.alive && G.me && G.state === 'play') adrift(G.me, cam);
@@ -122,29 +118,29 @@
 
   /* ---------- aircraft around you: a mark and the distance, for whatever one of the radars can see ---------- */
   const SEE = { foe: 10000, own: 20000, vip: 20000 };      // how far off an aircraft's distance is written; an AC-130, which is an objective, from twice as far
-  /* the words under the chosen aircraft (A, r: how big it looks): the distance, or under the sight when the aircraft is in there. When the radar has it: LOCK right under the square, or under the small circle of the sight; then the distance, never on the line of the big circle */
-  const under = r => { const y = A.y + Math.max(r, 13) + 17 * S; return SG && Math.abs(A.x - SG.x) < SG.r + 32 * S && y > SG.y - SG.r && y < SG.y + 34 * S ? SG.y + 34 * S : y; },
-    lockY = r => { const y = A.y + Math.max(r, 12 * S) + 14 * S; return SG && Math.abs(A.x - SG.x) < 34 * S && y > SG.y - 18 * S && y < SG.y + 30 * S ? SG.y + 32 * S : y; },
-    lockD = r => { const y = lockY(r) + 15 * S; return SG && Math.abs(A.x - SG.x) < 60 * S && y > SG.y + 36 * S && y < SG.y + 58 * S ? SG.y + 58 * S : y; };
+  /* the words under the chosen aircraft (A, r: how big it looks): LOCK right under the square when the radar has it, then the distance */
+  const lockY = r => A.y + Math.max(r, 12 * MS) + 14 * MS;
+  /* the distance and nothing else; a real player, friend or foe, his nickname too. Always under the aircraft, never over it. Nobody is marked out of view. The nearest are written over the others, the chosen one over them all, in bigger figures, one line lower when the radar's LOCK is written there */
   function others(p, cam) {
-    let done = false; BK = null; const who = e => (e.human && e.nick ? e.nick + ' ' : '') + km(e.pos.distanceTo(p.pos));      // the distance and nothing else; a real player, friend or foe, his nickname too. Nobody is marked out of view
-    for (const e of p.target ? [p.target].concat(G.planes) : G.planes) {
-      if (!e.alive || e === p || (e === p.target && done)) continue; if (e === p.target) done = true; const d = e.pos.distanceTo(p.pos), foe = e.side !== p.side; if (foe ? d > (e.type === 'ac130' ? SEE.vip : SEE.foe) || p.T.heli && !G.senses(p, e) : d > SEE.own || !e.flown && d > 7000) continue; proj(e.pos, cam, A); if (!seen(A)) continue; const r = U.clamp(e.T.span * 460 / Math.max(A.z, 60), 7, 60);
-      const c = foe ? FOE : OWN, big = e === p.target, a = Math.max(big ? .6 : 0, haze(d, foe ? e.type === 'ac130' ? SEE.vip : SEE.foe : SEE.own)); const hot = big && warm(p, e), held = big && !hot && p.scope && p.lock === e, ring = p.seek.kind === 'ir' && p.seek.state === 3 && p.seek.target === e ? ringR(half(e)) : 0, y = !big ? Math.max(A.y + r + 14 * S, ring && A.y + ring + 14 * S) : held ? lockD(r) : under(Math.max(r, ring)); if (big) BK = { x: A.x, t: A.y - Math.max(r, 12 * S) - (hot ? 20 : 4) * S, b: y + 4 * S }; if (held) take(A.x - 22 * S, lockY(r) - 12 * S, 44 * S, 15 * S); label(who(e), A.x, y, c, big ? 13 : foe ? 11 : 12, big, a);      // always under the aircraft, never over it; the chosen one in bigger figures, and one line lower when the radar's LOCK is written there
+    const l = []; for (const e of G.planes) { if (!e.alive || e === p) continue; const d = e.pos.distanceTo(p.pos), foe = e.side !== p.side; if (foe ? d > (e.type === 'ac130' ? SEE.vip : SEE.foe) || p.T.heli && !G.senses(p, e) : d > SEE.own || !e.flown && d > 7000) continue; l.push([e, d, foe]); }
+    l.sort((a, b) => (a[0] === p.target) - (b[0] === p.target) || b[1] - a[1]);
+    for (const [e, d, foe] of l) {
+      proj(e.pos, cam, A); if (!seen(A)) continue; const r = U.clamp(e.T.span * 460 / Math.max(A.z, 60), 7, 60), big = e === p.target, a = Math.max(big ? .6 : 0, haze(d, foe ? e.type === 'ac130' ? SEE.vip : SEE.foe : SEE.own)), held = big && p.scope && p.lock === e && !warm(p, e), ring = p.seek.kind === 'ir' && p.seek.state === 3 && p.seek.target === e ? ringR(half(e)) : 0;
+      label((e.human && e.nick ? e.nick + ' ' : '') + km(d), A.x, held ? lockY(r) + 15 * S : big ? A.y + Math.max(r, ring, 13) + 17 * S : A.y + Math.max(r, ring) + 14 * S, foe ? FOE : OWN, big ? 13 : foe ? 11 : 12, a);
     }
   }
   /* the marks on what is held. Chosen on the radar with Select: a square; held by the radar (LOCK, BORE): a rhombus inside that square and LOCK under it, blinking until the lock is complete. Held by a heat seeker: a square with
      LOCK over it, blinking; once the missile is on its way to it the two diagonals of the square make an X, the square keeps blinking and the word goes */
-  const half = e => Math.max(12 * S, e.T ? U.clamp(e.T.span * 460 / Math.max(A.z, 60), 7, 60) : 0), rhomb = r => { X.moveTo(A.x, A.y - r); X.lineTo(A.x + r, A.y); X.lineTo(A.x, A.y + r); X.lineTo(A.x - r, A.y); X.closePath(); };
-  const ringR = r => r * Math.SQRT2 + 3 * S;      // the ring of a heat seeker that holds its target: just clear of the corners of the square
-  const lockW = (x, y) => { X.font = '400 ' + (GL ? Math.max(9, Math.round(14 * S)) : Math.round(14 * S)) + 'px "Helvetica Neue", -apple-system, "Segoe UI Light", sans-serif'; X.textAlign = 'center'; const e = X.measureText('LOCK').width / 2 + 3; X.clearRect(x - e, y - 12 * S, 2 * e, 14 * S); X.fillStyle = LAWN; X.fillText('LOCK', x, y); };      // the lines of the sight and the flight data make room for the word
+  const half = e => Math.max(12 * MS, e.T ? U.clamp(e.T.span * 460 / Math.max(A.z, 60), 7, 60) : 0), rhomb = r => { X.moveTo(A.x, A.y - r); X.lineTo(A.x + r, A.y); X.lineTo(A.x, A.y + r); X.lineTo(A.x - r, A.y); X.closePath(); };
+  const ringR = r => r * Math.SQRT2 + 3 * MS;      // the ring of a heat seeker that holds its target: just clear of the corners of the square
+  const lockW = (x, y) => { X.font = '400 ' + Math.round(14 * MS) + 'px "Helvetica Neue", -apple-system, "Segoe UI Light", sans-serif'; X.textAlign = 'center'; const e = X.measureText('LOCK').width / 2 + 3; X.clearRect(x - e, y - 12 * MS, 2 * e, 14 * MS); X.fillStyle = LAWN; X.fillText('LOCK', x, y); };      // the lines of the sight and the flight data make room for the word
   /* held by a heat seeker, on the rail or on its way: its marks stand in place of the radar's */
   const warm = (p, e) => p.seek.kind === 'ir' && p.seek.state === 3 && p.seek.target === e || G.missiles.some(m => m.owner === p && m.W.kind === 'ir' && m.target === e && !m.fooled && !m.out);
   function marksOf(p, cam) {
     const s = p.seek, mine = G.missiles.filter(m => m.owner === p && m.W.kind === 'ir' && m.target && m.target.alive && !m.fooled && !m.out), hot = s.kind === 'ir' && s.state === 3 && s.target && !p.ground ? s.target : null, on = performance.now() % 500 < 250;
     for (const t of new Set([hot, ...mine.map(m => m.target)])) {
       if (!t) continue; proj(t.pos, cam, A); if (!(A.z > 0)) continue; const r = half(t), shot = mine.some(m => m.target === t); if (!shot || on) path(() => X.rect(A.x - r, A.y - r, 2 * r, 2 * r), LAWN, 1.6); if (shot) path(() => { X.moveTo(A.x - r, A.y - r); X.lineTo(A.x + r, A.y + r); X.moveTo(A.x + r, A.y - r); X.lineTo(A.x - r, A.y + r); }, LAWN, 1.6);
-      else if (on) lockW(A.x, A.y - ringR(r) - 5 * S);      // over the square and its ring: the distance is written under it
+      else if (on) lockW(A.x, A.y - ringR(r) - 5 * MS);      // over the square and its ring: the distance is written under it
     }
     if (p.ground || !p.scope) return; const L = p.lock && p.lock.alive ? p.lock : null, t = L || (G.tgtLock && p.target && p.target.alive && G.contacts.has(p.target) ? p.target : null); if (!t || warm(p, t)) return;
     proj(t.pos, cam, A); if (!(A.z > 0)) return; const r = half(t); path(() => X.rect(A.x - r, A.y - r, 2 * r, 2 * r), LAWN, 1.8); if (L && (p.lockT >= G.ACQ || performance.now() % 240 < 130)) { path(() => rhomb(r), LAWN, 1.8); lockW(A.x, lockY(r)); }      // LOCK under the target, the distance under LOCK
@@ -155,18 +151,18 @@
     let n = 0; for (const g of W.guns) { if (!g.s.alive || g.side === p.side || g.t !== p || !G.groundFire) continue; const d = Math.hypot(g.x - p.pos.x, g.y - p.pos.y, g.z - p.pos.z); if (d > 6500 && g.kind !== 'sam' && g.kind !== 'gbr') continue; proj(w.set(g.x, g.y + 14, g.z), cam, A); if (!seen(A) || A.y < roof(A.x) + 4 || ++n > 7) continue; X.beginPath(); X.moveTo(A.x, A.y - 7 * S); X.lineTo(A.x + 6 * S, A.y + 4 * S); X.lineTo(A.x - 6 * S, A.y + 4 * S); X.closePath(); X.globalAlpha = haze(d, 6500, .35); X.lineWidth = 3; X.strokeStyle = edge(FOE); X.stroke(); X.fillStyle = FOE; X.fill(); X.globalAlpha = 1; if (d < 3200) label(km(d), A.x, A.y - 11 * S, FOE, 11); }
   }
   /* our own guided weapons on their way. LGM and LGB: a dot and nothing else; JDAM and MOAB their name, the television bombs TV 1, TV 2..., always under the thing itself */
-  function gliders(p, cam) { let i = 0; for (const m of G.missiles) { if (m.owner !== p || !(m.nav || m.W.laser || m.W.cam || m.W.tv) || ++i > 8) continue; proj(m.pos, cam, A); if (!seen(A) || A.y < roof(A.x)) continue; if (m.W.laser || m.W.cam) { X.beginPath(); X.arc(A.x, A.y, 3 * S, 0, 7); X.fillStyle = m.W.cam ? FOE : GRN; X.fill(); } else label(m.tag || m.W.short, A.x, A.y + 17 * S, GRN, 13, true); } }
+  function gliders(p, cam) { let i = 0; for (const m of G.missiles) { if (m.owner !== p || !(m.nav || m.W.laser || m.W.cam || m.W.tv) || ++i > 8) continue; proj(m.pos, cam, A); if (!seen(A) || A.y < roof(A.x)) continue; if (m.W.laser || m.W.cam) { X.beginPath(); X.arc(A.x, A.y, 3 * S, 0, 7); X.fillStyle = m.W.cam ? FOE : GRN; X.fill(); } else label(m.tag || m.W.short, A.x, A.y + 17 * S, GRN, 13); } }
   /* the LOCK points of the laser: a square on the ground, LOCK blinking under it, the distance over it. There is one from the moment LASER is pressed, and one for each LGM fired without looking through the turret (G.camMark). Points in the same place share one square */
   const spots = p => {
     const l = [], add = pos => { if (!l.some(o => o.pos.distanceTo(pos) < 25)) l.push({ pos }); };
     if (p.lz && p.lz.alive) add(p.lz.pos); for (const m of G.missiles) if (m.owner === p && m.aim && m.aim.mark && !m.aim.sky && !m.out && !m.ghost) add(m.aim.pos); return l;
   };
   const onLock = (p, o) => spots(p).some(q => Math.hypot(q.pos.x - o.x, q.pos.z - o.z) < 300);      // a LOCK point there: its own distance is the only one written
-  function lockX(p, cam) { const l = spots(p), on = performance.now() % 500 < 250; for (const t of l) { proj(t.pos, cam, A); if (!seen(A) || A.y < roof(A.x)) continue; const r = 9 * S; path(() => X.rect(A.x - r, A.y - r, 2 * r, 2 * r), FOE, 2.2); take(A.x - 20 * S, A.y + r, 40 * S, 18 * S); if (on) text('LOCK', A.x, A.y + r + 14 * S, FOE, 13); if (G.viewNow !== 'laser' || Math.hypot(A.x - cx, A.y - cy) > 30 * S) label(km(t.pos.distanceTo(p.pos)), A.x, A.y - r - 6 * S, FOE, 13, l.length < 2); } }
+  function lockX(p, cam) { const l = spots(p), on = performance.now() % 500 < 250; for (const t of l) { proj(t.pos, cam, A); if (!seen(A) || A.y < roof(A.x)) continue; const r = 9 * S; path(() => X.rect(A.x - r, A.y - r, 2 * r, 2 * r), FOE, 2.2); if (on) text('LOCK', A.x, A.y + r + 14 * S, FOE, 13); if (G.viewNow !== 'laser' || Math.hypot(A.x - cx, A.y - cy) > 30 * S) label(km(t.pos.distanceTo(p.pos)), A.x, A.y - r - 6 * S, FOE, 13); } }
   /* ---------- the map for the coordinates: the land around the aircraft, its nose at the top. The green area is what a bomb let go now would reach; it changes with height, speed and heading ---------- */
   const LW = 260, LH = 500, LM = 160; let land = null, LX = null, lrow = 0, lkey = '', GC = null, gx = null, gs = 0; const GV = { x: 0, y: 0, k: 1, h: 0, w: 0, H: 0 };
   const paintLand = () => { const key = W.gen.seed + ' ' + W.year; if (key !== lkey) { lkey = key; lrow = 0; if (!land) { land = document.createElement('canvas'); land.width = LW; land.height = LH; LX = land.getContext('2d'); } LX.fillStyle = '#22301f'; LX.fillRect(0, 0, LW, LH); } if (lrow >= LH) return; const im = LX.createImageData(LW, 25), D8 = im.data, dry = W.iraq, snow = W.snow;
-    for (let j = 0; j < 25; j++) for (let i = 0; i < LW; i++) { const x = (i - LW / 2) * LM, z = W.MID + (lrow + j - LH / 2) * LM, y = W.ground(x, z), sea = W.isWater(x, z), l = U.clamp(1 + (y - W.ground(x - 90, z - 90)) * .012, .55, 1.5), q = (j * LW + i) * 4, c = snow ? sea ? [112, 142, 164] : [176, 186, 194] : sea ? [34, 74, 104] : dry ? [128, 108, 74] : [66, 92, 54], f = sea ? 1 : l * (.82 + Math.min(.35, y / 2600)); D8[q] = c[0] * f; D8[q + 1] = c[1] * f; D8[q + 2] = c[2] * f; D8[q + 3] = 255; } LX.putImageData(im, 0, lrow); lrow += 25; };
+    for (let j = 0; j < 25; j++) for (let i = 0; i < LW; i++) { const x = (i - LW / 2) * LM, z = W.MID + (lrow + j - LH / 2) * LM, y = W.ground(x, z), sea = W.isWater(x, z), l = U.clamp(1 + (y - W.ground(x - 90, z - 90)) * .012, .55, 1.5), q = (j * LW + i) * 4, c = snow ? sea ? x > W.coast(z) - 500 ? [52, 84, 106] : [132, 160, 178] : [176, 186, 194] : sea ? [34, 74, 104] : dry ? [128, 108, 74] : [66, 92, 54], f = sea ? 1 : l * (.82 + Math.min(.35, y / 2600)); D8[q] = c[0] * f; D8[q + 1] = c[1] * f; D8[q + 2] = c[2] * f; D8[q + 3] = 255; } LX.putImageData(im, 0, lrow); lrow += 25; };
   H.gmap = (cv, dt) => {
     if (GC !== cv) { GC = cv; gx = cv.getContext('2d'); } const p = G.player, k = I.k, wd = Math.max(200, w0 - I.l - I.r - 412 * k), ht = Math.max(150, h0 - I.t - I.b - 62 * k), X = gx, d = Math.min(2, dpr); if (GV.w !== wd || GV.H !== ht || GV.d !== d) { GV.w = wd; GV.H = ht; GV.d = d; cv.width = wd * d; cv.height = ht * d; cv.style.left = I.l + 222 * k + 'px'; cv.style.top = I.t + 'px'; cv.style.width = wd + 'px'; cv.style.height = ht + 'px'; }
     paintLand(); const far = Math.max(3500, G.reach(p, 0)); gs = gs && Math.abs(gs / far - 1) < .6 ? U.damp(gs, far, 2, dt) : far; const s = GV.k = ht * .74 / gs, h = GV.h = p.heading, ox = GV.x = wd / 2, oy = GV.y = ht * .9, sh = Math.sin(h), ch = Math.cos(h), at = (x, z) => { const dx = x - p.pos.x, dz = z - p.pos.z; return [ox + (dx * ch + dz * sh) * s, oy + (-dx * sh + dz * ch) * s]; };
@@ -198,7 +194,7 @@
     /* a name takes the first free place round its mark: above, below, right, left; with none it is left out, the mark stays */
     const names = () => { X.font = '700 ' + Math.round(z) + 'px ' + FONT; X.textAlign = 'center'; for (const [t, u, v, c, r, must, al = 1] of tags) { const w = X.measureText(t).width / 2 + 2, h = z * .55, spots = [[u, v - r - h - 1], [u, v + r + h + 1], [u + r + w + 1, v], [u - r - w - 1, v], [u + w, v - r - h - 1], [u - w, v + r + h + 1], [u - w, v - r - h - 1], [u + w, v + r + h + 1], [u, v - r - 3 * h - 2], [u, v + r + 3 * h + 2]]; let q = spots.find(([a, b]) => free([a - w, b - h, a + w, b + h])); if (!q) { if (!must) continue; q = spots[0]; } used.push([q[0] - w, q[1] - h, q[0] + w, q[1] + h]); X.globalAlpha = al; X.lineWidth = 3.2; X.strokeStyle = dark; X.strokeText(t, q[0], q[1] + z * .35); X.fillStyle = c; X.fillText(t, q[0], q[1] + z * .35); X.globalAlpha = 1; } };
     const goal = G.mode === 'battaglia' && G.war.goal && !G.war.goal.dead ? G.war.goal : null;
-    const spot = (o, name, c, shp, r, must, al = 1) => { const [u, v] = at(o.x, o.z); X.globalAlpha = al; if (shp === 'box') shape([[u - r, v - r], [u + r, v - r], [u + r, v + r], [u - r, v + r]], c); else shape([[u, v - r], [u + r, v], [u, v + r], [u - r, v]], c); hold(u, v, r); if (goal === o) { const a = r + 6 * S, sr = 6 * S, q = u + a; shape(Array.from({ length: 10 }, (_, i) => { const t = i * Math.PI / 5, m = i % 2 ? sr * .42 : sr; return [q + Math.sin(t) * m, v - Math.cos(t) * m]; }), STAR, true); hold(q, v, sr); } X.globalAlpha = 1; tags.push([name, u, v, c, r, must, al]); };
+    const spot = (o, name, c, shp, r, must, al = 1) => { const [u, v] = at(o.x, o.z); X.globalAlpha = al; if (shp === 'box') shape([[u - r, v - r], [u + r, v - r], [u + r, v + r], [u - r, v + r]], c); else shape([[u, v - r], [u + r, v], [u, v + r], [u - r, v]], c); hold(u, v, r); if (goal === o || o === W.BASE.us && p.side === 'vp' && G.mode === 'battaglia' && G.open('vp')) { const a = r + 6 * S, sr = 6 * S, q = u + a; shape(Array.from({ length: 10 }, (_, i) => { const t = i * Math.PI / 5, m = i % 2 ? sr * .42 : sr; return [q + Math.sin(t) * m, v - Math.cos(t) * m]; }), STAR, true); hold(q, v, sr); } X.globalAlpha = 1; tags.push([name, u, v, c, r, must, al]); };
     /* the battle's objective first, then the city, the bases and the rest: in this order the names find room */
     const aria = G.inAir(), C = W.city;
     if (goal && goal !== C) spot(goal, goal.name, goal.side === p.side ? HOME : TGT, 'dia', 5 * S, true);
@@ -222,7 +218,7 @@
   /* our own men on the ground or under a canopy: the distance and nothing else; from a helicopter, when they are out of view, it stands on the side they are */
   function crews(p, cam) {
     const l = G.pilots.filter(q => q.side === p.side && (q.ph === 'terra' || q.ph === 'chute')).map(q => ({ q, d: q.pos.distanceTo(p.pos) })).sort((a, b) => a.d - b.d); let n = 0;
-    for (const { q, d } of l) { if (d > (p.T.heli ? 30000 : 4000)) break; proj(w.copy(q.pos).setY(q.pos.y + 5), cam, A); const on = seen(A) && A.y > roof(A.x); if (on) label(km(d), A.x, A.y + 4 * S, MEN, 13, false, haze(d, p.T.heli ? 30000 : 4000, .35)); else if (!n && p.T.heli && p.crew < p.T.seats) aside(w, cam, MEN, km(d)); if (++n >= (p.T.heli ? 4 : 2)) break; }
+    for (const { q, d } of l) { if (d > (p.T.heli ? 30000 : 4000)) break; proj(w.copy(q.pos).setY(q.pos.y + 5), cam, A); const on = seen(A) && A.y > roof(A.x); if (on) label(km(d), A.x, A.y + 4 * S, MEN, 13, haze(d, p.T.heli ? 30000 : 4000, .35)); else if (!n && p.T.heli && p.crew < p.T.seats) aside(w, cam, MEN, km(d)); if (++n >= (p.T.heli ? 4 : 2)) break; }
     if (G.pickup > 0) { ring(cx, GL ? h0 * .55 : cy + 74 * S, Math.min(1, G.pickup), TX('Pickup', 'Recupero'), GRN); }
   }
   const ring = (x, y, q, t, c = col.ink) => { X.beginPath(); X.arc(x, y, 17, -1.57, -1.57 + U.TAU * q); X.lineWidth = 5; X.strokeStyle = c; X.stroke(); text(t, x, y + 36 * S, c, 13); };
@@ -236,24 +232,15 @@
   }
   /* ---------- objectives on the ground: name and distance, only within 5 nm. The battle's one (the star) shows star and distance from any distance, the name too within 5 nm; what a SR-71 sees from the stratosphere, the distance. Theirs in amber, ours in pale green ---------- */
   const NEAR = 5 * 1852, gauge = (x, y, q, c, a) => { X.globalAlpha = a; X.fillStyle = edge(c); X.fillRect(x - 15, y - 1, 30, 5); X.fillStyle = c; X.fillRect(x - 14, y, 28 * q, 3); X.globalAlpha = 1; };
-  function ground(p, cam) {
-    const l = [], own = []; for (const o of W.objectives) { if (o.dead || G.locked(o)) continue; const us = o.side === p.side, d = Math.hypot(o.x - p.pos.x, o.y - p.pos.y, o.z - p.pos.z); if (us && d > NEAR) continue; proj(w.set(o.x, o.y + 25, o.z), cam, A); (us ? own : l).push({ o, d, x: A.x, y: A.y, z: A.z }); }
-    l.sort((a, b) => a.d - b.d); let shown = 0;
-    G.nearObj = l[0] || null;
-    const aim = G.mode === 'battaglia' && p.side === 'us' ? l.find(t => t.o === G.war.goal) : null, low = h0, xs = G.viewNow === 'mirino' || G.viewNow === 'tv' ? [] : spots(p).map(q => { proj(q.pos, cam, A); return { x: A.x, y: A.z > 0 ? A.y : -1e6 }; });      // aim: the Americans' objective in this battle, marked with the star
-    for (const t of l) {
-      if (t.z < 0 || t.x < 0 || t.x > w0 || t.y < roof(t.x) + 2 || t.y > low || (t.d > NEAR && t !== aim && !(G.recon && t.o.seen))) continue; if (shown >= (GL && GL.n < .5 ? 3 : 6) && t !== aim) continue;
-      const lk = xs.some(q => Math.hypot(q.x - t.x, q.y - t.y) < 34 * S), on0 = t === aim && !lk && SG && G.viewNow !== 'laser' && G.viewNow !== 'tv' && Math.abs(t.x - SG.x) < SG.r + 36 * S && t.y > SG.y - SG.r - 4 * S && t.y < SG.y + SG.r + 14 * S; let on = on0, y0 = on ? t.y <= SG.y ? SG.y - SG.r - 8 * S : SG.y + SG.r + 38 * S : t.y - (lk ? 20 : 0) * S; const low1 = (t.d < NEAR ? 22 : 7) * S;      // room for the square of a laser LOCK and its name; the star and its distance stand clear of the sight, over it or under it, when the nose is on the objective
-      if (t === aim && !lk && BK && Math.abs(t.x - BK.x) < 66 * S && y0 - 36 * S < BK.b && y0 + low1 > BK.t) { const up = Math.min(BK.t, on || SG && Math.abs(t.x - SG.x) < SG.r + 36 * S && BK.t > SG.y - SG.r ? SG.y - SG.r : 1e9) - low1, dn = BK.b + 37 * S; y0 = y0 - up < dn - y0 && up - 36 * S > roof(t.x) ? up : dn; on = true; }      // and clear of the chosen aircraft and its words
-      const y1 = on ? y0 : t.y + (lk ? 21 : 0) * S;
-      const a = t === aim ? haze(t.d, ABROAD, .4) : haze(t.d, G.recon && t.d > NEAR ? ABROAD : NEAR, .3); if (!onLock(p, t.o) && !label(km(t.d), U.clamp(t.x, pad(40), w0 - pad(40)), y0 + 4 * S, TGT, G.mode === 'battaglia' && t.o === G.war.goal ? 16 : 13, t === aim, a)) continue; if (t === aim) { const x = U.clamp(t.x, pad(40), w0 - pad(40)), y = y0 - 23 * S < roof(x) ? y1 + ((t.o.left < .98 ? 28 : 19) + (t.d < NEAR ? 15 : 0)) * S : y0 - 23 * S; X.globalAlpha = a; star(x, y, 12 * S); X.globalAlpha = 1; take(x - 13 * S, y - 13 * S, 26 * S, 26 * S); } shown++; let y = y1 + (t === aim ? 12 : 8) * S;
-      if (t.d < NEAR && !(GL && GL.n < .5)) { X.font = '700 ' + Math.round(11 * S) + 'px ' + FONT; const e = X.measureText(t.o.name).width / 2 + 6; const x = U.clamp(t.x, pad(I.l + e), w0 - pad(I.r + e)); if (label(t.o.name, x, y1 + 19 * S, TGT, 11, t === aim, a)) y = y1 + 23 * S; else label(t.o.name, x, y0 - 12 * S, TGT, 11, false, a); } if (t.o.left < .98) gauge(t.x, y, t.o.left, TGT, a);      // the bar is what is left of it
-    }
-    own.sort((a, b) => a.d - b.d); shown = 0;
-    for (const t of own) {
-      const a = haze(t.d, NEAR, .3);
-      if (t.z < 0 || t.x < 0 || t.x > w0 || t.y < roof(t.x) + 2 || t.y > low || !label(km(t.d), U.clamp(t.x, pad(40), w0 - pad(40)), t.y + 4 * S, HOME, 13, false, a)) continue; let y = t.y + 8 * S; X.font = '700 ' + Math.round(11 * S) + 'px ' + FONT; const e = X.measureText(t.o.name).width / 2 + 6; if (!(GL && GL.n < .5) && label(t.o.name, U.clamp(t.x, pad(I.l + e), w0 - pad(I.r + e)), t.y + 19 * S, HOME, 11, false, a)) y = t.y + 23 * S;
-      if (t.o.left < .98) gauge(t.x, y, t.o.left, HOME, a); if (++shown > 4) break;
+  const DEFEND = TX('DEFEND', 'DIFENDI'), charge = p => G.mode !== 'battaglia' || G.over ? null : p.side === 'vp' ? G.war.goal && !G.war.goal.dead ? G.war.goal : null : G.open('vp') ? W.BASE.us : null, siege = (p, o) => o === W.city && p.side === 'vp' && G.mode === 'battaglia' && !G.over && G.open('us');      // what we have to save: the battle's objective, or the American (Russian) base once it can be destroyed; siege: the city too, once it can be
+  function ground(p, cam, by) {
+    const goal = G.mode === 'battaglia' ? G.war.goal : null, save = charge(p), L = !by && p.gscope ? p.glock || p.gpick : null, gt = !by && (p.T.heli || p.T.broad) && p.gt && p.gt.alive ? p.gt : null, l = [], n = [0, 0];
+    G.nearObj = null; for (const o of W.objectives) { if (o.dead || G.locked(o)) continue; const own = o.side === p.side, d = Math.hypot(o.x - p.pos.x, o.y - p.pos.y, o.z - p.pos.z), aim = !own && p.side === 'us' && o === goal; if (!own && !(G.nearObj && G.nearObj.d < d)) G.nearObj = { o, d }; if (d > NEAR && !aim && !(!own && G.recon && o.seen)) continue; l.push({ o, d, own, aim }); }      // aim: the attackers' objective in this battle, marked with the star
+    l.sort((a, b) => a.d - b.d); const show = l.filter(t => { proj(w.set(t.o.x, t.o.y + 25, t.o.z), cam, A); t.x = A.x; t.y = A.y; return A.z > 0 && A.x > 0 && A.x < w0 && A.y > roof(A.x) + 2 && A.y < h0 && !corner(A) && (++n[+t.own] <= (t.own ? 5 : 6) || t.aim); });
+    for (const { o, d, own, aim, x: X0, y } of show.reverse()) {      // the nearest over the others
+      const c = own ? HOME : TGT, a = aim ? haze(d, ABROAD, .4) : haze(d, !own && G.recon && d > NEAR ? ABROAD : NEAR, .3), x = U.clamp(X0, pad(40), w0 - pad(40)), lk = onLock(p, o), busy = L && L.o === o || gt && o.parts && o.parts.includes(gt), dn = (lk ? 21 : 0) * S; let g = y + dn + (aim ? 12 : 8) * S;      // lk, busy: its distance is already written by the LOCK, or by held and picked
+      if (!lk && !busy) label(km(d), x, y + 4 * S, c, aim ? 16 : 13, a); if (aim) { X.globalAlpha = a; star(x, y - (lk ? 43 : 23) * S, 12 * S); X.globalAlpha = 1; } if (own && (o === save || siege(p, o))) label(DEFEND, x, y - 11 * S, c, 12, a);
+      if (d < NEAR && !(busy && p.glock)) { X.font = '700 ' + Math.round(11 * S) + 'px ' + FONT; const e = X.measureText(o.name).width / 2 + 6; label(o.name, U.clamp(X0, pad(I.l + e), w0 - pad(I.r + e)), y + dn + 19 * S, c, 11, a); g = y + dn + 23 * S; } if (o.left < .98) gauge(X0, g, o.left, c, a);      // the bar is what is left of it
     }
   }
   /* ---------- the gun funnel, as on the F-16 (its name there is EEGS, Enhanced Envelope Gun Sight): with the gun selected, two thin lines in the green of the heat seeker's LOCK. Down the middle of them runs the stream of rounds, that is where those fired
@@ -295,25 +282,24 @@
       if (G.hitMark > 0) path(() => { for (const [i, j] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) { X.moveTo(bx + i * 5, by + j * 5); X.lineTo(bx + i * 11, by + j * 11); } }, col.ink, 2.2);
     } else if (GL || p.wi >= 0) plus(bx, by);
     if (p.gunSel && !p.ground) funnel(p, cam);
-    if (p.bore && p.radar && !p.ground && G.gaze && !GL) boreRing(p, cam); marksOf(p, cam);
+    if (p.bore && p.radar && !p.ground && G.gaze && !GL) boreRing(p, cam); if (!GL) marksOf(p, cam);      // in the cockpit: beyond
     if (!k || p.ground) return;
     if (k.kind === 'ir') {                   // the heat seeker: its ring stands round the nose while it looks for a target; once it holds one it goes with it, wherever that flies (a fifth of a second to get there, and to come back). In the cockpit what it can take reaches further than the ring drawn on the glass (G.ircNow)
       const held = s.state === 3 && s.target, now = performance.now(), dt = (now - RG.t) / 1e3; let x = 0, y = 0; RG.t = now; if (dt > .5) RG.x = RG.y = RG.n = RG.k = 0; if (held) { proj(s.target.pos, cam, A); if (A.z > 0) { x = A.x - bx; y = A.y - by; RG.r = ringR(half(s.target)); } }
-      RG.n = held ? RG.n + dt : 0; const q = RG.n > .25 ? 1 : 1 - Math.exp(-dt * 20); RG.x += (x - RG.x) * q; RG.y += (y - RG.y) * q; RG.k += ((held ? 1 : 0) - RG.k) * q; x = bx + RG.x; y = by + RG.y; if (!GL || x > 0 && x < w0 && y > 0 && y < h0) hotRing(x, y, s, f);
+      RG.n = held ? RG.n + dt : 0; const q = RG.n > .25 ? 1 : 1 - Math.exp(-dt * 20); RG.x += (x - RG.x) * q; RG.y += (y - RG.y) * q; RG.k += ((held ? 1 : 0) - RG.k) * q; x = bx + RG.x; y = by + RG.y; if (!GL || RG.n < .25) hotRing(x, y, s, f);
     } else if (k.cam) { /* the LGM: its LOCK points are in lockX */
     } else if (k.gps || k.laser) {                       // the coordinates that were given, or the spot of laser light
-      const r = 13 * S, z = k.gps ? p.gps : s.target || (p.gt && p.gt.alive ? G.markOf(p.gt) : null), lit = k.gps || !!s.target, c = k.gps ? GRN : s.state === 3 ? FOE : lit ? GRN : AMB; if (z && wp.n > 0 && !(k.laser && onLock(p, z.pos))) { proj(z.pos, cam, A); if (seen(A) && A.y > roof(A.x)) { cross(A.x, A.y, 6 * S, c); label((k.gps ? z.name + ' ' : '') + km(z.pos.distanceTo(p.pos)), A.x, A.y - r - 2 * S, c, 13, true); } }
+      const r = 13 * S, z = k.gps ? p.gps : s.target || (p.gt && p.gt.alive ? G.markOf(p.gt) : null), lit = k.gps || !!s.target, c = k.gps ? GRN : s.state === 3 ? FOE : lit ? GRN : AMB; if (z && wp.n > 0 && !(k.laser && onLock(p, z.pos))) { proj(z.pos, cam, A); if (seen(A) && A.y > roof(A.x)) { cross(A.x, A.y, 6 * S, c); label((k.gps ? z.name + ' ' : '') + km(z.pos.distanceTo(p.pos)), A.x, A.y - r - 2 * S, c, 13); } }
     } else if (k.tv && wp.n > 0) {                       // the television bomb: a frame on what its camera holds
-      const r = 13 * S, t = p.tvp ? p.tvp.pos : null; if (t) { proj(t, cam, A); if (A.z > 0) { const c = s.state === 3 ? RED : AMB; cross(A.x, A.y, (s.state === 3 ? 9 : 6) * S, c); label(km(t.distanceTo(p.pos)), A.x, A.y - r - 2 * S, c, 13, true); } }
+      const r = 13 * S, t = p.tvp ? p.tvp.pos : null; if (t) { proj(t, cam, A); if (A.z > 0) { const c = s.state === 3 ? RED : AMB; cross(A.x, A.y, (s.state === 3 ? 9 : 6) * S, c); label(km(t.distanceTo(p.pos)), A.x, A.y - r - 2 * S, c, 13); } }
     } else if (k.kind === 'rocket' && wp.n > 0) { proj(G.rktPt, cam, A); if (A.z > 0 && A.y < h0 - 6) { path(() => { X.moveTo(A.x + 12 * S, A.y); X.arc(A.x, A.y, 12 * S, 0, 7); }, AMB, 2); X.fillStyle = AMB; X.fillRect(A.x - 1.5, A.y - 1.5, 3, 3); }
-    } else if (G.sight.ok) { if (T.bay && p.bay < .95) label(TX('Bay doors opening', 'Stiva in apertura'), bx, by + 40 * S, AMB, 13, true); proj(G.sight.pos, cam, A); if (A.z > 0 && A.y < h0 - 6) { path(() => { X.moveTo(A.x - 14, A.y); X.lineTo(A.x + 14, A.y); X.moveTo(A.x, A.y - 14); X.lineTo(A.x, A.y + 14); X.moveTo(A.x + 9, A.y); X.arc(A.x, A.y, 9, 0, 7); }, AMB, 2); } }
+    } else if (G.sight.ok) { if (T.bay && p.bay < .95) label(TX('Bay doors opening', 'Stiva in apertura'), bx, by + 40 * S, AMB, 13); proj(G.sight.pos, cam, A); if (A.z > 0 && A.y < h0 - 6) { path(() => { X.moveTo(A.x - 14, A.y); X.lineTo(A.x + 14, A.y); X.moveTo(A.x, A.y - 14); X.lineTo(A.x, A.y + 14); X.moveTo(A.x + 9, A.y); X.arc(A.x, A.y, 9, 0, 7); }, AMB, 2); } }
   }
   /* ---------- the gunship's sight: a cross on the point the guns are laid on, the distance, how long before the piece is loaded again. In the other views only the frame on what they have found ---------- */
   const gd = { x: 0, y: 0 };
   function gunsight(p, cam, full) {
-    const wp = p.weapon, g = p.gunSel, off = p.wi < 0, on = !!p.aimPt && !off, t = p.gt && p.gt.alive ? G.markOf(p.gt).pos : null, c = G.hitMark > 0 ? RED : on ? col.ink : AMB; let x = cx, y = cy;
+    const wp = p.weapon, g = p.gunSel, off = p.wi < 0, on = !!p.aimPt && !off, c = G.hitMark > 0 ? RED : on ? col.ink : AMB; let x = cx, y = cy;
     if (!full) { proj(w.copy(p.pos).addScaledVector(p.f, 1400), cam, B); if (B.z > 0 && (GL || !off)) plus(B.x, B.y); if (p.ground) return; }
-    if (t && !full) { proj(t, cam, A); if (seen(A)) label(km(t.distanceTo(p.pos)), A.x, A.y, p.gt.gun ? FOE : TGT, on ? 16 : 13, true); }
     const wait = !g && !off && wp && wp.cd > 0 ? 1 - wp.cd * wp.W.rate : 1; if (!full) return;
     const a = 26 * S, e = Math.min(w0 * .2, side() - 74 * S), h = Math.min(h0 * .24, e); path(() => { X.moveTo(x - e, y); X.lineTo(x - a, y); X.moveTo(x + a, y); X.lineTo(x + e, y); X.moveTo(x, y - h); X.lineTo(x, y - a); X.moveTo(x, y + a); X.lineTo(x, y + h); for (let i = 1; i < 4; i++) { const d = a + (h - a) * i / 4; X.moveTo(x - 5 * S, y + d); X.lineTo(x + 5 * S, y + d); } }, c, 1.5); X.fillStyle = c; X.fillRect(x - 1.5, y - 1.5, 3, 3);
     path(() => { X.arc(x, y, a - 5 * S, -1.57, -1.57 + U.TAU * wait); }, wait < 1 ? AMB : c, 2.2);
@@ -339,12 +325,13 @@
     if (q && !P) { proj(q, cam, A); if (A.z > 0) bracket(A.x, A.y, (ok ? 14 : 20) * S, ok ? RED : AMB, 2.2); }      // no frame once the bomb is on its way
     text(P ? (P.m.tag || 'TV') + ' ' + (q ? km(P.m.pos.distanceTo(q)) : '') : ok ? TX('RELEASE', 'SGANCIA') : !t ? 'TV' : s.state === 2 ? 'LOCK' : s.why, x, y + h + 17 * S, ok ? RED : t && !P ? AMB : col.ink, ok ? 18 : 14); if (t && !P) text(km(t.pos.distanceTo(p.pos)), x, y + h + 34 * S, col.ink, 13);
   }
+  /* what a helicopter's or an AC-130's sight has found on the ground */
+  const picked = (p, cam) => { if (!(p.T.heli && (!p.ground || p.flown) || p.T.broad && !p.ground) || !p.gt || !p.gt.alive) return; const k = p.weapon && p.weapon.W, s = p.seek, m = G.markOf(p.gt).pos; proj(m, cam, A); if (seen(A)) label(km(m.distanceTo(p.pos)), A.x, A.y, p.gt.gun ? FOE : TGT, (p.T.broad ? p.aimPt && p.wi >= 0 : k && k.kind === 'agm' && s.state === 3 && s.target && s.target.s === p.gt) ? 16 : 13); };
   /* ---------- helicopter: the crosshair follows the eyes, the small ring is where the rockets fall ---------- */
   const reticle = (x, y) => { const c = G.hitMark > 0 ? RED : col.ink, q = 9 * S; path(() => { for (const [i, j] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { X.moveTo(x + i * q, y + j * q); X.lineTo(x + i * (q + 10 * S), y + j * (q + 10 * S)); } }, c, 1.9); X.fillStyle = c; X.fillRect(x - 1.3, y - 1.3, 2.6, 2.6); if (G.hitMark > 0) path(() => { for (const [i, j] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) { X.moveTo(x + i * 5, y + j * 5); X.lineTo(x + i * 10, y + j * 10); } }, col.ink, 2.2); };
   function eyes(p, cam) {
     const wp = p.weapon, k = wp && wp.W, s = p.seek; if (p.ground && !p.flown) return; proj(G.aimPt, cam, B); const c = G.hitMark > 0 ? RED : col.ink;
     aimIn = !!GL && B.z > 0 && B.x > 0 && B.x < w0 && B.y > 0 && B.y < h0; if (B.z > 0 && p.wi >= 0) reticle(B.x, B.y);
-    if (p.gt && p.gt.alive) { const m = G.markOf(p.gt).pos; proj(m, cam, A); if (seen(A)) label(km(m.distanceTo(p.pos)), A.x, A.y, p.gt.gun ? FOE : TGT, k && k.kind === 'agm' && s.state === 3 && s.target && s.target.s === p.gt ? 16 : 13, true); }
     if (k && k.kind === 'rocket' && wp.n > 0) { proj(G.rktPt, cam, A); if (A.z > 0 && A.y < h0 - 6) { path(() => { X.moveTo(A.x + 12 * S, A.y); X.arc(A.x, A.y, 12 * S, 0, 7); }, AMB, 2); X.fillStyle = AMB; X.fillRect(A.x - 1.5, A.y - 1.5, 3, 3); } }
   }
   /* ---------- bombsight ---------- */
@@ -413,7 +400,6 @@
       for (const s of [-1, 1]) {
         if (m.hid && [i, o].some(k => hid(p, cam, w.copy(cam.position).addScaledVector(hz, 600).addScaledVector(hr, s * k * u / f * 600)))) continue;      // seen from outside it passes behind the aircraft
         if (q < 0) X.setLineDash([Math.max(2.5, 16 * u * m.k), Math.max(2, 10 * u * m.k)]); path(() => { X.moveTo(s * i * u, 0); X.lineTo(s * o * u, 0); }, LAWN, lw); X.setLineDash([]); const e = (m.out || !q ? o : i) * s * u, t = q ? m.foot * g : m.foot0; if (t) path(() => { X.moveTo(e, 0); X.lineTo(e, t * u); }, LAWN, lw); if (q) write(n, s * m.c * u, 0, z);
-        const an = Math.atan2(L2.y - L1.y, L2.x - L1.x), x0 = s * i * u, x1 = s * (q ? m.c * u + z * .8 : o * u), px = [x0, x1].map(k => L1.x + Math.cos(an) * k), py = [x0, x1].map(k => L1.y + Math.sin(an) * k), e0 = z * .5; rungs.push([Math.min(...px) - e0, Math.min(...py) - e0, Math.max(...px) + e0, Math.max(...py) + e0]);
       }
       X.restore();
     }
@@ -429,7 +415,7 @@
   const LADDER = { a: 55, b: 153, c: 193, h: 54, i: 640, foot: 22, foot0: 0, k: 1 };
   const NOUP = [0, 0, 0];
   function glassData(p, cam) {      // up: on a windscreen cut short below (MiG-21 M) the boxes, the figures under them and the roll scale stand that much higher, so that they stay on the glass
-    const [u1, u2, u3] = GL.up || NOUP;
+    const [u1, u2, u3] = GL.up || NOUP; nose(p, cam); GL.bx = B.x; GL.by = B.y;
     const T = p.T, u = GL.u, x = GL.bx, y = GL.by, z = Math.max(6.4, 39 * u), lw = Math.max(1, 5.2 * u), all = full(p), alt = Math.max(0, p.pos.y), kmh = p.speed * 3.6, yt = y + (430 - u1) * u, at = (t, a, b, al) => write(t, x + a * u, y + b * u, z, al);
     if (all && !p.ground) { LADDER.on = (a, b) => Math.abs(a - x) < 420 * u && b > y - 262 * u && b < y + (590 - u2) * u; if (!flat(p)) ladder(p, cam, u, z, lw, LADDER); marker(p, cam, 23 * u, 56 * u, 40 * u, lw); }
     if (all) { scale(x - 373 * u, yt, u, -1, kmh / 10, n => String(n), z, lw); scale(x + 348 * u, yt, u, 1, alt / 100, n => (n / 10).toFixed(1).padStart(4, '0'), z, lw); }
@@ -442,12 +428,12 @@
     }
     if (p.agl < G.GND && (all || T.heli)) { at('R', 268, 662 - u2); path(() => X.rect(x + 297 * u, y + (635 - u2) * u, 180 * u, 54 * u), LAWN, lw); at(String(Math.max(0, Math.round(p.agl))), 387, 662 - u2); }      // height over what is under the aircraft
     if (!flat(p)) { const yc = y + (480 - u3) * u, R = 322 * u, b = U.clamp(-p.bank, -45 * D, 45 * D), q = (a, r) => [x + Math.sin(a) * r, yc + Math.cos(a) * r]; path(() => { for (const a of [-45, -30, -20, -10, 0, 10, 20, 30, 45]) { X.moveTo(...q(a * D, R)); X.lineTo(...q(a * D, R + (a % 30 ? a % 45 ? 15 : 22 : 27) * u)); } }, LAWN, lw); path(() => { X.moveTo(...q(b, R + 30 * u)); X.lineTo(...q(b - .055, R + 62 * u)); X.lineTo(...q(b + .055, R + 62 * u)); X.closePath(); }, LAWN, lw); }
-    const l = ills(p); GL.ills = l.length; l.forEach(([t, c], i) => write(t, x - 545 * u, y + (-212 + i * 46) * u, z, 'left', c));
+    ills(p).forEach(([t, c], i) => write(t, x - 545 * u, y + (-212 + i * 46) * u, z, 'left', c));
   }
   /* ---------- in the view from behind, as on the F/A-18 ---------- */
   const RUNGS = { a: 16, b: 46, c: 61, h: 17, i: 52, foot: 12, foot0: 19, out: true, hid: true, k: .5 }, two = n => String(n).padStart(2, '0');
   function airData(p, cam) {
-    const T = p.T, { x, y, e, z, l: X0 } = N, lw = 1.3, all = full(p), at = (t, a, b, al) => write(t, x + a * e, y + b * e, z, al), fly = all && !p.ground;
+    hang(p, cam); const T = p.T, { x, y, e, z, l: X0 } = N, lw = 1.3, all = full(p), at = (t, a, b, al) => write(t, x + a * e, y + b * e, z, al), fly = all && !p.ground;
     if (fly) { const y0 = I.t + 30 * S, y1 = h0 - I.b - 58 * I.k, lim = Math.tan(27 * D) * foc(cam); RUNGS.on = (a, b) => a > I.l + 80 * I.k && a < w0 - I.r - 120 * I.k && b > y0 && b < y1 && Math.hypot(a - B.x, b - B.y) < lim; nose(p, cam); if (B.z > 0 && !flat(p)) ladder(p, cam, e, z, lw, RUNGS); marker(p, cam, 6.5 * e, 19 * e, 14 * e, lw); }
     path(() => { X.rect(x - X0 * e, y + 61 * e, (X0 - 78) * e, 22 * e); X.rect(x + 72 * e, y + 61 * e, 66 * e, 22 * e); }, LAWN, lw); at(String(Math.round(p.speed * 3.6)), -(X0 + 78) / 2, 72); at(String(Math.round(Math.max(0, p.pos.y))), 105, 72);
     if ((all || T.heli) && !p.ground) at(climb(p), 136, 50, 'right');
@@ -458,25 +444,19 @@
     lines(x, y, e, [-4.5, -16, 0, -24, 0, -24, 4.5, -16], lw);
   }
   /* cities and bases of both sides: name and distance from anywhere, only while we look at them: theirs in amber, ours in pale green. Left out what home and ground are already writing */
-  /* where the name of a place is written: by its point if there is room, or else as near as there is some, over, under or beside it, clear of the other words and of the rungs of the ladder. It keeps the room it has while that is free, and when it has to move it slides there. e: half its width */
-  const OFF = [4, -4, -12, 12, 20, -20, -28, 28, 36, -36, -44, 44, -52, 52, -60, 60, -68, 68], SPOT = new Map();
-  const settle = (b, x, y, e) => {
-    const k = GL ? 'g' : 's', all = SPOT.get(b) || SPOT.set(b, {}).get(b), q = all[k] || (all[k] = { x: 0, y: 4 * S, X: 0, Y: 4 * S, at: 0 }), now = performance.now(), h = fs(12) * 1.1, m = GL ? e + 1 : 70, ok = (u, o) => { const l = U.clamp(x + u, m, w0 - m) - e, t = y + o - h; return y + o > roof(x) + 4 && free(l, t, 2 * e, h + 2) && clear(l, t, 2 * e, h + 2); }, far = (u, o) => Math.abs(o) + Math.abs(u) * .8;
-    let n = null; for (const u of [0, e * 1.2, -e * 1.2]) { for (const o of OFF) if (ok(u, o * S)) { if (!n || far(u, o * S) < far(...n)) n = [u, o * S]; break; } if (n && !u && far(...n) < e) break; }
-    if (!n) n = [0, 4 * S]; else if (ok(q.X, q.Y) && far(q.X, q.Y) < far(...n) + 26 * S) n = [q.X, q.Y]; [q.X, q.Y] = n; const f = now - q.at > 400 ? 1 : 1 - Math.exp((q.at - now) / 80); q.at = now; q.x += (q.X - q.x) * f; q.y += (q.Y - q.y) * f; return U.clamp(x + q.x, m, w0 - m);
-  };
   function places(p, cam) {
-    const h = W.homeOf(p); for (const b of [W.city, W.BASE.us, W.BASE.vp]) {
+    const h = W.homeOf(p), save = charge(p); for (const b of [W.city, W.BASE.us, W.BASE.vp]) {
       if (b.dead) continue; const own = b.side === p.side, d = Math.hypot(b.x - p.pos.x, b.y - p.pos.y, b.z - p.pos.z); if (Math.hypot(b.x - h.x, b.z - h.z) < 500 || b === W.city && !G.locked(b) && (d < NEAR || !own && G.mode === 'battaglia' && G.war.goal === b)) continue;
-      proj(w.set(b.x, b.y + 25, b.z), cam, A); if (!(A.z > 0 && A.x > pad(14) && A.x < w0 - pad(14) && A.y > roof(A.x) + 4 && A.y < h0 - pad(30)) || corner(A)) continue; const c = own ? HOME : TGT, a = haze(d, ABROAD, .36), x = U.clamp(A.x, pad(70), w0 - pad(70)), t = (GL && GL.n < .5 ? '' : b.name + ' ') + km(d); X.font = '700 ' + fs(12) + 'px ' + FONT; const u = settle(b, x, A.y, X.measureText(t).width / 2 + 3); label(t, u, A.y + SPOT.get(b)[GL ? 'g' : 's'].y, c, 12, true, a);
+      proj(w.set(b.x, b.y + 25, b.z), cam, A); if (!(A.z > 0 && A.x > pad(14) && A.x < w0 - pad(14) && A.y > roof(A.x) + 4 && A.y < h0 - pad(30)) || corner(A)) continue; const c = own ? HOME : TGT, a = haze(d, ABROAD, .36), x = U.clamp(A.x, pad(70), w0 - pad(70)), y = A.y, aim = !own && b === W.BASE.us && G.mode === 'battaglia' && G.open('vp');
+      label(b.name + ' ' + km(d), x, y + 4 * S, c, aim ? 16 : 12, a); if (aim) { X.globalAlpha = a; star(x, y - 23 * S, 12 * S); X.globalAlpha = 1; } if (b === save || siege(p, b)) label(DEFEND, x, y - 11 * S, c, 12, a);      // aim: the base of who attacks, once the defenders may destroy it and win the war
     }
   }
   /* the way home, more insistent when there is a reason to go */
   function home(p, cam) {
     /* for the defenders, what they have to save: the battle's objective, and the city once the Americans may destroy it */
-    if (p.side === 'vp') for (const c of G.mode === 'battaglia' && G.war.goal !== W.city ? [G.war.goal] : []) { if (!c || c.dead) continue; const d = Math.hypot(c.x - p.pos.x, c.z - p.pos.z); if (d > NEAR || G.locked(c) && d > 2600) { proj(w.set(c.x, c.y + 40, c.z), cam, A); if (A.z > 0 && A.x > pad(40) && A.x < w0 - pad(40) && A.y > roof(A.x) + 4 && A.y < h0 - pad(30)) { const a = haze(d, ABROAD, .36); X.globalAlpha = a; path(() => { X.rect(A.x - 5, A.y - 5, 10, 10); }, HOME, 1.8); X.globalAlpha = 1; label((GL && GL.n < .5 ? '' : c.name + ' ') + km(d), A.x, A.y - 11 * S, HOME, 12, false, a); } } }
+    const save = charge(p), c = p.side === 'vp' && save !== W.city ? save : null; if (c) { const d = Math.hypot(c.x - p.pos.x, c.y - p.pos.y, c.z - p.pos.z); if (d > NEAR) { proj(w.set(c.x, c.y + 40, c.z), cam, A); if (A.z > 0 && A.x > pad(40) && A.x < w0 - pad(40) && A.y > roof(A.x) + 4 && A.y < h0 - pad(30) && !corner(A)) { const a = haze(d, ABROAD, .36); X.globalAlpha = a; path(() => { X.rect(A.x - 5, A.y - 5, 10, 10); }, HOME, 1.8); X.globalAlpha = 1; label(c.name + ' ' + km(d), A.x, A.y - 11 * S, HOME, 12, a); label(DEFEND, A.x, A.y - 25 * S, HOME, 12, a); } } }
     const b = W.homeOf(p), d = Math.hypot(b.x - p.pos.x, b.z - p.pos.z), empty = p.wpn.length ? p.wpn.every(q => !q.n) : p.ammo <= 0, need = !p.ground && (p.mayday || p.hp < p.T.hp * .4 || empty || p.fuel < .2 || p.crew > 0); if (p.ground || (d < 900 && !need)) return; proj(w.set(b.x, b.y + 12, b.z), cam, A);
-    if (A.z > 0 && A.x > pad(14) && A.x < w0 - pad(14) && A.y > roof(A.x) + 4 && A.y < h0 - pad(30)) { const a = Math.max(need ? .65 : 0, haze(d, ABROAD, .36)); X.globalAlpha = a; path(() => { X.moveTo(A.x - 9, A.y); X.lineTo(A.x + 9, A.y); X.moveTo(A.x, A.y - 6); X.lineTo(A.x, A.y + 6); }, HOME, 2.2); X.globalAlpha = 1; label((GL && GL.n < .5 ? '' : b.name + ' ') + km(d), U.clamp(A.x, pad(70), w0 - pad(70)), A.y - 12 * S, HOME, 12, need, a); }      // only while we look at it: no arrow
+    if (A.z > 0 && A.x > pad(14) && A.x < w0 - pad(14) && A.y > roof(A.x) + 4 && A.y < h0 - pad(30)) { const a = Math.max(need ? .65 : 0, haze(d, ABROAD, .36)); X.globalAlpha = a; path(() => { X.moveTo(A.x - 9, A.y); X.lineTo(A.x + 9, A.y); X.moveTo(A.x, A.y - 6); X.lineTo(A.x, A.y + 6); }, HOME, 2.2); X.globalAlpha = 1; const x = U.clamp(A.x, pad(70), w0 - pad(70)), y = A.y; label(b.name + ' ' + km(d), x, y - 12 * S, HOME, 12, a); if (b === save) label(DEFEND, x, y - 26 * S, HOME, 12, a); }      // only while we look at it: no arrow
   }
   /* wheels down near home: the runway drawn on the glass, to come down on */
   const cn = [new V3(), new V3(), new V3(), new V3()], sc = [{}, {}, {}, {}];
@@ -596,7 +576,7 @@
   /* the place picked or held on the ground radar, seen through the glass */
   function held(p, cam) {
     const L = p.glock || p.gpick; if (!L || !L.alive) return; if (onLock(p, L.pos)) return; const on = !!p.glock, c = L.gun ? FOE : TGT, d = L.pos.distanceTo(p.pos); proj(L.pos, cam, A); if (!(A.z > 0 && A.x > pad(10) && A.x < w0 - pad(10) && A.y > roof(A.x) && A.y < h0 - pad(10) && !corner(A))) return;
-    if (!on || p.glockT >= G.ACQ || performance.now() % 240 < 130) { label(km(d), A.x, A.y + 4 * S, c, L.gun ? on ? 13 : 11 : on ? 16 : 13, true); if (on) { text('LOCK', A.x, A.y + 20 * S, LOCKC, 13); take(A.x - 20 * S, A.y + 6 * S, 40 * S, 16 * S); } }
+    if (!on || p.glockT >= G.ACQ || performance.now() % 240 < 130) { label(km(d), A.x, A.y + 4 * S, c, L.gun ? on ? 13 : 11 : on ? 16 : 13); if (on) text('LOCK', A.x, A.y + 20 * S, LOCKC, 13); }
   }
   /* radar-assisted release, drawn like the F-111's sight. Upright green line: it stands where the locked target is seen (LOCK), or at the edge of the ring if that is further out; steer until it runs through the middle. Level green line, only with the
      autopilot on: how far the target still is, in time; it sinks towards the middle, a sixth of the ring above it at the moment of release (measured on the pictures of the real run: 0,37 0,27 0,17 0,08). The two triangles, alike, ride on the outer ring and lean with the upright line:

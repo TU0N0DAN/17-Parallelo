@@ -51,13 +51,13 @@
     this.pos.copy(s.p).addScaledVector(s.v, t).addScaledVector(s.a, t * t / 2).add(s.e); this.vel.copy(s.v).addScaledVector(s.a, t); this.speed = this.vel.length();
     const g = W.ground(this.pos.x, this.pos.z); if (this.ground) this.pos.y = Math.max(this.pos.y, g + T.gear * .9);
     this.q.slerp(dq.set(s.w.x * t / 2, s.w.y * t / 2, s.w.z * t / 2, 1).normalize().premultiply(s.q), 1 - Math.exp(-16 * dt)); this.basis(); if (this.speed > 4) this.dir.copy(this.vel).divideScalar(this.speed); else this.dir.copy(this.f); this.w.copy(s.w); this.gload = this.u.y + this.w.x * this.speed / 9.81; if (T.heli) this.att.h = this.heading;
-    this.brk = U.damp(this.brk, s.b & 2048 ? 1 : 0, 5, dt); this.gearK = U.clamp(this.gearK + U.clamp(s.gk - this.gearK, -dt, dt), 0, 1); this.bay = U.clamp(this.bay + U.clamp(s.bay - this.bay, -dt, dt), 0, 1); if (this.mayday) this.mdT += dt;
+    this.brk = U.damp(this.brk, s.b & 2048 ? 1 : 0, 5, dt); this.flapK += U.clamp(Math.min(2, s.b >> 19 & 3) * .2 - this.flapK, -dt * .16, dt * .16); this.gearK = U.clamp(this.gearK + U.clamp(s.gk - this.gearK, -dt, dt), 0, 1); this.bay = U.clamp(this.bay + U.clamp(s.bay - this.bay, -dt, dt), 0, 1); if (this.mayday) this.mdT += dt;
     this.trigger = !!(s.b & 4); this.ammo = 999; this.dropping = false; this.dropMin = 0; if (!T.heli) this.sonic(dt); this.arms(dt); this.look(dt);
   };
   /* on, off: what is packed into one number */
   const pack = p => {
     const s = p.seek, sk = s && s.kind === 'radar' && s.state >= 2 && s.target && s.target.T ? nid(s.target) : 0, w = p.w;
-    return [nid(p), p.type, (p.ab ? 1 : 0) | (p.ground ? 2 : 0) | (p.firing ? 4 : 0) | (p.mayday ? 8 : 0) | (p.radar ? 16 : 0) | (p.gearDn ? 32 : 0) | (p.eng ? 64 : 0) | (p.player || p.human ? 128 : 0) | (p.safe > 0 ? 256 : 0) | (p.flown ? 512 : 0) | (p.livery ? 1024 : 0) | (p.brk > .5 ? 2048 : 0) | (p.cam || 0) << 12 | (p.body.lost || 0) << 16,
+    return [nid(p), p.type, (p.ab ? 1 : 0) | (p.ground ? 2 : 0) | (p.firing ? 4 : 0) | (p.mayday ? 8 : 0) | (p.radar ? 16 : 0) | (p.gearDn ? 32 : 0) | (p.eng ? 64 : 0) | (p.player || p.human ? 128 : 0) | (p.safe > 0 ? 256 : 0) | (p.flown ? 512 : 0) | (p.livery ? 1024 : 0) | (p.brk > .5 ? 2048 : 0) | (p.cam || 0) << 12 | (p.body.lost || 0) << 16 | (p.flap || 0) << 19,
       r1(p.pos.x), r1(p.pos.y), r1(p.pos.z), r4(p.q.x), r4(p.q.y), r4(p.q.z), r4(p.q.w), r1(p.vel.x), r1(p.vel.y), r1(p.vel.z), r2(w.x), r2(w.y), r2(w.z), r2(p.thr), r2(p.rpm), Math.round(p.hp), r2(p.gearK), r2(p.bay), Math.max(0, p.wi), p.wpn.map(o => o.n), sk, p.aimDir ? [r4(p.aimDir.x), r4(p.aimDir.y), r4(p.aimDir.z)] : 0, p.player ? nick() : p.nick || 0, p.ai ? p.ai.role || 0 : 0, p.fit || 0, (z => z ? [r1(z.pos.x), r1(z.pos.y), r1(z.pos.z)] : 0)(G.spotOf(p)), p.mirror ? p.own | 0 : 0];
   };
   const take = (l, t, own) => {

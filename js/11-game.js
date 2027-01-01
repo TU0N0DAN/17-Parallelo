@@ -46,6 +46,7 @@
     for (const [e, s] of SPOT) if (G.time - s.t > KEEP || (e.T ? !e.alive || e.gone || e.ground || !G.planes.includes(e) : e.dead)) SPOT.delete(e); return SPOT;
   };
   const see = new V3(); G.senses = (p, e) => { const d = e.pos.distanceTo(p.pos); if (p.T.heli) return d < 4200 && a.copy(e.pos).sub(p.pos).dot(G.cam.getWorldDirection(see)) > d * .35 ? 1 : 0; return G.contacts.has(e) || e === p.lock ? 2 : d < G.TAG ? 1 : 0; };
+  const BROKEN = TX('Lock Broken!', 'Lock Broken!');      // the only words for a radar LOCK that is lost, whatever broke it
   const unlock = p => { p.lock = null; p.lockT = p.lockOut = 0; p.resetSeek(); }, lockOn = (p, e) => { p.lock = p.target = e; p.lockT = p.lockOut = 0; G.tgtLock = true; p.resetSeek(); };
   let scanT = 0, boreT = 0, boreE = null;
   /* the all-round receiver. A radar that is searching sweeps over us once every PAINT seconds, each with its own timing: its line comes up with the blip, at the angle it had
@@ -76,10 +77,10 @@
     rwrStep(p, dt, tick);
     const L = p.lock; if (L) {
       if (!L.alive) unlock(p);
-      else if (G.chaffed(L)) { unlock(p); G.audio.deny(); G.say('CHAFF: RADAR LOCK LOST', 'warn', 2); }      // a real player's
+      else if (G.chaffed(L)) { unlock(p); G.audio.deny(); G.say(BROKEN, 'warn', 2); }      // a real player's
       else if (G.contacts.has(L)) { const t = p.lockT; p.lockOut = 0; p.lockT += dt; if (!G.tgtLock || !p.target || !p.target.alive) { p.target = L; G.tgtLock = true; } if (t < G.ACQ && p.lockT >= G.ACQ) { if (!G.audio.radarLock(p)) { if (L.side === p.foe) G.audio.locked(); else G.audio.sel(); } } }
       else if ((p.lockOut += dt) > .5) {       // off the scope, too low or hidden: back to searching, SCAN or BORE as it was set
-        unlock(p); G.audio.deny(); G.say(G.low(p) ? TX('Too low: RADAR LOCK LOST', 'Troppo basso: RADAR LOCK LOST') : G.meteo.through(p.pos, L.pos) > .1 ? TX('Storm: RADAR LOCK LOST', 'Tempesta: RADAR LOCK LOST') : 'RADAR LOCK LOST', 'warn', 2); }
+        unlock(p); G.audio.deny(); G.say(BROKEN, 'warn', 2); }
     }
     /* BORE: whatever contact comes into the circle is taken by itself */
     if (!p.bore || !p.radar) { boreT = 0; return; } let best = null, bs = 0;
@@ -104,7 +105,7 @@
     }
     const L = p.glock; if (!L) return; if (!L.alive) { ungrab(p); p.gpick = null; return; }
     if (G.mapSees(p, L.pos.x, L.pos.y, L.pos.z, true)) { const t = p.glockT; p.glockOut = 0; p.glockT += dt; if (t < G.ACQ && p.glockT >= G.ACQ) { G.audio.locked(); if (p.T.recon) G.say(TX('Laser on target: friendly LGBs will follow it', 'Laser sul bersaglio: le LGB alleate lo seguono'), 'good', 2.6); } }
-    else { const gone = a.copy(L.pos).sub(p.pos).dot(p.f) < 0; if ((p.glockOut += dt) > (gone ? .8 : 4)) { const st = G.meteo.through(p.pos, L.pos) > .1; ungrab(p); p.gpick = null; if (!gone) { G.audio.deny(); G.say(st ? TX('Storm: RADAR LOCK LOST', 'Tempesta: RADAR LOCK LOST') : 'RADAR LOCK LOST', 'warn', 2); } } }      // flown over: nothing to say. With the echo gone the inertial platform carries on for four seconds
+    else { const gone = a.copy(L.pos).sub(p.pos).dot(p.f) < 0; if ((p.glockOut += dt) > (gone ? .8 : 4)) { ungrab(p); p.gpick = null; if (!gone) { G.audio.deny(); G.say(BROKEN, 'warn', 2); } } }      // flown over: nothing to say. With the echo gone the inertial platform carries on for four seconds
   };
   const noMap = p => p.radar ? p.ground ? TX('The radar maps the ground only in flight', 'Il radar vede il terreno solo in volo') : TX('No ground target on radar', 'Nessun obiettivo sul radar') : TX('Radar off: press Range to turn it on', 'Radar spento: premi Range per accenderlo'), refuse = t => { G.audio.deny(); G.say(t, 'info', 2); };
   const pickGround = p => {      // objectives first, then the batteries; nearest first
@@ -321,12 +322,12 @@
     else if (start === 'nave' && W.cat()) { const k = W.cat(); p.place(k.x, k.y + T.gear, k.z, 0, 0); p.ground = true; p.flown = false; p.naval = true; p.arrest = 'pronto'; p.gearK = 1; p.safe = 1e9; p.eng = false; p.rpm = 0; G.inp.thr = 0; }
     else if (start !== 'volo' && T.navy !== 2) { const g = gate(home); p.place(g.B.x, g.B.y + T.gear, g.z + g.d * seat * 92, g.B.out, 0); p.ground = true; p.flown = false; p.gearK = 1; p.safe = 1e9; p.eng = false; p.rpm = 0; G.inp.thr = 0; }
     else { const s = T.navy === 2 && W.cat(); if (s) { p.naval = true; p.place(s.x, 2300, s.z + 2500, -1.35, 240); } else p.place(q.x + seat * 160, over(q.x + seat * 160, q.z, T.big ? 2900 : T.tfr ? 900 : q.y), q.z, q.h, T.broad ? 125 : T.big ? 230 : 255); p.flown = true; p.gearDn = false; p.gearK = 0; G.inp.thr = .8; }
-    if (T.big && !T.broad) p.wi = -1; p.call = 0; G.inp.brk = false; G.lever(p, G.inp.thr); G.playerType = type; G.auto = null; G.nv = ''; G.gunAt = null; G.mapUp = false; G.satUp = false; gearT = 0; rim = 0; camSnap = true; G.view = G.opt.vista; G.zoom = 1; G.deadT = 0; G.pip = null; G.stick = null; G.bombCam = null; G.look.x = G.look.y = 0; PD.at = PD.back = null; PD.live = false; if (G.gyro) G.gyro.centre(); if (G.onSpawn) G.onSpawn(p); return p;
+    if (T.big && !T.broad) p.wi = -1; p.call = 0; G.inp.brk = false; G.inp.flap = 0; G.lever(p, G.inp.thr); G.playerType = type; G.auto = null; G.nv = ''; G.gunAt = null; G.mapUp = false; G.satUp = false; gearT = 0; rim = 0; camSnap = true; G.view = G.opt.vista; G.zoom = 1; G.deadT = 0; G.pip = null; G.stick = null; G.bombCam = null; G.look.x = G.look.y = 0; PD.at = PD.back = null; PD.live = false; if (G.gyro) G.gyro.centre(); if (G.onSpawn) G.onSpawn(p); return p;
   };
   /* the throttle lever, 0 to 1. At zero the engine is cut; from 90% the afterburner lights. The air brakes, which on the ground are the brakes of the wheels, have a key of their own, Brake (G.toggleBrake), on or off */
   G.lever = (p, v) => {
     p.eng = v > .004 && p.fuel > 0; if (p.T.heli) { p.ctrl.coll = !p.eng ? -1 : v < .42 ? (v - .42) / .42 : v > .58 ? (v - .58) / .42 : 0; p.ctrl.brake = 0; p.ab = false; p.thr = U.clamp(.55 + .45 * p.ctrl.coll, 0, 1); return; }
-    p.ctrl.brake = G.inp.brk ? 1 : 0; p.thr = U.clamp((v - .01) / .89, 0, 1); p.ab = !!p.T.ab && !p.mayday && v >= .9 && p.rpm > .85; p.abk = .45 + .55 * U.clamp((v - .9) / .1, 0, 1); };
+    p.ctrl.brake = G.inp.brk ? 1 : 0; p.flap = p.T.heli ? 0 : G.inp.flap || 0; p.thr = U.clamp((v - .01) / .89, 0, 1); p.ab = !!p.T.ab && !p.mayday && v >= .9 && p.rpm > .85; p.abk = .45 + .55 * U.clamp((v - .9) / .1, 0, 1); };
 
   const orders = secs => {
     const T = G.player.T, us = G.side === 'us', g = WAR.goal, V = G.vipName(), il = TX('the ', W.iraq ? 'l’' : 'il '); if (!g) return; if (G.onBrief) G.onBrief();
@@ -455,6 +456,8 @@
     p.load(); p.resetSeek(); for (const [i, w] of p.wpn.entries()) if (p.wi < 0 && !T.big && i === 0 && w.n) p.wi = 0; const nk = p.wpn.find(w => w.k === 'nuke'); G.say(nk ? TX('Fully resupplied, with ', 'Rifornito di tutto, con ') + nk.n + ' NUKE' : TX('Resupplied: fuel, weapons and repairs', 'Rifornito: carburante, armi e riparazioni'), 'good', 4); G.audio.sel(); G.audio.servo(.7);
   };
   /* the undercarriage lever */
+  /* the Flap key: 20%, 40%, off */
+  G.nextFlap = () => { const p = G.player; if (!p || !p.alive || p.T.heli || G.state !== 'play') return; G.inp.flap = ((G.inp.flap || 0) + 1) % 3; G.audio.notch(); if (navigator.vibrate) try { navigator.vibrate(15); } catch (e) { /* not allowed here */ } };
   G.toggleBrake = () => { const p = G.player; if (!p || !p.alive || p.T.heli || G.state !== 'play') return; G.inp.brk = !G.inp.brk; G.audio.notch(); if (navigator.vibrate) try { navigator.vibrate(15); } catch (e) { /* not allowed here */ } };
   G.toggleGear = () => {
     const p = G.player; if (!p || !p.alive || G.state !== 'play' || (p.T.heli && !p.T.rgear)) return; if (p.ground) { G.audio.deny(); G.say(TX('Gear locked: you are on the ground', 'Carrello bloccato: sei a terra'), 'info', 1.8); return; }

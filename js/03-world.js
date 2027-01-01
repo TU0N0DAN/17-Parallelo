@@ -13,10 +13,10 @@
     1991: { iraq: 1, op: 'Desert Storm', light: 'notte', tu: 'tu22', az: 40, el: 42, sun: [.27, .31, .43], sky: [.19, .22, .34], gnd: [.12, .11, .15], cloud: 0x33435f, hor: 0x33425c, fogSun: 0x66799a, zen: 0x070c20, fog: 6.4e-5, night: 1, sea: 0x3d6f93, riv: 0x6f7a80 },
     1998: { iraq: 1, op: 'Desert Fox', light: 'tramonto', tu: 'tu16', az: -112, el: 13, sun: [1.02, .64, .36], sky: [.45, .38, .46], gnd: [.32, .24, .2], cloud: 0xe8ac8a, hor: 0xe9ad7c, fogSun: 0xffd591, zen: 0x45507f, fog: 6.4e-5, night: .25, sea: 0x71708c, riv: 0x8d7d66 },
     2003: { iraq: 1, op: 'Iraqi Freedom', light: 'giorno', tu: 'tu22', az: 145, el: 54, sun: [.76, .7, .57], sky: [.46, .5, .54], gnd: [.36, .31, .23], cloud: 0xf5efe2, hor: 0xe0d2b2, fogSun: 0xfbeec6, zen: 0x3f7fbd, fog: 6.2e-5, night: 0, sea: 0x2f8a92, riv: 0x5f7d72 },
-    /* the third theatre: Ukraine in the middle of winter, snow from end to end and every water frozen */
-    2022: { snow: 1, op: TX('Kyiv, winter 1', 'Kiev, inverno 1'), light: 'giorno', tu: 'u_su25', az: 150, el: 28, sun: [.66, .62, .55], sky: [.45, .5, .58], gnd: [.36, .39, .44], cloud: 0xe9eff4, hor: 0xd3dfe8, fogSun: 0xf6ecd8, zen: 0x5c8fc0, fog: 6.6e-5, night: 0, sea: 0xb4cbd8, riv: 0xbdd0da },
-    2023: { snow: 1, op: TX('Kyiv, winter 2', 'Kiev, inverno 2'), light: 'tramonto', tu: 'u_su25', az: -112, el: 13, sun: [.92, .56, .36], sky: [.4, .38, .52], gnd: [.3, .28, .38], cloud: 0xe3aca2, hor: 0xe5ab94, fogSun: 0xffcf98, zen: 0x46548c, fog: 6.6e-5, night: .25, sea: 0xaebbd0, riv: 0xb5bfd0 },
-    2024: { snow: 1, op: TX('Kyiv, winter 3', 'Kiev, inverno 3'), light: 'notte', tu: 'u_su25', az: 40, el: 42, sun: [.2, .25, .36], sky: [.15, .19, .3], gnd: [.1, .12, .19], cloud: 0x3a4d6c, hor: 0x32486a, fogSun: 0x64809f, zen: 0x080e24, fog: 6.8e-5, night: 1, sea: 0x9db4cc, riv: 0xa5b8cc }
+    /* the third theatre: Ukraine in the middle of winter, snow from end to end, the lakes frozen over, ice along the rivers and the sea open */
+    2022: { snow: 1, op: TX('Kyiv, winter 1', 'Kiev, inverno 1'), light: 'giorno', tu: 'u_su25', az: 150, el: 28, sun: [.66, .62, .55], sky: [.45, .5, .58], gnd: [.36, .39, .44], cloud: 0xe9eff4, hor: 0xd3dfe8, fogSun: 0xf6ecd8, zen: 0x5c8fc0, fog: 6.6e-5, night: 0, sea: 0x2b5266, riv: 0x2d4853 },
+    2023: { snow: 1, op: TX('Kyiv, winter 2', 'Kiev, inverno 2'), light: 'tramonto', tu: 'u_su25', az: -112, el: 13, sun: [.92, .56, .36], sky: [.4, .38, .52], gnd: [.3, .28, .38], cloud: 0xe3aca2, hor: 0xe5ab94, fogSun: 0xffcf98, zen: 0x46548c, fog: 6.6e-5, night: .25, sea: 0x565f7c, riv: 0x4f566c },
+    2024: { snow: 1, op: TX('Kyiv, winter 3', 'Kiev, inverno 3'), light: 'notte', tu: 'u_su25', az: 40, el: 42, sun: [.2, .25, .36], sky: [.15, .19, .3], gnd: [.1, .12, .19], cloud: 0x3a4d6c, hor: 0x32486a, fogSun: 0x64809f, zen: 0x080e24, fog: 6.8e-5, night: 1, sea: 0x34597a, riv: 0x35526a }
   };
   /* what the fixed places are called in the three theatres; the map underneath is the same */
   const THEATRE = [{ city: 'Gia Lâm', us: 'Nakhon Phanom', vp: 'Vinh', gl: 'Gia Lâm', foe: 'VPAF' }, { city: 'Baghdad', us: 'Al Jaber', vp: 'Tallil', gl: 'Al Rasheed', foe: 'IRAQ' }, { city: TX('Kyiv', 'Kiev'), us: 'Belgorod', vp: 'Uman', gl: 'Boryspil', foe: 'UKRAINE' }];
@@ -61,12 +61,12 @@
   /* how far the nearest bank is, up to four kilometres. The rivers run from west to east, so only the stretch around x is looked at */
   const seg = (a, b, x, z) => { const ex = b[0] - a[0], ez = b[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * ex + (z - a[1]) * ez) / (ex * ex + ez * ez || 1))), dx = x - a[0] - ex * t, dz = z - a[1] - ez * t; return dx * dx + dz * dz; };
   W.riverDist = (x, z) => {
-    let out = 4000; for (const r of RIV) {
+    let out = 4000; W.riverW = 0; for (const r of RIV) {
       if (!r.box) { r.box = [1e9, -1e9]; for (const q of r.p) { r.box[0] = Math.min(r.box[0], q[1]); r.box[1] = Math.max(r.box[1], q[1]); } r.east = r.p.every((q, i) => !i || q[0] >= r.p[i - 1][0]); }
       const cap = out + r.w / 2; if (z < r.box[0] - cap || z > r.box[1] + cap) continue; const p = r.p, n = p.length; let d = cap * cap;
       if (r.east) { let lo = 0, hi = n - 1; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (p[m][0] < x) lo = m; else hi = m; } for (let i = lo; i >= 0; i--) { const q = x - p[i + 1][0]; if (q > 0 && q * q > d) break; d = Math.min(d, seg(p[i], p[i + 1], x, z)); } for (let i = lo + 1; i < n - 1; i++) { const q = p[i][0] - x; if (q > 0 && q * q > d) break; d = Math.min(d, seg(p[i], p[i + 1], x, z)); } }
       else for (let i = 0; i < n - 1; i++) d = Math.min(d, seg(p[i], p[i + 1], x, z));
-      out = Math.min(out, Math.sqrt(d) - r.w / 2);
+      d = Math.sqrt(d) - r.w / 2; if (d < out) { out = d; W.riverW = r.w; }
     } return out;
   };
   /* keeps the land gentle around the city and along both runways */
@@ -340,36 +340,69 @@
     {
       const S = 72, ax = [...Array(S + 1)].map((_, i) => { const k = i / S * 2 - 1; return Math.sign(k) * (Math.abs(k) * 14000 + Math.max(0, Math.abs(k) - .6) ** 2 * 250000); });
       const FAR = [70000, 88000, 108000, 130000, 160000]; for (const v of FAR) { ax.unshift(-v); ax.push(v); } const az = [...FAR].reverse().map(v => W.MID - v); for (let z = W.MID - 48000; z <= W.MID + 48000; z += 800) az.push(z); az.push(...FAR.map(v => W.MID + v)); const SZ = az.length - 1;
-      const g = new THREE.BufferGeometry(), p = [], riv = [], ix = [];
+      const g = new THREE.BufferGeometry(), p = [], riv = [], off = [], ix = [];
       const SX = ax.length - 1;
-      for (let j = 0; j <= SZ; j++) for (let i = 0; i <= SX; i++) { p.push(ax[i], 0, az[j]); riv.push(0); }
+      for (let j = 0; j <= SZ; j++) for (let i = 0; i <= SX; i++) { p.push(ax[i], 0, az[j]); riv.push(0); off.push(0); }
       for (let j = 0; j < SZ; j++) for (let i = 0; i < SX; i++) { const a = j * (SX + 1) + i; ix.push(a, a + SX + 1, a + 1, a + 1, a + SX + 1, a + SX + 2); }
-      g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(p), 3)); g.setAttribute('aRiv', new THREE.BufferAttribute(new Float32Array(riv), 1)); g.setIndex(ix);
-      shore = () => { const a = g.attributes.aRiv; for (let j = 0, k = 0; j <= SZ; j++) for (let i = 0; i <= SX; i++, k++) { const x = ax[i], z = az[j], c = coast(z); a.array[k] = x > c + 1800 ? 0 : (1 - U.smooth(c - 1500, c + 1800, x)) * (1 - U.smooth(900, 2300, U.polyDist(RIV[0].p, x, z))); } a.needsUpdate = true; };
+      g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(p), 3)); g.setAttribute('aRiv', new THREE.BufferAttribute(new Float32Array(riv), 1)); g.setAttribute('aOff', new THREE.BufferAttribute(new Float32Array(off), 1)); g.setIndex(ix);
+      shore = () => { const a = g.attributes.aRiv, o = g.attributes.aOff; for (let j = 0, k = 0; j <= SZ; j++) for (let i = 0; i <= SX; i++, k++) { const x = ax[i], z = az[j], c = coast(z); o.array[k] = U.clamp((x - c) / 1000, -9, 9); a.array[k] = x > c + 1800 ? 0 : (1 - U.smooth(c - 1500, c + 1800, x)) * (1 - U.smooth(900, 2300, U.polyDist(RIV[0].p, x, z))); } a.needsUpdate = o.needsUpdate = true; if (W.snow) freeze(); };
+      /* the ice, two textures made the first time it snows. uBank: how far the nearest bank is and how wide that river is, over the drawn map. uFloe, a tile that repeats:
+         r white cracks, g snow blown over it, b the tone of the bare ice, a how far inside its floe a point is */
+      const BW = 200, BH = 460; W.uBank = { value: null }; W.uFloe = { value: null };
+      const freeze = () => {
+        if (!W.uFloe.value) {
+          const N = 512, D = new Uint8Array(N * N * 4), T = [...Array(4096)].map((_, i) => (v => v - Math.floor(v))(Math.sin(i * 127.1 + 3.3) * 43758.5453));
+          const at = (x, y, n, k) => T[((((x % n) + n) % n) * 57 + (((y % n) + n) % n) * 131 + k * 977) & 4095];
+          const no = (x, y, n, k) => { const i = Math.floor(x), j = Math.floor(y); let u = x - i, v = y - j; u *= u * (3 - 2 * u); v *= v * (3 - 2 * v); return U.lerp(U.lerp(at(i, j, n, k), at(i + 1, j, n, k), u), U.lerp(at(i, j + 1, n, k), at(i + 1, j + 1, n, k), u), v); };
+          const fb = (u, v, n, k, o) => { let s = 0, a = .5, t = 0; for (let i = 0; i < o; i++) { s += a * no(u * n, v * n, n, k + i); t += a; n *= 2; a *= .55; } return s / t; };
+          const cell = (u, v, n, k) => { const x = u * n, y = v * n, i = Math.floor(x), j = Math.floor(y); let a = 9, b = 9; for (let q = -1; q < 2; q++) for (let p = -1; p < 2; p++) { const dx = i + p + at(i + p, j + q, n, k) - x, dy = j + q + at(i + p, j + q, n, k + 1) - y, e = dx * dx + dy * dy; if (e < a) { b = a; a = e; } else if (e < b) b = e; } return Math.sqrt(b) - Math.sqrt(a); };
+          for (let j = 0, q = 0; j < N; j++) for (let i = 0; i < N; i++, q += 4) {
+            const u = i / N, v = j / N, wx = fb(u, v, 6, 1, 4) - .5, wy = fb(u, v, 6, 9, 4) - .5, tone = fb(u, v, 5, 17, 5);
+            const line = (e, w) => Math.max(0, 1 - e / w) ** 1.5, big = line(cell(u + wx * .1, v + wy * .1, 4, 21), .035), fine = line(cell(u + wx * .05, v + wy * .05, 13, 25), .07) * U.smooth(.42, .62, fb(u, v, 4, 31, 3));
+            const ridge = line(Math.abs(fb(u, v, 3, 41, 5) - .5), .012) * .8;
+            const drift = fb(u + wx * .06, v + wy * .06, 4, 51, 6) * .75 + fb(u * 1, v, 24, 61, 3) * .25;
+            D[q] = 255 * Math.min(1, Math.max(big, fine * .75, ridge)); D[q + 1] = 255 * drift; D[q + 2] = 255 * tone; D[q + 3] = 255 * Math.min(1, cell(u + wx * .03, v + wy * .03, 11, 71) * 1.1);
+          }
+          const t = W.uFloe.value = new THREE.DataTexture(D, N, N, THREE.RGBAFormat); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 8; t.needsUpdate = true;
+        }
+        let t = W.uBank.value; if (!t) { t = W.uBank.value = new THREE.DataTexture(new Uint8Array(BW * BH * 4), BW, BH, THREE.RGBAFormat); t.magFilter = t.minFilter = THREE.LinearFilter; }
+        for (let j = 0, q = 0; j < BH; j++) for (let i = 0; i < BW; i++, q += 4) { const d = W.riverDist(((i + .5) / BW * 2 - 1) * BX, W.MID + ((j + .5) / BH * 2 - 1) * BZ); t.image.data[q] = U.clamp(d + 220, 0, 510) / 2; t.image.data[q + 1] = Math.min(255, W.riverW / 2); } t.needsUpdate = true;
+      };
       W.uSea = { value: new THREE.Color() }; W.uRiv = { value: new THREE.Color() };
       const m = new THREE.Mesh(g, new THREE.ShaderMaterial({
-        uniforms: Object.assign({}, env, { uSea: W.uSea, uRiv: W.uRiv, uIce: W.uIce = { value: 0 } }),
-        vertexShader: `attribute float aRiv;varying float vR;varying vec3 vW;void main(){vR=aRiv;vW=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.);}`,
-        fragmentShader: `${G.GLSL_LIT} ${G.GLSL_SENSE} ${G.GLSL_HAZE} uniform vec3 uSea,uRiv,uZen;uniform float uTime,uIce;varying float vR;varying vec3 vW;
+        uniforms: Object.assign({}, env, { uSea: W.uSea, uRiv: W.uRiv, uIce: W.uIce = { value: 0 }, uBank: W.uBank, uFloe: W.uFloe }),
+        vertexShader: `attribute float aRiv,aOff;varying float vR,vO;varying vec3 vW;void main(){vR=aRiv;vO=aOff;vW=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.);}`,
+        fragmentShader: `${G.GLSL_LIT} ${G.GLSL_SENSE} ${G.GLSL_HAZE} uniform vec3 uSea,uRiv,uZen;uniform float uTime,uIce;uniform sampler2D uBank,uFloe;varying float vR,vO;varying vec3 vW;
         float h(vec2 p){return fract(sin(dot(p,vec2(41.3,289.1)))*43758.5);}
-        /* frozen over: plates of ice with snow blown on them, thin cracks and here and there a wider lead of dark water */
-        vec3 ice(vec2 p,float d){vec2 g=floor(p),f=fract(p);float a=9.,b=9.,id=0.;for(int y=-1;y<2;y++)for(int x=-1;x<2;x++){vec2 o=vec2(x,y),q=o+vec2(h(g+o),h(g+o+31.))-f;float e=dot(q,q);if(e<a){b=a;a=e;id=h(g+o+7.);}else if(e<b)b=e;}return vec3(sqrt(b)-sqrt(a),id,0.);}
+        /* Ukraine: how much ice there is here. Lakes (all water inland that is no river) frozen from shore to shore; rivers with ice along the banks, now narrow, now almost closing, and floes
+           drifting east in the dark water between; the sea open. floe: how far inside its plate a point is, for the pale rim */
+        float frozen(vec2 p,out float rim){rim=0.;float sea=smoothstep(-1.1,-.15,vO);if(sea>.995)return 0.;
+          vec2 b=vec2(p.x/33000.+.5,(p.y-(${W.MID.toFixed(1)}))/77000.+.5);vec4 k=texture2D(uBank,b);float dist=k.r*510.-220.,hf=max(k.g*255.,40.),river=(1.-smoothstep(35.,90.,dist))*step(abs(b.x-.5),.5)*step(abs(b.y-.5),.5);
+          float wide=texture2D(uFloe,p/5200.).b,edge=texture2D(uFloe,p/610.).g,f=clamp(1.+dist/hf,0.,1.);
+          float at=mix(.25,.95,smoothstep(.34,.66,wide))+(edge-.5)*.7+sea*.5,shelf=smoothstep(at-.02,at+.02,f);
+          float fl=texture2D(uFloe,(p-vec2(uTime*.9,0.))/330.).a,th=mix(.1,.62,clamp((at-f)*1.9,0.,1.))+sea*.6,pl=smoothstep(th,th+.05,fl);
+          rim=river*max(shelf*(1.-smoothstep(at+.02,at+.13,f)),(1.-shelf)*pl*(1.-smoothstep(th+.05,th+.16,fl)));
+          return mix(1.-smoothstep(.5,.9,sea),max(shelf,pl),river);}
         void main(){
           vec3 v=vW-cameraPosition;float d=length(v);v/=d;
-          if(uIce>.5){vec3 k=ice(vW.xz/340.,d);float w=.012+.075*step(.8,h(floor(vW.xz/2900.)))*(1.-vR),lead=1.-smoothstep(w,w+.012+d*6e-6,k.x);lead*=1.-.7*smoothstep(4000.,16000.,d);vec3 n=vec3(0.,1.,0.);
-            if(uHot>0.){vec3 s=mix(${G.senseV('ground')},${G.senseV('water')},lead)*relS(n,.8+.25*k.y);gl_FragColor=vec4(vec3(seen(s,vW)),1.);return;}
-            vec3 c=mix(mix(uSea,uRiv,vR)*(.86+.2*k.y),vec3(.95,.97,1.),.35*step(.55,fract(k.y*7.3)))*lit(n,vW);c=mix(c,uSea*.16+uFogCol*.1,lead*.85);
-            vec3 r=reflect(v,n);c+=uSunCol*pow(max(dot(r,uSun),0.),40.)*.35*(1.-lead);gl_FragColor=vec4(mix(c,fogC(vW),fogF(vW)),1.);return;}
+          float rim=0.,cov=uIce>.5?frozen(vW.xz,rim):0.;
           vec2 q=vW.xz/46.;vec2 i=floor(q),f=fract(q);if(f.x+f.y>1.)i+=57.;
           float a=h(i),b=h(i+9.);float t=uTime*(.7+a*.8);
           float fade=1.-smoothstep(1500.,9000.,d);
           vec3 n=normalize(vec3(sin(t+b*6.3)*.16*fade,1.,cos(t*1.1+a*6.3)*.16*fade));
-          if(uHot>0.){vec3 s=${G.senseV('water')}*relS(n,.6+(a-.5)*.3*fade);gl_FragColor=vec4(vec3(seen(s,vW)),1.);return;}
+          if(uHot>0.){vec3 s=${G.senseV('water')}*relS(n,.6+(a-.5)*.3*fade);if(cov>0.)s=mix(s,${G.senseV('ground')}*relS(vec3(0.,1.,0.),.72+.5*(texture2D(uFloe,vW.xz/700.).g-.5)+.2*rim),cov);gl_FragColor=vec4(vec3(seen(s,vW)),1.);return;}
           vec3 r=reflect(v,n);
           vec3 c=mix(uSea,uRiv,vR)*lit(n,vW);
           float fr=pow(1.-max(-v.y,0.),4.);
           c=mix(c,mix(uFogCol,uZen,clamp(r.y*1.4,0.,1.)),(.18+.5*fr)*(1.-.4*vR));
           c+=uSunCol*pow(max(dot(r,uSun),0.),90.)*1.3+(a-.5)*.022*fade;
+          if(cov>0.){ /* bare ice, dark and blue where it is clear and milky where it is not, white cracks through it, and the snow the wind has left on it in drifts */
+            vec4 A=texture2D(uFloe,vW.xz/940.),B=texture2D(uFloe,vW.zx/173.+.37),C=texture2D(uFloe,vW.xz/3900.+.71);vec3 up=vec3(0.,1.,0.),l=lit(up,vW);
+            float snow=smoothstep(.47,.6,A.g*.55+C.g*.3+B.g*.15+.12*rim),milk=smoothstep(.3,.72,A.b*.6+B.b*.4);
+            vec3 e=mix(vec3(.2,.34,.41),vec3(.52,.67,.73),milk);e=mix(e,vec3(.86,.93,.96),max(A.r*.85,B.r*.5*(1.-smoothstep(900.,4200.,d))));
+            e*=l;vec3 w=reflect(v,up);e=mix(e,mix(uFogCol,uZen,clamp(w.y*1.4,0.,1.)),.08+.42*fr);
+            vec3 sn=vec3(.9,.94,.99)*(.9+.22*(B.g-.5)+.16*(A.b-.5))*l;e=mix(e,sn,max(snow*.94,rim*.75));
+            e+=uSunCol*pow(max(dot(w,uSun),0.),60.)*.7*(1.-snow);c=mix(c,e,cov);}
           gl_FragColor=vec4(mix(c,fogC(vW),fogF(vW)),1.);}`
       }));
       m.frustumCulled = false; scene.add(m);
@@ -392,7 +425,7 @@
           c+=vec3(.55,.62,.75)*(pow(mo,500.)*.3+pow(mo,40.)*.05)*up*uNight;
           if(md>0.){float cr=h(floor(d*260.))*.5+h(floor(d*130.))*.5;c=mix(c,vec3(.93,.94,.9)*(.72+.34*cr),md*(.45+.55*uNight));}
           if(uNight>.45){vec3 q=floor(d*330.);float st=step(.9982,h(q))*smoothstep(.04,.3,d.y)*smoothstep(.45,.9,uNight);c+=st*vec3(.8,.87,1.)*(.35+.65*h(q+3.));}
-          if(uStorm0.w>0.){float sa=stormA(cameraPosition,d,9e4);c=mix(c,uStormCol*(.93+.1*sin(d.x*23.+d.y*61.)*sin(d.z*19.+d.y*37.)),sa);}
+          if(uStorm0.w>0.){float sa=stormA(cameraPosition,d,9e4);c=mix(c,uStormCol,sa);}
           if(uHot>0.){
             vec3 S=${G.senseV('sun')},M=${G.senseV('moon')},T=${G.senseV('star')},K=${G.senseV('cloud')};float ir=step(1.5,uHot),g=mix(uSkyV.x,uSkyV.y,ir),rise=smoothstep(-.1,-.02,uOrb.y);
             g=max(g,mix(S.x,S.y,ir)*rise*max(smoothstep(.99935,.9996,so),pow(so,420.)*.6));

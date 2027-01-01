@@ -69,8 +69,8 @@
     end() { this.off = true; }
   }
   fx.trail = o => new Trail(o);
-  /* missiles: from the ground a white trail as long as the whole flight, from the air only the first 4 seconds of smoke (6 those aimed at the ground) */
-  fx.missileTrail = (sam, big) => fx.trail({ w0: big ? 2.4 : 1.1, w1: big ? 11 : 5.5, life: sam ? 26 : 10, n: sam ? 200 : 62, col: 0xf2efe8, a: .75, gap: .1 });
+  /* missiles: from the ground a white trail as long as the whole flight, which goes on opening sideways like a cone and is gone 60 seconds after it was made; from the air only the first 4 seconds of smoke (6 those aimed at the ground) */
+  fx.missileTrail = (sam, big) => sam ? fx.trail({ w0: big ? 2.4 : 1.1, w1: big ? 170 : 80, life: 60, n: 170, col: 0xf2efe8, a: .75, gap: .13, cone: true }) : fx.trail({ w0: 1.1, w1: 5.5, life: 10, n: 62, col: 0xf2efe8, a: .75, gap: .1 });
 
   /* ---------- ground rings and scorch marks ---------- */
   const NC = 90, SC = 420; let nGeo, sMesh, sInst, nn = 0, sN = 0; const N = [];
@@ -336,7 +336,7 @@
     for (const t of trails) {
       const p = t.p, m = p.length; if (m < 2 || v + m * 2 > RV) continue;
       for (let i = 0; i < m; i++) {
-        const c = p[i], n = p[Math.min(m - 1, i + 1)], l = p[Math.max(0, i - 1)], f = c[3] / t.life, w = (t.w0 + (t.w1 - t.w0) * f) / 2, al = c[4] * t.a * (1 - f) * (i === m - 1 ? .35 : 1);
+        const c = p[i], n = p[Math.min(m - 1, i + 1)], l = p[Math.max(0, i - 1)], f = c[3] / t.life, w = (t.w0 + (t.w1 - t.w0) * f) / 2, al = c[4] * t.a * (t.cone ? (1 - f) * (1 - .35 * Math.min(1, f * 4)) : 1 - f) * (i === m - 1 ? .35 : 1);      // cone: wider smoke is thinner too
         const tx = n[0] - l[0], ty = n[1] - l[1], tz = n[2] - l[2];
         for (const s of [1, -1]) { b.position.setXYZ(v, c[0], c[1], c[2]); b.aT.setXYZ(v, tx, ty, tz); b.aS.setX(v, s * w); b.aC.setXYZW(v, t.rgb[0], t.rgb[1], t.rgb[2], al); b.aK.setX(v, t.vapour); v++; }
         if (i) { const e = v - 4; ix[q++] = e; ix[q++] = e + 1; ix[q++] = e + 2; ix[q++] = e + 2; ix[q++] = e + 1; ix[q++] = e + 3; }

@@ -338,6 +338,7 @@
   const stepShells = dt => {
     for (let i = SH.length - 1; i >= 0; i--) { const q = SH[i]; q.x += q.vx * dt; q.y += q.vy * dt; q.z += q.vz * dt; q.t -= dt; if (q.t > 0) continue; SH.splice(i, 1); fx.boom(q.x, q.y, q.z, 1, 'flak'); for (const p of G.planes) if (p.alive && p.side !== q.side) { const e = Math.hypot(p.pos.x - q.x, p.pos.y - q.y, p.pos.z - q.z) - p.T.len * .15; if (e < 52) p.hurt(10 * (1 - Math.max(0, e) / 60), { side: q.side, name: 'AAA' }, 'contraerea'); } }
   };
+  const stinger = g => (g.side === 'us') !== !!W.snow;      // whose heat seekers on the ground are Stingers: the Americans', and in Ukraine the Ukrainians'; the other side's are Strelas
   const firer = (g, n) => ({ site: g, side: g.side, name: 'SAM ' + n, alive: true, seek: {} });
   const tailOn = (g, p) => (p.pos.x - g.x) * p.f.x + (p.pos.y - g.y) * p.f.y + (p.pos.z - g.z) * p.f.z > 0;      // a heat seeker on the ground too needs the engine in sight: the rear half of the aircraft
   G.stepGuns = dt => {
@@ -353,7 +354,7 @@
       if (g.kind === 'gbr' || !t || !g.on || g.cd > 0 || (g.kind === 'sam' && g.hold < K.hold)) continue; const d = a.length(), err = t.player || t.human ? L.flak : 1.5; b.set(g.x, g.y, g.z);
       if (g.kind === 'sam' || g.kind === 'ir') { if (G.net.client) continue;      // a guest is told by the host
         const big = g.kind === 'sam', at = big ? 'samAt' : 'irAt'; g.cd = (big ? (g.side === 'us' ? R(26, 40) : R(17, 28)) : R(13, 22)) / L.sam; if (t.age < (t[at] || (big ? 11 : 6))) { g.cd = R(1, 3); continue; }
-        if (W.los(b, t.pos) && (big || tailOn(g, t))) { t[at] = t.age + R(11, 17) / L.sam; b.y += big ? 3 : 1; G.fireMissile(firer(g, K[g.side]), big ? (g.side === 'vp' || W.snow ? 'sam' : 'hawk') : (g.side === 'vp' || W.snow ? 'strela' : 'chap'), t, b); if (g.fired) g.fired(); } continue;
+        if (W.los(b, t.pos) && (big || tailOn(g, t))) { t[at] = t.age + R(11, 17) / L.sam; b.y += big ? 3 : 1; G.fireMissile(firer(g, big ? K[g.side] : K[stinger(g) ? 'us' : 'vp']), big ? (g.side === 'vp' || W.snow ? 'sam' : 'hawk') : stinger(g) ? 'chap' : 'strela', t, b); if (g.fired) g.fired(); } continue;
       }
       if (g.kind === 'aaa' && t.agl > 330) { g.burst++; g.cd = g.burst % 5 ? .24 : R(1.4, 2.8); if (d < K.rng) shoot(g, t, d, err); continue; }
       /* streams of tracer at anything low */

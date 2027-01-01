@@ -137,7 +137,7 @@
     constructor(type, o = {}) {
       const T = this.T = G.TYPES[type]; this.type = type; this.side = T.side; this.west = T.west; this.foe = T.side === 'us' ? 'vp' : 'us'; this.id = ++ids;
       this.pos = new V3(); this.prev = new V3(); this.vel = new V3(); this.q = new Q(); this.dir = new V3(0, 0, -1); this.w = new V3(); this.f = new V3(0, 0, -1); this.u = new V3(0, 1, 0); this.r = new V3(1, 0, 0);
-      this.speed = T.vMil * .8; this.thr = .85; this.ab = false; this.abk = 1; this.eng = true; this.rpm = 1; this.brk = 0; this.fall = 0; this.gload = 1; this.ctrl = { pitch: 0, roll: 0, yaw: 0, brake: 0, over: 0, ox: 0, oy: 0 };
+      this.speed = T.vMil * .8; this.thr = .85; this.ab = false; this.abk = 1; this.eng = true; this.rpm = 1; this.brk = 0; this.flap = 0; this.flapK = 0; this.cmCd = 0; this.fall = 0; this.gload = 1; this.ctrl = { pitch: 0, roll: 0, yaw: 0, brake: 0, over: 0, ox: 0, oy: 0 };
       this.alive = true; this.ground = false; this.gearK = 0; this.safe = o.safe || 0; this.age = 0; this.trigger = false; this.firing = false; this.turretOn = false; this.gAcc = 0; this.tAcc = 0;
       this.seek = { kind: null, state: 0, target: null, t: 0, why: '' }; this.target = null; this.threat = 0; this.dropping = false; this.dAcc = 0; this.flCd = 0; this.lastHit = null; this.smokeCd = 0; this.sweep = 0; this.stalling = false; this.fuel = 1; this.bay = 0; this.nose = 0; this.nr = 0; this.off = 1; this.tko = 0; this.radar = !!(T.scope || T.gscope); this.glock = this.gpick = null; this.glockT = this.glockOut = 0; this.rr = 25; this.lock = null; this.lockT = 0; this.lockOut = 0; this.bore = false; this.gt = null; this.aimDir = null; this.crew = 0; this.gearDn = true; this.inv = false; this.ov = 0; this.gust = 0; this.spin = Math.random() * 6; this.ctrl.coll = 0;
       this.name = o.name || T.name; this.player = !!o.player; this.cannon = false; this.naval = false; this.arrest = null; this.fit = o.fit; this.cam = G.camFor(T, o.cam); this.paint = G.paintOf(T, this.cam); this.load();
@@ -174,7 +174,8 @@
     get climb() { return Math.asin(U.clamp(this.f.y, -1, 1)); }
     get heading() { return Math.atan2(this.f.x, -this.f.z); }
     get agl() { return this.pos.y - W.ground(this.pos.x, this.pos.z); }
-    pitchMax() { const vr = this.speed / this.T.vCorner; return this.T.pitch * (vr < 1 ? Math.max(.1, vr) ** 1.1 : 1 / vr ** .85) * (this.hp < this.T.hp * .3 ? .8 : 1) * (this.dmg.wing ? .62 : 1); }
+    /* flaps: flap is where the key puts them (0, 1 or 2: nothing, 20%, 40%), flapK how far they have got. More lift: she turns tighter, rolls a little quicker and flies slower before she stalls; more drag: about 5% less speed at 20%, 10% at 40% */
+    pitchMax() { const vr = this.speed / this.T.vCorner; return this.T.pitch * (1 + .6 * this.flapK) * (vr < 1 ? Math.max(.1, vr) ** 1.1 : 1 / vr ** .85) * (this.hp < this.T.hp * .3 ? .8 : 1) * (this.dmg.wing ? .62 : 1); }
     get weapon() { return this.wi < 0 || this.cannon ? undefined : this.wpn[this.wi]; }
     /* the player's one trigger fires what is selected: cannon true, or nothing else on board, means the gun */
     get gunSel() { return !!this.T.gun && this.wi >= 0 && (this.cannon || !this.wpn.length); }
@@ -184,7 +185,7 @@
     update(dt) {
       const T = this.T, c = this.ctrl; this.age += dt; if (this.safe > 0) this.safe -= dt;
       this.prev.copy(this.pos); this.basis(); if (this.player) this.burn(dt);
-      const h = T.heli, up = h ? .17 : this.rpm < .3 ? .13 : .42, want = this.eng ? (h && this.mayday ? .87 : 1) : 0; this.rpm = U.clamp(this.rpm + U.clamp(want - this.rpm, -dt * (h ? .12 : .4), dt * up), 0, 1); this.brk = U.clamp(this.brk + U.clamp(this.ctrl.brake - this.brk, -dt * 2.4, dt * 2.4), 0, 1); if (this.rpm < .85) this.ab = false; if (this.tko > 0) this.tko -= dt;
+      const h = T.heli, up = h ? .17 : this.rpm < .3 ? .13 : .42, want = this.eng ? (h && this.mayday ? .87 : 1) : 0; this.rpm = U.clamp(this.rpm + U.clamp(want - this.rpm, -dt * (h ? .12 : .4), dt * up), 0, 1); this.brk = U.clamp(this.brk + U.clamp(this.ctrl.brake - this.brk, -dt * 2.4, dt * 2.4), 0, 1); this.flapK += U.clamp(this.flap * .2 - this.flapK, -dt * .16, dt * .16); if (this.rpm < .85) this.ab = false; if (this.tko > 0) this.tko -= dt;
       if (T.bay) { const k = this.weapon && this.weapon.W.kind, open = this.player ? k === 'bomb' || k === 'nuke' || !!this.weapon && !!(this.weapon.W.tv || this.weapon.W.cam) : !!this.bayAI, b0 = this.bay; this.bay = U.clamp(this.bay + (open ? dt : -dt) / 1.6, 0, 1); if (this.player && b0 !== this.bay && (b0 === 0 || b0 === 1)) G.audio.servo(1.6); }
       if (this.mayday) { this.mdT += dt; this.hp -= T.hp * .01 / 3 * dt; if (this.hp <= 0) { if (this.ground) this.hp = T.hp * .001; else { this.die(this.downed, 'esploso'); return; } } }      // burning: 1% every three seconds, and at zero she blows up in the air
       if (this.player) this.peak(dt); if (this.ground) this.roll(dt); else if (h) { if (this.player && G.opt.volo === 'libero') this.loose(dt); else this.hover(dt); } else this.fly(dt);
@@ -265,7 +266,7 @@
       const T = this.T, c = this.ctrl, w = this.w, v = this.speed, vr = v / T.vCorner;
       /* just off the runway (off from 0 to 1): stick, thrust and flight path pass little by little from the wheels to the air, sooner if she is already well up */
       if (this.off < 1) this.off = Math.min(1, Math.max(this.off + dt / (T.big ? 8 : 6), (this.agl - T.gear) / 60)); const fr = U.smooth(0, 1, this.off), pm = this.pitchMax() * U.lerp(.3, 1, fr);
-      const k = 1 - Math.exp(-T.resp * dt), tp = this.top ? 0 : U.clamp(c.pitch, -1, 1) * (c.pitch >= 0 ? 1 : .6) * pm, tr = U.clamp(c.roll, -1, 1) * T.roll * U.lerp(.3, 1, fr) * U.clamp(.25 + vr * .85, 0, 1.12) * this.whirl, ty = U.clamp(c.yaw, -1, 1) * T.yaw * U.clamp(vr, .2, 1);
+      const k = 1 - Math.exp(-T.resp * dt), tp = this.top ? 0 : U.clamp(c.pitch, -1, 1) * (c.pitch >= 0 ? 1 : .6) * pm, tr = U.clamp(c.roll, -1, 1) * T.roll * (1 + .25 * this.flapK) * U.lerp(.3, 1, fr) * U.clamp(.25 + vr * .85, 0, 1.12) * this.whirl, ty = U.clamp(c.yaw, -1, 1) * T.yaw * U.clamp(vr, .2, 1);
       /* the player's rudder: the nose drifts to one side of the way she is really going (slip, 10 degrees at most, as fast as T.yaw), while the way itself turns by a third of that. Let go and the nose comes back, keeping only the little that was turned */
       /* with the gun selected she rolls round the way she is going, a few degrees under the nose, and not round the nose: the nose draws a circle, and the rounds already in the air, and with them the gun funnel, curl away to the side as in the F-16's sight */
       let yr = ty, sl = 0; if (this.player) { const s0 = this.slip || 0, M = .175; sl = this.slip = s0 + (U.clamp(c.yaw, -1, 1) * M - s0) * (1 - Math.exp(-T.yaw * U.clamp(vr, .2, 1) / M * dt)); yr = ty / 3 + (dt > 0 ? (sl - s0) / dt : 0); if (this.gunSel && !this.mayday) yr -= w.z * CONE; }
@@ -273,7 +274,7 @@
       this.q.multiply(dq.set(w.x * dt / 2, w.y * dt / 2, w.z * dt / 2, 1).normalize());
       this.basis(); const f = this.f, u = this.u;
       /* trimmed 1 g of lift against gravity: a banked aircraft turns by itself and lets its nose sink */
-      const L = U.clamp((v / T.vStall / (this.dmg.wing ? 1.3 : 1)) ** 2, 0, 1); a1.copy(u).multiplyScalar(L).sub(Y); a1.addScaledVector(f, -a1.dot(f)); a2.crossVectors(f, a1); const ga = a2.length();
+      const L = U.clamp((v / T.vStall / (this.dmg.wing ? 1.3 : 1) * (1 + .35 * this.flapK)) ** 2, 0, 1); a1.copy(u).multiplyScalar(L).sub(Y); a1.addScaledVector(f, -a1.dot(f)); a2.crossVectors(f, a1); const ga = a2.length();
       if (ga > 1e-5) this.q.premultiply(dq.setFromAxisAngle(a2.multiplyScalar(1 / ga), ga * g0 * G.GK / Math.max(v, 40) * dt));
       /* at the ceiling (peak): the nose falls towards the ground, from any attitude */
       if (this.top && this.climb > -.3) { a2.crossVectors(f, Y).negate(); const s = a2.length(); if (s > .05) a2.divideScalar(s); else a2.copy(this.r).negate(); this.q.premultiply(dq.setFromAxisAngle(a2, (T.big ? .28 : .5) * dt)); this.basis(); }
@@ -282,7 +283,7 @@
       const alt = this.pos.y, hurt = this.hp < T.hp * .3 ? .82 : 1, th = (this.ab ? U.lerp(T.aMil, T.aAB, this.abk) : T.aMil * this.thr) * this.rpm * U.clamp(1.12 - alt / 17000, T.thin || .35, 1.05) * hurt * this.power * U.lerp(T.gk || (T.big ? .95 : .37), 1, fr), dens = U.clamp(1.05 - alt / 21000, .45, 1.05);
       /* thin air: past the speed of plain thrust the drag falls away with height, just enough for the top speed to be the real one */
       const kd = T.aMil / (T.vMil * T.vMil), lim = U.lerp(T.vLow, T.vTop, U.smooth(0, 10000, alt)), ease = this.player || T.ab ? U.lerp(1, T.aAB * U.clamp(1.12 - alt / 17000, T.thin || .35, 1.05) / (kd * dens * lim * lim * (T.recon ? 1.09 : 1)), T.ab ? U.smooth(T.vMil, T.vMil * 1.15, v) : U.smooth(T.vMil * .85, T.vMil * .97, v)) : 1;
-      const drag = kd * ease * v * v * dens * (1 + this.gearK * .5 + (this.dmg.wing ? .55 : 0) + (this.dmg.fin ? .12 : 0)) + T.ki * w.x * w.x + this.gearK * (v > 150 ? (v - 150) * .035 : 0) + this.brk * (1.5 + 10 * (v / 250) ** 2) + this.bay * .9 * (v / 230) ** 2;
+      const drag = kd * ease * v * v * dens * (1 + this.gearK * .5 + .58 * this.flapK + (this.dmg.wing ? .55 : 0) + (this.dmg.fin ? .12 : 0)) + T.ki * w.x * w.x + this.gearK * (v > 150 ? (v - 150) * .035 : 0) + this.brk * (1.5 + 10 * (v / 250) ** 2) + this.bay * .9 * (v / 230) ** 2;
       this.speed = Math.max(25, v + (th - drag - g0 * U.lerp(this.dir.y, f.y, fr) * .9) * dt); if (this.speed > lim) this.speed = Math.max(lim, this.speed - (8 + (this.speed - lim) * .5) * dt);
       if (this.player && this.gearK > .03 && this.speed > T.vGear) this.speed = Math.max(T.vGear, Math.min(this.speed, v - 14 * dt));      // wheels in the wind: no faster than this until they are up
       /* flight path follows the nose with a little slip */
@@ -342,7 +343,7 @@
     }
 
     /* how much of her weight the wings carry, for the angle between the nose and the way she goes */
-    carry(al) { const vs = this.speed / this.T.vStall; return U.clamp(vs * vs * (.34 + .66 * al / (this.T.nose || .2)), 0, 1.25); }
+    carry(al) { const vs = this.speed / this.T.vStall * (1 + .35 * this.flapK); return U.clamp(vs * vs * (.34 + .66 * al / (this.T.nose || .2)), 0, 1.25); }
 
     /* on the wheels: engine against brakes and friction (little on the paving, a lot on grass and sand), nose-wheel steering, then the nose comes up, the wings
        take the weight a little at a time, and the wheels leave the ground only when they carry all of it */
@@ -447,7 +448,7 @@
       if (wp && wp.W.kind === 'shell') { this.dAcc = .99; if ((this.dropping || this.dropMin > 0) && wp.n > 0 && !(wp.cd > 0) && !this.ground && this.aimPt) { wp.n--; wp.cd = 1 / wp.W.rate; this.dropMin = 0; G.fireShell(this, wp.k, this.aimPt); if (wp.n === 0 && this.player && G.mode !== 'libero') G.say(wp.W.short + TX(': out of rounds, land at base to rearm', ': colpi finiti, atterra alla base per rifornirti'), 'warn'); } }
       else if (wp && wp.W.kind === 'rocket' && (this.dropping || this.dropMin > 0) && wp.n > 0 && !this.ground) { this.dAcc += dt * wp.W.rate; while (this.dAcc >= 1 && wp.n > 0) { this.dAcc--; wp.n--; if (this.dropMin > 0) this.dropMin--; G.fireRocket(this, wp); if (wp.n === 0 && this.player && G.mode !== 'libero') G.say(TX('Out of rockets: land at base to rearm', 'Razzi finiti: atterra alla base per rifornirti'), 'warn'); } }
       else if (wp && (wp.W.kind === 'bomb') && (this.dropping || this.dropMin > 0) && wp.n > 0 && !this.ground && (!T.bay || this.bay > .95)) { this.dAcc += dt * wp.W.rate; while (this.dAcc >= 1 && wp.n > 0) { this.dAcc--; wp.n--; if (this.dropMin > 0) this.dropMin--; G.dropBomb(this, wp.k); } } else this.dAcc = .99;
-      if (this.flCd > 0) this.flCd -= dt;
+      if (this.flCd > 0) this.flCd -= dt; if (this.cmCd > 0) this.cmCd -= dt;
     }
     /* a missile leaves no sooner than a second and a half after the one before; bombs and rockets are not held back */
     /* which radar is working: an SR-71 has both, the one for the ground and the one for the air, and uses one at a time (airR, G.toggleBore) */
@@ -490,9 +491,9 @@
       if (this.player) G.audio.flare(); return true;
     }
     /* a cloud of chaff: six times in ten (G.BREAK, 09-weapons) every radar that holds this aircraft lets go of it, and for as long as the cloud lasts (G.CHAFF) none can take it again; radar missiles on their way go for the cloud. No use against heat seekers */
-    chaff() { if (this.chaffs <= 0 || this.ground || G.cloudUp(this)) return false; this.chaffs--; G.dropChaff(this); if (G.net.on) G.net.chaffed(this); return true; }
-    /* the CM key, and the computer's pilots: a pair of flares, and chaff too unless the last cloud is still up */
-    cm() { const f = this.flare(), c = this.chaff(); if (c && !f && this.player) G.audio.flare(); return f || c; }
+    chaff() { if (this.chaffs <= 0 || this.ground) return false; this.chaffs--; G.dropChaff(this, G.cloudUp(this) ? this.cloud.works : undefined); if (G.net.on) G.net.chaffed(this); return true; }
+    /* the CM key, and the computer's pilots: a pair of flares and a chaff, always together in the same instant. Chaff thrown while the last cloud is still up keeps its luck: no new roll of the dice. The player can press again only after three seconds */
+    cm() { if (this.flCd > 0 || this.cmCd > 0) return false; const f = this.flare(), c = this.chaff(); if (this.player && (f || c)) this.cmCd = 3; if (c && !f) { this.flCd = .45; if (this.player) G.audio.flare(); } return f || c; }
 
     /* what the missile heads can see */
     seeker(dt) {
@@ -579,8 +580,8 @@
       }
       /* the control surfaces: the player's go where stick and pedals are, broken or not; on the others they are read back from how the aircraft turns. Everything else on her skin: what has come off, and the bullet holes */
       if (!T.heli) {
-        const c = this.ctrl, w = this.w, me = this.player && !this.mirror, D = this.dmg, S = this.ctl || (this.ctl = new Float32Array(6)), e = 1 - Math.exp(-13 * dt), ro = U.clamp(me ? c.roll : -w.z / T.roll * 1.6, -1, 1), pi = U.clamp(me ? c.pitch : w.x / T.pitch * 1.5, -1, 1), ya = U.clamp(me ? c.yaw : -w.y / T.yaw, -1, 1), el = T.notail ? 1 : 0;
-        [ro * -.4 - pi * .34 * el, ro * .4 - pi * .34 * el, -pi * .3 - ro * .1, -pi * .3 + ro * .1, ya * .42, -ya * .42].forEach((v, i) => { S[i] += (U.clamp(v, -.45, .45) - S[i]) * e; });
+        const c = this.ctrl, w = this.w, me = this.player && !this.mirror, D = this.dmg, S = this.ctl || (this.ctl = new Float32Array(8)), e = 1 - Math.exp(-13 * dt), ro = U.clamp(me ? c.roll : -w.z / T.roll * 1.6, -1, 1), pi = U.clamp(me ? c.pitch : w.x / T.pitch * 1.5, -1, 1), ya = U.clamp(me ? c.yaw : -w.y / T.yaw, -1, 1), el = T.notail ? 1 : 0;
+        [ro * -.4 - pi * .34 * el, ro * .4 - pi * .34 * el, -pi * .3 - ro * .1, -pi * .3 + ro * .1, ya * .42, -ya * .42, 1.15 * this.flapK, 1.15 * this.flapK].forEach((v, i) => { S[i] += (U.clamp(v, -.46, .46) - S[i]) * e; });
         const lost = D.wing || D.fin ? (D.wing > 0 ? 1 : D.wing ? 2 : 0) | (D.fin ? 4 : 0) : 0, holes = far ? 0 : U.clamp(1 - this.hp / T.hp, 0, 1); for (const m of this.wR ? [this.body, this.wR, this.wL] : [this.body]) { m.ctl = S; m.lost = lost; m.holes = holes; }
       } else this.body.holes = far ? 0 : U.clamp(1 - this.hp / T.hp, 0, 1);
       if (this.wR) { const want = U.smooth(150, 330, this.speed); this.sweep = U.damp(this.sweep, want, 1.4, dt); this.wR.rotation.y = -this.sweep * .96; this.wL.rotation.y = this.sweep * .96; }

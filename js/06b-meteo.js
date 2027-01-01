@@ -107,12 +107,12 @@
   /* before the world is drawn; on: false in the menu */
   M.show = (on, cam) => {
     const S = [env.uStorm0.value, env.uStorm1.value];
-    if (!on) { for (const s of S) s.w = 0; for (const q of M.twisters) if (q.mesh) q.mesh.visible = false; for (const I of roofs) I.mesh.visible = false; return; }
+    if (!on) { env.uMurk.value = 0; for (const s of S) s.w = 0; for (const q of M.twisters) if (q.mesh) q.mesh.visible = false; for (const I of roofs) I.mesh.visible = false; return; }
     place(); const col = env.uStormCol.value, f = env.uFogCol.value, lum = U.clamp((f.r * .3 + f.g * .59 + f.b * .11) * 1.25, .2, 1.05);
     col.setRGB(...(W.snow ? [.8, .84, .9] : W.iraq ? [.78, .6, .38] : [.31, .36, .42])).multiplyScalar(lum); col.r += flash * .5; col.g += flash * .55; col.b += flash * .7; const up = M.aloft(cam); env.uStormH.value = H() * (1 + 1.6 * up); roof();      // up: in the clouds on top, the storm closes in all round and their sides melt into it
     roofCol.value.copy(col).multiplyScalar(1.12); veil.value = up; M.cells.forEach((c, i) => { const e = roofs[i].mesh; e.visible = up < .97; e.matrix.setPosition(c.x, 0, c.z); e.matrixWorldNeedsUpdate = true; });
     const thick = W.modern ? .0011 : .0007;      // no vision sees through it
-    M.cells.forEach((c, i) => S[i].set(c.x, c.z, c.R * (1 + .4 * up), thick));
+    M.cells.forEach((c, i) => S[i].set(c.x, c.z, c.R * (1 + .4 * up), thick)); env.uMurk.value = M.inside(cam) * .002;      // inside one the sky is never seen, whichever way the eyes turn: a kilometre off, six parts in seven of the picture are murk
     for (const q of M.twisters) {
       if (!q.mesh) q.mesh = funnel(); const u = q.mesh.material.uniforms; u.uPos.value.set(q.x, W.ground(q.x, q.z) - 4, q.z); u.uH.value = q.h; u.uSeed.value = q.seed; u.uCol.value.setRGB(...(W.iraq ? [.62, .46, .27] : [.2, .23, .26])); q.mesh.visible = Math.hypot(q.x - cam.x, q.z - cam.z) < 30000;
     }

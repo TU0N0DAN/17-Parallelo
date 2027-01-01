@@ -80,7 +80,7 @@
   N.missile = (m, i, dt) => {
     m.t += dt; m.idle += dt; m.prev.copy(m.pos); m.e.multiplyScalar(Math.exp(-7 * dt)); m.at.addScaledVector(m.dir, m.speed * dt); if (m.t > 0) m.run = (m.run || 0) + m.speed * dt; m.pos.copy(m.at).add(m.e); if (m.idle > 3) { drop(m, i); return; }
     const g = m.target; if (g && g.alive && !m.fooled) { const d = g.pos.distanceTo(m.pos); g.threat = g.threat ? Math.min(g.threat, d) : d; }
-    m.obj.position.copy(m.pos); m.obj.quaternion.setFromUnitVectors(FWD, m.dir); a.copy(m.pos).addScaledVector(m.dir, m.sam && !m.small ? -4.5 : -2); const on = !m.W.tv && m.t >= 0, fly = m.W.hyper ? m.t < m.W.burn : m.W.run ? m.run < m.W.run : m.W.cam; if (on && (fly || (!m.W.run && !m.W.hyper && m.t < (m.sam ? 5 : 2.6)))) fx.spot(a.x, a.y, a.z, m.sam && !m.small ? 13 : 6.5, 0xffc27a, 1, G.SENSE.motor); if (m.sam || m.t < (m.W.hyper ? m.W.burn + 2 : m.W.kind === 'agm' ? 6 : 4)) m.trail.push(a.x, a.y, a.z, dt, on);
+    m.obj.position.copy(m.pos); m.obj.quaternion.setFromUnitVectors(FWD, m.dir); a.copy(m.pos).addScaledVector(m.dir, m.sam && !m.small ? -4.5 : -2); const on = !m.W.tv && m.t >= 0, fly = m.W.hyper ? (m.run = (m.run || 0) + Math.max(0, m.t > 0 ? m.speed * dt : 0)) < m.W.max : m.W.run ? m.run < m.W.run : m.W.cam; if (on && (fly || (!m.W.run && !m.W.hyper && m.t < (m.sam ? 5 : 2.6)))) fx.spot(a.x, a.y, a.z, m.sam && !m.small ? 13 : 6.5, 0xffc27a, 1, G.SENSE.motor); if (m.sam || m.t < (m.W.hyper ? fly ? 1e9 : 0 : m.W.kind === 'agm' ? 6 : 4)) m.trail.push(a.x, a.y, a.z, dt, on);
   };
   const drop = (m, i = G.missiles.indexOf(m)) => { G.scene.remove(m.obj); m.trail.end(); if (i >= 0) G.missiles.splice(i, 1); };
 

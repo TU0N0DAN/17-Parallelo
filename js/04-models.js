@@ -24,7 +24,7 @@
     sam: { name: 'S-75', short: 'S-75', kind: 'radar', turn: .34, life: 19, spd: 640, dmg: 85, fuze: 26, gimbal: 3 },
     hawk: { name: 'HAWK', short: 'HAWK', kind: 'radar', turn: .36, life: 17, spd: 640, dmg: 80, fuze: 24, gimbal: 3 },
     /* the Kinzhal of the MiG-31: goes by itself to coordinates of the GPS map, like the JDAM, but with an engine, on a high path and far faster than anything else. hyper: flown by G.KINZ (09c-kinzhal); every figure is the game's, scaled to its map, not a measure of the real one */
-    kinzhal: { name: 'Kh-47M2 Kinzhal', short: 'KINZHAL', kind: 'agm', gps: true, hyper: true, burn: 13, cone: 13 * D, min: 4000, max: 60000, lock: .3, turn: .5, life: 150, spd: 60, dmg: 2200, r: 170, boom: 3, col: .6, fuze: 12, gimbal: 3, call: TX('Kinzhal away!', 'Lancio Kinzhal!') },
+    kinzhal: { name: 'Kh-47M2 Kinzhal', short: 'KINZHAL', kind: 'agm', gps: true, hyper: true, burn: 13, cone: 13 * D, min: 4000, max: 60000, lock: .3, turn: .5, life: 600, spd: 60, dmg: 2200, r: 170, boom: 3, col: .6, fuze: 12, gimbal: 3, call: TX('Kinzhal away!', 'Lancio Kinzhal!') },
     mk82: { name: TX('Mk 82 500 lb', 'Mk 82 da 227 kg'), short: 'MK 82', kind: 'bomb', r: 82, dmg: 150, boom: 1, rate: 13 },
     mk82r: { name: TX('Mk 82 retarded', 'Mk 82 frenata'), short: 'MK 82', kind: 'bomb', r: 82, dmg: 150, boom: 1, rate: 12, drag: .55 },
     m117: { name: TX('M117 750 lb', 'M117 da 340 kg'), short: 'M117', kind: 'bomb', r: 95, dmg: 190, boom: 1.2, rate: 9 },

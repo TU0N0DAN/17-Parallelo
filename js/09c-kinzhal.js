@@ -25,7 +25,9 @@
       if (!n.got) return TX('SEEKER SEARCH', 'TESTATA CERCA'); n.eye.set(n.got.x, Math.max(n.got.y || 0, W.ground(n.got.x, n.got.z)), n.got.z); return TX('SEEKER ON TARGET', 'TESTATA SUL BERSAGLIO'); } }
   };
   Z.GUIDE = { ins: { name: 'INS', by: ['ins'] }, sat: { name: 'INS+SAT', by: ['ins', 'sat'] }, eye: { name: TX('INS+SAT+SEEKER', 'INS+SAT+TESTATA'), by: ['ins', 'sat', 'eye'] } };
-  Z.PHASE = [TX('RELEASE', 'SGANCIO'), TX('BOOST', 'SPINTA'), TX('CRUISE', 'CROCIERA'), TX('TERMINAL', 'FINALE')];
+  Z.PHASE = [TX('RELEASE', 'SGANCIO'), TX('BOOST', 'SPINTA'), TX('CRUISE', 'CROCIERA'), TX('TERMINAL', 'FINALE'), TX('FALLING', 'CADE')];
+  /* the fuel lasts for as long as the longest shot, MAX metres flown, whichever way it goes; then it falls by itself */
+  Z.fuel = m => Math.max(0, 1 - (m.run || 0) / Z.MAX);
   Z.set = Object.assign({ guide: 'eye', path: 'high' }, U.load('kinzhal', {})); if (!Z.GUIDE[Z.set.guide]) Z.set.guide = 'eye'; if (!Z.PATHS[Z.set.path]) Z.set.path = 'high';
   Z.pick = (k, v) => { Z.set[k] = v; U.save('kinzhal', Z.set); G.audio.click(); };
 
@@ -41,27 +43,34 @@
   /* ---------- the launch: let go, it falls clear for a second and a quarter, then the motor lights ---------- */
   Z.launch = (m, target) => {
     const own = m.owner.player, g = Z.GUIDE[own ? Z.set.guide : 'eye'], p = Z.PATHS[own ? Z.set.path : 'high'], to = target.pos.clone(), near = W.cities.some(q => !q.dead && Math.hypot(to.x - q.x, to.z - q.z) < 5500);
-    m.target = { pos: to.clone(), vel: new V3(), alive: true }; m.gd = g; m.path = p; m.ph = 0; m.t = -1.25; m.fall = 3; m.dv = m.owner.vel.clone(); m.d0 = Math.hypot(to.x - m.pos.x, to.z - m.pos.z); m.y0 = m.pos.y; m.top = p.top(m.d0, m.pos.y); m.vmax = 0; m.what = Z.what(target); m.up = new V3(0, 1, 0); m.cx = m.cy = 0; if (own) G.tvBomb = m;      // its eye has a picture from now on
+    m.target = { pos: to.clone(), vel: new V3(), alive: true }; m.run = 0; m.gd = g; m.path = p; m.ph = 0; m.t = -1.25; m.fall = 3; m.dv = m.owner.vel.clone(); m.d0 = Math.hypot(to.x - m.pos.x, to.z - m.pos.z); m.y0 = m.pos.y; m.top = p.top(m.d0, m.pos.y); m.vmax = 0; m.what = Z.what(target); m.up = new V3(0, 1, 0); m.cx = m.cy = 0; if (own) G.tvBomb = m;      // its eye has a picture from now on
     m.nk = { to, aim: to.clone(), e: new V3(), eye: new V3(), d: new V3(R(-1, 1), 0, R(-1, 1)).normalize(), v: .5, fix: false, got: null, at: Math.random() < (near ? .6 : .25) ? R(3, 16) : 1e9, till: 0 }; m.st = g.by.map(() => '');
   };
   /* ---------- by hand, with the picture of its eye on the whole screen (view 'tv'): the stick turns it any way, up, down, sideways, right over its back, with no limit of angle (unlike a television bomb).
      Until the stick is touched it goes on by itself; a finger on the ground gives it a new point and the guidance again (aim); so does leaving the picture (back) ---------- */
-  Z.steer = (m, x, y, dt) => { if (Math.abs(x) < .08) x = 0; if (Math.abs(y) < .08) y = 0; m.cx = m.cy = 0; if (m.t < 0 || m.nosig) return; if (!m.free) { if ((x || y) && (m.hold = (m.hold || 0) + dt) < 1.2) return; m.free = true; } if (x || y) m.hand = true; m.cx = x; m.cy = y; };
-  Z.back = m => { m.cx = m.cy = 0; m.free = false; m.hold = 0; if (!m.hand) return; m.hand = false; m.taken = true; m.ph = m.t < Z.BURN ? 1 : 2; m.top = m.path.top(Math.hypot(m.nk.to.x - m.pos.x, m.nk.to.z - m.pos.z), m.pos.y); };
-  Z.aim = (m, to) => { const n = m.nk; n.to.copy(to); n.e.set(0, 0, 0); n.got = null; m.what = Z.what({ pos: to }); m.hand = m.taken = true; Z.back(m); };
+  Z.steer = (m, x, y, dt) => { if (Math.abs(x) < .08) x = 0; if (Math.abs(y) < .08) y = 0; m.cx = m.cy = 0; if (m.t < 0 || m.nosig || m.ph === 4) return; if (!m.free) { if ((x || y) && (m.hold = (m.hold || 0) + dt) < 1.2) return; m.free = true; } if (x || y) m.hand = true; m.cx = x; m.cy = y; };
+  Z.back = m => { m.cx = m.cy = 0; m.free = false; m.hold = 0; if (!m.hand || m.ph === 4) return; m.hand = false; m.taken = true; m.ph = m.t < Z.BURN ? 1 : 2; m.top = m.path.top(Math.hypot(m.nk.to.x - m.pos.x, m.nk.to.z - m.pos.z), m.pos.y); };
+  Z.aim = (m, to) => { if (m.ph === 4) return; const n = m.nk; n.to.copy(to); n.e.set(0, 0, 0); n.got = null; m.what = Z.what({ pos: to }); m.hand = m.taken = true; Z.back(m); };
   /* the sky goes back over its head by itself, unless the stick is pulling it round */
   const level = (m, k) => { m.up.addScaledVector(m.dir, -m.up.dot(m.dir)).normalize(); a.set(0, 1, 0).addScaledVector(m.dir, -m.dir.y); const l = a.length(); if (l < .08) return; a.divideScalar(l); const an = Math.atan2(c.crossVectors(m.up, a).dot(m.dir), m.up.dot(a)), s = k * l; m.up.applyAxisAngle(m.dir, U.clamp(an, -s, s)).normalize(); };
   /* ---------- one step of the flight. true when it has come to the ground or to its point ---------- */
-  const push = (m, dt, drag) => { const v = m.speed, air = Math.exp(-Math.max(0, m.pos.y) / 7800); m.speed = Math.max(260, v + ((m.t < Z.BURN ? Z.PUSH : 0) - drag * air * v * v - GR * m.dir.y) * dt); m.vmax = Math.max(m.vmax, m.speed); m.mach = m.speed / sound(m.pos.y); m.pos.addScaledVector(m.dir, m.speed * dt); if (m.fall > .05) { m.pos.y -= m.fall * dt; m.fall *= Math.exp(-3 * dt); } };
+  const push = (m, dt, drag) => { const v = m.speed, air = Math.exp(-Math.max(0, m.pos.y) / 7800); m.speed = Math.max(260, v + ((m.t < Z.BURN ? Z.PUSH : 0) - drag * air * v * v - GR * m.dir.y) * dt); m.vmax = Math.max(m.vmax, m.speed); m.mach = m.speed / sound(m.pos.y); m.pos.addScaledVector(m.dir, m.speed * dt); m.run += m.speed * dt; if (m.fall > .05) { m.pos.y -= m.fall * dt; m.fall *= Math.exp(-3 * dt); } };
   const byHand = (m, dt) => {
-    const k = Math.min(.8, Z.HAND / Math.max(300, m.speed)) * dt; c.crossVectors(m.dir, m.up).normalize(); m.dir.applyAxisAngle(c, m.cy * k); m.up.applyAxisAngle(c, m.cy * k); m.dir.applyAxisAngle(m.up, -m.cx * k).normalize(); level(m, Math.abs(m.cy) > .3 ? 0 : 1.2 * dt); b.copy(m.pos); push(m, dt, Z.DRAG * Z.GLIDE);
+    const k = Math.min(.8, Z.HAND / Math.max(300, m.speed)) * dt; c.crossVectors(m.dir, m.up).normalize(); m.dir.applyAxisAngle(c, m.cy * k); m.up.applyAxisAngle(c, m.cy * k); m.dir.applyAxisAngle(m.up, -m.cx * k).normalize(); level(m, Math.abs(m.cy) > .3 ? 0 : 1.2 * dt); b.copy(m.pos); push(m, dt, Z.DRAG * Z.GLIDE); return touch(m);
+  };
+  /* between where it was (b) and where it is: has it met the ground, or something standing on it */
+  const touch = m => {
     for (let i = 1; i < 5; i++) { a.lerpVectors(b, m.pos, i / 4); const g = W.ground(a.x, a.z); if (a.y <= g || a.y < g + 150 && W.hitAt(a.x, a.y, a.z, 1)) { m.pos.copy(a); if (a.y < g) m.pos.y = g; return true; } } return false;
+  };
+  /* out of fuel: nobody steers it any more. The air takes its speed away quickly, the nose goes down and it drops, to blow up where it comes down */
+  const drop = (m, dt) => {
+    m.ph = 4; m.cx = m.cy = 0; b.copy(m.pos); const air = Math.exp(-Math.max(0, m.pos.y) / 7800), v = m.speed; c.copy(m.dir).multiplyScalar(Math.max(60, v - Z.DRAG * 9 * air * v * v * dt)); c.y -= GR * 2 * dt; m.speed = c.length(); m.dir.copy(c).divideScalar(m.speed); level(m, .6 * dt); m.mach = m.speed / sound(m.pos.y); m.pos.addScaledVector(m.dir, m.speed * dt); return touch(m);
   };
   Z.fly = (m, dt) => {
     if (m.t < 0) { m.pos.addScaledVector(m.dv, dt); m.fall += GR * dt; m.pos.y -= m.fall * dt; m.speed = m.dv.length(); return false; }
     const n = m.nk; for (let i = 0; i < m.gd.by.length; i++) m.st[i] = Z.SENSORS[m.gd.by[i]].run(m, n, dt); n.aim.copy(n.to).add(n.e); n.aim.y = Math.max(n.to.y, W.ground(n.aim.x, n.aim.z)); if (n.got) n.aim.lerp(n.eye, 1);
     m.target.pos.copy(n.aim); const dx = n.aim.x - m.pos.x, dz = n.aim.z - m.pos.z, d = Math.hypot(dx, dz), h = m.pos.y - n.aim.y, v = m.speed;
-    m.nosig = m.owner.player && (G.meteo.inside(m.pos) > .3 || G.meteo.inside(m.owner.pos) > .3); m.togo = Math.hypot(d, h); if (m.hand) return byHand(m, dt); m.ph = m.ph === 3 || d < h * m.path.dive + v * 1.2 ? 3 : m.t < Z.BURN ? 1 : 2;
+    m.nosig = m.owner.player && (G.meteo.inside(m.pos) > .3 || G.meteo.inside(m.owner.pos) > .3); m.togo = Math.hypot(d, h); if (m.ph === 4 || m.run >= Z.MAX && (m.hand || m.ph !== 3)) return drop(m, dt); if (m.hand) return byHand(m, dt); m.ph = m.ph === 3 || d < h * m.path.dive + v * 1.2 ? 3 : m.t < Z.BURN ? 1 : 2;
     /* where the nose should point: in the climb and on the way the height of the path ahead, at the end straight at the point, with a weave that dies out before the impact */
     if (m.ph === 3) { b.set(dx, -h, dz).normalize(); if (m.path.weave && m.togo > 4000) { c.set(-dz, 0, dx).normalize(); b.addScaledVector(c, Math.sin(m.t * 1.7) * .16 * Math.min(1, (m.togo - 4000) / 5000)).normalize(); } }
     else { const up = U.clamp((m.top - m.pos.y) / (v * 5), -.35, m.ph === 1 ? .95 : .35), f = Math.sqrt(1 - up * up) / (d || 1); b.set(dx * f, up, dz * f); }

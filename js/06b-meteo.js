@@ -3,15 +3,42 @@
 {
   const U = G.U, W = G.W, V3 = THREE.Vector3, env = G.env, fx = G.fx, M = G.meteo = { cells: [], twisters: [] };
   const R = U.rand, H = () => W.snow ? 3200 : W.iraq ? 2600 : 4200;                          // how high the storm reaches
-  let dealt = '', tops = [];                                                                   // tops: the clouds on top of each storm, where each one is and how big
+  let dealt = '', tops = [], shots = [];                                                                   // tops: the clouds on top of each storm, where each one is and how big
   const deal = () => {
     const key = W.gen.seed + '_' + W.th; if (key === dealt) return; dealt = key; const r = U.rng(W.gen.seed * 37 + [5, 11, 23][W.th]);
     /* one over the south-east, one between Vinh and the city: away from the runways and from where a flight starts in the air; in Ukraine further inland, so that it does not sit over Odessa */
     M.cells = [[6500, 9500, 11000, 15000], W.snow ? [-10500, -1500, -14000, -9000] : [-6500, 6500, -14000, -9000]].map(([c, d, a, b]) => ({ x0: c + r() * (d - c), z0: a + r() * (b - a), ax: 2000 + r() * 1000, az: 1500 + r() * 1000, w: .005 + r() * .003, ph: r() * 6.28, R: (W.iraq ? 4800 : 6000) + r() * 1200, x: 0, z: 0 }));
     for (const q of M.twisters) if (q.mesh) { G.scene.remove(q.mesh); q.mesh.geometry.dispose(); q.mesh.material.dispose(); } M.twisters = []; if (!W.snow) for (const c of M.cells) for (let i = 0; i < 2; i++) M.twisters.push({ c, a: r() * 6.28, d: .25 + r() * .4, w: (i ? -1 : 1) * (.006 + r() * .006), x: 0, z: 0, seed: r() * 6.28, h: W.iraq ? 1500 + r() * 500 : 2400 + r() * 600, puff: 0, mesh: null });
     { const q = U.rng(W.gen.seed * 91 + 7), h = H(); tops = M.cells.map(c => { const l = [], put = (d, a, s, y) => { const w = q() * 6.28; l.push({ x: Math.cos(a) * d, y: h * y, z: Math.sin(a) * d, w, s, t: s * (.42 + q() * .16) }); };
-      for (let k = 0; k < 46; k++) put(c.R * (.86 + q() * .16), k / 46 * 6.283 + q() * .1, 700 + q() * 600, .86 + q() * .16); for (let k = 0; k < 96; k++) put(c.R * .92 * Math.sqrt((k + .5) / 96), k * 2.39996, 900 + q() * 800, .93 + q() * .17); return l; }); }
+      for (let k = 0; k < 46; k++) put(c.R * (.86 + q() * .16), k / 46 * 6.283 + q() * .1, 700 + q() * 600, .86 + q() * .16); for (let k = 0; k < 96; k++) put(c.R * .92 * Math.sqrt((k + .5) / 96), k * 2.39996, 900 + q() * 800, .93 + q() * .17); return l; }); } shoot();
   };
+  /* ---------- the storm from above: one picture of each, the same for the satellite map (M.photo) and for the echo on the radar (M.thick). Clouds wound into a spiral, torn at the edge; in the middle an eye, only where there are
+     whirlwinds. Painted a few rows at a time while the game goes on; world axes, x to the right and z down, so that it turns anticlockwise as it should north of the equator ---------- */
+  const PN = 384, PW = 1.3, SPIN = -.0105, smooth = U.smooth;      // points a side, half side in radii, radians a second
+  const shoot = () => { shots = M.cells.map((c, i) => ({ c, d: new Float32Array(PN * PN), h: new Float32Array(PN * PN), row: 0, img: null, cv: null, shade: null, o: U.hash(W.gen.seed, i + 77) * 300, eye: M.twisters.some(q => q.c === c) })); };
+  const paint = ms => {
+    const q = shots.find(e => !e.cv); if (!q) return; const end = performance.now() + ms, wind = W.snow ? 1.35 : 1.9, N2 = PN / 2;
+    while (performance.now() < end && q.row < PN * 2) {
+      const j = q.row++; if (j < PN) for (let i = 0; i < PN; i++) {       // first pass: how thick the clouds are (d) and how high they stand (h)
+        const x = (i + .5 - N2) / N2 * PW, y = (j + .5 - N2) / N2 * PW, r = Math.hypot(x, y); if (r > 1.28) continue;
+        const l = Math.log(r + .06), a = Math.atan2(y, x) - wind * l, t = -wind * .3 * l, ct = Math.cos(t), st = Math.sin(t), u = x * ct - y * st, v = x * st + y * ct;
+        const arm = U.fbm(Math.cos(a) * 2.4 + q.o, Math.sin(a) * 2.4 + l * 1.5 + q.o, 4), puff = U.fbm(u * 7 + arm * 2.2 + q.o, v * 7 - arm * 2.2 - q.o, 5), e = r + (arm - .5) * 1.15 * smooth(.3, 1, r) + (puff - .5) * .3;
+        let d = (1 - smooth(.72, 1.1, e)) * (.62 + 1.5 * (arm - .46) * smooth(.12, .65, r) + .9 * (puff - .5) * smooth(.2, .7, r) + .34 * (1 - smooth(.05, .55, r)));
+        if (W.snow) d -= .34 * smooth(.3, .95, Math.cos(a - 1)) * smooth(.12, .5, r);      // the dry slot of a winter storm
+        if (q.eye) { d += .3 * Math.exp(-(((r - .15) / .05) ** 2)); d *= smooth(.055, .1, r + (puff - .5) * .05); }
+        d = U.clamp(d, 0, 1.1); q.d[j * PN + i] = d; q.h[j * PN + i] = d * .7 + puff * (.3 + .35 * smooth(.15, .7, r)) * Math.min(1, d * 3) + (d > 0 ? .07 * U.noise(u * 48, v * 48) : 0);
+      } else {                                            // second pass: light and shade
+        if (!q.img) { q.cv0 = document.createElement('canvas'); q.cv0.width = q.cv0.height = PN; q.img = q.cv0.getContext('2d').createImageData(PN, PN); }
+        const k = j - PN, h = (i, n) => q.h[U.clamp(n, 0, PN - 1) * PN + U.clamp(i, 0, PN - 1)], D = q.img.data, [lo, hi] = W.iraq ? [[128, 92, 54], [233, 200, 148]] : [[116, 131, 152], [255, 255, 255]];
+        for (let i = 0; i < PN; i++) { const n = k * PN + i, d = q.d[n]; if (d <= .02) continue; const c = h(i, k), far = (h(i - 6, k) + h(i + 6, k) + h(i, k - 6) + h(i, k + 6)) / 4, near = (h(i - 2, k) + h(i + 2, k) + h(i, k - 2) + h(i, k + 2)) / 4, g = U.clamp(.34 + .5 * smooth(.1, .95, d) + 1.7 * (c - far) + 1.5 * (c - near) + .9 * (c - h(i - 3, k - 3)), 0, 1), f = n * 4; for (let m = 0; m < 3; m++) D[f + m] = lo[m] + (hi[m] - lo[m]) * g; D[f + 3] = 255 * (W.iraq ? smooth(.03, .6, d) * .97 : smooth(.05, .4, d)); }
+      }
+    }
+    if (q.row < PN * 2) return; q.cv0.getContext('2d').putImageData(q.img, 0, 0); q.img = null; const s = q.shade = document.createElement('canvas'); s.width = s.height = PN; const X = s.getContext('2d'); X.drawImage(q.cv0, 0, 0); X.globalCompositeOperation = 'source-in'; X.fillStyle = '#060c12'; X.fillRect(0, 0, PN, PN); q.cv = q.cv0;
+  };
+  /* the picture, its shadow, half its side in metres and how far it has turned; null until it is ready (ms: how long it may be worked on now) */
+  M.photo = (i, ms = 0) => { if (ms) paint(ms); const q = shots[i]; return q && q.cv ? { cv: q.cv, shade: q.shade, half: PW * q.c.R, turn: SPIN * (G.time || 0), n: PN } : null; };
+  /* how thick the clouds are over a place, 0 to 1 */
+  M.thick = (x, z) => { let k = 0; for (const q of shots) { const c = q.c, dx = (x - c.x) / c.R, dz = (z - c.z) / c.R, r = Math.hypot(dx, dz); if (r > PW) continue; if (!q.cv) { k = Math.max(k, 1 - smooth(.75, 1.05, r)); continue; } const t = -SPIN * (G.time || 0), ct = Math.cos(t), st = Math.sin(t), i = ((dx * ct - dz * st) / PW + 1) * PN / 2 | 0, j = ((dx * st + dz * ct) / PW + 1) * PN / 2 | 0; if (i >= 0 && j >= 0 && i < PN && j < PN) k = Math.max(k, Math.min(1, q.d[j * PN + i])); } return k; };
   const place = () => {
     deal(); const t = G.time || 0;
     for (const c of M.cells) { c.x = c.x0 + c.ax * Math.sin(c.w * t + c.ph); c.z = c.z0 + c.az * Math.cos(c.w * .7 * t + c.ph); }
@@ -35,9 +62,7 @@
   };
   /* the radar suffers more than the laser: from where the storm begins on, more often than not, nothing comes back (beam in 11-game, mapSees, the heads of the AIM-120 and R-77) */
   M.radar = (a, b, id = 0) => { const k = M.through(a, b); return k > .05 && U.noise(G.time * .9 + id * 7.3, id * 3.1 + .5) < Math.min(.64, k * .9); };
-  /* how far from a point, looking along a heading, a storm begins: 0 inside one, 1e9 with none that way. For the static on the scope */
-  M.front = (p, h) => { const dx = Math.sin(h), dz = -Math.cos(h); let m = 1e9; for (const c of M.cells) { const x = c.x - p.x, z = c.z - p.z, r = c.R * .85, l = x * dx + z * dz, q = r * r - (x * x + z * z - l * l); if (x * x + z * z < r * r) return 0; if (l > 0 && q > 0) m = Math.min(m, l - Math.sqrt(q)); } return m; };
-  M.high = () => H(); M.over = (x, z) => M.cells.some(c => Math.hypot(x - c.x, z - c.z) < c.R); M.puffs = i => tops[i];      // seen from above (the satellite map): is that place under a storm; the clouds on top of it
+  M.high = () => H(); M.over = (x, z) => M.cells.some(c => Math.hypot(x - c.x, z - c.z) < c.R);      // over: seen from above (the satellite map), is that place under a storm
   /* satellites: no signal through a storm */
   M.gps = p => M.inside(p) > .3;
   M.jam = (a, b, id = 0) => { const k = M.through(a, b); return k > .05 && U.noise(G.time * .9 + id * 7.3, id * 3.1 + .5) < k * .6; };
@@ -73,7 +98,7 @@
   };
 
   M.step = dt => {
-    place(); fly(dt);
+    place(); fly(dt); paint(2);
     if (!W.modern && (next -= dt) <= 0) { next = R(1, 5); strike(); }
     flash *= Math.exp(-9 * dt);
     for (let i = bolts.length - 1; i >= 0; i--) { const b = bolts[i]; if ((b.t -= dt) <= 0) { bolts.splice(i, 1); continue; } if (b.t > .2 || b.t < .14) for (const [p, q, w] of b.l) fx.tracer(q[0], q[1], q[2], q[0] - p[0], q[1] - p[1], q[2] - p[2], 0xd8e4ff, w, true); }

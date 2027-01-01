@@ -7,7 +7,10 @@
   const FILE = { cerca: 'heatseeker', preso: 'heatseek-lock', mayday: 'mayday', mig: 'miglock', usLock: 'rwr-lock-alarm-usa', usMissile: 'rwr-missile-alarm-usa', scan: 'rwr-scan-alarm',
     dead: 'heatseeker-dead', launch1: 'launch-1', launch2: 'launch-2', laser: 'missile-laser', bomb: 'fischio-loop', airborne: 'airborne', pullUs: 'pullup-usaf', pullMig: 'pullup-mig', flareUs: 'flare-usa', flareMig: 'flare-mig', ejectMig: 'eject-mig', gearMig: 'gear-mig',
     lockF16: 'lock-f16', lockMig: 'lock-mig', twsLock: 'tws-lock', twsShot: 'tws-launch', migMissile: 'rwr-missile-mig', stinger: 'stinger-mig', r77: 'missile-launch-mig', broken: 'warning-f16',
-    flare: 'flareshot', trafUs: 'traffic-usa', trafMig: 'traffic-mig', bankUs: 'bank-angle-usa', aoaMig: 'aoa-mig', altUs: 'alt-usa', altMig: 'alt-mig', stallUs: 'stall-usa', stallMig: 'stall-mig', gbreath: 'gbreath', breath: 'breath', boom: 'sonic-boom', kinzhal: 'kinzhal' }, REC = {};
+    flare: 'flareshot', trafUs: 'traffic-usa', trafMig: 'traffic-mig', bankUs: 'bank-angle-usa', aoaMig: 'aoa-mig', altUs: 'alt-usa', altMig: 'alt-mig', stallUs: 'stall-usa', stallMig: 'stall-mig', gbreath: 'gbreath', breath: 'breath', boom: 'sonic-boom', kinzhal: 'kinzhal',
+    samMig: 'sam-mig', brkMig: 'brk-mig', fireMig: 'fire-mig', engMig: 'eng-dmg-mig', hydMig: 'hydro-mig', gearDmgMig: 'gear-dmg-mig', fuelOutMig: 'fuel-out-mig', lowFuelMig: 'lowfuel-mig' }, REC = {};
+  /* the voices that tell a Russian-built aircraft what has gone wrong with her: one at a time, in this order, each said once */
+  const TROUBLE = ['fireMig', 'engMig', 'hydMig', 'gearDmgMig', 'fuelOutMig', 'lowFuelMig'], told = new Set(); let queue = [];
   /* seconds of silence between one round and the next of the voices that go on in a loop */
   const PAUSE = { flareUs: 3, flareMig: 3, ejectMig: 2 }, pad = (b, s) => { if (!s) return b; const q = C.createBuffer(b.numberOfChannels, b.length + Math.round(s * b.sampleRate), b.sampleRate); for (let i = 0; i < b.numberOfChannels; i++) q.getChannelData(i).set(b.getChannelData(i)); return q; };
   /* a recording made quieter than the one it took the place of, brought back to the same loudness: the new whistle of the bombs is 3.7 dB under the first */
@@ -153,6 +156,8 @@
   A.scan = () => { if (!C) return; const r = REC.scan; if (!r || !r.b) { blip(1900, .035, .045, 'triangle'); blip(1500, .05, .045, 'triangle', .05); return; } const g = gain(.3, master), s = C.createBufferSource(); s.buffer = r.b; s.connect(g); s.onended = () => g.disconnect(); s.start(); };
   /* the player's radar has taken an aircraft: once, the F-16 with its own recording, the MiGs and Sukhois with theirs. False: this aircraft has none */
   A.radarLock = p => !!C && (p.T.base === 'f16' ? once('lockF16', .8) : !p.west && once('lockMig', .75));
+  /* the air brake put out in flight, MiG, Su and Tu: once each time */
+  A.airbrake = p => !!C && !p.west && !p.ground && once('brkMig', .8);
   /* a control surface or the engine of a USAF aircraft has been hit: once each time */
   A.broken = p => !!C && p.west && !p.T.heli && once('broken', .85);
   A.notch = () => { blip(240, .025, .09, 'triangle'); burst(white, .03, 2600, 900, .1, 'bandpass', 2); };
@@ -249,9 +254,11 @@
     { const air = live && !heli && !p.ground, us = p && p.west; lkT = !air ? 0 : G.rwr.some(q => q.lock) ? .5 : lkT - dt; miT = !air ? 0 : G.missiles.some(m => m.target === p && !m.fooled && m.W.kind === 'radar') ? .5 : miT - dt;
       say('mig', !us && (lkT > 0 || miT > 0), .3); 
       /* MISSILE ALARM: once for each missile sent at us and nobody else, when its circle comes up on the all-round set or when an aircraft sends a radar missile */
-      let shot = false, sting = false; for (const l of G.launches) if (!l.rung) { l.rung = true; if (p && l.to === p) { if (!us && l.m.k === 'chap') sting = true; else shot = true; } } if (sting && air) once('stinger', .8); else if (shot && air && !us && p.type !== 'mig21') once('migMissile', .75);      // aircraft that are not American: only for a launch from the ground, when its circle comes up (the MiG-21's SPO-10 has no circles). A Stinger sent at us has a voice of its own, STINGER, in place of that one, on the MiG-21 too
-      for (const m of G.missiles) if (!m.rung && !m.sam && m.target === p && m.W.kind === 'radar') m.rung = shot = true;
-      if (air && us && shot) once('usMissile', .45); say('usLock', us && lkT > 0, .45); }      // the other one goes on for as long as a radar holds us, missile or no missile
+      let shot = false, sting = false, sam = false, air2 = false; for (const l of G.launches) if (!l.rung) { l.rung = true; if (p && l.to === p) { if (us) shot = true; else if (l.m.k === 'chap') sting = true; else if (l.m.W.kind === 'radar') sam = true; } }
+      for (const m of G.missiles) if (!m.rung && !m.sam && m.target === p && m.W.kind === 'radar') m.rung = air2 = true;
+      /* Russian-built aircraft, MiG, Su and Tu alike: a radar SAM sent at us is SAM MIG and a Stinger is STINGER, the MiG-21 too; the voice of the missile warning is only for a radar missile from an aircraft */
+      if (air && !us) { if (sting) once('stinger', .8); if (sam) once('samMig', .85); if (air2) once('migMissile', .75); }
+      if (air && us && (shot || air2)) once('usMissile', .45); say('usLock', us && lkT > 0, .45); }      // the other one goes on for as long as a radar holds us, missile or no missile
     if (rad && st === 2 && beep <= 0) { beep = U.lerp(.3, .12, U.clamp(k.t / Math.max(.2, (p.weapon ? p.weapon.W.lock : 1) * (p.lockK || 1)), 0, 1)); blip(980, .05, .05); }
     /* the F-16: TWS LOCK for as long as the radar holds, TWS LAUNCH in its place from the moment an AIM-120 leaves with a full LOCK (m.held) until it gets there (or misses), whatever the radar does; never for one sent without a LOCK. The steady note is not for it */
     const f16 = live && p.T.base === 'f16' && !!REC.twsLock.b, tws = f16 && p.lock && p.lockT >= G.ACQ, gone = f16 && G.missiles.some(m => m.owner === p && m.W.active && m.held && !m.out && !m.fooled); if (gone && saying('twsLock')) rec('twsLock', 0); say('twsLock', tws && !gone && !saying('twsShot'), .4); say('twsShot', gone, .4);
@@ -269,7 +276,7 @@
     for (const k of ['pullUs', 'pullMig']) say(k, k === pull && puT > 0 && bkT <= 0 && !saying(tilt), .75);
     /* STALL: over and over until the stall is over */
     stT = air && p.stalling ? .25 : air ? stT - dt : 0; say('stallUs', stT > 0 && us, .7); say('stallMig', stT > 0 && !us, .7);
-    if (p !== who || !p || !p.alive) { who = p; high = 0; puff = false; close.clear(); }
+    if (p !== who || !p || !p.alive) { who = p; high = 0; puff = false; close.clear(); told.clear(); queue = []; }
     /* ALT: once, on coming down to where GND shows on the glass (at least two seconds above it before it is said again) */
     if (live) { if (p.agl >= G.GND) high += dt; else { if (high > 2 && air) once(us ? 'altUs' : 'altMig', .75); high = 0; } }
     /* TRAFFIC: another aircraft in flight, friend or foe, nearer than 50 m: once for each approach (it has to get 75 m away first) */
@@ -282,6 +289,10 @@
     /* blackout and redout: GBREATH over and over for as long as it lasts (kept half a second, so that it does not start again at every flicker); then it stops and BREATH goes on in its place, over and over, until the next one or the end of this aircraft's flight */
     gbT = !live ? 0 : G.strain !== 0 ? .5 : gbT - dt; if (gbT > 0) puff = true; rec('gbreath', gbT > 0 ? .85 : 0); rec('breath', live && puff && gbT <= 0 ? .85 : 0);
     say('ejectMig', live && p.mayday && (p.doom || p.dmg.fire > 0) && !p.ground && !heli && !p.west, .8);      // and on their aircraft the voice that says to get out, two seconds between rounds
+    /* MiG, Su, Tu (and the Mi): fire, engine, hydraulics, gear, fuel gone and fuel low. Each one once, when it happens (again only if it was mended in between), one after the other and never on top of each other */
+    if (live) { const D = p.dmg, now = !p.west && { fireMig: p.mayday && D.fire > 0, engMig: p.mayday ? G.FAIL.engine(p) > 0 : !heli && p.hp < T.hp * .3, hydMig: D.hyd > 0, gearDmgMig: D.gear > 0, fuelOutMig: p.fuel <= 0, lowFuelMig: p.fuel > 0 && p.fuel <= .25 };
+      for (const k of TROUBLE) if (!now[k]) { told.delete(k); queue = queue.filter(q => q !== k); } else if (!told.has(k)) { told.add(k); queue.push(k); }
+      if (queue.length && !TROUBLE.some(saying)) once(queue.shift(), .85); }
     whistle(paused);
     /* guns */
     for (const q in N) { let w = 0, o = null; const up = (g, a) => { if (g > w) { w = g; o = a; } }; for (const a of G.planes) if (a.alive && !paused) { if (a.firing && !a.mute && a.T.gun && a.T.gun.snd === q) up(a === p ? (q === 'gsh' || q === 'gau' ? .75 : .62) * (far ? ear(a.pos.x, a.pos.y, a.pos.z)[1] : 1) : ear(a.pos.x, a.pos.y, a.pos.z)[1] * .42, a); if (a.turretOn && q === 'quad') up(a === p && !far ? .4 : ear(a.pos.x, a.pos.y, a.pos.z)[1] * .3, a); } if (o) { to(N[q].s.playbackRate, dop(o), .02); to(N[q].l.frequency, o === p ? N[q].f : veil(N[q].f, 800, shut), .03); } if (w !== N[q].v) { N[q].v = w; to(N[q].g.gain, w, w ? .006 : .035); } }

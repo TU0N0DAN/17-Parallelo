@@ -476,7 +476,7 @@
   /* the undercarriage lever */
   /* the Flap key: 20%, 40%, off */
   G.nextFlap = () => { const p = G.player; if (!p || !p.alive || p.T.heli || G.state !== 'play') return; G.inp.flap = ((G.inp.flap || 0) + 1) % 3; G.audio.notch(); if (navigator.vibrate) try { navigator.vibrate(15); } catch (e) { /* not allowed here */ } };
-  G.toggleBrake = () => { const p = G.player; if (!p || !p.alive || p.T.heli || G.state !== 'play') return; G.inp.brk = !G.inp.brk; G.audio.notch(); if (navigator.vibrate) try { navigator.vibrate(15); } catch (e) { /* not allowed here */ } };
+  G.toggleBrake = () => { const p = G.player; if (!p || !p.alive || p.T.heli || G.state !== 'play') return; G.inp.brk = !G.inp.brk; G.audio.notch(); if (G.inp.brk) G.audio.airbrake(p); if (navigator.vibrate) try { navigator.vibrate(15); } catch (e) { /* not allowed here */ } };
   G.toggleGear = () => {
     const p = G.player; if (!p || !p.alive || G.state !== 'play' || (p.T.heli && !p.T.rgear)) return; if (p.ground) { G.audio.deny(); G.say(TX('Gear locked: you are on the ground', 'Carrello bloccato: sei a terra'), 'info', 1.8); return; }
     if (!p.gearDn && !p.T.heli && p.speed > p.T.vGear) { G.audio.deny(); G.say(TX('Too fast for the gear: slow below ', 'Troppo veloce per il carrello: scendi sotto ') + Math.round(p.T.vGear * 3.6) + ' km/h', 'warn', 2.4); return; }

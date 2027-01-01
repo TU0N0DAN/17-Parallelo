@@ -7,7 +7,7 @@
   const FILE = { cerca: 'heatseeker', preso: 'heatseek-lock', mayday: 'mayday', mig: 'miglock', usLock: 'rwr-lock-alarm-usa', usMissile: 'rwr-missile-alarm-usa', scan: 'rwr-scan-alarm',
     dead: 'heatseeker-dead', launch1: 'launch-1', launch2: 'launch-2', laser: 'missile-laser', bomb: 'fischio-loop', airborne: 'airborne', pullUs: 'pullup-usaf', pullMig: 'pullup-mig', flareUs: 'flare-usa', flareMig: 'flare-mig', ejectMig: 'eject-mig', gearMig: 'gear-mig',
     lockF16: 'lock-f16', lockMig: 'lock-mig', twsLock: 'tws-lock', twsShot: 'tws-launch', migMissile: 'rwr-missile-mig', stinger: 'stinger-mig', r77: 'missile-launch-mig', broken: 'warning-f16',
-    flare: 'flareshot', trafUs: 'traffic-usa', trafMig: 'traffic-mig', bankUs: 'bank-angle-usa', aoaMig: 'aoa-mig', altUs: 'alt-usa', altMig: 'alt-mig', stallUs: 'stall-usa', stallMig: 'stall-mig', gbreath: 'gbreath', breath: 'breath', boom: 'sonic-boom' }, REC = {};
+    flare: 'flareshot', trafUs: 'traffic-usa', trafMig: 'traffic-mig', bankUs: 'bank-angle-usa', aoaMig: 'aoa-mig', altUs: 'alt-usa', altMig: 'alt-mig', stallUs: 'stall-usa', stallMig: 'stall-mig', gbreath: 'gbreath', breath: 'breath', boom: 'sonic-boom', kinzhal: 'kinzhal' }, REC = {};
   /* seconds of silence between one round and the next of the voices that go on in a loop */
   const PAUSE = { flareUs: 3, flareMig: 3, ejectMig: 2 }, pad = (b, s) => { if (!s) return b; const q = C.createBuffer(b.numberOfChannels, b.length + Math.round(s * b.sampleRate), b.sampleRate); for (let i = 0; i < b.numberOfChannels; i++) q.getChannelData(i).set(b.getChannelData(i)); return q; };
   /* a recording made quieter than the one it took the place of, brought back to the same loudness: the new whistle of the bombs is 3.7 dB under the first */
@@ -115,11 +115,11 @@
   A.splash = (x, y, z, s) => { if (C) still(x, y, z, () => splash(x, y, z, s)); }; const splash = (x, y, z, s) => { const [d, g] = ear(x, y, z), v = g * Math.min(1.4, .6 + s * .25); if (v < .012) return; const w = Math.min(3.2, d / 340); burst(brown, .7, 240, 45, v * 1.6, 'lowpass', .6, w); burst(white, 1.1, 1900, 350, v * .55, 'lowpass', .3, w + .05); burst(white, 2.4, 900, 260, v * .22, 'bandpass', .5, w + .5); };
   A.nuke = (x, y, z) => { if (C) still(x, y, z, () => nuke(x, y, z)); }; const nuke = (x, y, z) => { const d = ear(x, y, z)[0], w = Math.min(16, d / 340), k = U.clamp(1.4 - d / 14000, .4, 1.3); burst(white, 1.6, 5000, 70, .9 * k, 'lowpass', .3, w); burst(brown, 9, 420, 34, 2.2 * k, 'lowpass', .5, w); burst(brown, 14, 160, 28, 1.4 * k, 'lowpass', .6, w + .8, .6); };
   A.launch = far => { burst(white, 1.7, 2600, 240, far ? .12 : .5, 'bandpass', .6); burst(brown, .5, 900, 100, far ? .1 : .6); };
-  /* a missile going off the rails: air to air from an aircraft one of the two recorded launches, the LGM its own (the drop, then the motor half a second later), the rest synthesised */
+  /* a missile going off the rails: air to air from an aircraft one of the two recorded launches, the LGM its own (the drop, then the motor half a second later), the Kinzhal its own too (let go at .4 s, the motor at .8: Z.DROP), the rest synthesised */
   A.missile = (m, far) => { if (C) from(m, () => far ? outside(() => shoot(m, far)) : shoot(m, far)); };
   const shoot = (m, far) => {
     if (m.k === 'r77' && !far) once('r77', .85);      // the voice of the player's R-77, with a lock or without
-    if (m.W.cam && play('laser', far ? .16 : .75)) return;
+    if (m.W.cam && play('laser', far ? .16 : .75) || m.W.hyper && play('kinzhal', far ? .3 : .95)) return;
     const air = !m.sam && m.owner && m.owner.T && !m.owner.T.heli && (m.W.kind === 'ir' || m.W.kind === 'radar'); if (!(air && play(Math.random() < .5 ? 'launch1' : 'launch2', far ? .16 : .75))) A.launch(far);
   };
   /* the whistle of the player's falling bombs (all but LGB, JDAM, AGM-62 and KAB-500T). fischio-loop.wav is one steady note that repeats without a seam: only the code makes it sink.

@@ -6,7 +6,7 @@
 {
   const G = window.G, U = G.U, W = G.W, V3 = THREE.Vector3, R = U.rand, a = new V3(), b = new V3(), c = new V3(), GR = 9.8;
   const K = G.WPN.kinzhal, sound = y => 340.3 - .0041 * U.clamp(y, 0, 11000);
-  const Z = G.KINZ = { LOW: 2500, MIN: 4000, MAX: 60000, BURN: 13, PUSH: 124, DRAG: 3.1e-5, TURN: 380, HAND: 1250, GLIDE: .4 };      // m, m, m, seconds of motor, m/s² of its push, drag at sea level (1/m), the hardest it can turn (m/s²); flown by hand it turns harder and loses less speed
+  const Z = G.KINZ = { LOW: 2500, DROP: .8, MIN: 4000, MAX: 60000, BURN: 13, PUSH: 124, DRAG: 3.1e-5, TURN: 380, HAND: 1250, GLIDE: .4 };      // m, m, m, seconds of motor, m/s² of its push, drag at sea level (1/m), the hardest it can turn (m/s²); flown by hand it turns harder and loses less speed
   Z.PATHS = {
     high: { name: TX('HIGH', 'ALTA'), top: (d, y) => Math.min(25000, Math.max(y + 1500, 5000 + d * .42)), dive: 1.25, weave: 0 },       // a tall arc and a steep fall: fast to the end, seen from far
     low: { name: TX('LOW', 'BASSA'), top: (d, y) => Math.min(11000, Math.max(y, 4500 + d * .12)), dive: 2.1, weave: 1 }                // flatter, in thicker air: slower, and it weaves on the way down
@@ -40,10 +40,10 @@
   Z.what = g => { if (!g) return ''; for (const o of W.objectives) if (!o.dead && Math.hypot(o.x - g.pos.x, o.z - g.pos.z) < 400) return o.name; return g.name || ''; };
   Z.time = d => 4 + d / 1400;      // rough time of flight before the launch, seconds
 
-  /* ---------- the launch: let go, it falls clear for a second and a quarter, then the motor lights ---------- */
+  /* ---------- the launch: let go, it falls clear for DROP seconds, then the motor lights (its sound, kinzhal.wav, starts here and roars at that same moment) ---------- */
   Z.launch = (m, target) => {
     const own = m.owner.player, g = Z.GUIDE[own ? Z.set.guide : 'eye'], p = Z.PATHS[own ? Z.set.path : 'high'], to = target.pos.clone(), near = W.cities.some(q => !q.dead && Math.hypot(to.x - q.x, to.z - q.z) < 5500);
-    m.target = { pos: to.clone(), vel: new V3(), alive: true }; m.run = 0; m.gd = g; m.path = p; m.ph = 0; m.t = -1.25; m.fall = 3; m.dv = m.owner.vel.clone(); m.d0 = Math.hypot(to.x - m.pos.x, to.z - m.pos.z); m.y0 = m.pos.y; m.top = p.top(m.d0, m.pos.y); m.vmax = 0; m.what = Z.what(target); m.up = new V3(0, 1, 0); m.cx = m.cy = 0; if (own) G.tvBomb = m;      // its eye has a picture from now on
+    m.target = { pos: to.clone(), vel: new V3(), alive: true }; m.run = 0; m.gd = g; m.path = p; m.ph = 0; m.t = -Z.DROP; m.fall = 3; m.dv = m.owner.vel.clone(); m.d0 = Math.hypot(to.x - m.pos.x, to.z - m.pos.z); m.y0 = m.pos.y; m.top = p.top(m.d0, m.pos.y); m.vmax = 0; m.what = Z.what(target); m.up = new V3(0, 1, 0); m.cx = m.cy = 0; if (own) G.tvBomb = m;      // its eye has a picture from now on
     m.nk = { to, aim: to.clone(), e: new V3(), eye: new V3(), d: new V3(R(-1, 1), 0, R(-1, 1)).normalize(), v: .5, fix: false, got: null, at: Math.random() < (near ? .6 : .25) ? R(3, 16) : 1e9, till: 0 }; m.st = g.by.map(() => '');
   };
   /* ---------- by hand, with the picture of its eye on the whole screen (view 'tv'): the stick turns it any way, up, down, sideways, right over its back, with no limit of angle (unlike a television bomb).

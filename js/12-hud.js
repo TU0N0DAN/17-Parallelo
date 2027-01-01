@@ -21,7 +21,7 @@
   H.size = (W0, H0, d) => { w0 = W0; h0 = H0; dpr = Math.min(2, d); C.width = W0 * dpr; C.height = H0 * dpr; };
   H.makeMap = () => { /* the painted map went with the old round radar */ };
   /* the instruments in the top right corner: radar scope above, for those who have one, all-round warning set below */
-  const box = H.box = full => { const k = I.k, W = 112 * k, h = full || !G.player || G.player.T.scope || G.player.T.gscope ? 86 * k : -8 * k, q = 30 * k; return { W, h, q, x: w0 - I.r - W, x1: w0 - I.r, y: I.t, all: h + 8 * k + 2 * q }; };
+  const box = H.box = full => { const k = I.k, W = 112 * k, h = full || !G.player || G.player.T.scope || G.player.T.gscope ? 86 * k : -8 * k, q = 30 * k; return { W, h, q, x: w0 - I.r - W, x1: w0 - I.r, y: I.t, all: h + 8 * k + 2 * q, gyro: G.gyro.live ? 42 * k : 0 }; };      // gyro: room for the gyroscope's square, left of the all-round set
 
   const fs = sz => GL ? Math.max(8, Math.round(sz * S)) : Math.round(sz * S);
   /* on the glass a long line is broken in two or three, the last where it was asked for, and one word too long gets smaller */
@@ -109,6 +109,7 @@
     if (!p.alive && G.me && G.state === 'play') adrift(G.me, cam);
     if (G.zoomShow > 0 && view !== 'cabina') { X.globalAlpha = Math.min(1, G.zoomShow / .35); text('×' + G.zoom.toFixed(1), cx, cy - 36 * S, col.ink, 16); X.globalAlpha = 1; }
     bars(p); if (p.alive && !bare(p)) { sweep(p, dt); if (p.scope) radar(p); if (p.gscope) { mapSweep(p, dt); mapGlass(p); } around(p); }
+    if (p.alive && G.gyro.live) gyroDot();
     if (G.hurtFx > .02) { const g = X.createRadialGradient(cx, h0 / 2, Math.min(w0, h0) * .32, cx, h0 / 2, Math.hypot(w0, h0) * .56); g.addColorStop(0, 'rgba(200,20,10,0)'); g.addColorStop(1, 'rgba(200,20,10,' + G.hurtFx * .75 + ')'); X.fillStyle = g; X.fillRect(0, 0, w0, h0); }
     if (live && p.mayday) {                                // engine hit: the edges of the picture beat red
       const k = still ? .5 : .5 + .5 * Math.sin(performance.now() / 210), g = X.createRadialGradient(cx, h0 / 2, Math.min(w0, h0) * .42, cx, h0 / 2, Math.hypot(w0, h0) * .56); g.addColorStop(0, 'rgba(220,20,10,0)'); g.addColorStop(1, 'rgba(220,20,10,' + (.2 + .4 * k).toFixed(2) + ')'); X.fillStyle = g; X.fillRect(0, 0, w0, h0);
@@ -601,6 +602,8 @@
     tri(at, col.ink); tri(at + U.clamp(q.t * 1.5, -14, 50) * near * D, col.ink); if (q.t < .1 && q.t > -.9 && Math.abs(q.off) < 70) text(TX('RELEASE', 'SGANCIA'), x, y + r * 1.24 + 20 * S, RED, 19);
   }
   function around(p) { const q = box(), r = q.q, x = q.x1 - r, y = q.y + q.h + 8 * I.k + r; warnOn(X, p, x, y, r); }
+  /* with the gyroscope on, a small red square left of the all-round set: the dot is the stick the phone is holding (right with a roll to the right, down when pulling), never out of it */
+  function gyroDot() { const q = box(), k = I.k, a = 34 * k, x = q.x1 - 2 * q.q - 8 * k - a, y = q.y + q.h + 8 * k + q.q - a / 2, m = a / 2 - 4 * k; X.strokeStyle = X.fillStyle = FOE; X.lineWidth = Math.max(1, 1.4 * k); X.strokeRect(x, y, a, a); X.beginPath(); X.arc(x + a / 2 + U.clamp(G.gyro.x, -1, 1) * m, y + a / 2 + U.clamp(G.gyro.y, -1, 1) * m, 2.6 * k, 0, 7); X.fill(); }
   /* ---------- things that want attention ---------- */
   /* about to hit the ground: the words on the glass and the alarm (07-audio) go by this */
   G.pullUp = p => !p.ground && !G.saving && !p.T.heli && p.vel.y < -12 && p.agl / -p.vel.y < 3.6 && p.gearK < .4 && p.tko <= 0;

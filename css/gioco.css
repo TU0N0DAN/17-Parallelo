@@ -161,6 +161,9 @@ body:not(.tilt) #b-gyro{display:none}.tilt:not(.gmap) #log{top:calc(var(--t) + 6
 body:not(.fly) :is(#b-chat,#chat,#chat-f),body:not(.online) :is(#b-chat,#chat,#chat-f){display:none}
 #sat{position:absolute;inset:0;width:100%;height:100%;z-index:3;display:none;touch-action:none}body.sat #sat{display:block}
 body.sat :is(#r-tabs,#b-sub,#b-tdc,#r-seg,#r-step,#b-tgt,#b-lock,#b-bore,#b-rng,#b-radar,#pip,#b-wpn,#n-wpn,#b-fire,#b-gun,#b-jett,#b-view,#b-des,#b-nv,#gmap){display:none!important}
+/* the map where the next aircraft's start is picked: over everything but the sheet */
+#spawn{position:absolute;inset:0;z-index:18;background:#0b120e;touch-action:none}#spawn canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}#spawn p{position:absolute;margin:0;left:calc(var(--l) + 130*var(--u));right:calc(var(--r) + 20*var(--u));bottom:calc(var(--b) + 10*var(--u));text-align:center;font-size:calc(17*var(--u));line-height:1.1;font-weight:700;color:#fff;pointer-events:none}
+#spawn button{position:absolute;left:calc(var(--l) + 5*var(--u));width:calc(60*var(--u));border-radius:calc(10*var(--u));font-weight:700;line-height:1}#sp-air{top:50%;height:calc(60*var(--u));margin-top:calc(-30*var(--u));background:#7cfc00;color:#10201a;font-size:calc(23*var(--u))}#spawn #sp-back{bottom:calc(var(--b) + 5*var(--u));width:auto;padding:0 calc(12*var(--u));height:calc(34*var(--u));background:rgba(62,70,74,.9);color:#eef2ee;font-size:calc(15*var(--u))}
 body.sat #log{top:auto;bottom:calc(var(--b) + 86*var(--u))}
 #pip{position:absolute;z-index:3;display:none;border:2px solid #7cfc00}
 body.east .rd{color:#fcae1e}body.tvw .rd{color:#fff}body.east #pip{border-color:#fcae1e}

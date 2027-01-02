@@ -166,7 +166,7 @@
   G.podEye = (p, out) => p.at([0, -1.6, -p.T.len * .42], out); G.podFull = () => G.view === 'laser';
   /* a television bomb is the weapon in hand, even if the last one has just left: only then is there a television picture */
   const tvWp = G.tvWp = p => !!p && !!p.weapon && !!p.weapon.W.tv && !p.weapon.W.gps && !p.weapon.W.laser;
-  const podOn = G.podOn = p => !!p && p.alive && !!p.T.laser && !p.ground && !tvWp(p) && (!!p.lz || !!(p.weapon && (p.weapon.W.laser || p.weapon.W.cam) && p.weapon.n > 0) || G.missiles.some(m => m.owner === p && (m.W.laser || m.W.cam)));
+  const podOn = G.podOn = p => !!p && p.alive && !!p.laser && !p.ground && !tvWp(p) && (!!p.lz || !!(p.weapon && (p.weapon.W.laser || p.weapon.W.cam) && p.weapon.n > 0) || G.missiles.some(m => m.owner === p && (m.W.laser || m.W.cam)));
   const within = (p, d) => -d.dot(p.u) >= PC - 1e-6, keepIn = (p, d) => { if (within(p, d)) return false; b.copy(d).addScaledVector(p.u, -d.dot(p.u)); if (b.lengthSq() < 1e-8) b.copy(p.f); d.copy(b.normalize()).multiplyScalar(PS).addScaledVector(p.u, -PC).normalize(); return true; };
   const ray = (o, d, out) => { let l0 = 0; const far = o.y > 9000 ? 70000 : 22000; for (let l = 40; l < far; l0 = l, l += 30 + l * .012) if (o.y + d.y * l < W.ground(o.x + d.x * l, o.z + d.z * l)) { for (let i = 0; i < 9; i++) { const m = (l0 + l) / 2; if (o.y + d.y * m < W.ground(o.x + d.x * m, o.z + d.z * m)) l = m; else l0 = m; } out.copy(o).addScaledVector(d, l); return true; } return false; };
   /* is the way free: hills all along, buildings too, except those right beside the target */
@@ -198,7 +198,7 @@
   };
   const podStep = (p, dt) => {
     const on = podOn(p), lk = G.look; if (G.podFull()) { if (on) PD.off = 0; else if ((PD.off += dt) > 1.6 || p.ground) G.podView(false); }
-    const full = G.podFull(); PD.live = !!p.T.laser && (on || full); PD.drift = false; if (!PD.live) { PD.at = null; PD.edge = false; if (p.T.laser) p.gt = null; return; } G.podEye(p, pe); const z = p.lz && p.lz.alive ? p.lz : null, d = PD.dir;
+    const full = G.podFull(); PD.live = !!p.laser && (on || full); PD.drift = false; if (!PD.live) { PD.at = null; PD.edge = false; if (p.laser) p.gt = null; return; } G.podEye(p, pe); const z = p.lz && p.lz.alive ? p.lz : null, d = PD.dir;
     const eye = G.auto && G.auto.ring && G.auto.eye; if (eye && full) { if ((lk.x || lk.y) && !z) G.auto.eye = false; else if (!z) PD.at = PD.pt.copy(G.auto.ring); }      // the autopilot circles this point: the turret comes back to it until a finger moves it
     if (z) {      // on the target, and it stays there
       if (full && (lk.x || lk.y)) { PD.tug += Math.abs(lk.x) + Math.abs(lk.y); lk.x = lk.y = 0; if (PD.tug > .3) { PD.tug = -4; G.say(TX('Laser on: press LASER to turn it off and move the camera', 'Laser acceso: premi LASER per spegnerlo e muovere la camera'), 'info', 2.4); } }
@@ -727,7 +727,7 @@
     }
     else {
       const w = p.weapon, bomb = w && (w.W.kind === 'bomb' || w.W.kind === 'nuke'); if (bomb && !p.ground) { G.ccip(p, w.k, G.sight); G.sight.ok = true; } else G.sight.ok = false;
-      let v = G.view; if (v === 'mirino' && (!(bomb || T.broad) || p.ground) || v === 'laser' && (!T.laser || p.ground) || v === 'tv' && !G.tvOn(p)) v = 'insegui'; G.own = v !== 'cabina' && v !== 'mirino' && v !== 'laser' && v !== 'tv'; G.viewNow = v;
+      let v = G.view; if (v === 'mirino' && (!(bomb || T.broad) || p.ground) || v === 'laser' && (!p.laser || p.ground) || v === 'tv' && !G.tvOn(p)) v = 'insegui'; G.own = v !== 'cabina' && v !== 'mirino' && v !== 'laser' && v !== 'tv'; G.viewNow = v;
       if (v === 'mirino' && T.broad) { G.gunEye(p, c.position); if (G.gunAt) look.copy(G.gunAt); c.up.set(0, 1, 0); c.lookAt(look); fov = G.GUNFOV; }
       else if (v === 'laser') { G.podEye(p, c.position); if (PD.at) look.copy(PD.at); else look.copy(c.position).addScaledVector(PD.dir, 1000); c.lookAt(look); fov = G.PODFOV; }
       else if (v === 'tv') {

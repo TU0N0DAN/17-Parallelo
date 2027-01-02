@@ -14,7 +14,7 @@
     lamp: [70, 100, .3], beam: [0, 80, 0], nav: [40, 80, .3], window: [60, 60, .3],                                        // lamp e beam: riflettore e fascio; nav: luci di pista, ponte e piazzole; window: finestre accese
     /* mezzi e persone */
     barrel: [85, 0, .8], aaa: [60, 0, .8], radar: [65, 0, .8], vehicle: [75, 0, .8], person: [60, 0, .3], missile: [50, 0, .6], plane: [40, 0, .6],               // barrel: canna che ha appena sparato; aaa: contraerea e artiglieria; radar: i GBR; vehicle: mezzi accesi
-    ship: [35, 0, .6], boat: [28, 0, .6], parked: [45, 0, .8], bomb: [15, 0, .6], chute: [20, 0, .3],                       // parked: fermi e spenti, relitti ormai freddi; bomb: bombe in caduta o appese
+    ship: [35, 0, .6], oil: [14, 0, .04], boat: [28, 0, .6], parked: [45, 0, .8], bomb: [15, 0, .6], chute: [20, 0, .3],                       // parked: fermi e spenti, relitti ormai freddi; bomb: bombe in caduta o appese
     /* terreno e cielo */
     building: [45, 0, .6], water: [25, 0, .1], road: [24, 0, .3], ground: [20, 0, .3], hotspot: [100, 0, .3], tree: [18, 0, .3],
     smoke: [25, 0, .7], cloud: [10, 0, .7], contrail: [10, 0, .7], moon: [5, 80, 0], star: [0, 40, 0], nightSky: [0, 5, 0], daySky: [0, 80, 0],

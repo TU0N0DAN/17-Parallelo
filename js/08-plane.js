@@ -140,7 +140,7 @@
       this.pos = new V3(); this.prev = new V3(); this.vel = new V3(); this.q = new Q(); this.dir = new V3(0, 0, -1); this.w = new V3(); this.f = new V3(0, 0, -1); this.u = new V3(0, 1, 0); this.r = new V3(1, 0, 0);
       this.speed = T.vMil * .8; this.thr = .85; this.ab = false; this.abk = 1; this.eng = true; this.rpm = 1; this.brk = 0; this.flap = 0; this.flapK = 0; this.cmCd = 0; this.fall = 0; this.gload = 1; this.ctrl = { pitch: 0, roll: 0, yaw: 0, brake: 0, over: 0, ox: 0, oy: 0 };
       this.alive = true; this.ground = false; this.gearK = 0; this.safe = o.safe || 0; this.age = 0; this.trigger = this.gunKey = this.jett = false; this.firing = false; this.turretOn = false; this.gAcc = 0; this.tAcc = 0;
-      this.seek = { kind: null, state: 0, target: null, t: 0, why: '' }; this.target = null; this.threat = 0; this.dropping = false; this.dAcc = 0; this.flCd = 0; this.lastHit = null; this.smokeCd = 0; this.sweep = 0; this.stalling = false; this.fuel = 1; this.bay = 0; this.nose = 0; this.nr = 0; this.off = 1; this.tko = 0; this.rmode = 'rws'; this.gate = { x: 0, y: 0 }; this.radar = !!(T.scope || T.gscope); this.glock = this.gpick = null; this.glockT = this.glockOut = 0; this.rr = 25; this.lock = null; this.lockT = 0; this.lockOut = 0; this.bore = false; this.gt = null; this.aimDir = null; this.crew = 0; this.gearDn = true; this.inv = false; this.ov = 0; this.gust = 0; this.spin = Math.random() * 6; this.ctrl.coll = 0;
+      this.seek = { kind: null, state: 0, target: null, t: 0, why: '' }; this.target = null; this.threat = 0; this.dropping = false; this.dAcc = 0; this.flCd = 0; this.lastHit = null; this.smokeCd = 0; this.sweep = 0; this.stalling = false; this.fuel = 1; this.bay = 0; this.nose = 0; this.nr = 0; this.off = 1; this.tko = 0; this.rmode = 'rws'; this.gate = { x: 0, y: 0 }; this.radar = !!(T.scope || T.gscope); this.glock = this.gpick = null; this.glockT = this.glockOut = 0; this.rr = 25; this.lock = null; this.lockT = 0; this.lockOut = 0; this.bore = false; this.gt = null; this.aimDir = null; this.crew = 0; this.gearDn = true; this.gust = 0; this.spin = Math.random() * 6; this.ctrl.coll = 0;
       this.name = o.name || T.name; this.player = !!o.player; this.cannon = false; this.naval = false; this.arrest = null; this.fit = o.fit; this.cam = G.camFor(T, o.cam); this.paint = G.paintOf(T, this.cam); this.load();
       /* model */
       this.livery = T.navy === 2 || !!o.navy; const M = G.model(type, this.livery), mat = W.matGloss(), skin = G.matSkin(this.paint), O = this.obj = new THREE.Group(); this.tint = 0; O.matrixAutoUpdate = true;
@@ -189,7 +189,7 @@
       const h = T.heli, up = h ? .17 : this.rpm < .3 ? .13 : .42, want = this.eng ? (h && this.doom ? .87 : 1) : 0; this.rpm = U.clamp(this.rpm + U.clamp(want - this.rpm, -dt * (h ? .12 : .4), dt * up), 0, 1); this.brk = U.clamp(this.brk + U.clamp(this.ctrl.brake - this.brk, -dt * 2.4, dt * 2.4), 0, 1); this.flapK += U.clamp(this.flap * .2 - this.flapK, -dt * .16, dt * .16); if (this.rpm < .85) this.ab = false; if (this.tko > 0) this.tko -= dt;
       if (T.bay) { const k = this.weapon && this.weapon.W.kind, open = this.jett || (this.player ? k === 'bomb' || k === 'nuke' || !!this.weapon && !!(this.weapon.W.tv || this.weapon.W.cam) : !!this.bayAI), b0 = this.bay; this.bay = U.clamp(this.bay + (open ? dt : -dt) / 1.6, 0, 1); if (this.player && b0 !== this.bay && (b0 === 0 || b0 === 1)) G.audio.servo(1.6); }
       if (this.mayday) { this.mdT += dt; this.hp -= T.hp * this.dmg.fire * dt; if (this.player) this.suffer(dt); if (this.hp <= 0) { if (this.ground) this.hp = T.hp * .001; else { this.die(this.downed, 'esploso'); return; } } }      // burning (dmg.fire, 08b-avarie): out of control 1% every three seconds, and at zero she blows up in the air
-      if (this.player) this.peak(dt); if (this.ground) this.roll(dt); else if (h) { if (this.player && G.opt.volo === 'libero') this.loose(dt); else this.hover(dt); } else this.fly(dt);
+      if (this.player) this.peak(dt); if (this.ground) this.roll(dt); else if (h) { if (this.player) this.loose(dt); else this.hover(dt); } else this.fly(dt);
       if (!this.alive) return; if (this.hookM) this.hooks(dt); if (!h) this.sonic(dt);
       this.basis(); this.arms(dt); this.seeker(dt); this.look(dt);
     }
@@ -208,7 +208,7 @@
       else if (T.heli ? y < T.ceil - 150 : this.climb < -.2 && this.dir.y < -.12) this.top = false;
     }
 
-    /* helicopters: the lever is the collective, the stick tilts the rotor disc; let go and it settles into a hover */
+    /* the computer's helicopters: the lever is the collective, the stick tilts the rotor disc; let go and it settles into a hover */
     hover(dt) {
       const T = this.T, H = T.heli, c = this.ctrl, v = this.vel, A = this.att, lift = U.smooth(.5, .92, this.rpm), sn = Math.sin(A.h), cs = Math.cos(A.h), hold = this.player && G.auto && G.auto.heli ? G.auto : null; let fw = v.x * sn - v.z * cs, sd = v.x * cs + v.z * sn, vy = v.y;
       const k = U.smooth(10, 42, Math.abs(fw)), idle = !hold && Math.abs(c.pitch) + Math.abs(c.roll) < .06, E = r => 1 - Math.exp(-r * dt);
@@ -234,31 +234,31 @@
       else this.die(this.lastHit && this.age - this.lastHit.t < 6 ? this.lastHit.by : null, 'schianto'); return true;
     }
 
-    /* the player's helicopter in free flight. Within its ring the stick tilts the machine and letting go brings it level,
-       as ever; the more it is pushed the more it leans, and over the last fifth it starts to turn, slowly at first, in roll or over the
-       nose, all the way round. Let go upside down and it stays upside down. One force only: the rotor pulls along its mast, wherever
-       that points, as hard as the lever says; the rest is weight and air. The autopilot keeps the tilt it found */
+    /* the player's helicopter. The stick tilts the rotor and the machine follows it, as far as the machine can really bank (T.cyc): let go and she comes level, she never goes over on her back.
+       One force only, along the mast. It grows when the disc is pulled up into the wind, so at speed a pull on the stick is a zoom climb or a tighter turn, with its G; nose down she gathers speed. The lever in the
+       middle holds the height, as far as the rotor can carry (T.cyc.n): more at speed, much less in the hover. The tail fin turns the nose into the wind. Assisted: smaller angles, and she stops by herself */
     loose(dt) {
-      const T = this.T, H = T.heli, c = this.ctrl, v = this.vel, A = this.att, w = this.w, q = this.q, E = r => 1 - Math.exp(-r * dt), lift = U.smooth(.5, .92, this.rpm), sn = Math.sin(A.h), cs = Math.cos(A.h); let fw = v.x * sn - v.z * cs, sd = v.x * cs + v.z * sn, vy = v.y;
-      const up = this.u.y, k = U.smooth(10, 42, Math.abs(fw)), over = c.over > 0 && lift > .6, hold = G.auto && G.auto.heli ? G.auto : null, idle = !hold && Math.abs(c.pitch) + Math.abs(c.roll) < .06 && !over; if (up > .22) this.inv = false; else if (up < -.22) this.inv = true;
-      this.ov += ((over ? c.over : 0) - this.ov) * E(over ? 5 : 8);
-      /* where the stick asks the level line to be, and how to turn towards it */
-      const sg = this.inv ? -1 : 1, p1 = (c.pitch * (.24 + .16 * Math.abs(c.pitch)) + (idle ? U.clamp(fw * .005, -.09, .14) * sg * .55 : 0)) * lift, r1 = c.roll * (U.lerp(.3, .56, k) + .2 * Math.abs(c.roll)) * lift;
-      a1.set(0, sg, 0).applyQuaternion(dq.copy(q).conjugate()); a2.set(-Math.sin(r1) * Math.cos(p1), Math.cos(r1) * Math.cos(p1), -Math.sin(p1)); if (hold) { a1.set(0, 1, 0).applyQuaternion(dq); a2.copy(hold.up); } const ct0 = U.clamp(a1.dot(a2), -1, 1); a3.crossVectors(a2, a1); const sl = a3.length(), an = Math.atan2(sl, ct0); if (sl > 1e-5) a3.multiplyScalar(Math.min(an * 3.3, 2.5) / sl); else a3.set(0, 0, 0);
-      const F = T.flip || [2.3, 1.8], ov = this.ov, au = .12 + .88 * lift; a3.multiplyScalar(1 - ov); a3.x += c.oy * F[1] * .85 * ov; a3.z -= c.ox * F[0] * .85 * ov; w.x += (a3.x * au - w.x) * E(6); w.y = 0; w.z += (a3.z * au - w.z) * E(6);
-      /* turning on the spot when slow, a banked turn when fast */
-      const calm = U.smooth(.35, .8, up), bk = U.clamp(this.bank, -.85, .85) / .9; A.y += (((U.lerp(c.roll * H.yaw, Math.tan(bk) * g0 * 2.4 / Math.max(22, Math.abs(fw)), k) * (this.doom ? 0 : 1) + c.yaw * H.yaw * this.whirl) * calm + c.roll * H.yaw * .6 * U.smooth(.35, .8, -up)) * lift * (1 - ov) + (lift < .3 ? .8 : 0) - A.y) * E(3.6);
-      q.multiply(dq.set(w.x * dt / 2, 0, w.z * dt / 2, 1).normalize()).premultiply(dq.setFromAxisAngle(Y, -A.y * dt)).normalize(); this.basis(); const f = this.f, u = this.u, free = ov < .25 && Math.abs(f.y) < .86; A.h = free ? Math.atan2(f.x, -f.z) : U.wrap(A.h + A.y * dt);
-      const pa = Math.asin(U.clamp(f.y, -1, 1)), B = U.smooth(.8, .5, u.y), s2 = Math.sin(A.h), c2 = Math.cos(A.h); { const t = this.doom ? 0 : A.y * dt * calm, x = v.x, z = v.z, ct = Math.cos(t), st = Math.sin(t); v.x = x * ct - z * st; v.z = x * st + z * ct; } fw = v.x * s2 - v.z * c2; sd = v.x * c2 + v.z * s2;
-      /* the pull: exactly the weight with the lever in the middle, almost nothing at the bottom. Close to the ground, right side up, the air it presses down softens the descent */
-      const KV = .6, cush = Math.max(0, this.agl - T.gear), spin = this.eng ? 1 : U.smooth(.12, .4, this.rpm); let P = g0 * (1 + .05 * k) + (c.coll > 0 ? c.coll * H.up * KV : c.coll * g0 * .8);
-      if (u.y > .6 && this.eng) { let lo = -1.5 - cush * .28; if (T.rgear && this.gearK < .95 && cush < 3) lo = Math.max(lo, (3 - cush) * 1.6); if (vy < lo) P += Math.min((lo - vy) * 2.5, 14) * U.smooth(.6, .85, u.y); }
-      P *= lift; const uf = u.x * s2 - u.z * c2, us = u.x * c2 + u.z * s2;
-      fw += (P * uf - Math.sin(.38) * g0 / (H.v * H.v) * fw * Math.abs(fw) * (1 + 5 * Math.max(0, Math.abs(fw) / H.v - 1)) - (idle && !this.inv ? U.clamp(fw * .3, -2.4, 2.4) : 0)) * dt; sd += (P * us - sd * (.55 + 1.7 * k) * U.lerp(1, .3, B)) * dt; vy += (P * u.y - g0 - U.lerp(U.lerp(.29, .75, spin), KV, lift) * vy) * dt;
-      if (this.top) vy += (-9 - vy) * E(1.5); v.set(s2 * fw + c2 * sd, vy, -c2 * fw + s2 * sd); this.pos.addScaledVector(v, dt); this.speed = v.length(); this.gload = 1; this.stalling = !!this.top; this.fall = 0; if (this.pos.y > T.ceil) this.pos.y = U.lerp(this.pos.y, T.ceil, .03); if (this.speed > 4) this.dir.copy(v).divideScalar(this.speed); else this.dir.copy(f);
-      A.p = U.clamp(pa / .55, -.5, .5); A.r = U.clamp(this.bank / .9, -.9, .9); if (this.rpm > .5) G.shake = Math.max(G.shake, .05 + .14 * U.smooth(5, 9, fw) * U.smooth(16, 11, fw) + .1 * B);
+      const T = this.T, H = T.heli, C = T.cyc, c = this.ctrl, v = this.vel, A = this.att, w = this.w, q = this.q, E = r => 1 - Math.exp(-r * dt), lift = U.smooth(.5, .92, this.rpm), sn = Math.sin(A.h), cs = Math.cos(A.h); let fw = v.x * sn - v.z * cs, sd = v.x * cs + v.z * sn, vy = v.y;
+      const easy = G.opt.volo === 'assistito', hold = G.auto && G.auto.heli ? G.auto : null, idle = !hold && Math.abs(c.pitch) + Math.abs(c.roll) < .06, V = Math.hypot(fw, sd), k = U.smooth(8, 45, V);
+      /* where the stick asks the level line to be. Nobody on it: the nose comes up a little, as it does by itself on the real ones, she slows down and hangs there */
+      let p1 = c.pitch * (c.pitch < 0 ? U.lerp(.58, .42, k) : U.lerp(.45, .62, k) * (easy ? .6 : 1)), r1 = c.roll * U.lerp(.66, easy ? .85 : C.bank, k); if (idle) { p1 += U.clamp(fw * .035, -.14, easy ? .2 : .13); r1 -= U.clamp(sd * .035, -.16, .16); } p1 *= lift; r1 *= lift;
+      a1.set(0, 1, 0).applyQuaternion(dq.copy(q).conjugate()); if (hold) a2.copy(hold.up); else a2.set(-Math.sin(r1) * Math.cos(p1), Math.cos(r1) * Math.cos(p1), -Math.sin(p1)); const ct0 = U.clamp(a1.dot(a2), -1, 1); a3.crossVectors(a2, a1); const sl = a3.length(), au = .12 + .88 * lift; if (sl > 1e-5) a3.multiplyScalar(Math.atan2(sl, ct0) * 5 / sl); else a3.set(0, 0, ct0 < 0 ? C.roll : 0);
+      w.x += (U.clamp(a3.x, -C.pitch, C.pitch) * au - w.x) * E(11); w.y = 0; w.z += (U.clamp(a3.z, -C.roll, C.roll) * au - w.z) * E(11);
+      /* the disc leans a little before the machine does, and the wind blows it back */
+      const u = this.u, f = this.f, r = this.r, fp = (c.pitch * .13 + .06 * U.clamp(fw / H.v, -1, 1)) * lift, fr = c.roll * .1 * lift; a1.copy(u).addScaledVector(f, -fp).addScaledVector(r, fr).normalize(); const df = a1.x * sn - a1.z * cs, ds = a1.x * cs + a1.z * sn, dy = a1.y;
+      const KD = Math.tan(.42) * g0 / (H.v * H.v), up = -df * fw, pull = up > 0 ? up * (idle ? .12 : easy ? .35 : 1) : -U.lerp(.1, .3, k) * Math.max(0, Math.abs(df) - .07 - Math.sin(Math.atan(KD * fw * fw / g0))) * Math.abs(fw);
+      const cush = Math.max(0, this.agl - T.gear), hang = T.rgear && this.gearK < .95 && cush < 3 && this.eng ? (3 - cush) * 1.6 : -99, ct = Math.max(hang, c.coll > 0 ? c.coll * H.up : Math.max(c.coll * H.dn * 1.6, -1.5 - cush * .28)), Z = U.lerp(.7, .9, k), nM = U.lerp(1.65, C.n, U.smooth(5, 45, V));
+      const P = U.clamp(g0 / Math.max(dy, 1 / nM) + Z * (ct + pull - vy * Math.max(.3, dy)), g0 * .12, g0 * nM) * lift, n = P / g0;
+      /* a banked turn when fast, a slide to the side when slow; then the fin brings the nose round */
+      const turn = this.doom ? 0 : P * ds / Math.max(18, fw) * 1.6 * k * U.clamp(fw / 8, 0, 1); this.tn = (this.tn || 0) + (turn - (this.tn || 0)) * E(6); const fin = this.doom || V < .5 ? 0 : sd / V * 2.4 * U.smooth(3, 30, V) * U.smooth(-6, 0, fw);
+      A.y += ((fin + (easy ? c.roll * H.yaw * (1 - k) : 0) + c.yaw * H.yaw * this.whirl) * lift + (lift < .3 ? .8 : 0) - A.y) * E(5); const yw = A.y + this.tn;
+      q.multiply(dq.set(w.x * dt / 2, 0, w.z * dt / 2, 1).normalize()).premultiply(dq.setFromAxisAngle(Y, -yw * dt)).normalize(); this.basis(); A.h = Math.abs(f.y) < .9 ? Math.atan2(f.x, -f.z) : U.wrap(A.h + yw * dt);
+      const s2 = Math.sin(A.h), c2 = Math.cos(A.h); { const t = this.tn * dt, x = v.x, z = v.z, ct1 = Math.cos(t), st = Math.sin(t); v.x = x * ct1 - z * st; v.z = x * st + z * ct1; } fw = v.x * s2 - v.z * c2; sd = v.x * c2 + v.z * s2;
+      const spin = this.eng ? 1 : U.smooth(.12, .4, this.rpm), af = Math.abs(fw); fw += (P * df - KD * fw * af * (1 + 3 * Math.max(0, af / H.v - 1)) - Math.sign(fw) * .18 * Math.max(0, n * n - 1.3) * U.smooth(10, 30, af)) * dt; sd += (P * ds * (1 - k) - sd * (.1 + .016 * Math.abs(sd) + 1.3 * k)) * dt; vy += (P * dy - g0 - (1 - lift) * U.lerp(.29, .75, spin) * vy) * dt;
+      if (this.top) vy += (-9 - vy) * E(1.5); v.set(s2 * fw + c2 * sd, vy, -c2 * fw + s2 * sd); this.pos.addScaledVector(v, dt); this.speed = v.length(); this.gload = n; this.stalling = !!this.top; this.fall = 0; if (this.pos.y > T.ceil) this.pos.y = U.lerp(this.pos.y, T.ceil, .03); if (this.speed > 4) this.dir.copy(v).divideScalar(this.speed); else this.dir.copy(f);
+      A.p = U.clamp(Math.asin(U.clamp(f.y, -1, 1)) / .55, -.5, .5); A.r = U.clamp(this.bank / .9, -.9, .9); if (this.rpm > .5) G.shake = Math.max(G.shake, .05 + .14 * U.smooth(5, 9, fw) * U.smooth(16, 11, fw) + .12 * U.smooth(1, 1.12, af / H.v) + .1 * U.smooth(1.7, 2.8, n));      // translational lift, a blade that stalls past the top speed, G
       const h = W.ground(this.pos.x, this.pos.z), agl = this.pos.y - h; this.legs(dt); if (this.settle(agl, h, u.y > .955)) return;
-      if (u.y < .8) { const r = H.main[2] * Math.sqrt(Math.max(0, 1 - u.y * u.y)); if (agl + H.main[0] * u.y - r < 0) { this.die(this.lastHit && this.age - this.lastHit.t < 6 ? this.lastHit.by : null, 'schianto'); return; } }      // a blade in the ground
+      if (u.y < .8) { const r0 = H.main[2] * Math.sqrt(Math.max(0, 1 - u.y * u.y)); if (agl + H.main[0] * u.y - r0 < 0) { this.die(this.lastHit && this.age - this.lastHit.t < 6 ? this.lastHit.by : null, 'schianto'); return; } }      // a blade in the ground
       if (agl < 170) this.bump();
     }
 
@@ -350,7 +350,7 @@
     /* on the wheels: engine against brakes and friction (little on the paving, a lot on grass and sand), nose-wheel steering, then the nose comes up, the wings
        take the weight a little at a time, and the wheels leave the ground only when they carry all of it */
     roll(dt) {
-      const T = this.T, c = this.ctrl, h = W.ground(this.pos.x, this.pos.z), v = this.speed; this.fall = 0; this.stalling = false; this.gload = this.gHi = this.gLo = 1; if (this.skid) { this.scrape(dt); return; } this.gearK = 1; this.gearDn = true; this.inv = false; this.ov = 0; this.w.set(0, 0, 0);
+      const T = this.T, c = this.ctrl, h = W.ground(this.pos.x, this.pos.z), v = this.speed; this.fall = 0; this.stalling = false; this.gload = this.gHi = this.gLo = 1; if (this.skid) { this.scrape(dt); return; } this.gearK = 1; this.gearDn = true; this.tn = 0; this.w.set(0, 0, 0);
       if (T.heli) { this.pos.y = h + T.gear; this.vel.set(0, 0, 0); this.speed = 0; const A = this.att; A.p = A.r = A.y = 0; this.q.setFromAxisAngle(Y, -A.h); this.basis(); if (c.coll > .03 && this.rpm > .9) { this.ground = false; this.flown = true; this.vel.y = 1.2; this.pos.y += .06; if (this.safe > 100) this.safe = 5; } return; }
       if (this.player && T.navy && (this.arrest || W.deck(this.pos.x, this.pos.z))) { this.deck(dt); return; }
       const nm = T.nose || .2, vs = v / T.vStall, auth = U.smooth(.6, .95, vs), want = c.pitch > .05 ? Math.min(1, c.pitch) * (T.rot || .14) * auth * U.clamp((nm - this.nose) / (nm * .3), .12, 1) : -.11;

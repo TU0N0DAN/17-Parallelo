@@ -81,7 +81,7 @@
   M.jam = (a, b, id = 0) => { const k = M.through(a, b); return k > .05 && U.noise(G.time * .9 + id * 7.3, id * 3.1 + .5) < k * .6; };
 
   /* ---------- what it does: buffeting inside, and the whirlwind takes hold of whoever flies into it ---------- */
-  const dq = new THREE.Quaternion(), turn = (p, pitch, yaw, roll) => { if (p.T.heli && G.opt.volo !== 'libero') { p.att.p += pitch; p.att.h += yaw; p.att.r += roll; } else { p.q.multiply(dq.set(pitch / 2, -yaw / 2, -roll / 2, 1).normalize()); p.basis(); } };
+  const dq = new THREE.Quaternion(), turn = (p, pitch, yaw, roll) => { if (p.T.heli && !p.player) { p.att.p += pitch; p.att.h += yaw; p.att.r += roll; } else { p.q.multiply(dq.set(pitch / 2, -yaw / 2, -roll / 2, 1).normalize()); p.basis(); } };
   let bolts = [], next = 3, hurtT = 0, flash = 0;
   const fly = dt => {
     const p = G.player; if (!p || !p.alive || G.state !== 'play') return;

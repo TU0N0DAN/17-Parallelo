@@ -101,6 +101,7 @@ I testi del gioco sono in inglese e in italiano (commenti e questa guida restano
 - Il mondo non finisce: oltre il limite il terreno continua senza obiettivi; il limite vale per il giocatore (OUT OF COMBAT ZONE) e fa tornare indietro gli aerei del computer.
 - Rifornimento solo atterrando.
 - Gli elicotteri non hanno radar. Il loro autopilota tiene inclinazione e manetta; i razzi vanno dritti lungo l'asse.
+- **Volo degli elicotteri** (Vincenzo, 2/1/2027; `loose` in 08-plane, `cyc` e `heli` in 04-models): **non si capovolgono mai**, neanche con la cloche al bordo; la cloche inclina fino al limite di ogni modello (`cyc.bank`: UH-1 60 gradi, AH-1 69, Mi-24 63) e lasciata si raddrizzano, rallentano e restano fermi in volo. Una sola forza, lungo l'asse del rotore: tirando in velocità cabrano o stringono la virata, con i loro G (`cyc.n`); da fermi, di lato scivolano e il muso li segue. Manetta a metà: quota tenuta. Velocità massime 259, 353 e 335 km/h. Con Volo Assistito angoli più piccoli. `hover` è solo per quelli del computer.
 - Portaerei "Yankee Station" per gli aerei, "LHA Carrier" e le LZ Alpha, Bravo e Charlie solo per gli elicotteri.
 - SR-71: segna solo i bersagli a terra (obiettivi in giallo, contraerea in rosso), mai gli aerei, solo con l'SR-71 nella stratosfera (`G.STRATO`, 17.000 m) e dentro il suo ground radar (`recon` in 14-main). Ha 10 LGM e anche il radar aereo: il tasto dei modi (GND / RWS) passa dall'uno all'altro.
 - Quota massima di ogni aereo da Wikipedia (`CEIL` in 04-models, `T.ceil`).
@@ -168,7 +169,7 @@ I testi del gioco sono in inglese e in italiano (commenti e questa guida restano
 | 05-sites | città, ponti, basi, portaerei, contraerea, strade |
 | 06-fx, 07-audio | effetti; suoni |
 | 06b-meteo | **tempeste** (`G.meteo`): bufere di neve in Ucraina, di sabbia con tornado in Iraq, tifoni con fulmini e tornado in Vietnam. Posizioni dal seme e da `G.time` (uguali in multiplayer). Volume nella nebbia degli shader (`G.GLSL_STORM`, `uStorm0/1`); il tornado danneggia solo l'aereo del giocatore |
-| 08-plane | volo: `fly` aerei, `hover`/`loose` elicotteri (assistito/libero), `roll` a terra, cavi e catapulta; `MOUNT` posizione delle armi; danni; nebbia a Mach 1 e ad alti G |
+| 08-plane | volo: `fly` aerei, `loose` elicottero del giocatore, `hover` quelli del computer, `roll` a terra, cavi e catapulta; `MOUNT` posizione delle armi; danni; nebbia a Mach 1 e ad alti G |
 | 08b-avarie | **avarie del MAYDAY** (`G.FAIL`): cosa si rompe, quanto spesso, che effetto fa |
 | 09-weapons | proiettili, missili, flare, bombe, antiaerea |
 | 09c-kinzhal | volo, guida e traiettorie del Kinzhal (`G.KINZ`) |

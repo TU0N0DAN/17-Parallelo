@@ -138,8 +138,8 @@
      LOCK over it, blinking; once the missile is on its way to it the two diagonals of the square make an X, the square keeps blinking and the word goes */
   const half = e => Math.max(12 * MS, e.T ? U.clamp(e.T.span * 460 / Math.max(A.z, 60), 7, 60) : 0), rhomb = r => { X.moveTo(A.x, A.y - r); X.lineTo(A.x + r, A.y); X.lineTo(A.x, A.y + r); X.lineTo(A.x - r, A.y); X.closePath(); };
   const ringR = r => r * Math.SQRT2 + 3 * MS;      // the ring of a heat seeker that holds its target: just clear of the corners of the square
-  /* on the aircraft built in the East the marks of a LOCK are red, whatever the colour of the rest */
-  const lockC = () => LAWN === EAST ? FOE : LAWN;
+  /* the marks of a LOCK are red on every aircraft, whatever the colour of the rest; all white with the television camera on the whole screen */
+  const lockC = () => G.viewNow === 'tv' ? LAWN : FOE;
   const lockW = (x, y) => { X.font = '400 ' + Math.round(14 * MS) + 'px "Helvetica Neue", -apple-system, "Segoe UI Light", sans-serif'; X.textAlign = 'center'; const e = X.measureText('LOCK').width / 2 + 3; X.clearRect(x - e, y - 12 * MS, 2 * e, 14 * MS); X.fillStyle = lockC(); X.fillText('LOCK', x, y); };      // the lines of the sight and the flight data make room for the word
   /* held by a heat seeker, on the rail or on its way: its marks stand in place of the radar's */
   const warm = (p, e) => p.seek.kind === 'ir' && p.seek.state === 3 && p.seek.target === e || G.missiles.some(m => m.owner === p && m.W.kind === 'ir' && m.target === e && !m.fooled && !m.out);
@@ -679,7 +679,7 @@
   /* the place picked or held on the ground radar, seen through the glass */
   function held(p, cam) {
     const L = p.glock || p.gpick; if (!L || !L.alive) return; if (onLock(p, L.pos)) return; const on = !!p.glock, c = L.gun ? FOE : TGT, d = L.pos.distanceTo(p.pos); proj(L.pos, cam, A); if (!(A.z > 0 && A.x > pad(10) && A.x < w0 - pad(10) && A.y > roof(A.x) && A.y < h0 - pad(10) && !corner(A))) return;
-    if (!on || p.glockT >= G.ACQ || performance.now() % 240 < 130) { label(km(d), A.x, A.y + 4 * S, c, L.gun ? on ? 13 : 11 : on ? 16 : 13); if (on) text('LOCK', A.x, A.y + 20 * S, LOCKC, 13); }
+    if (!on || p.glockT >= G.ACQ || performance.now() % 240 < 130) { label(km(d), A.x, A.y + 4 * S, c, L.gun ? on ? 13 : 11 : on ? 16 : 13); if (on) text('LOCK', A.x, A.y + 20 * S, lockC(), 13); }
   }
   /* radar-assisted release, drawn like the F-111's sight. Upright green line: it stands where the locked target is seen (LOCK), or at the edge of the ring if that is further out; steer until it runs through the middle. Level green line, only with the
      autopilot on: how far the target still is, in time; it sinks towards the middle, a sixth of the ring above it at the moment of release (measured on the pictures of the real run: 0,37 0,27 0,17 0,08). The two triangles, alike, ride on the outer ring and lean with the upright line:

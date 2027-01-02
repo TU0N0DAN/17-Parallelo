@@ -84,7 +84,7 @@
     S.tone = gain(0, master); { const l = filt('lowpass', 3600, .5, S.tone); S.to = osc('triangle', 1175, l); }
     /* guns: one loop per calibre, opened and closed with a gain */
     const mkGun = (rate, low, dec) => buf(1, (d, sr) => { const T = sr / rate; for (let i = 0; i < d.length; i++) { const p = i % T, e = Math.exp(-p / sr * dec); d[i] = ((Math.random() * 2 - 1) * e * .8 + Math.sin(p / sr * U.TAU * low) * e * .7); } });
-    for (const [k, b, f] of [['vulcan', mkGun(100, 130, 240), 2600], ['gsh', mkGun(57, 85, 120), 1900], ['quad', mkGun(38, 110, 140), 2100], ['mini', mkGun(66, 150, 330), 3200], ['gau', mkGun(65, 62, 95), 1700]]) { const g = gain(0, master), l = filt('lowpass', f, .6, g); const s = loop(b); s.connect(l); N[k] = { g, l, f, s, v: 0 }; }
+    for (const [k, b, f] of [['vulcan', mkGun(100, 130, 240), 2600], ['gsh', mkGun(57, 85, 120), 1900], ['quad', mkGun(38, 110, 140), 2100], ['mini', mkGun(66, 150, 330), 3200], ['gau', mkGun(65, 62, 95), 1700], ['chain', mkGun(10, 58, 95), 1800]]) { const g = gain(0, master), l = filt('lowpass', f, .6, g); const s = loop(b); s.connect(l); N[k] = { g, l, f, s, v: 0 }; }
     /* missile warning */
     S.warn = gain(0, master); S.wo = osc('square', 1450, filt('lowpass', 3200, .6, S.warn));
     if (C.state !== 'running') C.resume();
@@ -130,7 +130,7 @@
      Each bomb keeps its own pitch (scarto) and the height it was let go from (ySgancio). Twelve at the most whistle at once, picked at random; one source for each voice, started once
      and never again as long as the voice stays on its bomb. When a bomb lands its voice goes to another one still in the air.
      The sound comes from the bomb: fainter the farther it is, nothing from HEAR metres on (a voice is only given to a bomb near enough to be heard) */
-  const MDAY = 100, VOCI = 12, HEAR = 1000, WH = [], near = o => U.clamp(1 - o.pos.distanceTo(G.camPos) / HEAR, 0, 1), sings = o => o.owner && o.owner.player && !o.rocket && (o.W.kind === 'bomb' || o.W.kind === 'nuke' || o.W.gps && o.k !== 'gbu31');
+  const MDAY = 100, VOCI = 12, HEAR = 1000, WH = [], near = o => U.clamp(1 - o.pos.distanceTo(G.camPos) / HEAR, 0, 1), sings = o => o.owner && o.owner.player && !o.rocket && (o.W.kind === 'bomb' || o.W.kind === 'nuke' || o.W.gps && !o.W.cruise && o.k !== 'gbu31');
   A.dropped = o => { o.scarto = .92 + Math.random() * .16; o.ySgancio = o.pos.y; };
   const pitch = o => {
     if (o.scarto === undefined) A.dropped(o); const ySuolo = G.W.ground(o.pos.x, o.pos.z) + (o.k === 'nuke' ? 360 : 0);      // the atomic bomb goes off above the ground
@@ -302,7 +302,7 @@
       if (queue.length && !TROUBLE.some(saying)) once(queue.shift(), .85); }
     whistle(paused);
     /* guns */
-    for (const q in N) { let w = 0, o = null; const up = (g, a) => { if (g > w) { w = g; o = a; } }; for (const a of G.planes) if (a.alive && !paused) { if (a.firing && !a.mute && a.T.gun && a.T.gun.snd === q) up(a === p ? (q === 'gsh' || q === 'gau' ? .75 : .62) * (far ? ear(a.pos.x, a.pos.y, a.pos.z)[1] : 1) : ear(a.pos.x, a.pos.y, a.pos.z)[1] * .42, a); if (a.turretOn && q === 'quad') up(a === p && !far ? .4 : ear(a.pos.x, a.pos.y, a.pos.z)[1] * .3, a); } if (o) { to(N[q].s.playbackRate, dop(o), .02); to(N[q].l.frequency, o === p ? N[q].f : veil(N[q].f, 800, shut), .03); } if (w !== N[q].v) { N[q].v = w; to(N[q].g.gain, w, w ? .006 : .035); } }
+    for (const q in N) { let w = 0, o = null; const up = (g, a) => { if (g > w) { w = g; o = a; } }; for (const a of G.planes) if (a.alive && !paused) { if (a.firing && !a.mute && a.T.gun && a.T.gun.snd === q) up(a === p ? (q === 'gsh' || q === 'gau' || q === 'chain' ? .75 : .62) * (far ? ear(a.pos.x, a.pos.y, a.pos.z)[1] : 1) : ear(a.pos.x, a.pos.y, a.pos.z)[1] * .42, a); if (a.turretOn && q === 'quad') up(a === p && !far ? .4 : ear(a.pos.x, a.pos.y, a.pos.z)[1] * .3, a); } if (o) { to(N[q].s.playbackRate, dop(o), .02); to(N[q].l.frequency, o === p ? N[q].f : veil(N[q].f, 800, shut), .03); } if (w !== N[q].v) { N[q].v = w; to(N[q].g.gain, w, w ? .006 : .035); } }
   };
   A.silence = () => { if (!C) return; for (const g of [E.out, E.rot, S.out, S.tone]) to(g.gain, 0, .05); for (const k in REC) if (TONES.has(k)) rec(k, 0); else say(k, false); for (const q of WH) to(q.g.gain, 0, .05); for (const v of PASS) to(v.out.gain, 0, .05); for (const q in N) { N[q].v = 0; to(N[q].g.gain, 0, .02); } };
 }

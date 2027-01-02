@@ -2,7 +2,7 @@
 {
   const U = G.U, W = G.W, fx = G.fx, V3 = THREE.Vector3, Q = THREE.Quaternion, R = U.rand, g0 = 9.81;
   const a1 = new V3(), a2 = new V3(), a3 = new V3(), dq = new Q(), Y = new V3(0, 1, 0);
-  const CM = 1, isBomb = W => W.kind === 'bomb' || (W.kind === 'agm' && !!(W.tv || W.laser || W.gps) && !W.hyper);
+  const CM = 1, isBomb = W => W.kind === 'bomb' || (W.kind === 'agm' && !!(W.tv || W.laser || W.gps) && !W.hyper && !W.cruise);
   const CONE = .088;                                     // 5 degrees between the nose and the axis she rolls round (see fly)
 
   /* stores hung under the wings: positions in firing order, last one drawn goes first */
@@ -20,11 +20,15 @@
     tu22: { fab500: hold([-.37, .37], [-.72], [-3.5, .3]), nuke: [[0, -.6, -1.6]] },
     ah1: { tow: [[1.43, -.62, -.25], [-1.43, -.62, -.25], [1.61, -.62, -.25], [-1.61, -.62, -.25]] },
     mi24: { at2: [[3.2, -1.42, -.5], [-3.2, -1.42, -.5], [3.52, -1.42, -.5], [-3.52, -1.42, -.5]] },
+    uh60: { agm114: [[2.66, -.28, -.6], [-2.66, -.28, -.6], [2.34, -.28, -.6], [-2.34, -.28, -.6], [2.66, .02, -.6], [-2.66, .02, -.6], [2.34, .02, -.6], [-2.34, .02, -.6]], hydra: [[1.72, -.1, -.6], [-1.72, -.1, -.6]], atas: [[1.84, -.06, -.5], [-1.84, -.06, -.5], [1.6, -.06, -.5], [-1.6, -.06, -.5]] },
+    ah64: { agm114: [1.42, 2.15].flatMap(x => [-.92, -.62].flatMap(y => [.16, -.16].flatMap(d => [[x + d, y, -.25], [-x - d, y, -.25]]))), hydra: [[2.15, -.72, -.25], [-2.15, -.72, -.25]], atas: [[2.78, -.14, -.3], [-2.78, -.14, -.3], [2.78, -.28, -.3], [-2.78, -.28, -.3]] },
+    ka52: { vikhr: [-.62, -.46].flatMap(y => [0, .17, -.17].flatMap(d => [[2.45 + d, y, .1], [-2.45 - d, y, .1]])), s8: [[1.75, -.6, .2], [-1.75, -.6, .2]], igla: [[3.2, -.5, 0], [-3.2, -.5, 0], [3, -.5, 0], [-3, -.5, 0]] },
+    mi28: { ataka: [-.84, -.64].flatMap(y => [.09, -.09, .27, -.27].flatMap(d => [[2.45 + d, y, 0], [-2.45 - d, y, 0]])), s8: [[1.75, -.74, .1], [-1.75, -.74, .1]], igla: [-.72, -.54].flatMap(y => [.1, -.1].flatMap(d => [[1.75 + d, y, 0], [-1.75 - d, y, 0]])) },
     f16: { aim9x: [[4.82, -.12, 1], [-4.82, -.12, 1]], aim120: [[3.7, -.42, .7], [-3.7, -.42, .7], [2.9, -.5, .4], [-2.9, -.5, .4]], mk82: [[1.9, -.62, .4], [-1.9, -.62, .4], [2.25, -.5, .4], [-2.25, -.5, .4], [2.07, -.95, .4], [-2.07, -.95, .4]] },
     f15: { aim9x: [[2.95, -.2, 1], [-2.95, -.2, 1], [3.35, -.2, 1], [-3.35, -.2, 1]], aim120: [[1.72, -.72, -1.4], [-1.72, -.72, -1.4], [1.72, -.72, 2.6], [-1.72, -.72, 2.6]], gbu31: [[3.15, -.62, 1], [-3.15, -.62, 1], [.45, -.98, .4], [-.45, -.98, .4]] },
     f18: { aim9x: [[5.85, -.08, 1.2], [-5.85, -.08, 1.2]], aim120: [[1.32, -.72, .6], [-1.32, -.72, .6], [3.6, -.5, .6], [-3.6, -.5, .6]], mk82: [[2.3, -.55, .6], [-2.3, -.55, .6], [3.6, -.55, .6], [-3.6, -.55, .6], [2.58, -.86, .6], [-2.58, -.86, .6], [2.02, -.86, .6], [-2.02, -.86, .6]], gbu31: [[.32, -1.05, .4], [-.32, -1.05, .4]] },
     mig29k: { r73: [[5, -.3, 1.7], [-5, -.3, 1.7], [4.2, -.32, 1.3], [-4.2, -.32, 1.3]], r77: [[3.4, -.38, .8], [-3.4, -.38, .8], [2.5, -.42, .4], [-2.5, -.42, .4]], fab500: [[2.5, -.6, .4], [-2.5, -.6, .4], [3.4, -.6, .9], [-3.4, -.6, .9]] },
-    mig31: { r73: [[5.1, .05, .6], [-5.1, .05, .6], [4.3, .08, .2], [-4.3, .08, .2]], r77: [[.75, -.95, -3], [-.75, -.95, -3], [.75, -.95, 1.6], [-.75, -.95, 1.6]], kinzhal: [[0, -1.32, .2]] },
+    mig31: { r73: [[5.1, .05, .6], [-5.1, .05, .6], [4.3, .08, .2], [-4.3, .08, .2]], r77: [[.75, -.95, -3], [-.75, -.95, -3], [.75, -.95, 1.6], [-.75, -.95, 1.6]], kinzhal: [[0, -1.32, .2]], scalp: [[.46, -1.2, .1], [-.46, -1.2, .1]] },
     /* AGM-62 (KAB-500T) on the outer racks, the LGBs inboard, the JDAMs closest to the body */
     a10: { agm62: [[5.9, -.82, .2], [-5.9, -.82, .2], [4.5, -1, .2], [-4.5, -1, .2]], gbu27: [[3.75, -.98, .2], [-3.75, -.98, .2], [3.2, -.98, .2], [-3.2, -.98, .2]], gbu31: [[0, -1.3, .2]] },
     su25: { kab500: [[4.8, -.52, .3], [-4.8, -.52, .3], [4.1, -.42, .3], [-4.1, -.42, .3]], gbu27: [[3.5, -.5, .3], [-3.5, -.5, .3], [2.85, -.44, .3], [-2.85, -.44, .3]], gbu31: [[0, -.98, .3]] },
@@ -152,7 +156,7 @@
       const pm = G.paneMat(), pane = (g, to) => { const e = new THREE.Mesh(g, pm); e.renderOrder = 4; to.add(e); return e; }; this.lid = undefined; this.lids = (M.lids || []).map(q => { const e = new THREE.Group(); if (q.g) e.add(new THREE.Mesh(q.g, skin)); if (q.pane) pane(q.pane, e); e.L = q; G.lidPose(e, q, 0); O.add(e); return e; }); this.cabin = [...this.lids]; if (M.crew) { this.crewM = add(M.crew); this.crewM.sense = G.SENSE.person; this.cabin.push(this.crewM); } if (M.pane) this.cabin.push(pane(M.pane, O));
       if (M.wingR) { this.wR = add(M.wingR, skin); this.wL = add(M.wingL, skin); this.wR.position.set(...M.pivot); this.wL.position.set(-M.pivot[0], M.pivot[1], M.pivot[2]); }
       if (M.prop) this.props = T.props.map(p => { const e = add(M.prop); e.position.set(...p); return e; });
-      if (M.rotor) { const H = T.heli; this.rotor = add(M.rotor); this.rotor.position.set(0, H.main[0], H.main[1]); this.tailR = add(M.tailR); this.tailR.position.set(H.tail[0], H.tail[1], H.tail[2]); this.disc = disc(H.main[2]); this.disc.position.copy(this.rotor.position); this.disc.renderOrder = 6; O.add(this.disc); }
+      if (M.rotor) { const H = T.heli; this.rotor = add(M.rotor); this.rotor.position.set(0, H.main[0], H.main[1]); if (M.rotor2) { this.rotor2 = add(M.rotor2); this.rotor2.position.set(0, H.main[0] + H.coax, H.main[1]); } if (M.tailR) { this.tailR = add(M.tailR); this.tailR.position.set(H.tail[0], H.tail[1], H.tail[2]); } this.disc = disc(H.main[2]); this.disc.position.copy(this.rotor.position); this.disc.renderOrder = 6; O.add(this.disc); }
       if (M.doorL) { const dm = W.matDoor(), ds = G.matSkin(this.paint, 'door'); this.doors = [1, -1].map(s => { const e = add(M.doorL, ds); e.position.set(-s * M.hinge[0], M.hinge[1], 0); if (s < 0) e.scale.x = -1; e.s = s; return e; }); this.holdM = add(M.hold, dm); this.holdM.visible = false; }
       this.hookK = 0; this.hookSet = false; if ((this.livery || this.player) && M.hook) { this.hookM = add(M.hook); this.hookM.position.set(0, T.hook[0], T.hook[1]); }
       const bk = G.airbrakes(type); this.bk = bk.map(b => { const e = add(b.g); e.position.set(...b.at); e.visible = false; e.ax = b.ax; e.max = b.max; return e; });
@@ -424,7 +428,7 @@
       G.shake = Math.min(1.6, G.shake + .9); G.audio.radio(); G.audio.broken(this); G.FAIL.strike(this); }
     jam(k) {
       const D = this.dmg, h = !!this.T.heli, s = Math.random() < .5 ? -1 : 1, more = D[k] > 0; D[k] = Math.min(1, D[k] + .5); if (k === 'ai' && !more) D.sa = s; if (k === 'ru' && !more) D.sr = s;
-      const n = h ? { el: TX('Pitch control', 'Comando di beccheggio'), ai: TX('Roll control', 'Comando di rollio'), ru: TX('Tail rotor', 'Rotore di coda') }[k] : { el: TX('Elevator', 'Elevatore'), ai: TX('Ailerons', 'Alettoni'), ru: TX('Rudder', 'Timone') }[k], m = k === 'ai' && !h ? 'i' : 'o'; G.say(n + (more ? TX(' almost useless', ' quasi fuori uso') : TX(' damaged', ' danneggiat' + m)), more ? 'heavy' : 'medium', 3.4); if (!G.audio.broken(this)) G.audio.deny();
+      const n = h ? { el: TX('Pitch control', 'Comando di beccheggio'), ai: TX('Roll control', 'Comando di rollio'), ru: this.T.heli.coax ? TX('Rudders', 'Timoni') : TX('Tail rotor', 'Rotore di coda') }[k] : { el: TX('Elevator', 'Elevatore'), ai: TX('Ailerons', 'Alettoni'), ru: TX('Rudder', 'Timone') }[k], m = k === 'ai' && !h ? 'i' : 'o'; G.say(n + (more ? TX(' almost useless', ' quasi fuori uso') : TX(' damaged', ' danneggiat' + m)), more ? 'heavy' : 'medium', 3.4); if (!G.audio.broken(this)) G.audio.deny();
     }
     /* the controls as they arrive at the surfaces: less travel, and a pull to one side to be held against */
     limp() { const D = this.dmg, c = this.ctrl, air = this.ground ? 0 : 1; if (D.el) c.pitch *= 1 - .6 * D.el; if (D.ai) c.roll = U.clamp(c.roll * (1 - .6 * D.ai) + D.sa * .07 * D.ai * air, -1, 1); if (D.ru) c.yaw = U.clamp(c.yaw * (1 - .7 * D.ru) + D.sr * .22 * D.ru * air, -1, 1);
@@ -541,7 +545,7 @@
         const ally = e.side !== this.foe; if (!e.alive || (ally && (!this.player || e === this || e.ground))) continue; a1.copy(e.pos).sub(this.pos); const d = a1.length(); if (d > Math.max(K.max * 1.5, this.player ? G.IRMAX * 1.12 : 5600)) continue; a1.divideScalar(d);
         const mine = s.kind === 'ir' && this.player, off = mine ? G.offRing(this, e) : Math.acos(U.clamp(a1.dot(this.f), -1, 1)), held = s.state === 3 && s.target === e, cone = mine ? G.ircNow() : held ? K.gimbal : K.cone; if (off > cone * (held || mine ? 1 : 1.25)) continue;      // the player's heat seeker sees what is inside its ring and nothing else: out of the ring, no lock
         const asp = Math.acos(U.clamp(e.f.dot(a1), -1, 1)); let max = K.max, ok = true, no = '';
-        if (s.kind === 'ir' && this.player) { max = G.IRMAX; if (!K.all && asp > Math.PI / 2) { ok = false; no = TX('Get behind the target', 'Mettiti dietro al bersaglio'); } }      // the player's: 5 nm, anywhere in the rear half; AIM-9X and R-73 from every side
+        if (s.kind === 'ir' && this.player) { max = Math.min(G.IRMAX, K.run || 1e9); if (!K.all && asp > Math.PI / 2) { ok = false; no = TX('Get behind the target', 'Mettiti dietro al bersaglio'); } }      // the player's: 5 nm, anywhere in the rear half; AIM-9X and R-73 from every side
         else if (s.kind === 'ir') { max *= (e.ab ? 1.25 : .45 + e.rpm * .3 + e.thr * .25) * U.lerp(1, .5, U.clamp(asp / Math.PI, 0, 1)); if (asp > K.aspect) { ok = false; no = K === G.WPN.k13 ? TX('K-13: get on the enemy’s tail', 'K-13: mettiti in coda al nemico') : TX('Get behind the target', 'Mettiti dietro al bersaglio'); } }
         if (s.kind !== 'ir' || !this.player) max = Math.min(max, K.life * (K.mean * (this.speed * .75 + K.spd) - e.vel.dot(a1)));      // and never where the missile would run out before getting there
         if (d > max) { ok = false; no = no || TX('Target too far', 'Bersaglio lontano'); } if (d < K.min * .8) { ok = false; no = TX('Too close', 'Troppo vicino'); } if (s.kind === 'radar' && (G.chaffed(e) || G.inClutter(e) || G.low(this) || G.meteo.radar(this.pos, e.pos, this.id))) ok = false; if (off > cone) ok = false;
@@ -590,7 +594,7 @@
       const T = this.T, p = this.pos, far = p.distanceToSquared(G.camPos) > 1.4e6; this.hood(dt); for (const e of this.cabin) e.visible = !far && !this.left && (e !== this.crewM || G.fine() > 1); this.wheels(dt); this.sync();
       { const k = this.gearK; this.gearM.visible = k > .04; if (this.gearM.visible) { this.gearM.scale.y = .1 + .9 * k; this.gearM.position.y = (1 - k) * T.gear * -.12; } }
       if (this.rotor) {
-        const H = T.heli, k = this.rpm; this.spin += dt * k * H.main[4]; this.rotor.rotation.y = this.spin; this.tailR.rotation.x = this.spin * 4.7; this.disc.visible = k > .45; this.rotor.visible = !far || k < .5;
+        const H = T.heli, k = this.rpm; this.spin += dt * k * H.main[4]; this.rotor.rotation.y = this.spin; if (this.tailR) this.tailR.rotation.x = this.spin * 4.7; this.disc.visible = k > .45; this.rotor.visible = !far || k < .5; if (this.rotor2) { this.rotor2.rotation.y = -this.spin; this.rotor2.visible = this.rotor.visible; }
         const g = this.agl; if (k > .6 && g < 19 && !far && (this.wash = (this.wash || 0) - dt) < 0) { this.wash = .22; const wet = W.isWater(p.x, p.z); fx.ring(p.x, p.y - g + .7, p.z, 4, 21, .95, wet ? 0xeaf4f6 : 0xe2d6b8, .34 * (1 - g / 21), .42); }
         if (k > .6 && g < 14 && !far && Math.random() < dt * 16) { const an = R(0, 6.28), r = R(7, 11), wet = W.isWater(p.x, p.z), y = p.y - g + .8, px = p.x + Math.cos(an) * r, pz = p.z + Math.sin(an) * r; if ((px - G.camPos.x) ** 2 + (pz - G.camPos.z) ** 2 > 260) fx.puff(p.x + Math.cos(an) * r, y, p.z + Math.sin(an) * r, Math.cos(an) * R(9, 16), R(1, 4), Math.sin(an) * R(9, 16), .35, R(1, 1.9), R(.5, .9), wet ? 0xdfe9ec : 0xb9a988, wet ? 0xeef4f5 : 0xcdc2aa, { drag: 1.6 }); }
       }

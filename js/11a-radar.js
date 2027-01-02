@@ -12,8 +12,8 @@
   G.fullSet = p => !!FULL[p.type];
   G.rmodes = p => !p.T.scope ? [] : p.T.gscope ? ['gnd', 'rws'] : !G.sparrow(p) ? ['rws'] : FULL[p.type] ? ['rws', 'tws', 'bore', 'irst'] : ['rws', 'bore'];
   G.rmodeOf = p => p.gscope ? 'gnd' : p.rmode;
-  /* which setting is under the finger: the cursor (TDC), always there; the offset, RWS only: the two arrows outside the scope; the range, where the set has more than one and distance counts */
-  G.rsubs = p => { if (!p.T.scope && !p.T.gscope) return []; const m = G.rmodeOf(p); return ['tdc', ...(m === 'rws' ? ['ofs'] : []), ...(m !== 'irst' && G.ranges(p) ? ['rng'] : [])]; }; G.rsub = 'tdc';
+  /* which setting is under the finger: the cursor (TDC), always there; the offset, RWS only: the two arrows outside the scope; the range, where the set has more than one and distance counts. The MiG-21 has none: neither the round key nor the green stick (Vincenzo, 2/1/2027) */
+  G.rsubs = p => { if (!p.T.scope && !p.T.gscope || p.T.base === 'mig21') return []; const m = G.rmodeOf(p); return ['tdc', ...(m === 'rws' ? ['ofs'] : []), ...(m !== 'irst' && G.ranges(p) ? ['rng'] : [])]; }; G.rsub = 'tdc';
   G.subNow = p => { const l = G.rsubs(p); return l.includes(G.rsub) ? G.rsub : l[0] || ''; };
 
   /* ---------- where the antenna looks, and where a thing goes on the scope: across -1 to 1, upwards 0 to 1. With IRST upwards is not distance but height over the horizon, because distance is what it does not measure ---------- */
@@ -58,7 +58,7 @@
   /* ---------- the cursor of the scope (TDC): its own small stick moves it (G.tdc.x, .y, from 13-ui), and the contact under it is designated, the one that LOCK takes. In BORE there is nothing on the scope to point at: the stick turns the eyes, and the BORE circle with them. On the ground radar it picks a target on the map (mapCursor) ---------- */
   const C = G.tdc = { x: 0, y: 0, az: 0, r: .5, on: false, t: 99, under: null };
   const cursor = (p, dt) => {
-    if (p.gscope) return; const live = (p.radar || p.irst) && !p.bore; C.live = live; if (live && C.on && G.subNow(p) === 'ofs') { G.moveGate(p, C.x * .85 * dt, -C.y * .85 * dt); return; } if (!live) { C.under = null; C.t = 99; if (C.on && p.bore && p.radar) { const L = G.look, v = G.viewNow; if (v === 'cabina' || v === 'insegui') { L.x = v === 'cabina' ? U.clamp(L.x + C.x * 1.1 * dt, -2.7, 2.7) : U.wrap(L.x + C.x * 1.1 * dt); L.y = U.clamp(L.y - C.y * .9 * dt, -1.2, 1.2); } } return; } C.t = C.on ? 0 : C.t + dt;
+    if (p.gscope) return; const live = (p.radar || p.irst) && !p.bore && !!G.subNow(p); C.live = live; if (live && C.on && G.subNow(p) === 'ofs') { G.moveGate(p, C.x * .85 * dt, -C.y * .85 * dt); return; } if (!live) { C.under = null; C.t = 99; if (C.on && p.bore && p.radar) { const L = G.look, v = G.viewNow; if (v === 'cabina' || v === 'insegui') { L.x = v === 'cabina' ? U.clamp(L.x + C.x * 1.1 * dt, -2.7, 2.7) : U.wrap(L.x + C.x * 1.1 * dt); L.y = U.clamp(L.y - C.y * .9 * dt, -1.2, 1.2); } } return; } C.t = C.on ? 0 : C.t + dt;
     if (C.on) { C.az = U.clamp(C.az + C.x * 1.25 * dt, -1, 1); C.r = U.clamp(C.r - C.y * .8 * dt, 0, 1); }
     let t = null, s = .13; for (const e of G.contacts) { const [u, v] = G.scopeAt(p, e), d = Math.hypot((u - C.az) * .62, v - C.r); if (d < s) { s = d; t = e; } }
     if (t && t !== C.under && C.on) { p.target = t; G.tgtLock = true; G.audio.sel(); } C.under = C.t < 15 ? t : null;

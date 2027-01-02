@@ -9,6 +9,8 @@
   const GUNS = { ink: '#c9ffd9', dim: 'rgba(201,255,217,.7)', red: '#ff5b45', amb: '#ffbe3d', grn: '#7dffa0' };      // the gunship's Guns view, and the helicopters' gun camera, keep the colours it was born with, and the dark outline
   const hue = () => { const p = G.player, tv = !!p && G.viewNow === 'tv', gun = !!p && (!!p.T.broad || !!p.T.heli) && G.viewNow === 'mirino', c = tv ? '#fff' : gun ? GUNS.ink : p && !p.west ? EAST : WEST; document.body.classList.toggle('broad', !!p && (!!p.T.broad || !!p.T.heli)); if (c === LAWN) return; LAWN = RED = LOCKC = CANARY = AMB = GRN = col.ink = col.dim = c; if (gun) { RED = LOCKC = GUNS.red; AMB = CANARY = GUNS.amb; GRN = GUNS.grn; col.dim = GUNS.dim; } document.body.classList.toggle('gunv', gun); document.body.classList.toggle('tvw', tv); if (!tv) document.body.classList.toggle('east', c === EAST); };      // the television camera on the whole screen: all white
   const SCR = { red: '#ff5b45', amb: '#ffbe3d', grn: '#7dffa0' };
+  /* the sights of the unguided bombs and of the nuclear bomb keep the colours they were first drawn with, not the single HUD one: amber mark, red when over the target, red bombing sight with green lines and pale triangles */
+  const BOMB = '#ffbe3d', BHOT = '#ff5b45', BLINE = '#7dffa0', bink = () => G.player && !G.player.west ? '#fff0b8' : '#c9ffd9';
   const FOE = '#ff0000', MID = '#ff8a00', OWN = '#2257f0', TGT = '#ffbe3d', STAR = '#ffd400', HOME = '#7dffa0', MEN = '#c25bff', edge = c => c === OWN ? 'rgba(226,236,255,.6)' : GL ? 'rgba(4,16,10,.5)' : 'rgba(8,14,18,.62)';
   const thrEl = document.getElementById('thr-r');
   /* GL: set while the drawing goes on the combiner glass of the cockpit (combiner) instead of the whole screen: w0 and h0 are then the glass, in the same pixels as the screen; f: pixels for a tangent of 1; n: 0 from the seat, 1 up close, when the names come up too */
@@ -314,7 +316,7 @@
     } else if (k.tv && wp.n > 0) {                       // the television bomb: a frame on what its camera holds
       const r = 13 * S, t = p.tvp ? p.tvp.pos : null; if (t) { proj(t, cam, A); if (A.z > 0) { const c = s.state === 3 ? RED : AMB; cross(A.x, A.y, (s.state === 3 ? 9 : 6) * S, c); label(km(t.distanceTo(p.pos)), A.x, A.y - r - 2 * S, c, 13); } }
     } else if (k.kind === 'rocket' && wp.n > 0) { proj(G.rktPt, cam, A); if (A.z > 0 && A.y < h0 - 6) { path(() => { X.moveTo(A.x + 12 * S, A.y); X.arc(A.x, A.y, 12 * S, 0, 7); }, AMB, 2); X.fillStyle = AMB; X.fillRect(A.x - 1.5, A.y - 1.5, 3, 3); }
-    } else if (G.sight.ok) { if (T.bay && p.bay < .95) label(TX('Bay doors opening', 'Stiva in apertura'), bx, by + 40 * S, AMB, 13); proj(G.sight.pos, cam, A); if (A.z > 0 && A.y < h0 - 6) { path(() => { X.moveTo(A.x - 14, A.y); X.lineTo(A.x + 14, A.y); X.moveTo(A.x, A.y - 14); X.lineTo(A.x, A.y + 14); X.moveTo(A.x + 9, A.y); X.arc(A.x, A.y, 9, 0, 7); }, AMB, 2); } }
+    } else if (G.sight.ok) { if (T.bay && p.bay < .95) label(TX('Bay doors opening', 'Stiva in apertura'), bx, by + 40 * S, AMB, 13); proj(G.sight.pos, cam, A); if (A.z > 0 && A.y < h0 - 6) { path(() => { X.moveTo(A.x - 14, A.y); X.lineTo(A.x + 14, A.y); X.moveTo(A.x, A.y - 14); X.lineTo(A.x, A.y + 14); X.moveTo(A.x + 9, A.y); X.arc(A.x, A.y, 9, 0, 7); }, BOMB, 2); } }
   }
   /* ---------- the gunship's sight: a cross on the point the guns are laid on, the distance, how long before the piece is loaded again. In the other views only the frame on what they have found ---------- */
   const gd = { x: 0, y: 0 };
@@ -383,15 +385,15 @@
   /* ---------- bombsight ---------- */
   function scope(p, cam) {
     const r = Math.min(w0 * .48, h0 * .4); proj(G.sight.pos, cam, B); X.fillStyle = 'rgba(6,9,10,.86)'; X.beginPath(); X.rect(0, 0, w0, h0); X.arc(cx, cy, r, 0, U.TAU, true); X.fill();
-    path(() => { X.moveTo(cx + r, cy); X.arc(cx, cy, r, 0, 7); }, col.dim, 2); path(() => { X.moveTo(cx - r, B.y); X.lineTo(B.x - 12, B.y); X.moveTo(B.x + 12, B.y); X.lineTo(cx + r, B.y); X.moveTo(B.x, cy - r); X.lineTo(B.x, B.y - 12); X.moveTo(B.x, B.y + 12); X.lineTo(B.x, cy + r); for (let i = -4; i <= 4; i++) if (i) { X.moveTo(B.x - 5, B.y + i * r / 5); X.lineTo(B.x + 5, B.y + i * r / 5); } }, col.ink, 1.3); path(() => { X.moveTo(B.x + 24, B.y); X.arc(B.x, B.y, 24, 0, 7); }, AMB, 1.6);
+    path(() => { X.moveTo(cx + r, cy); X.arc(cx, cy, r, 0, 7); }, bink(), 2); path(() => { X.moveTo(cx - r, B.y); X.lineTo(B.x - 12, B.y); X.moveTo(B.x + 12, B.y); X.lineTo(cx + r, B.y); X.moveTo(B.x, cy - r); X.lineTo(B.x, B.y - 12); X.moveTo(B.x, B.y + 12); X.lineTo(B.x, cy + r); for (let i = -4; i <= 4; i++) if (i) { X.moveTo(B.x - 5, B.y + i * r / 5); X.lineTo(B.x + 5, B.y + i * r / 5); } }, bink(), 1.3); path(() => { X.moveTo(B.x + 24, B.y); X.arc(B.x, B.y, 24, 0, 7); }, BOMB, 1.6);
   }
-  function aimText(p) { const r = Math.min(w0 * .48, h0 * .4), o = G.nearObj, d = o ? Math.hypot(o.o.x - G.sight.pos.x, o.o.z - G.sight.pos.z) : 1e9; text(p.weapon.W.short, cx, cy - r + 26 * S, col.ink, 14); if (d < 420) text(TX('RELEASE', 'SGANCIA'), cx, cy + r - 34 * S, RED, 19); else if (o && o.d < NEAR) text(o.o.name + ' ' + km(d), cx, cy + r - 34 * S, AMB, 13); }
+  function aimText(p) { const r = Math.min(w0 * .48, h0 * .4), o = G.nearObj, d = o ? Math.hypot(o.o.x - G.sight.pos.x, o.o.z - G.sight.pos.z) : 1e9; text(p.weapon.W.short, cx, cy - r + 26 * S, bink(), 14); if (d < 420) text(TX('RELEASE', 'SGANCIA'), cx, cy + r - 34 * S, BHOT, 19); else if (o && o.d < NEAR) text(o.o.name + ' ' + km(d), cx, cy + r - 34 * S, AMB, 13); }
 
   /* cross-hairs on the small bombsight picture */
   function insight(p) {
-    const b = G.pipBox, x = b.x + b.w / 2, y = b.y + b.h / 2, o = G.nearObj, d = o ? Math.hypot(o.o.x - G.sight.pos.x, o.o.z - G.sight.pos.z) : 1e9, hot = d < (p.weapon.W.kind === 'nuke' ? 1100 : 380), c = hot ? RED : AMB;
+    const b = G.pipBox, x = b.x + b.w / 2, y = b.y + b.h / 2, o = G.nearObj, d = o ? Math.hypot(o.o.x - G.sight.pos.x, o.o.z - G.sight.pos.z) : 1e9, hot = d < (p.weapon.W.kind === 'nuke' ? 1100 : 380), c = hot ? BHOT : BOMB;
     path(() => { X.moveTo(b.x + 4, y); X.lineTo(x - 9, y); X.moveTo(x + 9, y); X.lineTo(b.x + b.w - 4, y); X.moveTo(x, b.y + 4); X.lineTo(x, y - 9); X.moveTo(x, y + 9); X.lineTo(x, b.y + b.h - 4); X.moveTo(x + 14, y); X.arc(x, y, 14, 0, 7); }, c, 1.2);
-    if (hot) text(TX('RELEASE', 'SGANCIA'), x, b.y + b.h - 6, RED, 12);
+    if (hot) text(TX('RELEASE', 'SGANCIA'), x, b.y + b.h - 6, BHOT, 12);
   }
 
   /* the Kinzhal's panel (09c-kinzhal), in the place where others have a camera, or right under the picture when there is one. Before the launch: what it is aimed at, how far, how long it will take and what is missing; in the air: phase, speed, height, distance and
@@ -688,17 +690,17 @@
     const f111 = p.type === 'f111'; if (f111 && p.wi < 0) return;      // weapons off: no sight
     let q = G.assist(p); const now = G.time; if (q && q.al >= 0) past = q.bomb && q.t < .3 && Math.abs(q.off) < 150 ? { q, p, at: now } : null; else { const o = past, L = p.glock, wp = p.weapon; if (!o || o.p !== p || now < o.at || L && L !== o.L || p.ground || !wp || wp.W.kind !== 'bomb' || o.q.t - (now - o.at) < -7) { past = null; q = null; } else q = { ...o.q, t: o.q.t - (now - o.at), auto: !!G.auto, bomb: true }; }
     if (!q && !f111) return; if (past && p.glock) past.L = p.glock; let x = cx, y = cy; if (view !== 'mirino') { proj(w.copy(p.pos).addScaledVector(p.f, 1400), cam, B); if (B.z < 0) return; x = B.x; y = B.y; }
-    const r = GL ? Math.min(46 * S, w0 * .3) : 46 * S, c = RED; if (f111 || q.bomb) {
+    const dumb = q && q.bomb || !!p.weapon && (p.weapon.W.kind === 'bomb' || p.weapon.W.kind === 'nuke'), r = GL ? Math.min(46 * S, w0 * .3) : 46 * S, c = dumb ? BHOT : RED, ink = dumb ? bink() : col.ink; if (f111 || q.bomb) {
       path(() => { for (const k of [1, .58]) { X.moveTo(x + r * k, y); X.arc(x, y, r * k, 0, 7); } for (const a of [0, 90, 180, 270]) { const u = Math.sin(a * D), v = Math.cos(a * D); X.moveTo(x + u * r * .84, y + v * r * .84); X.lineTo(x + u * r * 1.2, y + v * r * 1.2); X.moveTo(x + u * r * .5, y + v * r * .5); X.lineTo(x + u * r * .66, y + v * r * .66); } for (const a of [-60, -30, 60]) { const u = Math.sin(a * D), v = Math.cos(a * D); X.moveTo(x + u * r, y + v * r); X.lineTo(x + u * r * 1.14, y + v * r * 1.14); }
         for (const s of [-1, 1]) { const e = x + s * r * 1.24; X.moveTo(e, y - r * .78); X.lineTo(e, y + r * .66); for (let i = 0; i < 9; i++) { const v = y + r * (-.7 + i * .16); X.moveTo(e, v); X.lineTo(e + s * r * (i % 4 ? .09 : .17), v); } } }, c, 1.5);
       path(() => { X.arc(x, y, r * .95, Math.PI * .68, Math.PI); }, c, 3.4); X.fillStyle = c; X.fillRect(x - 1.5, y - 1.5, 3, 3);
     }
     if (!q) return;
-    const bar = q.bar = q.bar !== undefined ? q.bar : U.clamp(Math.tan(U.clamp(q.bomb && q.al < q.run ? Math.atan2(q.off, q.run) : q.err, -1.2, 1.2)) * (GL ? GL.f : cam.projectionMatrix.elements[0] * w0 / 2) / r, -.93, .93), LINE = GRN;
+    const bar = q.bar = q.bar !== undefined ? q.bar : U.clamp(Math.tan(U.clamp(q.bomb && q.al < q.run ? Math.atan2(q.off, q.run) : q.err, -1.2, 1.2)) * (GL ? GL.f : cam.projectionMatrix.elements[0] * w0 / 2) / r, -.93, .93), LINE = dumb ? BLINE : GRN;
     path(() => { X.moveTo(x + bar * r, y - r); X.lineTo(x + bar * r, y + r * .95); }, LINE, 2.2); if (!q.bomb) return;
     if (q.auto) { const v = y - r * Math.min(.93, .17 * Math.sqrt(Math.max(0, 1 + q.t / 9))); path(() => { X.moveTo(x - r * .93, v); X.lineTo(x + r * .93, v); }, LINE, 2.2); }
     const at = .375 + .96 * bar, near = 1 - .85 * bar * bar, tri = (an, c) => { const s = Math.sin(an), k = Math.cos(an), a = r * 1.02, b = r * 1.2, t = r * .11; X.beginPath(); X.moveTo(x + s * a, y + k * a); X.lineTo(x + s * b + k * t, y + k * b - s * t); X.lineTo(x + s * b - k * t, y + k * b + s * t); X.closePath(); X.fillStyle = c; X.fill(); };
-    tri(at, col.ink); tri(at + U.clamp(q.t * 1.5, -14, 50) * near * D, col.ink); if (q.t < .1 && q.t > -.9 && Math.abs(q.off) < 70) text(TX('RELEASE', 'SGANCIA'), x, y + r * 1.24 + 20 * S, RED, 19);
+    tri(at, ink); tri(at + U.clamp(q.t * 1.5, -14, 50) * near * D, ink); if (q.t < .1 && q.t > -.9 && Math.abs(q.off) < 70) text(TX('RELEASE', 'SGANCIA'), x, y + r * 1.24 + 20 * S, c, 19);
   }
   function around(p) { if (p.dmg.elec > 1) return; const q = box(), r = q.q, x = q.x1 - r, y = q.y + q.h + 8 * I.k + r; warnOn(X, p, x, y, r); }
   /* with the gyroscope on, a very small red square right after the gyroscope's own button (#b-gyro in the css: 88 from the middle, 36 wide, 28 high): the dot is the stick the phone is holding (right with a roll to the right, down when pulling), never out of it */

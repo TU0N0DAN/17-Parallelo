@@ -66,7 +66,14 @@
   const drop = (m, dt) => {
     m.ph = 4; m.cx = m.cy = 0; b.copy(m.pos); const air = Math.exp(-Math.max(0, m.pos.y) / 7800), v = m.speed; c.copy(m.dir).multiplyScalar(Math.max(60, v - Z.DRAG * 9 * air * v * v * dt)); c.y -= GR * 2 * dt; m.speed = c.length(); m.dir.copy(c).divideScalar(m.speed); level(m, .6 * dt); m.mach = m.speed / sound(m.pos.y); m.pos.addScaledVector(m.dir, m.speed * dt); return touch(m);
   };
+  /* its path from the side, for the panel: m.tr holds [metres flown over the ground, height], so the line only ever goes forward, whichever way it turns. m.long is how long the whole drawing is: as far as its target, or, flown by hand,
+     as far as its fuel can take it; it changes smoothly from one to the other. m.hi: the highest it has been */
+  const trace = (m, dt) => {
+    const p = m.pos, l = m.tr || (m.tr = []), e = l[l.length - 1]; if (!e) { m.gone = 0; m.long = m.d0; m.hi = p.y; } else m.gone += Math.hypot(p.x - m.ox, p.z - m.oz); m.ox = p.x; m.oz = p.z; m.hi = Math.max(m.hi, p.y); if (!e || m.gone - e[0] > 250 || Math.abs(p.y - e[1]) > 250) l.push([m.gone, p.y]);
+    const to = m.nk.to, w = m.hand ? m.ph === 4 ? m.long : m.gone + Z.MAX - m.run : m.gone + Math.hypot(to.x - p.x, to.z - p.z); m.long = Math.max(1, m.gone, m.long + (w - m.long) * Math.min(1, 2.5 * dt));
+  };
   Z.fly = (m, dt) => {
+    trace(m, dt);
     if (m.t < 0) { m.pos.addScaledVector(m.dv, dt); m.fall += GR * dt; m.pos.y -= m.fall * dt; m.speed = m.dv.length(); return false; }
     const n = m.nk; for (let i = 0; i < m.gd.by.length; i++) m.st[i] = Z.SENSORS[m.gd.by[i]].run(m, n, dt); n.aim.copy(n.to).add(n.e); n.aim.y = Math.max(n.to.y, W.ground(n.aim.x, n.aim.z)); if (n.got) n.aim.lerp(n.eye, 1);
     m.target.pos.copy(n.aim); const dx = n.aim.x - m.pos.x, dz = n.aim.z - m.pos.z, d = Math.hypot(dx, dz), h = m.pos.y - n.aim.y, v = m.speed;

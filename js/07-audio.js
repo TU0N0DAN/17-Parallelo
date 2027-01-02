@@ -10,7 +10,7 @@
     flare: 'flareshot', trafUs: 'traffic-usa', trafMig: 'traffic-mig', bankUs: 'bank-angle-usa', aoaMig: 'aoa-mig', altUs: 'alt-usa', altMig: 'alt-mig', stallUs: 'stall-usa', stallMig: 'stall-mig', gbreath: 'gbreath', breath: 'breath', boom: 'sonic-boom', kinzhal: 'kinzhal',
     samMig: 'sam-mig', brkMig: 'brk-mig', fireMig: 'fire-mig', engMig: 'eng-dmg-mig', hydMig: 'hydro-mig', gearDmgMig: 'gear-dmg-mig', fuelOutMig: 'fuel-out-mig', lowFuelMig: 'lowfuel-mig', fireUs: 'fire-usa', gMig: 'gwarn-mig', brkUs: 'brk-usa', gUs: 'overg-usa' }, REC = {};
   /* the voices that tell a Russian-built aircraft what has gone wrong with her: one at a time, in this order, each said once */
-  let gOver = false; const GWARN = 10;      // the G warning only above 10 G, the same on every aircraft
+  let gOver = false; const gWarn = T => T.big ? .8 * (1 + T.pitch * T.vCorner / 9.81) : 10;      // the G warning only above 10 G; the bombers, which cannot pull that much, lower
   const TROUBLE = ['fireMig', 'engMig', 'hydMig', 'gearDmgMig', 'fuelOutMig', 'lowFuelMig'], told = new Set(); let queue = [];
   /* seconds of silence between one round and the next of the voices that go on in a loop */
   const PAUSE = { flareUs: 3, flareMig: 3, ejectMig: 2, fireUs: .6 }, pad = (b, s) => { if (!s) return b; const q = C.createBuffer(b.numberOfChannels, b.length + Math.round(s * b.sampleRate), b.sampleRate); for (let i = 0; i < b.numberOfChannels; i++) q.getChannelData(i).set(b.getChannelData(i)); return q; };
@@ -294,8 +294,8 @@
     gbT = !live ? 0 : G.strain !== 0 ? .5 : gbT - dt; if (gbT > 0) puff = true; rec('gbreath', gbT > 0 ? .85 : 0); rec('breath', live && puff && gbT <= 0 ? .85 : 0);
     say('ejectMig', live && p.mayday && (p.doom || p.dmg.fire > 0) && !p.ground && !heli && !p.west, .8);      // and on their aircraft the voice that says to get out, two seconds between rounds
     say('fireUs', live && p.mayday && p.dmg.fire > 0 && !heli && p.west, .85);      // American aircraft: FIRE over and over, for as long as the FIRE warning is on
-    /* the G warning, once for each manoeuvre above GWARN; it is ready again when the G has gone down */
-    if (!live || heli) gOver = false; else if (!gOver && p.gload > GWARN) { gOver = true; once(p.west ? 'gUs' : 'gMig', .85); } else if (gOver && p.gload < GWARN * .65) gOver = false;
+    /* the G warning, once for each hard manoeuvre (gWarn); it is ready again when the G has gone down */
+    if (!live || heli) gOver = false; else if (!gOver && p.gload > gWarn(T)) { gOver = true; once(p.west ? 'gUs' : 'gMig', .85); } else if (gOver && p.gload < gWarn(T) * .65) gOver = false;
     /* MiG, Su, Tu (and the Mi): fire, engine, hydraulics, gear, fuel gone and fuel low. Each one once, when it happens (again only if it was mended in between), one after the other and never on top of each other */
     if (live) { const D = p.dmg, now = !p.west && { fireMig: p.mayday && D.fire > 0, engMig: p.mayday ? G.FAIL.engine(p) > 0 : !heli && p.hp < T.hp * .3, hydMig: D.hyd > 0, gearDmgMig: D.gear > 0, fuelOutMig: p.fuel <= 0, lowFuelMig: p.fuel > 0 && p.fuel <= .25 };
       for (const k of TROUBLE) if (!now[k]) { told.delete(k); queue = queue.filter(q => q !== k); } else if (!told.has(k)) { told.add(k); queue.push(k); }

@@ -69,8 +69,8 @@
     end() { this.off = true; }
   }
   fx.trail = o => new Trail(o);
-  /* missiles: from the ground a white trail as long as the whole flight, which goes on opening sideways like a cone and is gone 60 seconds after it was made; from the air only the first 4 seconds of smoke (6 those aimed at the ground) */
-  fx.missileTrail = (sam, big) => sam ? fx.trail({ w0: big ? 2.4 : 1.1, w1: big ? 170 : 80, life: 60, n: 170, col: 0xf2efe8, a: .75, gap: .13, cone: true }) : fx.trail({ w0: 1.1, w1: 5.5, life: 10, n: 62, col: 0xf2efe8, a: .75, gap: .1 });
+  /* missiles: from the ground a white trail as long as the whole flight, which goes on opening sideways like a cone and is gone 60 seconds after it was made (less with the lower graphics, G.gfx); from the air only the first 4 seconds of smoke (6 those aimed at the ground) */
+  fx.missileTrail = (sam, big) => sam ? fx.trail({ w0: big ? 2.4 : 1.1, w1: big ? 170 : 80, life: G.gfx('sam'), n: 170, col: 0xf2efe8, a: .75, gap: .13, cone: true }) : fx.trail({ w0: 1.1, w1: 5.5, life: 10, n: 62, col: 0xf2efe8, a: .75, gap: .1 });
 
   /* ---------- ground rings and scorch marks ---------- */
   const NC = 90, SC = 420; let nGeo, sMesh, sInst, nn = 0, sN = 0; const N = [];

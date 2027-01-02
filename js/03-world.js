@@ -376,9 +376,9 @@
       };
       W.uSea = { value: new THREE.Color() }; W.uRiv = { value: new THREE.Color() };
       const m = new THREE.Mesh(g, new THREE.ShaderMaterial({
-        uniforms: Object.assign({}, env, { uSea: W.uSea, uRiv: W.uRiv, uIce: W.uIce = { value: 0 }, uBank: W.uBank, uFloe: W.uFloe }),
+        uniforms: Object.assign({}, env, { uSea: W.uSea, uRiv: W.uRiv, uIce: W.uIce = { value: 0 }, uPlain: W.uPlain = { value: 0 }, uBank: W.uBank, uFloe: W.uFloe }),
         vertexShader: `attribute float aRiv,aOff;varying float vR,vO;varying vec3 vW;void main(){vR=aRiv;vO=aOff;vW=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.);}`,
-        fragmentShader: `${G.GLSL_LIT} ${G.GLSL_SENSE} ${G.GLSL_HAZE} uniform vec3 uSea,uRiv,uZen;uniform float uTime,uIce;uniform sampler2D uBank,uFloe;varying float vR,vO;varying vec3 vW;
+        fragmentShader: `${G.GLSL_LIT} ${G.GLSL_SENSE} ${G.GLSL_HAZE} uniform vec3 uSea,uRiv,uZen;uniform float uTime,uIce,uPlain;uniform sampler2D uBank,uFloe;varying float vR,vO;varying vec3 vW;
         float h(vec2 p){return fract(sin(dot(p,vec2(41.3,289.1)))*43758.5);}
         /* Ukraine: how much ice there is here. Lakes (all water inland that is no river) frozen from shore to shore; rivers with ice along the banks, now narrow, now almost closing, and floes
            drifting east in the dark water between; the sea open. floe: how far inside its plate a point is, for the pale rim */
@@ -391,6 +391,11 @@
           return mix(1.-smoothstep(.5,.9,sea),max(shelf,pl),river);}
         void main(){
           vec3 v=vW-cameraPosition;float d=length(v);v/=d;
+          /* the lower graphics: flat water, and ice all of one colour, along the banks and over the lakes; no ripples, cracks, drifts or floes */
+          if(uPlain>.5&&uHot<=0.){vec3 up=vec3(0.,1.,0.);float ic=0.;if(uIce>.5){float sea=smoothstep(-1.1,-.15,vO);vec2 b=vec2(vW.x/33000.+.5,(vW.z-(${W.MID.toFixed(1)}))/77000.+.5);vec4 k=texture2D(uBank,b);float dist=k.r*510.-220.,river=(1.-smoothstep(35.,90.,dist))*step(abs(b.x-.5),.5)*step(abs(b.y-.5),.5);
+              ic=mix(1.-smoothstep(.5,.9,sea),smoothstep(.56,.6,clamp(1.+dist/max(k.g*255.,40.),0.,1.)),river);}
+            vec3 r=reflect(v,up);float fr=pow(1.-max(-v.y,0.),4.);vec3 c=mix(mix(uSea,uRiv,vR),vec3(.7,.8,.84),ic)*lit(up,vW);c=mix(c,mix(uFogCol,uZen,clamp(r.y*1.4,0.,1.)),(.18+.5*fr)*(1.-.4*vR)*(1.-.7*ic));
+            gl_FragColor=vec4(mix(c,fogC(vW),fogF(vW)),1.);return;}
           float rim=0.,cov=uIce>.5?frozen(vW.xz,rim):0.;
           vec2 q=vW.xz/46.;vec2 i=floor(q),f=fract(q);if(f.x+f.y>1.)i+=57.;
           float a=h(i),b=h(i+9.);float t=uTime*(.7+a*.8);
@@ -411,13 +416,13 @@
             e+=uSunCol*pow(max(dot(w,uSun),0.),60.)*.7*(1.-snow);c=mix(c,e,cov);}
           gl_FragColor=vec4(mix(c,fogC(vW),fogF(vW)),1.);}`
       }));
-      m.frustumCulled = false; scene.add(m);
+      m.frustumCulled = false; m.renderOrder = .5; scene.add(m);      // after the land and what stands on it, or the sea behind the hills would be worked out for nothing
     }
 
     /* sky dome */
     {
       const m = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 16), new THREE.ShaderMaterial({
-        uniforms: env, side: THREE.BackSide, depthWrite: false, depthTest: false,
+        uniforms: env, side: THREE.BackSide, depthWrite: false,
         vertexShader: `varying vec3 vD;void main(){vD=position;vec4 p=projectionMatrix*mat4(mat3(viewMatrix))*vec4(position*100.,1.);gl_Position=p.xyww;}`,
         fragmentShader: `uniform vec3 uSun,uSunCol,uFogCol,uFogSun,uZen,uOrb;uniform float uNight,uHot,uLight,uDip;uniform vec2 uSkyV;varying vec3 vD;
         float h(vec3 p){return fract(sin(dot(p,vec3(12.9,78.2,37.7)))*43758.5);}
@@ -442,16 +447,18 @@
           c+=(h(vec3(gl_FragCoord.xy,1.))-.5)/160.;
           gl_FragColor=vec4(c,1.);}`
       }));
-      m.frustumCulled = false; m.renderOrder = -10; scene.add(m);
+      m.frustumCulled = false; m.renderOrder = .6; scene.add(m);      // as far as the picture goes: only where nothing else is
     }
 
     /* clouds */
     {
-      const ico = new THREE.IcosahedronGeometry(1, 1), g = new GB(), p = ico.attributes.position;
-      for (let i = 0; i < p.count; i += 3) { const v = k => { const f = .86 + .28 * U.hash(Math.round(p.getX(i + k) * 90), Math.round(p.getY(i + k) * 90 + p.getZ(i + k) * 50)); return [p.getX(i + k) * f, p.getY(i + k) * f, p.getZ(i + k) * f]; }; g.tri(v(0), v(1), v(2), 0xffffff, [0, 0, 0]); }
+      const puff = d => { const ico = new THREE.IcosahedronGeometry(1, d), g = new GB(), p = ico.attributes.position; for (let i = 0; i < p.count; i += 3) { const v = k => { const f = .86 + .28 * U.hash(Math.round(p.getX(i + k) * 90), Math.round(p.getY(i + k) * 90 + p.getZ(i + k) * 50)); return [p.getX(i + k) * f, p.getY(i + k) * f, p.getZ(i + k) * f]; }; g.tri(v(0), v(1), v(2), 0xffffff, [0, 0, 0]); } return g.geo(); };
       W.cloudU = { value: new THREE.Color(1, 1, 1) };
-      W.puffGeo = () => g.geo();
-      const BAND = 8, cg = g.geo(), cm = G.mat({ cloud: W.cloudU }), L = W.clouds = Array.from({ length: BAND }, () => { const I = new G.Inst(cg, cm, 190, scene, G.SENSE.cloud); I.mesh.frustumCulled = true; return I; }), m = new M4();      // eight strips from north to south: those behind, or lost in the haze, are not drawn
+      W.puffGeo = () => puff(1);
+      const BAND = 8, cg = puff(1), cs = puff(0), cm = G.mat({ cloud: W.cloudU }), L = W.clouds = Array.from({ length: BAND }, () => { const I = new G.Inst(cg, cm, 190, scene, G.SENSE.cloud); I.mesh.frustumCulled = true; return I; }), m = new M4();      // eight strips from north to south: those behind, or lost in the haze, are not drawn
+      /* the lower graphics: clouds of fewer faces (20 instead of 80), and plain water */
+      for (const k of ['aGnd', 'aSense', 'aBurn']) cs.setAttribute(k, cg.attributes[k]);
+      W.simple = () => { const k = G.gfx('plain'); if (k === W.uPlain.value) return; W.uPlain.value = k; for (const I of L) I.mesh.geometry = k ? cs : cg; };
       W.scatterClouds = () => {
         const rnd = gen.r, n0 = 40 + rnd() * 66 | 0, y0 = 1900 + rnd() * 1100; for (const I of L) I.mesh.count = 0; PUFF.length = 0;
         for (let c = 0; c < n0; c++) {
@@ -496,9 +503,10 @@
     const A = new G.Inst(up(a.geo()), mat, 2600, scene, G.SENSE.tree), B = new G.Inst(b.geo(), mat, 700, scene, G.SENSE.tree);
     const T = 300, m = new M4(), q = new Q(), s = new V3(), p = new V3(), Y = new V3(0, 1, 0), cols = [0x3f7a38, 0x4c8a40, 0x35692f, 0x5c9447];
     let li = 1e9, lj = 1e9, R = 0;
+    W.extras = () => [A.mesh, B.mesh, C.mesh, ...W.clouds.map(I => I.mesh)];      // what the small second picture does without (14-main)
     W.updateTrees = cam => {
-      { const r = [1200, 1900, 2300][G.fine()]; if (r !== R) { R = r; li = 1e9; } }
-      const ci = Math.round(cam.x / T), cj = Math.round(cam.z / T), far = cam.y > 2600;
+      { const r = G.gfx('trees'); if (r !== R) { R = r; li = 1e9; } }
+      const ci = Math.round(cam.x / T), cj = Math.round(cam.z / T), far = cam.y > 2600 || !R;
       if (far) { if (A.mesh.visible || C.mesh.visible) { A.mesh.visible = B.mesh.visible = C.mesh.visible = false; li = 1e9; } return; }
       if (ci === li && cj === lj) return;
       li = ci; lj = cj; A.mesh.visible = B.mesh.visible = !W.snow; C.mesh.visible = W.snow; A.mesh.count = B.mesh.count = C.mesh.count = 0;

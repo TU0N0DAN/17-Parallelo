@@ -35,7 +35,7 @@
     uSun: u(new V3(.4, .7, .3).normalize()), uSunCol: u(new Color()), uSky: u(new Color()), uGnd: u(new Color()),
     uFogCol: u(new Color()), uFogSun: u(new Color()), uZen: u(new Color()), uFog: u(6e-5),
     uBlast: u(new V4(0, 0, 0, 0)), uBlastCol: u(new Color(1, .8, .5)), uTime: u(0), uNight: u(0), uHot: u(0),     // uHot: 0 the normal picture, 1 every material writes its HEAT in grey, 2 its brightness for the IRNV; 14-main turns the grey into colours
-    uPxA: u(.002),                                                            // how wide an angle one pixel of the picture covers (G.grain): what gets smaller than that fades into the ground (FAR)
+    uPxA: u(.002), uTown: u(1),                                                            // how wide an angle one pixel of the picture covers (G.grain): what gets smaller than that fades into the ground (FAR)
     uLight: u(1), uSkyV: u(new THREE.Vector2()), uClock: u(1e3), uLamp: u(Array.from({ length: 8 }, () => new V4(0, 0, 0, 0))), uLampI: u(new Float32Array(8)),      // for the visions: light coming in, the sky, seconds of play, the nearest strong lights (fx.lamp)
     uStorm0: u(new V4(0, 0, 0, 0)), uStorm1: u(new V4(0, 0, 0, 0)), uStormCol: u(new Color()), uStormH: u(3000), uMurk: u(0)      // the two storms: x, z, radius, thickness (06b-meteo). uMurk: how thick the air round the eye is while it is inside one, the same in every direction
   };
@@ -105,9 +105,9 @@
   const base = extra => Object.assign({}, env, extra);
   /* seen from high up a house is smaller than a pixel: which one the pixel shows changes at every frame, and walls and roofs a metre apart are beyond what the depth buffer can tell, so the city boils. From three
      pixels down to one and a half, whatever stands on the ground (Inst.gnd gives it the colour of the ground right under it) sinks and takes that colour, and is then left out; roads (their width is in the alpha of their colour, in 64ths of a metre) grow transparent */
-  const FAR = `attribute vec3 aGnd; uniform float uPxA;
-  float farI(vec3 w,vec3 s){if(aGnd.x<0.)return 0.;float z=max(s.x,s.z);if(z<3.)z=14.;return 1.-smoothstep(1.3,3.,z/(distance(w,cameraPosition)*uPxA));}`;
-  G.grain = (c, h) => { env.uPxA.value = 2 * Math.tan(c.fov / 2 * Math.PI / 180) / Math.max(1, h); };
+  const FAR = `attribute vec3 aGnd; uniform float uPxA,uTown;
+  float farI(vec3 w,vec3 s){if(aGnd.x<0.)return 0.;float z=max(s.x,s.z);if(z<3.)z=14.;return 1.-smoothstep(1.3*uTown,3.*uTown,z/(distance(w,cameraPosition)*uPxA));}`;
+  G.grain = (c, h) => { env.uTown.value = G.gfx('town'); env.uPxA.value = 2 * Math.tan(c.fov / 2 * Math.PI / 180) / Math.max(1, h); };
   G.LIT = LIT; G.baseU = base;
 
   /* flat: vertex colours (and instance colours). gloss: colour alpha is a fake metal reflection. */

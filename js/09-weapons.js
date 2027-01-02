@@ -436,7 +436,7 @@
       if (g.kind === 'gbr' || !t || !g.on || g.cd > 0 || (g.kind === 'sam' && g.hold < K.hold)) continue; const d = a.length(), err = t.player || t.human ? L.flak : 1.5; b.set(g.x, g.y, g.z);
       if (g.kind === 'sam' || g.kind === 'ir') { if (G.net.client) continue;      // a guest is told by the host
         const big = g.kind === 'sam', at = big ? 'samAt' : 'irAt'; g.cd = (big ? (g.side === 'us' ? R(26, 40) : R(17, 28)) : R(13, 22)) / L.sam; if (t.age < (t[at] || (big ? 11 : 6))) { g.cd = R(1, 3); continue; }
-        if (W.los(b, t.pos)) { t[at] = t.age + R(11, 17) / L.sam; b.y += big ? 3 : 1; G.fireMissile(firer(g, big ? K[g.side] : K[stinger(g) ? 'us' : 'vp']), big ? (g.side === 'vp' || W.snow ? 'sam' : 'hawk') : stinger(g) ? 'chap' : 'strela', t, b); if (g.fired) g.fired(); } continue;
+        if (big ? W.los(b, t.pos) : W.sight(b, t.pos, 30)) { t[at] = t.age + R(11, 17) / L.sam; b.y += big ? 3 : 1; G.fireMissile(firer(g, big ? K[g.side] : K[stinger(g) ? 'us' : 'vp']), big ? (g.side === 'vp' || W.snow ? 'sam' : 'hawk') : stinger(g) ? 'chap' : 'strela', t, b); if (g.fired) g.fired(); } continue;
       }
       if (g.kind === 'aaa' && t.agl > 330) { g.burst++; g.cd = g.burst % 5 ? .24 : R(1.4, 2.8); if (d < K.rng) shoot(g, t, d, err); continue; }
       /* streams of tracer at anything low */

@@ -553,6 +553,8 @@
       /* a flare as the head sees it: is it inside the ring, far enough, near enough */
       const glow = e => { if (!e.alive || e.t > e.life) return -1; const d = e.pos.distanceTo(this.pos), o = this.player ? G.offRing(this, e) : Math.acos(U.clamp(a1.copy(e.pos).sub(this.pos).dot(this.f) / d, -1, 1)); return o < (this.player ? G.ircNow() : K.gimbal) && d < (this.player ? G.IRMAX : K.max * 1.5) && d > K.min * .8 ? o + d * 1e-5 : -1; };
       if (s.decoy && (s.kind !== 'ir' || glow(s.decoy) < 0)) s.decoy = s.from = null;
+      /* behind a hill or a building there is no heat to be seen, and no LOCK, nor can one be kept: looked at again ten times a second */
+      const bare = e => { const m = s.bare || (s.bare = new WeakMap()), now = this.age; let c = m.get(e); if (!c || now - c.t > .1 || now < c.t) m.set(e, c = { t: now, ok: W.sight(this.pos, e.pos) }); return c.ok; };
       for (const e of G.planes) {
         if (s.decoy && e === s.from) continue;
         const ally = e.side !== this.foe; if (!e.alive || (ally && (!this.player || e === this || e.ground))) continue; a1.copy(e.pos).sub(this.pos); const d = a1.length(); if (d > Math.max(K.max * 1.5, this.player ? G.IRMAX * 1.12 : 5600)) continue; a1.divideScalar(d);
@@ -562,12 +564,13 @@
         else if (s.kind === 'ir') { max *= (e.ab ? 1.25 : .45 + e.rpm * .3 + e.thr * .25) * U.lerp(1, .5, U.clamp(asp / Math.PI, 0, 1)); if (asp > K.aspect) { ok = false; no = K === G.WPN.k13 ? TX('K-13: get on the enemy’s tail', 'K-13: mettiti in coda al nemico') : TX('Get behind the target', 'Mettiti dietro al bersaglio'); } }
         if (s.kind !== 'ir' || !this.player) max = Math.min(max, K.life * (K.mean * (this.speed * .75 + K.spd) - e.vel.dot(a1)));      // and never where the missile would run out before getting there
         if (d > max) { ok = false; no = no || TX('Target too far', 'Bersaglio lontano'); } if (d < K.min * .8) { ok = false; no = TX('Too close', 'Troppo vicino'); } if (s.kind === 'radar' && (G.chaffed(e) || G.inClutter(e) || G.low(this) || G.meteo.radar(this.pos, e.pos, this.id))) ok = false; if (off > cone) ok = false;
+        if (ok && s.kind === 'ir' && !bare(e)) { why = why || TX('Target masked', 'Bersaglio coperto'); continue; }
         const sc = off + d * 1e-5 - (e === this.target ? (this.player && G.tgtLock ? (s.kind === 'ir' ? .32 : .8) : .12) : 0) - (held ? .3 : 0) + (ally && !(e === this.target && G.tgtLock) ? .12 : 0);       /* enemies before friends; a target picked with Select comes first */
         if (ok) { if (sc < bs) { bs = sc; best = e; } } else if (!hear) { hear = e; why = no; }
       }
       /* a burning flare inside the ring is a source of heat like any other: the head cannot tell */
-      if (s.kind === 'ir') for (const e of G.flares) { if (!this.player && e !== s.decoy) continue; const o = glow(e), sc = o - (e === s.decoy || s.state === 3 && s.target === e ? .3 : 0); if (o >= 0 && sc < bs) { bs = sc; best = e; } }
-      if (best && !W.los(this.pos, best.pos)) { hear = hear || best; best = null; why = TX('Target masked', 'Bersaglio coperto'); }
+      if (s.kind === 'ir') for (const e of G.flares) { if (!this.player && e !== s.decoy) continue; const o = glow(e), sc = o - (e === s.decoy || s.state === 3 && s.target === e ? .3 : 0); if (o >= 0 && sc < bs && bare(e)) { bs = sc; best = e; } }
+      if (best && s.kind !== 'ir' && !W.los(this.pos, best.pos)) { hear = hear || best; best = null; why = TX('Target masked', 'Bersaglio coperto'); }
       if (best) { if (best !== s.target) { s.target = best; s.t = 0; } s.t += dt; s.state = s.t >= K.lock * (this.lockK || 1) ? 3 : 2; s.why = TX('One moment', 'Ancora un attimo'); }
       else { s.t = Math.max(0, s.t - dt * 3); if (s.t <= 0 || hear !== s.target) { s.target = hear; s.t = 0; } s.state = hear ? 1 : 0; s.why = why || (s.kind === 'ir' ? TX('No heat source', 'Nessuna fonte di calore') : TX('No radar contact', 'Nessun contatto radar')); }
     }
@@ -650,5 +653,11 @@
   };
 
   /* clear line between two points, over the terrain */
+  /* does heat get from a to b? Looked at closely, hills and buildings too: long steps high above the ground, short ones near it, where something may stand. near: metres round a where buildings do not count (what a stands on) */
+  W.sight = (a, b, near = 12) => {
+    const x = b.x - a.x, y = b.y - a.y, z = b.z - a.z, d = Math.hypot(x, y, z);
+    for (let l = 8; l < d - 8;) { const k = l / d, X = a.x + x * k, Y = a.y + y * k, Z = a.z + z * k, h = Y - W.ground(X, Z); if (h < -4 || h < 175 && l > near && d - l > 12 && W.hitAt(X, Y, Z, 0)) return false; l += h < 175 ? 12 : Math.max(12, (h - 160) * .6); }
+    return true;
+  };
   W.los = (a, b) => { for (let i = 1; i < 8; i++) { const t = i / 8, y = a.y + (b.y - a.y) * t; if (y < W.ground(a.x + (b.x - a.x) * t, a.z + (b.z - a.z) * t) - 4) return false; } return true; };
 }

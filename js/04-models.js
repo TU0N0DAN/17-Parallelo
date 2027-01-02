@@ -34,19 +34,19 @@
     fab500: { name: 'FAB-500', short: 'FAB-500', kind: 'bomb', r: 112, dmg: 240, boom: 1.35, rate: 8 },
     agm62: { name: 'AGM-62 Walleye', short: 'AGM-62', kind: 'agm', tv: true, cone: 11 * D, min: 700, max: 9500, lock: .9, turn: .5, life: 60, spd: 60, dmg: 520, r: 105, boom: 1.6, col: .3, fuze: 6, gimbal: 3, call: TX('Walleye released', 'Walleye sganciata') },      // glides, no engine: a television eye in the nose holds the picture it was shown
     kab500: { name: 'KAB-500T', short: 'KAB-500', kind: 'agm', tv: true, cone: 11 * D, min: 700, max: 9500, lock: .9, turn: .5, life: 60, spd: 60, dmg: 520, r: 105, boom: 1.6, col: .3, fuze: 6, gimbal: 3, call: TX('KAB-500T released', 'KAB-500T sganciata') },      // the Russian one, the same in every way
-    rkt: { name: TX('70 mm rockets', 'Razzi da 70 mm'), short: 'FFAR 70', kind: 'rocket', r: 21, dmg: 80, boom: .5, rate: 5.5, spd: 620, life: 6 },
-    lau3: { name: TX('LAU-3/A 70 mm rockets', 'Razzi LAU-3/A da 70 mm'), short: 'LAU-3', kind: 'rocket', r: 21, dmg: 80, boom: .5, rate: 5.5, spd: 620, life: 6 },
+    rkt: { name: TX('70 mm rockets', 'Razzi da 70 mm'), short: 'FFAR 70', kind: 'rocket', r: 30, dmg: 80, boom: .71, rate: 5.5, spd: 620, life: 6 },
+    lau3: { name: TX('LAU-3/A 70 mm rockets', 'Razzi LAU-3/A da 70 mm'), short: 'LAU-3', kind: 'rocket', r: 30, dmg: 80, boom: .71, rate: 5.5, spd: 620, life: 6 },
     tow: { name: 'BGM-71 TOW', short: 'TOW', kind: 'agm', cone: 16 * D, min: 260, max: 4600, lock: 1, turn: .95, life: 17, spd: 340, dmg: 330, r: 30, fuze: 5, gimbal: 3, call: 'TOW!' },
     at2: { name: '9M17 Falanga', short: 'FALANGA', kind: 'agm', cone: 16 * D, min: 300, max: 5200, lock: 1, turn: .95, life: 17, spd: 380, dmg: 330, r: 30, fuze: 5, gimbal: 3, call: 'Falanga!' },
-    s5: { name: TX('S-5 57 mm rockets', 'Razzi S-5 da 57 mm'), short: 'S-5', kind: 'rocket', r: 20, dmg: 72, boom: .48, rate: 6.5, spd: 620, life: 6 },
+    s5: { name: TX('S-5 57 mm rockets', 'Razzi S-5 da 57 mm'), short: 'S-5', kind: 'rocket', r: 28, dmg: 72, boom: .68, rate: 6.5, spd: 620, life: 6 },
     /* the guided missiles of today's attack helicopters. by: who keeps them on their target (guided, 09-weapons). sal: the spot of a laser, the helicopter's own or a friend's; up first, then down on top of the target. beam: rides the laser beam
        that the helicopter holds on the target, flat and very fast. cmd: steered by radio along the crew's line of sight, a little above it until the end. hold: how far off the nose the target may go while the missile is on its way.
        Ranges and speeds are the real ones as they are published, on the map's own scale */
     agm114: { name: 'AGM-114 Hellfire', short: 'HELLFIRE', kind: 'agm', by: 'sal', hold: 110 * D, cone: 36 * D, min: 500, max: 8000, lock: .8, turn: .8, life: 30, spd: 430, drag: .02, dmg: 420, r: 34, boom: 1, fuze: 5, gimbal: 3, call: TX('Hellfire away!', 'Lancio Hellfire!') },
     vikhr: { name: '9K121 Vikhr', short: 'VIKHR', kind: 'agm', by: 'beam', hold: 35 * D, cone: 14 * D, min: 400, max: 9000, lock: .8, turn: 1.1, life: 22, spd: 600, drag: .012, dmg: 360, r: 30, boom: .9, fuze: 5, gimbal: 3, call: TX('Vikhr away!', 'Lancio Vikhr!') },
     ataka: { name: '9M120 Ataka', short: 'ATAKA', kind: 'agm', by: 'cmd', hold: 60 * D, cone: 20 * D, min: 400, max: 6000, lock: .8, turn: 1, life: 18, spd: 520, drag: .02, dmg: 340, r: 30, boom: .9, fuze: 5, gimbal: 3, call: TX('Ataka away!', 'Lancio Ataka!') },
-    hydra: { name: TX('Hydra 70 rockets, 70 mm', 'Razzi Hydra 70 da 70 mm'), short: 'HYDRA 70', kind: 'rocket', r: 21, dmg: 80, boom: .5, rate: 5.5, spd: 620, life: 6 },
-    s8: { name: TX('S-8 80 mm rockets', 'Razzi S-8 da 80 mm'), short: 'S-8', kind: 'rocket', r: 23, dmg: 92, boom: .55, rate: 5.5, spd: 620, life: 6 },
+    hydra: { name: TX('Hydra 70 rockets, 70 mm', 'Razzi Hydra 70 da 70 mm'), short: 'HYDRA 70', kind: 'rocket', r: 30, dmg: 80, boom: .71, rate: 5.5, spd: 620, life: 6 },
+    s8: { name: TX('S-8 80 mm rockets', 'Razzi S-8 da 80 mm'), short: 'S-8', kind: 'rocket', r: 33, dmg: 92, boom: .78, rate: 5.5, spd: 620, life: 6 },
     /* the small heat seekers a helicopter carries against other aircraft: from every side, like the ones fired from the ground, but not far */
     atas: { name: 'AIM-92 Stinger', short: 'STINGER', kind: 'ir', run: 4800, sure: 1, all: 1, cone: 20 * D, aspect: 180 * D, min: 200, max: 4000, lock: .6, turn: .9, life: 10, mean: .76, spd: 600, dmg: 85, fuze: 13, gimbal: 60 * D, call: 'Stinger!' },
     igla: { name: '9K38 Igla-V', short: 'IGLA-V', kind: 'ir', run: 5200, sure: 1, all: 1, cone: 20 * D, aspect: 180 * D, min: 200, max: 4000, lock: .6, turn: .85, life: 10, mean: .76, spd: 570, dmg: 85, fuze: 13, gimbal: 55 * D, call: 'Igla!' },

@@ -331,7 +331,7 @@
 
     /* ---- southern depots and the fire base ---- */
     const stand = (type, x, y, z, a) => { const m = new THREE.Mesh(G.model(type).parked(), G.matSkin(G.paintOf(G.TYPES[type], 0))), T0 = G.TYPES[type]; m.sense = G.SENSE.parked; G.glaze(m, type); m.position.set(x, y + T0.gear + W.skin(x, z), z); m.rotation.y = a; scene.add(m); return W.add({ x, y: y - 3, z, hx: T0.span / 2, hy: 7, hz: T0.len / 2, ang: a, hp: 45, kind: 'parked', side: 'us', parts: [{ mesh: m }] }); };
-    /* landing zones: beaten earth, six pads, sandbags all round, tents and crates. pads[0] stays free for whoever flies from here */
+    /* landing zones: beaten earth, eight pads, sandbags all round, tents and crates. pads[0] stays free for whoever flies from here */
     gen.lz.forEach((L, n) => {
       const { x, z } = L, y = L.y = gy(x, z), P = [], dirt = snow ? 0xa9a49a : dry ? 0xb4935f : 0x9b6a46; strip(x - 118, z, x + 118, z, 216, dirt, .45, 40); strip(x, z - 108, x, z - 330, 9, dirt, .5, 45);
       for (const [px, pz] of L.pads) { strip(px, pz - 14, px, pz + 14, 28, 0x5b5d52, .8, 28); for (const e of [-1, 1]) { strip(px + e * 13, pz - 13.5, px + e * 13, pz + 13.5, 1, 0xe0b43a, .82, 28); strip(px - 13.5, pz + e * 13, px + 13.5, pz + e * 13, 1, 0xe0b43a, .82, 28); strip(px + e * 3.4, pz - 6, px + e * 3.4, pz + 6, 1.7, 0xf0ede2, .82, 28); } strip(px - 3.4, pz, px + 3.4, pz, 1.7, 0xf0ede2, .82, 28); }

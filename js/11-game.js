@@ -334,7 +334,7 @@
     if (T.heli) {                                         // from a pad, a landing zone, the LHA Carrier, or already on the way to the trail
       const L = side === 'us' && W.gen.lz.find(o => o.name.slice(3).toLowerCase() === start), k = start === 'lha' && side === 'us' && W.lhaPad(2);
       if (L || k) { const [x, z] = k ? [k.x, k.z] : L.pads[seat]; p.place(x, W.ground(x, z) + T.gear, z, 0, 0); p.ground = true; p.flown = false; p.eng = false; p.rpm = 0; p.safe = 1e9; G.inp.thr = 0; }
-      else if (start !== 'volo') { const [x, z] = B.pads[[2, 3, 0, 1, 4, 5][seat]]; p.place(x, B.y + T.gear, z, B.out, 0); p.ground = true; p.flown = false; p.eng = false; p.rpm = 0; p.safe = 1e9; G.inp.thr = 0; }
+      else if (start !== 'volo') { const [x, z] = B.pads[[2, 3, 0, 1, 4, 5, 6, 7][seat]]; p.place(x, B.y + T.gear, z, B.out, 0); p.ground = true; p.flown = false; p.eng = false; p.rpm = 0; p.safe = 1e9; G.inp.thr = 0; }
       else { const t = side === 'us' ? W.gen.trail : W.gen.column, h = Math.atan2(t.x - B.x, B.z - t.z), d = Math.hypot(t.x - B.x, t.z - B.z), k = Math.max(.12, 1 - 2300 / d), x = U.lerp(B.x, t.x, k), z = U.lerp(B.z, t.z, k); p.place(x, W.ground(x, z) + 110, z, h, 42); p.flown = true; p.gearDn = !T.rgear; p.gearK = T.rgear ? 0 : 1; G.inp.thr = .5; }
     }
     else if (start === 'nave' && W.cat()) { const k = W.cat(); p.place(k.x, k.y + T.gear, k.z, 0, 0); p.ground = true; p.flown = false; p.naval = true; p.arrest = 'pronto'; p.gearK = 1; p.safe = 1e9; p.eng = false; p.rpm = 0; G.inp.thr = 0; }

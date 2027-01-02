@@ -6,10 +6,10 @@
    loaded only when it is needed), and if not the game stays on the broker */
 {
   const N = G.net, U = G.U, W = G.W, fx = G.fx, ui = G.ui, V3 = THREE.Vector3, Q = THREE.Quaternion, R = U.rand, $ = id => document.getElementById(id), body = document.body, esc = ui.esc, FWD = new V3(0, 0, -1), a = new V3(), dq = new Q();
-  const MAX = 6, RATE = 1 / 15, SITE = 'https://tu0n0dan.github.io/17-Parallelo/', APP = 'tu0n0dan.github.io/17-parallelo', now = () => performance.now() / 1000;
+  const MAX = 8, RATE = 1 / 15, SITE = 'https://tu0n0dan.github.io/17-Parallelo/', APP = 'tu0n0dan.github.io/17-parallelo', now = () => performance.now() / 1000;
   /* the same version on both sides, or the two games would not mean the same things */
-  const VER = (() => { let h = 3; for (const c of JSON.stringify([Object.keys(G.TYPES), Object.keys(G.WPN), G.YEARS, 'battaglie', 10])) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0; return 'a' + h.toString(36); })();
-  /* on: a game with others is being played. host, client: which of the two we are. me: 0 the host, 1 to 5 the others */
+  const VER = (() => { let h = 3; for (const c of JSON.stringify([Object.keys(G.TYPES), Object.keys(G.WPN), G.YEARS, 'battaglie', 11])) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0; return 'a' + h.toString(36); })();
+  /* on: a game with others is being played. host, client: which of the two we are. me: 0 the host, 1 to 7 the others */
   Object.assign(N, { on: false, host: false, client: false, joined: null, me: 0, dormant: false });
   let link = null, seq = 0, base = 0, sendT = 0, off = 0, best = 1e9, pingT = 0, pings = 0, rx = 0, quiet = 0, beat = 0, ticks = 0, hit = null, raw = false, ids = new Map(), q = [], hurtS = new Map(), hurtS0 = new Map(), toldAt = new Map(), peers = new Map(), crew = new Map(), srv = null, known = new Set();
   let ep = 0, roster = [], rKey = '', waitW = false, inT = 0;      // ep: how many times the server has changed hands; roster: who else is in the game, [id, i, name, playing]; waitW: a guest waiting for the new host to let him in
@@ -125,23 +125,27 @@
     o: e => { if (N.client) { G.war.unpack(e[2]); raw = true; try { G.finish(e[1] === 'us' ? 'us' : 'vp'); } finally { raw = false; } } },
     n: e => { if (N.client) { G.war.next = e[1]; raw = true; try { G.renew(); } finally { raw = false; } team(e[2]); } },
     t: (e, i) => { heard(e[1] === 'us' ? 'us' : 'vp', String(e[2]).slice(0, 14), String(e[3]).slice(0, 120), !!e[4]); emitOn(e, i); },
-    u: e => { G.say(String(e[1]).slice(0, 14) + TX(' left the game', ' è uscito dalla partita'), 'info', 3); }
+    u: e => left(e[1]), j: e => came(e[1], e[2])
   }, emitOn = (e, i) => { if (N.host) emit(e, i); };
+  /* somebody has come in or gone. Whoever has just come in is not announced a second time when his aircraft appears (known) */
+  const came = (n, s) => { n = String(n).slice(0, 14); known.add(n); G.say(n + TX(' joined the game', ' è entrato nella partita') + (s === 'us' || s === 'vp' ? ' (' + G.sideName(s) + ')' : ''), 'info', 3.5); }, left = n => { n = String(n).slice(0, 14); known.delete(n); G.say(n + TX(' left the game', ' è uscito dalla partita'), 'info', 3.5); };
   const parcel = (m, i) => {
     if (!N.on || !Array.isArray(m.p) || !Array.isArray(m.e)) return; const t = num(m.t, 1e9); rx = now(); quiet = 0;
     /* first the aircraft nobody has seen yet, then what they did, then where everybody is */
-    for (const l of m.p) if (Array.isArray(l) && !ids.has(l[0])) take(l, t, i); for (const e of m.e) if (Array.isArray(e) && EV[e[0]]) try { EV[e[0]](e, i); } catch (x) { console.warn('net', e[0], x); }
-    const here = new Set(); for (const l of m.p) if (Array.isArray(l)) { here.add(l[0]); take(l, t, i); } for (const p of G.planes) if (p.mirror && p.alive && p.own === i && !here.has(p.nid)) vanish(p);
+    for (const l of m.p) if (Array.isArray(l) && l.length > 1 && !ids.has(l[0])) take(l, t, i); for (const e of m.e) if (Array.isArray(e) && EV[e[0]]) try { EV[e[0]](e, i); } catch (x) { console.warn('net', e[0], x); }
+    const here = new Set(); for (const l of m.p) if (Array.isArray(l)) { here.add(l[0]); if (l.length > 1) take(l, t, i); } for (const p of G.planes) if (p.mirror && p.alive && p.own === i && !here.has(p.nid)) vanish(p);
     if (Array.isArray(m.m)) for (const l of m.m) { const g = G.missiles.find(o => o.ghost && o.mid === l[0]); if (!g) continue; g.idle = 0; g.at.set(num(l[1]), num(l[2]), num(l[3])); g.dir.set(num(l[4], 1), num(l[5], 1), num(l[6], 1)); if (g.dir.lengthSq() < .5) g.dir.set(0, 1, 0); g.dir.normalize(); g.speed = num(l[7], 3e3); g.target = l[8] ? ids.get(l[8]) || null : null; g.at.addScaledVector(g.dir, g.speed * U.clamp(clock() - t, 0, .5)); g.e.copy(g.pos).sub(g.at); if (g.e.lengthSq() > 4e4) g.e.set(0, 0, 0); }
     if (N.client && Array.isArray(m.w)) { G.war.unpack(m.w[0]); if (typeof m.w[1] === 'number') G.time = m.w[1]; }
   };
 
   /* ---------- what leaves, fifteen times a second ---------- */
   const missiles = i => G.missiles.filter(m => m.mid && (!m.ghost || (N.host && m.from !== i))).map(m => [m.mid, r1(m.pos.x), r1(m.pos.y), r1(m.pos.z), r4(m.dir.x), r4(m.dir.y), r4(m.dir.z), r1(m.speed), m.target && m.target.T && !m.fooled ? nid(m.target) : 0]);
-  const planes = i => G.planes.filter(p => p.alive && !p.gone && (N.client ? !p.mirror : p.own !== i)).map(pack);
+  /* an aircraft more than FARK metres from everything this guest flies goes to him in full one time out of three, in between only its number: still there */
+  const FARK = 15000, thin = (i, n) => { if (N.client || i === undefined) return null; const l = G.planes.filter(p => p.alive && !p.gone && p.mirror && p.own === i); return l.length ? p => p.id % 3 !== n % 3 && l.every(o => o.pos.distanceToSquared(p.pos) > FARK * FARK) : null; };
+  const planes = (i, n) => { const far = n === undefined ? null : thin(i, n); return G.planes.filter(p => p.alive && !p.gone && (N.client ? !p.mirror : p.own !== i)).map(p => far && p.sentTo && p.sentTo.has(i) && far(p) ? [nid(p)] : ((p.sentTo || (p.sentTo = new Set())).add(i), pack(p))); };
   const send = (id, m) => link && link.send(m, id);
   const idle = () => document.hidden, idx = () => { let i = 1; for (const used = new Set([...crew.values()].map(c => c.i)); used.has(i); i++); return i; };
-  const parcelTo = (id, c) => { const e = c.q; c.q = []; send(id, { k: 's', t: r4(clock()), p: planes(c.i), e, m: missiles(c.i), w: [G.war.pack(), r1(G.time)] }); };
+  const parcelTo = (id, c, all) => { const e = c.q; c.q = []; send(id, { k: 's', t: r4(clock()), p: planes(c.i, all ? undefined : c.sent = (c.sent | 0) + 1), e, m: missiles(c.i), w: [G.war.pack(), r1(G.time)] }); };
   /* everybody knows who else is there and who is playing: if the host is suddenly gone, they know whose turn it is */
   const list4 = () => [...crew].map(([id, c]) => [id, c.i, c.name, c.live && c.play ? 1 : 0]), tellCrew = () => { const l = list4(), k = JSON.stringify([ep, l]); if (k === rKey) return; rKey = k; for (const [id, c] of crew) if (c.live) send(id, { k: 'crew', ep, me: id, l }); };
 
@@ -151,7 +155,7 @@
   /* who takes it: whoever is playing and has been heard just now, the first who came in */
   const heir = () => [...crew].filter(([, c]) => c.live && c.play && now() - c.rx < 3).sort((m, n) => m[1].i - n[1].i)[0] || null;
   const hand = ([id, c], stay) => {
-    for (const [o, d] of crew) if (d.live) parcelTo(o, d); send(id, { k: 'heir', ep: ep + 1, me: id, l: list4(), stay: stay ? 1 : 0, keep: G.planes.filter(p => p.alive && !p.mirror && mine(p)).map(nid), hp: G.structs.map((s, i) => [i, s.hp, s.alive]).filter(([i, h, on]) => on && h < hurtS0.get(i) - .1).map(([i, h]) => [i, r1(h)]) });
+    for (const [o, d] of crew) if (d.live) parcelTo(o, d, true); send(id, { k: 'heir', ep: ep + 1, me: id, l: list4(), stay: stay ? 1 : 0, keep: G.planes.filter(p => p.alive && !p.mirror && mine(p)).map(nid), hp: G.structs.map((s, i) => [i, s.hp, s.alive]).filter(([i, h, on]) => on && h < hurtS0.get(i) - .1).map(([i, h]) => [i, r1(h)]) });
     link.cast({ k: 'off' }); if (stay) demote(id, c.i, c.name, ep + 1);
   };
   /* this phone was the host and is now a guest like the others */
@@ -166,15 +170,15 @@
     const here = new Set([...crew.values()].map(c => c.i)); for (const p of G.planes) { if (!p.mirror || !p.alive || p.gone) continue; const s = p.src | 0; if (s ? here.has(s) : stay && (p.human || keep.has(p.nid))) p.own = s || was; else if (s || p.human) vanish(p); else { delete p.update; p.mirror = false; G.adopt(p); } }
     for (const o of G.missiles.slice()) if (o.ghost) { if (o.owner.mirror && !o.owner.gone) o.from = o.owner.own; else drop(o); }
     if (m && Array.isArray(m.hp)) for (const [i, h] of m.hp) { const s = G.structs[i]; if (s && s.alive) s.hp = Math.min(s.hp, Math.max(1, num(h))); } for (const [k, d] of h0) for (const [i, v] of d) if (G.structs[i]) W.hurt(G.structs[i], v, deref(k)); for (const e of e0) if (e[0] === 'h') EV.h(e, 0);
-    G.takeWar(); for (const id of crew.keys()) send(id, { k: 'host', ep, name: nick() }); shout(); G.say(TX('The server is now on your phone: keep the game in the foreground', 'Ora il server è sul tuo telefono: tieni il gioco in primo piano'), 'good', 5);
+    G.takeWar(); for (const id of crew.keys()) send(id, { k: 'host', ep, name: nick(), left: stay ? '' : name }); shout(); if (!stay) left(name); G.say(TX('The server is now on your phone: keep the game in the foreground', 'Ora il server è sul tuo telefono: tieni il gioco in primo piano'), 'good', 5);
   };
   /* somebody says he is the host now */
   const claim = (id, t = 0) => { if (now() > t) send(id, { k: 'host', ep, name: nick() }); };
   const follow = (m, id) => {
     const n = num(m.ep) | 0, name = String(m.name || '').slice(0, 14); if (!N.on && !N.joined) return; if (n < ep || (n === ep && id !== srv && !(N.host ? id < N.id : id < srv))) { if (N.host) claim(id); return; }
-    if (N.host) demote(id, 1, name, n); else { ep = n; srv = id; if (N.joined) N.joined.name = name; } rx = now(); quiet = 0; if (N.on) { wants(); enterAgain(); G.say(TX('Server moving to ', 'Il server passa a ') + name, 'info', 3.5); }
+    if (N.host) demote(id, 1, name, n); else { ep = n; srv = id; if (N.joined) N.joined.name = name; } rx = now(); quiet = 0; if (N.on) { if (m.left && m.left !== nick()) left(m.left); wants(); enterAgain(); G.say(TX('Server moving to ', 'Il server passa a ') + name, 'info', 3.5); }
   };
-  const wants = () => { waitW = true; inT = 4; best = 1e9; pings = pingT = 0; rx = now(); }, enterAgain = () => { inT = 4; send(srv, { k: 'in', s: sites(), again: 1, name: nick(), i: N.me }); };
+  const wants = () => { waitW = true; inT = 4; best = 1e9; pings = pingT = 0; rx = now(); }, enterAgain = () => { inT = 4; send(srv, { k: 'in', s: sites(), again: 1, name: nick(), i: N.me, d: G.side }); };
   /* the game goes out of sight. Nobody left playing: the server is closed; it opens again when he plays on */
   N.rest = () => { if (!N.on) return; if (N.client) { send(srv, { k: 'rest' }); return; } const h = heir(); if (h) hand(h, true); else shelve(); };
   const shelve = () => { shutAll(); for (const p of G.planes) if (p.mirror) vanish(p); N.on = N.host = N.client = false; N.dormant = true; close(); }, shutAll = () => { if (!link) return; for (const id of crew.keys()) { send(id, { k: 'end' }); link.drop(id); } link.cast({ k: 'end' }); crew.clear(); };
@@ -184,8 +188,8 @@
     if (!N.on) return; if (now() - beat > 3) { rx = now(); for (const c of crew.values()) c.rx = rx; if (N.client) { best = 1e9; pings = pingT = 0; } } beat = now();      // back from another app
     if (N.host && idle()) { N.rest(); if (!N.on) return; }
     if (N.client) {
-      const s = now() - rx; if (s > 12 && !idle()) { const l = roster.filter(r => r[3] && r[0] !== srv).sort((m, n) => m[1] - n[1]), k = l.findIndex(r => r[0] === N.id); if (s > 12 + 5 * (k < 0 ? l.length : k)) { promote(null); return; } }
-      if (waitW && (inT -= dt) < 0) enterAgain(); if (s > 25) { N.leave(); ui.toMenu(); say(TX('Connection lost', 'Collegamento perso'), TX('The phone hosting the game no longer responds.', 'Il telefono che teneva la partita non risponde più.')); return; } if (s > 3 && (quiet -= dt) < 0) { quiet = 4; G.say(TX('Waiting for the server', 'In attesa del server'), 'warn', 3); }
+      const s = now() - rx; if (s > 12 && !idle() && (!link.heard || link.heard())) { const l = roster.filter(r => r[3] && r[0] !== srv).sort((m, n) => m[1] - n[1]), k = l.findIndex(r => r[0] === N.id); if (s > 12 + 5 * (k < 0 ? l.length : k)) { promote(null); return; } }
+      if (waitW && (inT -= dt) < 0) enterAgain(); if (s > 45) { N.leave(); ui.toMenu(); say(TX('Connection lost', 'Collegamento perso'), TX('The phone hosting the game no longer responds.', 'Il telefono che teneva la partita non risponde più.')); return; } if (s > 3 && (quiet -= dt) < 0) { quiet = 4; G.say(TX('Waiting for the server', 'In attesa del server'), 'warn', 3); }
       if ((pingT -= dt) < 0) { pingT = pings++ < 6 ? .7 : 5; send(srv, { k: 'ping', t: now() }); }
     } else for (const [id, c] of crew) if (now() - c.rx > (c.live || c.back ? 30 : 240)) lose(id);
     if ((sendT -= dt) > 0) return; sendT = RATE; const rest = ++ticks % 3 === 0, hold = id => link.busy(id) > 6 || rest && link.far(id);      // through a broker 10 a second are enough
@@ -195,17 +199,17 @@
   };
 
   /* ---------- the wire ---------- */
-  const BROKERS = ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://test.mosquitto.org:8081/mqtt'], ROOM = 'parallelo17/2/';
+  const BROKERS = ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://test.mosquitto.org:8081/mqtt', 'wss://mqtt.eclipseprojects.io:443/mqtt']      /* the last one on the port of ordinary websites, for the networks that close the others */, ROOM = 'parallelo17/2/';
   /* one MQTT 3.1.1 broker, as little of it as we need: two topics heard, messages sent once, dialled again whenever it falls */
   const broker = (url, me, got, ready) => {
-    const te = new TextEncoder(), td = new TextDecoder(), B = { ok: false, rtt: 9 }; let ws = null, dead = false, buf = new Uint8Array(0), wait = 1500, t0 = 0, seen = 0, redial = 0;
+    const te = new TextEncoder(), td = new TextDecoder(), B = { ok: false, rtt: 9, up: 0, was: false }; let ws = null, dead = false, buf = new Uint8Array(0), wait = 1500, t0 = 0, seen = 0, redial = 0;
     const str = s => { const b = te.encode(s); return [b.length >> 8, b.length & 255, ...b]; };
     const pkt = (h, head, data) => { const n = head.length + (data ? data.length : 0), l = [h]; let v = n; do { l.push(v % 128 | (v > 127 ? 128 : 0)); v = v / 128 | 0; } while (v); const o = new Uint8Array(l.length + n); o.set(l); o.set(head, l.length); if (data) o.set(data, l.length + head.length); return o; };
     const parse = () => {
       for (;;) {
         let n = 0, i = 1, m = 1; if (buf.length < 2) return; for (;; i++) { if (i >= buf.length) return; n += (buf[i] & 127) * m; m *= 128; if (!(buf[i] & 128)) { i++; break; } if (i > 4) { B.kick(); return; } } if (buf.length < i + n) return;
         const h = buf[0], d = buf.subarray(i, i + n); buf = buf.subarray(i + n);
-        if (h >> 4 === 2) { if (d[1]) { ws.close(); return; } ws.send(pkt(0x82, [0, 1, ...str(ROOM + 'all'), 0, ...str(ROOM + me), 0])); } else if (h >> 4 === 9) { B.ok = true; B.rtt = (now() - t0) / 3; wait = 1500; ready(); } else if (h >> 4 === 13) B.rtt += (now() - t0 - B.rtt) * .5;
+        if (h >> 4 === 2) { if (d[1]) { ws.close(); return; } ws.send(pkt(0x82, [0, 1, ...str(ROOM + 'all'), 0, ...str(ROOM + me), 0])); } else if (h >> 4 === 9) { B.ok = B.was = true; B.up = now(); B.rtt = (now() - t0) / 3; wait = 1500; ready(); } else if (h >> 4 === 13) B.rtt += (now() - t0 - B.rtt) * .5;
         else if (h >> 4 === 3 && !(h & 1)) { const t = d[0] << 8 | d[1]; let x = null; try { x = JSON.parse(td.decode(d.subarray(2 + t))); } catch (e) { /* not ours */ } if (x && typeof x === 'object') got(x, B); }
       }
     };
@@ -214,35 +218,37 @@
       w.onmessage = e => { if (w !== ws) return; seen = now(); const d = new Uint8Array(e.data); if (buf.length) { const o = new Uint8Array(buf.length + d.length); o.set(buf); o.set(d, buf.length); buf = o; } else buf = d; parse(); };
       w.onclose = w.onerror = () => { if (w !== ws) return; ws = null; B.ok = false; if (!dead) { redial = setTimeout(dial, wait); wait = Math.min(wait * 1.7, 12000); } };
     };
-    B.kick = () => { const w = ws; ws = null; B.ok = false; wait = 1500; if (w) w.close(); dial(); }; B.load = () => ws ? ws.bufferedAmount : 0; B.pub = (to, s) => { if (B.ok && ws && ws.readyState === 1) ws.send(pkt(0x30, str(ROOM + to), te.encode(s))); };
-    const beat = setInterval(() => { if (ws && now() - seen > (B.ok ? 13 : 9)) B.kick(); else if (B.ok) { t0 = now(); ws.send(new Uint8Array([0xc0, 0])); } }, 4000); B.close = () => { dead = true; B.ok = false; clearInterval(beat); clearTimeout(redial); if (ws) ws.close(); }; dial(); return B;
+    B.kick = () => { const w = ws; ws = null; B.ok = false; wait = 1500; if (w) w.close(); dial(); }; B.age = () => now() - seen; B.load = () => ws ? ws.bufferedAmount : 0; B.pub = (to, s) => { if (B.ok && ws && ws.readyState === 1) ws.send(pkt(0x30, str(ROOM + to), te.encode(s))); };
+    const beat = setInterval(() => { if (ws && now() - seen > 9) B.kick(); else if (B.ok) { t0 = now(); ws.send(new Uint8Array([0xc0, 0])); } }, 4000); B.close = () => { dead = true; B.ok = false; clearInterval(beat); clearTimeout(redial); if (ws) ws.close(); }; dial(); return B;
   };
   /* everything to one phone is numbered, so that nothing is lost or doubled when it changes road: over the direct line if there is one, or over the quickest broker both are on */
   const wires = async () => {
     if (window.NETWIRE) return window.NETWIRE();
-    const cfg = window.NETCFG || {}, me = 'u' + Array.from(crypto.getRandomValues(new Uint8Array(9)), b => (b % 36).toString(36)).join('') + (Date.now() % 1e6).toString(36), P = new Map(), tids = new Map(), wait = new Map(); let bs = [], room = null, act = null, socks = null, ends = false, left = null, got = null, last = now(), beatT = 0, hid = 0;
-    const peer = id => { let p = P.get(id); if (!p) { if (P.size > 300) for (const [k, o] of P) if (!o.on) P.delete(k); P.set(id, p = { id, o: 0, ring: [], i: 1, buf: new Map(), top: 0, gap: 0, nk: 0, seen: now(), on: false, br: new Map(), use: null, tid: null }); } return p; };
-    const direct = (tid, s) => { wait.set(tid, (wait.get(tid) || 0) + 1); const done = () => wait.set(tid, Math.max(0, (wait.get(tid) || 1) - 1)); act.send(s, { target: tid }).then(done, done); };
-    const road = p => { let b = null; for (const [o, t] of p.br) if (o.ok && now() - t < 7 && (!b || o.rtt < b.rtt)) b = o; const u = p.use; if (b && u && u !== b && u.ok && now() - (p.br.get(u) || 0) < 7 && u.rtt < b.rtt * 1.5 + .02) b = u; return p.use = b; };
-    const push = (p, s) => { if (p.tid) return direct(p.tid, s); const b = road(p); if (b) b.pub(p.id, s); else for (const o of bs) o.pub(p.id, s); }, low = p => p.buf.size ? Math.min(...p.buf.keys()) : p.top + 1;
+    const cfg = window.NETCFG || {}, me = 'u' + Array.from(crypto.getRandomValues(new Uint8Array(9)), b => (b % 36).toString(36)).join('') + (Date.now() % 1e6).toString(36), P = new Map(), tids = new Map(), wait = new Map(); let bs = [], room = null, act = null, socks = null, ends = false, left = null, got = null, last = now(), beatT = 0, fastT = 0, hid = 0;
+    const peer = id => { let p = P.get(id); if (!p) { if (P.size > 300) for (const [k, o] of P) if (!o.on) P.delete(k); P.set(id, p = { id, o: 0, ring: [], i: 1, buf: new Map(), top: 0, gap: 0, nk: 0, seen: now(), on: false, br: new Map(), use: null, tid: null, dt: 0 }); } return p; };
+    /* the direct line counts only while something comes in over it (a beat every second): when a phone changes network it goes quiet long before it is declared closed, and the broker takes over at once */
+    const live = p => p.tid && now() - p.dt < 3; const direct = (tid, s) => { wait.set(tid, (wait.get(tid) || 0) + 1); const done = () => wait.set(tid, Math.max(0, (wait.get(tid) || 1) - 1)); act.send(s, { target: tid }).then(done, done); };
+    const road = p => { let b = null; for (const [o, t] of p.br) if (o.ok && now() - t < 5 && (!b || o.rtt < b.rtt)) b = o; const u = p.use; if (b && u && u !== b && u.ok && now() - (p.br.get(u) || 0) < 5 && u.rtt < b.rtt * 1.5 + .02) b = u; return p.use = b; };
+    const push = (p, s) => { if (live(p)) return direct(p.tid, s); const b = road(p); if (b) b.pub(p.id, s); else for (const o of bs) o.pub(p.id, s); }, low = p => p.buf.size ? Math.min(...p.buf.keys()) : p.top + 1;
     const drain = p => { let went = false; while (p.buf.has(p.i)) { const m = p.buf.get(p.i); p.buf.delete(p.i++); went = true; got(m, p.id); } p.gap = p.buf.size || p.top >= p.i ? went || !p.gap ? now() : p.gap : 0; };
     const jump = (p, n) => { if (n > p.i) { p.i = n; for (const k of p.buf.keys()) if (k < n) p.buf.delete(k); } drain(p); };
     const take = (x, b, tid) => {
-      const id = x.f; if (typeof id !== 'string' || id === me || id.length > 24 || ends) return; const p = peer(id); p.seen = now(); if (b) p.br.set(b, now()); if (tid) { if (!p.tid) p.tid = tid; tids.set(tid, id); }
+      const id = x.f; if (typeof id !== 'string' || id === me || id.length > 24 || ends) return; const p = peer(id); p.seen = now(); if (b) p.br.set(b, now()); if (tid) { if (!p.tid || p.tid !== tid && !live(p)) p.tid = tid; if (p.tid === tid) p.dt = now(); tids.set(tid, id); }
       if (Number.isInteger(x.n)) { p.on = true; if (x.n >= p.i && p.buf.size < 400) { p.buf.set(x.n, x.m); p.top = Math.max(p.top, x.n); drain(p); } } else if (x.m && ['ad', 'who', 'end', 'off'].includes(x.m.k)) got(x.m, id);
       else if (Number.isInteger(x.l)) { if (x.l > p.top) { p.top = x.l; drain(p); } } else if (Number.isInteger(x.j)) jump(p, Math.min(x.j, p.top + 1));
       else if (Array.isArray(x.z)) { const old = p.ring.length ? p.ring[0][0] : p.o + 1; if (x.z[0] < old) push(p, JSON.stringify({ f: me, j: old })); for (const [n, s] of p.ring) if (n >= x.z[0] && n <= x.z[1]) push(p, s); }
     };
     const cast = m => { const s = JSON.stringify({ f: me, m }); for (const b of bs) b.pub('all', s); for (const p of P.values()) if (p.tid) direct(p.tid, s); };
     const turn = setInterval(() => {
-      const t = now(), slept = t - last > 3; last = t; if (slept) for (const p of P.values()) p.seen = t; const beat = t > beatT; if (beat) beatT = t + 2;
+      const t = now(), slept = t - last > 3; last = t; if (slept) for (const p of P.values()) p.seen = t; const beat = t > beatT; if (beat) beatT = t + 2; const fast = t > fastT; if (fast) fastT = t + 1;
       for (const p of P.values()) {
         if (p.gap && t - p.gap > 5) { p.gap = t; jump(p, low(p)); } else if (p.gap && t - p.gap > .2 && t - p.nk > .4) { p.nk = t; push(p, JSON.stringify({ f: me, z: [p.i, low(p) - 1] })); }
-        if (p.on && beat) { const s = JSON.stringify({ f: me, l: p.o }); for (const b of bs) b.pub(p.id, s); if (p.tid) direct(p.tid, s); } if (p.on && t - p.seen > 20) { p.on = false; left(p.id); }
+        if (p.on && beat) { const s = JSON.stringify({ f: me, l: p.o }); for (const b of bs) b.pub(p.id, s); } if (p.on && fast && p.tid && (live(p) || beat)) direct(p.tid, JSON.stringify({ f: me, l: p.o })); if (p.on && t - p.seen > 20) { p.on = false; left(p.id); }
       }
     }, 120);
     /* a phone that comes back from another app has dead sockets which do not know it yet */
     const awake = () => { if (document.hidden) hid = Date.now(); else if (hid && Date.now() - hid > 4000) for (const b of bs) b.kick(); }; document.addEventListener('visibilitychange', awake);
+    const back = () => { for (const b of bs) b.kick(); }; addEventListener('online', back);      // from Wi-Fi to the mobile network and back
     return {
       start(join, l, g, ready) {
         left = l; got = (m, id) => { try { g(m, id); } catch (e) { console.warn('net', e); } }; bs = (cfg.brokers || BROKERS).map(u => broker(u, me, take, ready));
@@ -252,9 +258,11 @@
         }).catch(e => console.warn('net', e));
       },
       send(m, id) { const p = peer(id), s = JSON.stringify({ f: me, n: ++p.o, m }); if (!p.on) { p.on = true; p.seen = now(); } p.ring.push([p.o, s]); if (p.ring.length > 120) p.ring.shift(); push(p, s); }, cast,
-      busy: id => { const p = peer(id); if (p.tid) return wait.get(p.tid) || 0; const b = road(p); return b && b.load() > 3e4 ? 99 : 0; }, far: id => !peer(id).tid, drop: id => { const p = P.get(id); if (p) p.on = false; },
+      busy: id => { const p = peer(id); if (live(p)) return wait.get(p.tid) || 0; const b = road(p); return b && b.load() > 3e4 ? 99 : 0; }, far: id => !live(peer(id)), drop: id => { const p = P.get(id); if (p) p.on = false; },
+      /* false: it is our own network that is down (or has only just come back), not the others who are silent */
+      heard: () => !bs.some(b => b.was) || bs.some(b => b.ok && b.age() < 8 && now() - b.up > 6),
       up: () => bs.some(b => b.ok) || !!socks && Object.values(socks()).some(s => s && s.readyState === 1), again() { for (const b of bs) if (!b.ok) b.kick(); },
-      close() { ends = true; clearInterval(turn); document.removeEventListener('visibilitychange', awake); for (const b of bs) b.close(); if (room) return room.leave(); }
+      close() { ends = true; clearInterval(turn); document.removeEventListener('visibilitychange', awake); removeEventListener('online', back); for (const b of bs) b.close(); if (room) return room.leave(); }
     };
   };
   /* a road has opened: whoever keeps a server says so, whoever is looking asks */
@@ -263,16 +271,16 @@
   const close = () => { clearTimeout(shutT); shutT = setTimeout(() => { if (!link || N.on || N.joined || sheetOn) return; const l = link; link = null; peers.clear(); Promise.resolve(l.close()).catch(() => { /* already closed */ }); }, 1500); };
 
   /* ---------- the list, coming in, going out ---------- */
-  const ad = () => ({ k: 'ad', v: VER, name: nick(), year: W.year, level: G.levelKey, n: 1 + crew.size, max: MAX }), shout = () => { if (N.host && link) link.cast(ad()); };
+  const ad = () => ({ k: 'ad', v: VER, name: nick(), year: W.year, level: G.levelKey, n: 1 + crew.size, max: MAX, ep }), shout = () => { if (N.host && link) link.cast(ad()); };
   let whoT = 0; setInterval(() => { if (N.dormant && !idle()) { if (G.state === 'menu') N.dormant = false; else reopen(); } if (N.host) { if (++whoT % 4 === 0) shout(); } else if (sheetOn) { if (link && now() < scan && ++whoT % 3 === 0) link.cast({ k: 'who' }); list(); } }, 1000);
-  const lose = id => { const c = crew.get(id); if (!c) return; crew.delete(id); link.drop(id); for (const p of G.planes) if (p.mirror && p.own === c.i) vanish(p); known.delete(c.name); emit(['u', c.name]); G.say(c.name + TX(' left the game', ' è uscito dalla partita'), 'info', 3); shout(); };
+  const lose = id => { const c = crew.get(id); if (!c) return; crew.delete(id); link.drop(id); for (const p of G.planes) if (p.mirror && p.own === c.i) vanish(p); if (c.live || c.back) { emit(['u', c.name]); left(c.name); } shout(); };
   /* closed: he said so himself. Otherwise his phone is silent: in flight somebody else takes the server (tick), in the menu there is a while for the new host to call */
   const gone = (id, closed) => { if (N.host) lose(id); else if (srv && id === srv) { if (!closed) { if (!N.on) setTimeout(() => { if (srv === id && !N.on && now() - rx > 9) gone(id, true); }, 12000); return; } const fly = N.on; N.leave(); if (fly) ui.toMenu(); else ui.paint(); say(TX('Game over', 'Partita finita'), TX('Nobody is playing any more: the server was closed.', 'Nessuno sta più giocando: il server è stato chiuso.')); } };
   const sites = () => { let h = G.structs.length; for (const s of G.structs) h = (h * 31 + s.kind.length * 7 + s.kind.charCodeAt(0)) % 1e9; return h; };
   const read = (m, id) => {
     if (!m || typeof m !== 'object') return;
     if (m.k === 's') { if (N.host) { const c = crew.get(id); if (c && c.live) { c.rx = now(); c.play = m.o !== 0; parcel(m, c.i); } else if (!c && !(now() < (toldAt.get(id) || 0))) { toldAt.set(id, now() + 1.5); if (m.w) claim(id); else send(id, { k: 'back' }); } } else if (N.client && id === srv) parcel(m, 0); }
-    else if (m.k === 'ad') { if (!N.host) { peers.set(id, { v: m.v, name: String(m.name || '').slice(0, 14), year: G.YEARS[m.year] ? +m.year : 0, level: G.LEVELS[m.level] ? m.level : 'recluta', n: num(m.n, 9) | 0, max: num(m.max, 9) | 0, t: now() }); list(); } }
+    else if (m.k === 'ad') { if (!N.host) { peers.set(id, { v: m.v, name: String(m.name || '').slice(0, 14), year: G.YEARS[m.year] ? +m.year : 0, level: G.LEVELS[m.level] ? m.level : 'recluta', n: num(m.n, 9) | 0, max: num(m.max, 9) | 0, t: now() }); list(); if (N.client && N.on && id !== srv && now() - rx > 5 && num(m.ep) > ep && roster.some(r => r[0] === id)) follow(m, id); } }
     else if (m.k === 'who') { if (N.host) shout(); }
     else if (m.k === 'end') { peers.delete(id); if (id === srv) gone(id, true); else list(); }
     else if (m.k === 'off') { peers.delete(id); list(); }
@@ -284,7 +292,7 @@
       const was = crew.get(id); let name = String(m.name || TX('Pilot', 'Pilota')).slice(0, 14); const names = [nick(), ...[...crew].filter(c => c[0] !== id).map(c => c[1].name)]; for (let n = 2; names.includes(name); n++) name = String(m.name || TX('Pilot', 'Pilota')).slice(0, 12) + ' ' + n;
       if (was) for (const p of G.planes) if (p.mirror && p.own === was.i) vanish(p); if (was) i = was.i; crew.set(id, { i, name, q: [], live: false, rx: now() }); send(id, { k: 'ok', i, name, seed: W.gen.seed, year: W.year, level: G.levelKey, mode: G.mode }); shout();
     }
-    else if (m.k === 'in' && N.host) { let c = crew.get(id); if (!c && m.again) { const i = idx(); if (i >= MAX) return send(id, { k: 'no', t: TX('The server is full.', 'Il server è pieno.') }); crew.set(id, c = { i, name: String(m.name || TX('Pilot', 'Pilota')).slice(0, 14), q: [], live: false, rx: now() }); shout(); } if (!c) return; if (m.s !== sites()) { send(id, { k: 'no', t: TX('The two maps don’t match: close and reopen the game while online.', 'Le due mappe non coincidono: chiudete e riaprite il gioco con la rete.') }); lose(id); return; } c.rx = now(); c.q = []; c.live = c.play = true; G.structs.forEach((s, i) => { s.i = i; }); send(id, { k: 'world', again: m.again ? 1 : 0, i: c.i, war: G.war.pack(), dead: G.structs.filter(s => !s.alive).map(s => s.i), over: G.over || 0, overT: G.overT || 0, men: G.pilots.filter(P => P.pid && P.ph !== 'bordo').map(manE) }); }
+    else if (m.k === 'in' && N.host) { let c = crew.get(id); if (!c && m.again) { const i = idx(); if (i >= MAX) return send(id, { k: 'no', t: TX('The server is full.', 'Il server è pieno.') }); crew.set(id, c = { i, name: String(m.name || TX('Pilot', 'Pilota')).slice(0, 14), q: [], live: false, rx: now() }); shout(); } if (!c) return; if (m.s !== sites()) { send(id, { k: 'no', t: TX('The two maps don’t match: close and reopen the game while online.', 'Le due mappe non coincidono: chiudete e riaprite il gioco con la rete.') }); lose(id); return; } if (!c.live && !c.back) { emit(['j', c.name, m.d], c.i); came(c.name, m.d); } c.rx = now(); c.q = []; for (const p of G.planes) if (p.sentTo) p.sentTo.delete(c.i); c.live = c.play = true; G.structs.forEach((s, i) => { s.i = i; }); send(id, { k: 'world', again: m.again ? 1 : 0, i: c.i, war: G.war.pack(), dead: G.structs.filter(s => !s.alive).map(s => s.i), over: G.over || 0, overT: G.overT || 0, men: G.pilots.filter(P => P.pid && P.ph !== 'bordo').map(manE) }); }
     else if (m.k === 'ping' && N.host) send(id, { k: 'pong', t: m.t, h: clock() });
     else if (id !== srv) return;
     else if (m.k === 'crew') { if (Array.isArray(m.l)) { ep = num(m.ep) | 0; N.id = String(m.me); roster = m.l.filter(Array.isArray); } }
@@ -308,7 +316,7 @@
 
   /* what the game does when it starts: before the first aircraft is on the runway, and once everything is there */
   N.begin = () => { N.dormant = waitW = false; if (N.host) { ep = 0; roster = []; } rKey = ''; hurtS0 = new Map(G.structs.map((s, i) => [i, s.hp])); if (N.host || N.joined) { N.on = true; N.client = !N.host; ids = new Map(); q = []; hurtS.clear(); known = new Set(); rx = now(); off = N.host ? 0 : off; best = 1e9; pings = pingT = sendT = 0; base = (1 + Math.random() * 4e8 | 0) * 1e6; } };
-  N.begun = () => { if (N.host) { told = false; shout(); open4(); if (!told) G.say(TX('Opening the server…', 'Sto aprendo il server…'), 'info', 4); } else if (N.client) send(srv, { k: 'in', s: sites() }); };
+  N.begun = () => { if (N.host) { told = false; shout(); open4(); if (!told) G.say(TX('Opening the server…', 'Sto aprendo il server…'), 'info', 4); } else if (N.client) send(srv, { k: 'in', s: sites(), d: G.side }); };
   N.leave = () => {
     if (link) { if (N.host) { const h = N.on && heir(); if (h) hand(h, false); else shutAll(); } else if (srv) { send(srv, { k: 'bye' }); link.drop(srv); } } N.on = N.host = N.client = N.dormant = waitW = false; N.me = 0; off = 0; ep = 0; roster = []; crew.clear(); srv = null; q = []; if (N.joined && N.kept) { const y = N.kept.year; Object.assign(ui.cfg, N.kept); ui.theatre(y); } N.joined = N.kept = null; body.classList.remove('net'); close();
   };

@@ -324,7 +324,7 @@
       /* parked aircraft */
       const park = (type, x, z, a) => { const m = new THREE.Mesh(G.model(type).parked(), G.matSkin(G.paintOf(G.TYPES[type], 0))); m.sense = G.SENSE.parked; G.glaze(m, type); m.position.set(x, y + G.TYPES[type].gear + W.skin(x, z), z); m.rotation.y = a; scene.add(m); const T0 = G.TYPES[type]; W.add({ x, y: y - 3, z, hx: T0.span / 2, hy: 12, hz: T0.len / 2, ang: a, hp: 45, kind: 'parked', side, parts: [{ mesh: m }] }); };
       for (let k = 0; k < (us ? 6 : gl ? 5 : 8); k++) park(snow ? (us ? ['r_su57', 'r_mig29k', 'r_su25'] : ['u_f16', 'u_mig29', 'u_su25'])[k % 3] : dry ? (us ? ['f16', 'f15', 'f18'][k % 3] : k % 3 === 1 ? 'mig29k' : k % 3 ? 'su57' : 'mig21') : us ? (k % 3 === 2 ? 'f105' : 'f4') : k % 3 === 1 ? 'mig17' : 'mig21', X + ex * 330, Z - 560 + k * (us ? 74 : 60), -ex * Math.PI / 2);
-      for (const [i, t] of snow ? [[0, us ? 'r_mi24' : 'u_mi24'], [3, us ? 'r_mi4' : 'u_mi4']] : us ? [[0, 'ah1'], [3, 'huey']] : [[0, 'mi24'], [3, 'mi4']]) park(t, b.pads[i][0], b.pads[i][1], us ? 0 : Math.PI);
+      for (const [i, t] of snow ? [[0, us ? 'r_mi24' : 'u_mi24'], [3, us ? 'r_mi4' : 'u_mi4']] : us ? W.iraq ? [[0, 'ah64'], [3, 'uh60']] : [[0, 'ah1'], [3, 'huey']] : [[0, 'mi24'], [3, 'mi4']]) park(t, b.pads[i][0], b.pads[i][1], us ? 0 : Math.PI);
       for (let k = 0; k < (gl ? 0 : 2); k++) park(us ? G.vip() : G.YEARS[W.year].tu, X + ex * 480, Z + 180 + k * 150, -ex * Math.PI / 2);
     };
     base('us'); base('vp'); base('gl');
@@ -339,7 +339,7 @@
       for (let i = 0; i < 4; i++) P.push(block('hang', x - 102 + (i % 2) * 16, z - 60 + (i >> 1) * 74 + (i % 2) * 34, 15, 8, 24, snow ? 0xdfe6ea : dry ? 0xb8a273 : 0x646e48, { hp: 40, kind: 'bunker', side: 'us', ang: Math.PI / 2 }));
       for (let i = 0; i < 5; i++) P.push(block('box', x + 98, z - 66 + i * 32, 18, 6, 12, i % 2 ? 0x7f8763 : 0x8a8f6c, { hp: 55, kind: 'ammo', side: 'us' }));
       P.push(block('box', x, z + 92, 8, 17, 8, 0x8a7a55, { hp: 60, kind: 'tower', side: 'us', extra: q => [put('box', x, q + 17, z + 92, 12, 4, 12, 0x6f7650)] }));
-      stand(snow ? 'r_mi4' : 'huey', L.pads[3][0], y, L.pads[3][1], .2); if (n !== 1) stand(snow ? 'r_mi24' : 'ah1', L.pads[2][0], y, L.pads[2][1], -.15);
+      stand(snow ? 'r_mi4' : W.iraq ? 'uh60' : 'huey', L.pads[3][0], y, L.pads[3][1], .2); if (n !== 1) stand(snow ? 'r_mi24' : W.iraq ? 'ah64' : 'ah1', L.pads[2][0], y, L.pads[2][1], -.15);
       W.objective(L.name, 'us', 'base', x, z, P, .6, 8).y = 45;
     });
 
@@ -395,7 +395,7 @@
       { const { x, z } = gen.lha, g = new GB(), D0 = 15; g.loft([[-126, -4, 6, 26, 3], [-96, -4.5, 27, 30, 3], [-30, -4.5, 33, 30, 3], [104, -4.5, 33, 30, 3], [125, -4, 30, 28, 3]], 8, 0x8a9296); g.box(0, 13.4, 0, 38, 3.2, 252, 0x565c60); g.box(0, 5, 125.2, 20, 12, 1, 0x2b3033);
         g.box(13.6, 23, 10, 8, 16, 66, 0xa3abae); g.box(13.6, 33.5, 0, 7, 5, 26, 0xb2babd); g.box(13.6, 36, 28, 5, 9, 9, 0x8d9598); for (const k of [-6, 20]) { g.box(13.6, 43, k, 1.4, 16, 1.4, 0x7c8488); g.box(13.6, 48, k, 9, 1.2, 3, 0x7c8488); }
         for (const e of [-15.5, 7.5]) g.box(e, D0 + .08, 0, .6, .2, 246, 0xe8e6da); for (const q of W.LSPOTS) { for (let i = 0; i < 12; i++) { const a = i / 12 * U.TAU, b = (i + 1) / 12 * U.TAU; g.beam([-5 + Math.cos(a) * 8.4, D0 + .1, q + Math.sin(a) * 8.4], [-5 + Math.cos(b) * 8.4, D0 + .1, q + Math.sin(b) * 8.4], .2, 0xe0b43a, .7); } g.box(-5, D0 + .1, q, 10, .2, .7, 0xe8e6da); }
-        const m = new THREE.Mesh(g.geo(), W.matFlat); m.sense = G.SENSE.ship; m.position.set(x, 0, z); scene.add(m); for (const [t, i] of snow ? [['r_mi4', 0], ['r_mi4', 1], ['r_mi24', 4]] : [['huey', 0], ['huey', 1], ['ah1', 4]]) { const q = new THREE.Mesh(G.model(t).parked(), G.matSkin()); q.sense = G.SENSE.parked; G.glaze(q, t); q.position.set(-5, D0 + G.TYPES[t].gear, W.LSPOTS[i]); m.add(q); }
+        const m = new THREE.Mesh(g.geo(), W.matFlat); m.sense = G.SENSE.ship; m.position.set(x, 0, z); scene.add(m); for (const [t, i] of snow ? [['r_mi4', 0], ['r_mi4', 1], ['r_mi24', 4]] : W.iraq ? [['uh60', 0], ['uh60', 1], ['ah64', 4]] : [['huey', 0], ['huey', 1], ['ah1', 4]]) { const q = new THREE.Mesh(G.model(t).parked(), G.matSkin()); q.sense = G.SENSE.parked; G.glaze(q, t); q.position.set(-5, D0 + G.TYPES[t].gear, W.LSPOTS[i]); m.add(q); }
         const s = W.add({ x, y: -10, z, hx: 18, hy: 23, hz: 125, hp: 800, kind: 'ship', side: 'us', mesh: m }), isl2 = W.add({ x: x + 13.6, y: 10, z: z + 10, hx: 4, hy: 36, hz: 33, hp: 800, kind: 'ship', side: 'us', of: s });
         s.onKill = (q, by, quiet) => { isl2.alive = false; if (quiet !== true) G.burn(m, G.SENSE.wreck); if (quiet === true) { m.rotation.z = -.34; m.rotation.x = -.12; m.position.y = -27; return; } let t = 0; for (let k = 0; k < 4; k++) G.fx.boom(x + U.rand(-14, 14), 20, z + U.rand(-100, 100), 2.2, 'fuel'); anims.push(dt => { t += dt; m.rotation.z = -Math.min(.34, t * .02); m.rotation.x = -Math.min(.12, t * .006); m.position.y = -Math.min(27, t * .8); return t < 40; }); }; W.objective('LHA Carrier', 'us', 'nave', x, z, [s], 1, 10).y = 55; W.lha = s; }
       const bg2 = new GB(); bg2.box(0, .6, 0, 3, 2, 13, 0x6d5238, .9, 1.15); bg2.box(0, 2.6, 2, 2.4, 2, 4, 0x9d8a66); bg2.tri([0, 2, -4], [0, 12, -1], [0, 3, 4], 0xc99a5a);

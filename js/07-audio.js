@@ -7,11 +7,11 @@
   const FILE = { cerca: 'heatseeker', preso: 'heatseek-lock', mayday: 'mayday', mig: 'miglock', usLock: 'rwr-lock-alarm-usa', usMissile: 'rwr-missile-alarm-usa', scan: 'rwr-scan-alarm',
     dead: 'heatseeker-dead', launch1: 'launch-1', launch2: 'launch-2', laser: 'missile-laser', bomb: 'fischio-loop', airborne: 'airborne', pullUs: 'pullup-usaf', pullMig: 'pullup-mig', flareUs: 'flare-usa', flareMig: 'flare-mig', ejectMig: 'eject-mig', gearMig: 'gear-mig',
     lockF16: 'lock-f16', lockMig: 'lock-mig', twsLock: 'tws-lock', twsShot: 'tws-launch', migMissile: 'rwr-missile-mig', stinger: 'stinger-mig', r77: 'missile-launch-mig', broken: 'warning-f16',
-    flare: 'flareshot', trafUs: 'traffic-usa', trafMig: 'traffic-mig', bankUs: 'bank-angle-usa', aoaMig: 'aoa-mig', altUs: 'alt-usa', altMig: 'alt-mig', stallUs: 'stall-usa', stallMig: 'stall-mig', gbreath: 'gbreath', breath: 'breath', boom: 'sonic-boom', kinzhal: 'kinzhal',
-    samMig: 'sam-mig', brkMig: 'brk-mig', fireMig: 'fire-mig', engMig: 'eng-dmg-mig', hydMig: 'hydro-mig', gearDmgMig: 'gear-dmg-mig', fuelOutMig: 'fuel-out-mig', lowFuelMig: 'lowfuel-mig', fireUs: 'fire-usa', gMig: 'gwarn-mig', brkUs: 'brk-usa', gUs: 'overg-usa' }, REC = {};
+    flare: 'flareshot', trafUs: 'traffic-usa', trafMig: 'traffic-mig', bankUs: 'bank-angle-usa', aoaMig: 'aoa-mig', altUs: 'alt-usa', altMig: 'alt-mig', stallUs: 'stall-usa', stallMig: 'stall-mig', gbreath: 'gbreath', breath: 'breath', boom: 'sonic-boom', boom1: 'sonic-boom-1', kinzhal: 'kinzhal',
+    samMig: 'sam-mig', brkMig: 'brk-mig', fireMig: 'fire-mig', engMig: 'eng-dmg-mig', hydMig: 'hydro-mig', gearDmgMig: 'gear-dmg-mig', fuelOutMig: 'fuel-out-mig', lowFuelMig: 'lowfuel-mig', fireUs: 'fire-usa', gMig: 'gwarn-mig', brkUs: 'brk-usa', gUs: 'overg-usa', bingoUs: 'bingo-usa' }, REC = {};
   /* the voices that tell a Russian-built aircraft what has gone wrong with her: one at a time, in this order, each said once */
   let gOver = false; const gWarn = T => T.big ? .8 * (1 + T.pitch * T.vCorner / 9.81) : 12;      // the G warning only above 12 G; the bombers, which cannot pull that much, lower
-  const TROUBLE = ['fireMig', 'engMig', 'hydMig', 'gearDmgMig', 'fuelOutMig', 'lowFuelMig'], told = new Set(); let queue = [];
+  const TROUBLE = ['fireMig', 'engMig', 'hydMig', 'gearDmgMig', 'fuelOutMig', 'lowFuelMig', 'bingoUs'], told = new Set(); let queue = [];
   /* seconds of silence between one round and the next of the voices that go on in a loop */
   const PAUSE = { flareUs: 3, flareMig: 3, ejectMig: 2, fireUs: .6 }, pad = (b, s) => { if (!s) return b; const q = C.createBuffer(b.numberOfChannels, b.length + Math.round(s * b.sampleRate), b.sampleRate); for (let i = 0; i < b.numberOfChannels; i++) q.getChannelData(i).set(b.getChannelData(i)); return q; };
   /* a recording made quieter than the one it took the place of, brought back to the same loudness: the new whistle of the bombs is 3.7 dB under the first, the new sonic boom 4 */
@@ -171,8 +171,8 @@
   A.cat = () => { burst(white, 2.2, 1500, 5200, .5, 'bandpass', .5); burst(brown, 2, 260, 900, 1.1); burst(brown, .4, 1300, 100, 1.2, 'lowpass', .5, 2.3); };
   /* a wire running out under load, and the double crack of an aircraft going through the speed of sound */
   A.wire = () => { burst(white, 1.5, 2600, 500, .5, 'bandpass', 4); burst(brown, .5, 900, 90, 1.3); burst(brown, 1.9, 420, 120, .8); };
-  /* two bangs. sonic: the one that comes to us from outside (the others', and ours heard from the pass-by camera), Vincenzo's recording, the synthesised one if the file is missing. sonicOwn: going through Mach 1 in the aircraft we fly, the synthesised one of before */
-  A.sonic = v => { if (!C) return; const r = REC.boom; outside(() => { if (r && r.b) play('boom', Math.min(1.3, v * 1.15)); else synthBoom(v); }); };
+  /* two bangs. sonic: the one that comes to us from outside (the others', and ours heard from the pass-by camera), one or the other of Vincenzo's two recordings, by chance, the synthesised one if the files are missing. sonicOwn: going through Mach 1 in the aircraft we fly, the synthesised one of before */
+  A.sonic = v => { if (!C) return; const l = ['boom', 'boom1'].filter(k => REC[k] && REC[k].b), k = l[Math.random() * l.length | 0]; outside(() => { if (k) play(k, Math.min(1.3, v * 1.15)); else synthBoom(v); }); };
   A.sonicOwn = () => { if (C) outside(() => synthBoom(1)); };
   const synthBoom = (v, w = 0) => { for (const d of [0, .13]) { burst(brown, .8, 1500, 45, 3 * v, 'lowpass', .8, w + d); burst(white, .16, 5200, 500, 1.3 * v, 'lowpass', .5, w + d); } burst(brown, 3.8, 300, 35, 2 * v, 'lowpass', .6, w + .18); burst(brown, 2.6, 130, 30, 1.4 * v, 'lowpass', .7, w + .5, .6); };
   /* a pilot without a parachute reaching the ground: a dull blow and something wet */
@@ -297,8 +297,8 @@
     say('fireUs', live && p.mayday && p.dmg.fire > 0 && !heli && p.west, .85);      // American aircraft: FIRE over and over, for as long as the FIRE warning is on
     /* the G warning, once for each hard manoeuvre (gWarn); it is ready again when the G has gone down */
     if (!live || heli) gOver = false; else if (!gOver && p.gload > gWarn(T)) { gOver = true; once(p.west ? 'gUs' : 'gMig', .85); } else if (gOver && p.gload < gWarn(T) * .65) gOver = false;
-    /* MiG, Su, Tu (and the Mi): fire, engine, hydraulics, gear, fuel gone and fuel low. Each one once, when it happens (again only if it was mended in between), one after the other and never on top of each other */
-    if (live) { const D = p.dmg, now = !p.west && { fireMig: p.mayday && D.fire > 0, engMig: p.mayday ? G.FAIL.engine(p) > 0 : !heli && p.hp < T.hp * .3, hydMig: D.hyd > 0, gearDmgMig: D.gear > 0, fuelOutMig: p.fuel <= 0, lowFuelMig: p.fuel > 0 && p.fuel <= .25 };
+    /* MiG, Su, Tu (and the Mi): fire, engine, hydraulics, gear, fuel gone and fuel low. Each one once, when it happens (again only if it was mended in between); on the western ones only BINGO, for the fuel. One after the other and never on top of each other */
+    if (live) { const D = p.dmg, now = p.west ? { bingoUs: p.fuel > 0 && p.fuel <= .25 } : { fireMig: p.mayday && D.fire > 0, engMig: p.mayday ? G.FAIL.engine(p) > 0 : !heli && p.hp < T.hp * .3, hydMig: D.hyd > 0, gearDmgMig: D.gear > 0, fuelOutMig: p.fuel <= 0, lowFuelMig: p.fuel > 0 && p.fuel <= .25 };
       for (const k of TROUBLE) if (!now[k]) { told.delete(k); queue = queue.filter(q => q !== k); } else if (!told.has(k)) { told.add(k); queue.push(k); }
       if (queue.length && !TROUBLE.some(saying)) once(queue.shift(), .85); }
     whistle(paused);

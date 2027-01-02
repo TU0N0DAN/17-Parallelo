@@ -20,7 +20,7 @@ for f, g, a, b in (('lock-f16', 'lock-f16', .09, 1.25), ('lock-mig', 'lock-mig',
     if not H(f): continue
     x, sr = rd(f + '.wav'); wr(g + '.wav', fade(x[int(a * sr):int(b * sr)], 40, 300), sr, .9)
 # voci dei guai sugli aerei russi (1/1/2027), dagli m4a di Vincenzo: via il decimo di secondo muto in testa e in coda, cosi' partono subito
-for f, a, b in (('sam-mig', .03, 2.5), ('brk-mig', .09, 4.9), ('eng-dmg-mig', .09, 2.98), ('gear-dmg-mig', .09, 2.69), ('hydro-mig', .09, 3.59), ('fire-mig', .09, 2.84), ('fuel-out-mig', .09, 3.71), ('lowfuel-mig', .09, 3.86), ('fire-usa', .27, 2.74), ('gwarn-mig', .045, 3.08)):
+for f, a, b in (('sam-mig', .03, 2.5), ('brk-mig', .09, 2.49), ('eng-dmg-mig', .09, 2.98), ('gear-dmg-mig', .09, 2.69), ('hydro-mig', .09, 3.59), ('fire-mig', .09, 2.84), ('fuel-out-mig', .09, 3.71), ('lowfuel-mig', .09, 3.86), ('fire-usa', .27, 2.74), ('gwarn-mig', .045, 1.545)):
     if not H(f): continue
     x, sr = rd(f + '.wav'); wr(f + '.wav', fade(x[int(a * sr):int(b * sr)], 40, 300), sr, .9)
 # boom sonico nuovo (2/1/2027): la registrazione di Vincenzo intera, al posto di quella del 31/12/2026
@@ -48,3 +48,5 @@ if H('pull-up-mig'): x, sr = rd('pull-up-mig.wav'); wr('pullup-mig.wav', x, sr, 
 for f, e in (('gbreath', 22), ('breath', 8.34)):
     if not H(f): continue
     x, sr = rd(f + '.wav'); n = int(.05 * sr); x = x[:int(e * sr)]; k = len(x) - n; t = np.linspace(0, np.pi / 2, n); y = x[:k].copy(); y[:n] = x[:n] * np.sin(t) + x[k:] * np.cos(t); wr(f + '.wav', y, sr, 1.05 * np.abs(y).max())
+# BINGO (2/1/2027): carburante scarso sugli aerei occidentali; da stereo a mono, via il silenzio in coda. sonic-boom-1.wav e' il boom del 31/12/2026, com'era
+if H('bingo'): w = wave.open(os.path.join(I, 'bingo.wav')); sr = w.getframerate(); x = np.frombuffer(w.readframes(w.getnframes()), np.int16).reshape(-1, w.getnchannels()).mean(1) / 32768; wr('bingo-usa.wav', fade(x[:int(1.37 * sr)], 1, 300), sr, .9)

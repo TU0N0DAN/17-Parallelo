@@ -69,13 +69,13 @@
 
   /* what stands in the world, from the bottom up: places and objectives, then our own weapons, then the aircraft. view: in the cockpit and from the pass-by camera only names, distances and locks */
   const world = (p, cam, view) => {
-    const by = view === 'passby', all = !by && view !== 'cabina'; ground(p, cam, by); places(p, cam); if (!by) { home(p, cam); if (p.gscope) held(p, cam); if (view !== 'mirino' && view !== 'laser' && view !== 'tv') picked(p, cam); }
+    const by = view === 'passby', all = !by && view !== 'cabina'; ground(p, cam, by); places(p, cam); if (!by) { home(p, cam); if (p.gscope) held(p, cam); if (p.T.heli || view !== 'mirino' && view !== 'laser' && view !== 'tv') picked(p, cam); }
     if (all) { flak(p, cam); crews(p, cam); } if (all || by) strip(p, cam); if (!by) gliders(p, cam); others(p, cam);
   };
   /* and over it the head-up display: on the screen in the views from outside, on the glass in the cockpit, where the words of the world go past its edges and are drawn before it (beyond) */
   const symbols = (p, cam, dt, view) => {
     if (!GL) world(p, cam, view); if (view === 'passby') { tapes(p, cam); warnings(p, cam, dt); return; }      // from the pass-by camera nobody aims: flight data, distances and warnings, no sights
-    if (GL) { flak(p, cam); crews(p, cam); strip(p, cam); } (GL ? glassData : view === 'insegui' ? airData : tapes)(p, cam); if (p.T.broad) gunsight(p, cam, view === 'mirino'); else if (view === 'laser') pod(p, cam); else if (view === 'tv') tvEye(p, cam); else if (view !== 'mirino') (p.T.heli ? eyes : sights)(p, cam); else aimText(p, h0);
+    if (GL) { flak(p, cam); crews(p, cam); strip(p, cam); } (GL ? glassData : view === 'insegui' ? airData : tapes)(p, cam); if (p.T.broad) gunsight(p, cam, view === 'mirino'); else if (p.T.heli && view === 'mirino') chin(p, cam); else if (view === 'laser') pod(p, cam); else if (view === 'tv') tvEye(p, cam); else if (view !== 'mirino') (p.T.heli ? eyes : sights)(p, cam); else aimText(p, h0);
     if (p.gscope) raid(p, cam, view); if (!GL && view !== 'mirino' && view !== 'tv') lockX(p, cam); warnings(p, cam, dt);
   };
   const ringOut = (p, cam) => { const s = p.seek; if (s.kind !== 'ir' || s.state !== 3 || !s.target || !p.weapon || RG.n < .25) return; proj(s.target.pos, cam, A); if (A.z > 0) { RG.r = ringR(half(s.target)); RG.k = 1; hotRing(A.x, A.y, s, foc(cam)); } };      // the ring of the heat seeker goes with its target past the edge of the glass too
@@ -102,7 +102,7 @@
     const view = G.viewNow, live = p.alive && (G.state === 'play'); const fogK = W.inCloud(cam.position); if (fogK > .02 && view !== 'mirino') { const nv = G.nvOn, l = G.SENSE.cloud[2] * G.env.uLight.value, c = nv === 'ir' ? { r: .16 * l, g: .06 + .8 * l, b: .18 * l } : nv === 'bn' ? { r: .16, g: .16, b: .16 } : nv ? { r: .02, g: .06, b: .3 } : G.env.uFogCol.value; X.fillStyle = `rgba(${c.r * 255 | 0},${c.g * 255 | 0},${c.b * 255 | 0},${fogK * .86})`; X.fillRect(0, 0, w0, h0); }
     if (p.alive && view !== 'mirino' && view !== 'tv' && view !== 'laser') G.meteo.overlay(X, w0, h0, view === 'cabina' ? .6 : 1);
     aimIn = false; if (live && view === 'cabina') { const s0 = S; if (H.pane) S = Math.max(S, glassS(cam, H.pane)); MS = S; beyond(p, cam, dt); S = s0; }
-    if (live && view === 'mirino' && !p.T.broad) scope(p, cam);
+    if (live && view === 'mirino' && !p.T.broad && !p.T.heli) scope(p, cam);
     if (live) {
       if (view !== 'cabina') { if (!G.FAIL.dark(p)) symbols(p, cam, dt, view); } else if (p.T.heli && !aimIn && p.wi >= 0 && !(p.ground && !p.flown)) { proj(G.aimPt, cam, B); if (B.z > 0) reticle(B.x, B.y); } board(p);      // in the cockpit it is all on the glass (combiner); a helicopter's gun follows the eyes, and its cross is the sight on the helmet when they leave the glass
       if (G.pipKind === 'mirino') insight(p); else if (G.pipKind === 'tv') tvMarks(p); else if (G.pipKind === 'gun') gunMarks();
@@ -324,7 +324,15 @@
     path(() => { X.arc(x, y, a - 5 * S, -1.57, -1.57 + U.TAU * wait); }, wait < 1 ? AMB : c, 2.2);
     text(off ? TX('WPN OFF', 'ARMI OFF') : on ? km(p.aimPt.distanceTo(p.pos)) : TX('NO SHOT', 'FUORI TIRO'), x, y + h + 18 * S, on ? col.ink : RED, on ? 14 : 16); if (!on && !off && G.gunAt) { w.copy(G.gunAt).sub(p.pos); const d = Math.hypot(w.x, w.z), l = -(w.x * p.r.x + w.z * p.r.z) / d; text(d > 6000 ? TX('Move closer', 'Avvicinati') : l < .5 ? TX('Turn left', 'Vira a sinistra') : TX('Level out', 'Raddrizza'), x, y + h + 36 * S, AMB, 13); }
     /* the dial: the rectangle is as far as the guns can turn, the dot is where they are now */
-    if (G.gunAt) { G.gunXY(p, w.copy(G.gunAt).sub(p.pos).normalize(), gd); const HX = 30 * S, HY = 25 * S, u = x - e - HX - 10 * S, v = y + h, gxx = U.clamp(gd.x, -1, 1), gy = U.clamp(gd.y, -1, 1), w1 = Math.max(Math.abs(gxx), Math.abs(gy)) > .9 ? AMB : col.ink; path(() => { X.rect(u - HX, v - HY, 2 * HX, 2 * HY); }, w1, 1.6); path(() => { X.moveTo(u - 5 * S, v); X.lineTo(u + 5 * S, v); X.moveTo(u, v - 5 * S); X.lineTo(u, v + 5 * S); }, col.dim, 1.2); X.beginPath(); X.arc(u + gxx * HX, v - gy * HY, 3.4 * S, 0, 7); X.fillStyle = w1; X.fill(); }
+    dial(p, x - e, y + h);
+  }
+  const dial = (p, X0, v) => {
+    if (G.gunAt) { G.gunXY(p, w.copy(G.gunAt).sub(p.pos).normalize(), gd); const HX = 30 * S, HY = 25 * S, u = X0 - HX - 10 * S, gxx = U.clamp(gd.x, -1, 1), gy = U.clamp(gd.y, -1, 1), w1 = Math.max(Math.abs(gxx), Math.abs(gy)) > .9 ? AMB : col.ink; path(() => { X.rect(u - HX, v - HY, 2 * HX, 2 * HY); }, w1, 1.6); path(() => { X.moveTo(u - 5 * S, v); X.lineTo(u + 5 * S, v); X.moveTo(u, v - 5 * S); X.lineTo(u, v + 5 * S); }, col.dim, 1.2); X.beginPath(); X.arc(u + gxx * HX, v - gy * HY, 3.4 * S, 0, 7); X.fillStyle = w1; X.fill(); }
+  };
+  /* ---------- a helicopter's gun camera on the whole screen: the cross is where the rounds go, under it the distance, the dial as on the gunship ---------- */
+  function chin(p, cam) {
+    const x = cx, y = cy, a = 32 * S, e = Math.min(w0 * .15, side() - 74 * S), h = Math.min(h0 * .2, e), d = G.aimPt.distanceTo(p.pos), c = col.ink; path(() => { X.moveTo(x - e, y); X.lineTo(x - a, y); X.moveTo(x + a, y); X.lineTo(x + e, y); X.moveTo(x, y - h); X.lineTo(x, y - a); X.moveTo(x, y + a); X.lineTo(x, y + h); }, c, 1.5); X.fillStyle = c; X.fillRect(x - 1.5, y - 1.5, 3, 3);
+    if (G.hitMark > 0) path(() => { for (const [i, j] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) { X.moveTo(x + i * 5, y + j * 5); X.lineTo(x + i * 10, y + j * 10); } }, c, 2.2); if (d < 8000) text(km(d), x, y + h + 18 * S, c, 14); dial(p, x - e, y + h); ordnance(p, cam);
   }
   /* ---------- the laser turret on the whole screen: the cross, what it is laid on, and a dial with the aircraft seen from above: the dot is where the turret looks, the rim is its 75 degrees ---------- */
   function pod(p, cam) {
@@ -350,12 +358,18 @@
     text(P ? (P.m.tag || 'TV') + ' ' + (q ? km(P.m.pos.distanceTo(q)) : '') : ok ? TX('RELEASE', 'SGANCIA') : !t ? 'TV' : s.state === 2 ? 'LOCK' : s.why, x, y + h + 17 * S, ok ? RED : t && !P ? AMB : col.ink, ok ? 18 : 14); if (t && !P) text(km(t.pos.distanceTo(p.pos)), x, y + h + 34 * S, col.ink, 13);
   }
   /* what a helicopter's or an AC-130's sight has found on the ground */
-  const picked = (p, cam) => { if (!(p.T.heli && (!p.ground || p.flown) || p.T.broad && !p.ground) || !p.gt || !p.gt.alive) return; const k = p.weapon && p.weapon.W, s = p.seek, m = G.markOf(p.gt).pos; proj(m, cam, A); if (seen(A)) label(km(m.distanceTo(p.pos)), A.x, A.y, p.gt.gun ? FOE : TGT, (p.T.broad ? p.aimPt && p.wi >= 0 : k && k.kind === 'agm' && s.state === 3 && s.target && s.target.s === p.gt) ? 16 : 13); };
+  const picked = (p, cam) => { if (!(p.T.heli && (!p.ground || p.flown) || p.T.broad && !p.ground) || !p.gt || !p.gt.alive) return; const k = p.weapon && p.weapon.W, s = p.seek, m = G.markOf(p.gt).pos; proj(m, cam, A); if (!seen(A)) return;
+    /* a helicopter's guided missile that can go: a red square, LOCK blinking under it and the distance over it, as for the points of the laser */
+    if (p.T.heli && k && k.kind === 'agm' && s.state === 3 && s.target && s.target.s === p.gt) { const r = 9 * S; path(() => X.rect(A.x - r, A.y - r, 2 * r, 2 * r), FOE, 2.2); if (performance.now() % 500 < 250) text('LOCK', A.x, A.y + r + 14 * S, FOE, 13); label(km(m.distanceTo(p.pos)), A.x, A.y - r - 6 * S, FOE, 16); return; }
+    label(km(m.distanceTo(p.pos)), A.x, A.y, p.gt.gun ? FOE : TGT, p.T.broad && p.aimPt && p.wi >= 0 ? 16 : 13); };
   /* ---------- helicopter: the crosshair follows the eyes, the small ring is where the rockets fall ---------- */
   const reticle = (x, y) => { const c = G.hitMark > 0 ? RED : col.ink, q = 9 * S; path(() => { for (const [i, j] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { X.moveTo(x + i * q, y + j * q); X.lineTo(x + i * (q + 10 * S), y + j * (q + 10 * S)); } }, c, 1.9); X.fillStyle = c; X.fillRect(x - 1.3, y - 1.3, 2.6, 2.6); if (G.hitMark > 0) path(() => { for (const [i, j] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) { X.moveTo(x + i * 5, y + j * 5); X.lineTo(x + i * 10, y + j * 10); } }, col.ink, 2.2); };
   function eyes(p, cam) {
-    const wp = p.weapon, k = wp && wp.W, s = p.seek; if (p.ground && !p.flown) return; proj(G.aimPt, cam, B); const c = G.hitMark > 0 ? RED : col.ink;
-    aimIn = !!GL && B.z > 0 && B.x > 0 && B.x < w0 && B.y > 0 && B.y < h0; if (B.z > 0 && p.wi >= 0) reticle(B.x, B.y);
+    if (p.ground && !p.flown) return; proj(G.aimPt, cam, B); const c = G.hitMark > 0 ? RED : col.ink;
+    aimIn = !!GL && B.z > 0 && B.x > 0 && B.x < w0 && B.y > 0 && B.y < h0; if (B.z > 0 && p.wi >= 0) reticle(B.x, B.y); ordnance(p, cam);
+  }
+  function ordnance(p, cam) {
+    const wp = p.weapon, k = wp && wp.W;
     if (k && k.kind === 'rocket' && wp.n > 0) { proj(G.rktPt, cam, A); if (A.z > 0 && A.y < h0 - 6) { path(() => { X.moveTo(A.x + 12 * S, A.y); X.arc(A.x, A.y, 12 * S, 0, 7); }, AMB, 2); X.fillStyle = AMB; X.fillRect(A.x - 1.5, A.y - 1.5, 3, 3); } }
     if (k && k.kind === 'ir' && !p.ground) { if (!GL) marksOf(p, cam); w.copy(p.pos).addScaledVector(p.f, 1400); proj(w, cam, B); if (B.z > 0) heat(p, cam, B.x, B.y); }      // Stinger and Igla: the same ring as on the aeroplanes
   }

@@ -87,6 +87,7 @@
     const t = new THREE.DataTexture(px, 64, MR); t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; return mistMaps[id] = { t, X, z0, z1, y0, y1, up, h: .042 * L, k: U.clamp(L / 17, .75, 2.6), end: te[0] - .02 * L, fade: .16 * L,
       yc: F[2][Math.max(0, Math.min(MR - 1, Math.round((le[0] - z0) / dz)))], ca: le[0] - .3 * L, cb: te[0] + .1 * L, cr: Math.max(1.15 * tip, .42 * L) };      // the cone at Mach 1: from ca (its point) back to cb, cr wide there, round the height yc
   };
+  G.mistReady = () => mist().material;
   const mist = () => {
     if (!mistG) {
       const P = [], I = []; for (let i = 0; i < CUTS; i++) { for (let k = 0; k < 6; k++) P.push(i, k >> 1, k & 1); for (let k = 1; k < 5; k++) I.push(i * 6, i * 6 + k, i * 6 + k + 1); }
@@ -129,7 +130,7 @@
       /* the slices lie across the shortest way through the box as the eye sees it, so that they fall as close together as they can; from close by, across the way it looks */
       const R = m1.copy(top).sub(lo).length() / 2, d = m1.copy(top).add(lo).multiplyScalar(.5).sub(eye), D = d.length(), dir = u.uDir.value.set(0, 0, -1).transformDirection(cam.matrixWorld).transformDirection(mi); if (D > R) dir.lerp(d.multiplyScalar(1 / D), U.smooth(R, 1.6 * R, D)).normalize(); for (const k of ['x', 'y', 'z']) dir[k] *= (dir[k] / (top[k] - lo[k]) * R) ** 4; dir.normalize();
       m2.copy(top).add(lo).multiplyScalar(.5); const W = Math.abs(dir.x) * (top.x - lo.x) + Math.abs(dir.y) * (top.y - lo.y) + Math.abs(dir.z) * (top.z - lo.z), near = Math.max(0, eye.sub(m2).dot(dir) + W / 2 + cam.near), size = R / Math.max(D, R) / Math.tan(cam.fov * .00873); eye.add(m2);
-      const n = near >= W ? 0 : Math.ceil(Math.min(CUTS, size > 1.6 ? 22 : 10 + 70 * size) * (G.fine() > 1 ? 1 : .4)); mistG.setDrawRange(0, n * 12); u.uCut.value.set(near, W, n || 1);
+      const n = near >= W ? 0 : Math.ceil(Math.min(CUTS, size > 1.6 ? 22 : 10 + 70 * size) * G.gfx('mist')); mistG.setDrawRange(0, n * 12); u.uCut.value.set(near, W, n || 1);
       u.uMap.value = M.t; u.uAt.value.set(M.z0, M.z1 - M.z0, M.X); u.uYs.value.set(M.y0, M.y1 - M.y0); u.uEnd.value.set(M.end, M.fade); u.uH.value = M.h; u.uAmt.value.set(g, s, w, (W - near) / (n || 1)); const f = 1 / M.k, z = e.t * 34 * .55; u.uFlow.value.set(z * 1.15 % 64, z * 1.25 * 3.1 % 64, f, Math.random());
       u.uS.value.copy(G.env.uSun.value).transformDirection(mi); u.uU.value.set(0, 1, 0).transformDirection(mi); mistM.uniformsNeedUpdate = true;
     };
@@ -609,8 +610,9 @@
     }
     /* visuals that follow the state */
     look(dt) {
-      const T = this.T, p = this.pos, far = p.distanceToSquared(G.camPos) > 1.4e6; this.hood(dt); for (const e of this.cabin) e.visible = !far && !this.left && (e !== this.crewM || G.fine() > 1); this.wheels(dt); this.sync();
-      { const k = this.gearK; this.gearM.visible = k > .04; if (this.gearM.visible) { this.gearM.scale.y = .1 + .9 * k; this.gearM.position.y = (1 - k) * T.gear * -.12; } }
+      const T = this.T, p = this.pos, gap = p.distanceToSquared(G.camPos), far = gap > 1.4e6, speck = gap > 9e6; this.hood(dt);      // speck: over 3 km away only the airframe is drawn
+       for (const e of this.cabin) e.visible = !far && !this.left && (e !== this.crewM || G.fine() > 1); this.wheels(dt); this.sync();
+      { const k = this.gearK; this.gearM.visible = k > .04 && !speck; if (this.gearM.visible) { this.gearM.scale.y = .1 + .9 * k; this.gearM.position.y = (1 - k) * T.gear * -.12; } }
       if (this.rotor) {
         const H = T.heli, k = this.rpm; this.spin += dt * k * H.main[4]; this.rotor.rotation.y = this.spin; if (this.tailR) this.tailR.rotation.x = this.spin * 4.7; this.disc.visible = k > .45; this.rotor.visible = !far || k < .5; if (this.rotor2) { this.rotor2.rotation.y = -this.spin; this.rotor2.visible = this.rotor.visible; }
         const g = this.agl; if (k > .6 && g < 19 && !far && (this.wash = (this.wash || 0) - dt) < 0) { this.wash = .22; const wet = W.isWater(p.x, p.z); fx.ring(p.x, p.y - g + .7, p.z, 4, 21, .95, wet ? 0xeaf4f6 : 0xe2d6b8, .34 * (1 - g / 21), .42); }
@@ -628,13 +630,13 @@
         const lost = D.wing || D.fin ? (D.wing > 0 ? 1 : D.wing ? 2 : 0) | (D.fin ? 4 : 0) : 0, holes = far ? 0 : U.clamp(1 - this.hp / T.hp, 0, 1); for (const m of this.wR ? [this.body, this.wR, this.wL] : [this.body]) { m.ctl = S; m.lost = lost; m.holes = holes; }
       } else this.body.holes = far ? 0 : U.clamp(1 - this.hp / T.hp, 0, 1);
       if (this.wR) { const want = U.smooth(150, 330, this.speed); this.sweep = U.damp(this.sweep, want, 1.4, dt); this.wR.rotation.y = -this.sweep * .96; this.wL.rotation.y = this.sweep * .96; }
-      const off = x => x * this.dmg.wing > T.span * .23; if (this.props) this.props.forEach((e, i) => { e.rotation.z += dt * this.rpm * (i & 1 ? 23 : -23); e.visible = !off(e.position.x); });      // off: an engine that went with its wing
+      const off = x => x * this.dmg.wing > T.span * .23; if (this.props) this.props.forEach((e, i) => { e.rotation.z += dt * this.rpm * (i & 1 ? 23 : -23); e.visible = !speck && !off(e.position.x); });      // off: an engine that went with its wing
       for (const e of this.bk) { e.visible = this.brk > .03 && !far; if (e.visible) e.quaternion.setFromAxisAngle(e.ax, e.max * this.brk); }
       this.hung.forEach((e, i) => { if (!e) return; const q = this.wpn[i], n = q.W.kind === 'rocket' ? e.cap : T.bay ? Math.ceil(q.n * e.cap / q.max) : Math.min(q.n, e.cap); e.visible = n > 0 && !far && (!T.bay || (this.bay > .02 && (i === Math.max(0, this.wi)))); e.geometry.setDrawRange(0, n * e.per); });
       for (const [i, e] of this.fl.entries()) { e.visible = this.ab && !far && !off(e.position.x) && !(this.dmg.out >> i & 1); if (e.visible) { const s = T.ab * R(.85, 1.1); e.scale.set(s, s, s * R(3.6, 5) * (.4 + .6 * this.abk)); } }
       { const dusk = G.env.uNight.value > .5; if (this.ab || ((dusk || G.seeing) && this.rpm > .4)) for (const [i, o] of T.eng.entries()) { if (off(o[0]) || this.dmg.out >> i & 1) continue; this.at(o, a1); fx.spot(a1.x, a1.y, a1.z, this.ab ? 1.75 * T.ab : 1.2, this.ab ? 0xff8a3c : 0xff7a3a, this.ab ? .5 : dusk ? .3 : 0, this.ab ? G.SENSE.burner : G.SENSE.exhaust); } }
       /* the white trails of the wing tips: how much lift each half of the wing makes. All of them under a heavy load; when she rolls, one for each wing that is pushed round, the rising one more than the other. The faster she goes, the thicker they are */
-      const load = this.gload > (T.big ? 1.9 : 5.2) ? 1 : 0, turn = T.heli ? 0 : -this.w.z / T.roll, wash = this.ground ? 0 : U.smooth(.3, .75, Math.abs(turn)) * U.lerp(.35, 1, U.smooth(T.vStall, T.vCorner * 1.15, this.speed)); for (const t of this.trails) { const sp = (T.swing ? U.lerp(9.3, 5, this.sweep) : T.span / 2) * (t.s === this.dmg.wing ? .46 : 1); this.at([t.s * sp, T.big ? .6 : 0, T.len * .16], a1); t.t.push(a1.x, a1.y, a1.z, dt, p.y < 7000 ? Math.max(load, wash * (t.s * turn < 0 ? 1 : .65)) : 0); }
+      const load = this.gload > (T.big ? 1.9 : 5.2) ? 1 : 0, turn = T.heli ? 0 : -this.w.z / T.roll, wash = this.ground ? 0 : U.smooth(.3, .75, Math.abs(turn)) * U.lerp(.35, 1, U.smooth(T.vStall, T.vCorner * 1.15, this.speed)); for (const t of this.trails) { const sp = (T.swing ? U.lerp(9.3, 5, this.sweep) : T.span / 2) * (t.s === this.dmg.wing ? .46 : 1); this.at([t.s * sp, T.big ? .6 : 0, T.len * .16], a1); t.t.push(a1.x, a1.y, a1.z, dt, p.y < 7000 && !speck ? Math.max(load, wash * (t.s * turn < 0 ? 1 : .65)) : 0); }
       if (this.soot) this.soot.forEach((t, i) => { this.at(T.eng[i], a1); t.push(a1.x + this.f.x * -3, a1.y + this.f.y * -3, a1.z + this.f.z * -3, dt, !this.ab && this.thr * this.rpm > .35 && !off(T.eng[i][0]) && !(this.dmg.out >> i & 1)); });
       this.marks(dt, far); const h = this.mayday && (this.doom || this.dmg.fire) ? Math.min(.27, this.hp / T.hp) : this.hp / T.hp; if (h < .55) { this.smokeCd -= dt; if (this.smokeCd < 0) { this.smokeCd = far ? .12 : .05; this.at([0, 0, T.len * .3], a1); fx.puff(a1.x, a1.y, a1.z, this.vel.x * .25, this.vel.y * .25 + 2, this.vel.z * .25, T.big ? 1.6 : .9, T.big ? 7 : 4.2, h < .28 ? 1.7 : 1.1, h < .28 ? 0x24211f : 0x8a8784, h < .28 ? 0x55514d : 0xc2c0bc, { drag: 2 }); if (h < .28) fx.puff(a1.x, a1.y, a1.z, this.vel.x * .6, this.vel.y * .6, this.vel.z * .6, 1.4, .5, .28, 0xffc050, 0xd8441a, { glow: 1, row: G.SENSE.fire }); } }
     }

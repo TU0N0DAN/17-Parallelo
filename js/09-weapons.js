@@ -316,6 +316,8 @@
     }
     const o = { trunk, body, limbs, loose }; if (!T.swing) jig[id] = o; return o;
   };
+  /* the slow part, done beforehand (14-main, ready) so that the first one of its kind to break up does not hold the picture */
+  G.dissect = type => { const T = G.TYPES[type], livery = T.navy === 2; G.model(type, livery); if (!T.swing) ruin({ T, type, livery, dmg: {}, pos: G.camPos }); };      // broken up once for nothing: that also gets the program itself up to speed
   /* one way of breaking up, never the same twice: what gives way is drawn by lot, up to as many pieces as the graphics allow. The first one is the largest piece of fuselage, the one the camera follows */
   const ruin = (p, low) => {
     const Q = anatomy(p), T = p.T, D = p.dmg, far = p.pos.distanceToSquared(G.camPos) > 1.6e7, fine = far ? 0 : G.fine(), big = !!T.big, hard = R(.45, 1.5) * (low ? 1.15 : 1), L = Q.trunk.hi[2] - Q.trunk.lo[2], ev = [], odds = (k, f) => { if (Math.random() < k * hard) ev.push(f); }, cuts = [], most = far ? 3 : MANY[fine] + (big && fine === 2 ? 3 : 0), gone = D.wing > 0 ? 1 : D.wing < 0 ? 2 : 0;

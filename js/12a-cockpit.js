@@ -1311,6 +1311,8 @@
     const g = x.createRadialGradient(m, m, 6, m, m, 74); g.addColorStop(0, 'rgba(235,245,250,.75)'); g.addColorStop(.35, 'rgba(225,238,244,.34)'); g.addColorStop(1, 'rgba(225,238,244,0)'); x.fillStyle = g; x.fillRect(0, 0, S, S); x.fillStyle = 'rgba(14,18,22,.92)'; x.beginPath(); for (let i = 0; i < 11; i++) { const a = i / 11 * 6.283, l = 10 + r() * 9; x.lineTo(m + Math.cos(a) * l, m + Math.sin(a) * l); } x.fill();
     }); const z = h.z * 1.06, e = new THREE.Mesh(new THREE.PlaneGeometry(z * .62, z * .62), new THREE.MeshBasicMaterial({ map: tx, transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false })); e.position.set(h.eye[0] - z * .33, h.eye[1] + z * .16, -z); e.layers.set(1); e.renderOrder = 3; return e;
   };
+  /* built, painted and sent to the graphics card beforehand, at every start: the first look into the cockpit does not hold the picture */
+  C.ready = (gl, p) => { const c = get(pit(p)); if (c.set) return; c.set = true; gl.compile(c.o, cam); gl.compile(c.hud.m, cam); c.o.traverse(e => { const u = e.material && e.material.uniforms, t = u && u.m && u.m.value; if (t && t.isTexture && t.image) gl.initTexture(t); }); G.model(p.type, p.livery); };
   /* drawn last: own airframe seen from the seat, then the interior */
   const hp = new V3(), hv = new V3(), ht = new V3(), e1 = new V3(); let seen = null, tPaint = 0;
   /* is this point of the picture (-1..1) on the television screen of the Skyhawk's panel */

@@ -98,8 +98,17 @@
       X.transform(m[2] / w0, m[3] / w0, m[4] / h0, m[5] / h0, m[0], m[1]); X.lineJoin = X.lineCap = 'round'; symbols(p, cam, dt, 'cabina');
     } finally { GL = null; [w0, h0, cx, cy, S] = was; X.restore(); }
   };
+  /* the red edges, when something hits and when the engine is hit (MAYDAY, they beat): two fields of colour over the HUD, painted once, of which only the strength changes. Painting them on the canvas at every picture was the heaviest thing the HUD did */
+  const red = [{ r: .32, c: '200,20,10', o: .75, a: 0, k: '' }, { r: .42, c: '220,20,10', o: 1, a: 0, k: '' }];
+  const reds = (p, live) => {
+    const k = [p && G.hurtFx > .02 ? Math.min(1, G.hurtFx) : 0, live && p.mayday ? .2 + .4 * (still ? .5 : .5 + .5 * Math.sin(performance.now() / 210)) : 0];
+    red.forEach((q, i) => {
+      const a = Math.round(k[i] * 100) / 100, s = w0 + 'x' + h0; if (a === q.a && (!a || s === q.k)) return; if (!q.e) { q.e = document.createElement('div'); q.e.className = 'red'; C.after(q.e); }
+      if (a && s !== q.k) { q.k = s; q.e.style.background = `radial-gradient(circle at 50% 50%,rgba(${q.c},0) ${Math.min(w0, h0) * q.r}px,rgba(${q.c},${q.o}) ${Math.hypot(w0, h0) * .56}px)`; } q.a = a; q.e.style.display = a ? 'block' : 'none'; q.e.style.opacity = a;
+    });
+  };
   H.draw = (cam, dt, isTouch) => {
-    X.setTransform(dpr, 0, 0, dpr, 0, 0); X.clearRect(0, 0, w0, h0); const p = G.player; hue(); touch = isTouch; if (!p || G.state === 'menu') return;
+    X.setTransform(dpr, 0, 0, dpr, 0, 0); X.clearRect(0, 0, w0, h0); const p = G.player; hue(); touch = isTouch; if (!p || G.state === 'menu') { reds(null, false); return; }
     S = MS = U.clamp(I.k * .9, .8, 1.3); naut = p.west; cx = w0 / 2; cy = h0 * G.midY; X.lineJoin = 'round'; X.lineCap = 'round'; cam.updateMatrixWorld();
     const view = G.viewNow, live = p.alive && (G.state === 'play'); const fogK = W.inCloud(cam.position); if (fogK > .02 && view !== 'mirino') { const nv = G.nvOn, l = G.SENSE.cloud[2] * G.env.uLight.value, c = nv === 'ir' ? { r: .16 * l, g: .06 + .8 * l, b: .18 * l } : nv === 'bn' ? { r: .16, g: .16, b: .16 } : nv ? { r: .02, g: .06, b: .3 } : G.env.uFogCol.value; X.fillStyle = `rgba(${c.r * 255 | 0},${c.g * 255 | 0},${c.b * 255 | 0},${fogK * .86})`; X.fillRect(0, 0, w0, h0); }
     if (p.alive && view !== 'mirino' && view !== 'tv' && view !== 'laser') G.meteo.overlay(X, w0, h0, view === 'cabina' ? .6 : 1);
@@ -114,10 +123,7 @@
     bars(p); if (p.alive && !bare(p)) { sweep(p, dt); if (p.scope) radar(p); if (p.gscope) { mapSweep(p, dt); mapGlass(p); } around(p); }
     if (live && !G.mapUp) kinz(p);
     if (p.alive && G.gyro.live) gyroDot();
-    if (G.hurtFx > .02) { const g = X.createRadialGradient(cx, h0 / 2, Math.min(w0, h0) * .32, cx, h0 / 2, Math.hypot(w0, h0) * .56); g.addColorStop(0, 'rgba(200,20,10,0)'); g.addColorStop(1, 'rgba(200,20,10,' + G.hurtFx * .75 + ')'); X.fillStyle = g; X.fillRect(0, 0, w0, h0); }
-    if (live && p.mayday) {                                // engine hit: the edges of the picture beat red
-      const k = still ? .5 : .5 + .5 * Math.sin(performance.now() / 210), g = X.createRadialGradient(cx, h0 / 2, Math.min(w0, h0) * .42, cx, h0 / 2, Math.hypot(w0, h0) * .56); g.addColorStop(0, 'rgba(220,20,10,0)'); g.addColorStop(1, 'rgba(220,20,10,' + (.2 + .4 * k).toFixed(2) + ')'); X.fillStyle = g; X.fillRect(0, 0, w0, h0);
-    }
+    reds(p, live);
     if (G.flash > .01) { X.fillStyle = 'rgba(255,250,236,' + Math.min(1, G.flash * 1.15) + ')'; X.fillRect(0, 0, w0, h0); }
   };
 

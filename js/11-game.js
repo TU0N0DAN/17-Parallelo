@@ -18,6 +18,9 @@
   G.opt = Object.assign({ volo: 'libero', vista: 'insegui', gyro: false, flip: false, invert: false, aim: true, sens: 1, pip: true, gfx: 'media', real: true }, U.load('opt', {}));
   /* how much the phone is asked to draw: 2 high, every detail; 1 medium; 0 low and retro. What it turns off: the mirrors' picture (C.rear, 12a-cockpit), glass and crew seen from outside (G.panes, crewM), the slices of the mist (08-plane), how far the trees go (W.updateTrees), how often the inset is drawn again (drawPip), the definition (G.resize) */
   G.fine = () => ({ alta: 2, media: 1 })[G.opt.gfx] || 0;
+  /* and what changes little by little, one number for each of Retro, Low, Medium, High. mist: share of the slices of the vapour; sam: seconds the trail of a missile from the ground lasts; inset: how many times a second the small second picture is drawn;
+     trees: how far they go, in metres; town: how early the small houses fade into the ground, as a multiple of the usual; plain: water, ice and clouds in their simple form */
+  const GFX = { mist: [0, 0, .25, .6], sam: [30, 30, 45, 60], inset: [5, 10, 15, 30], trees: [0, 900, 1600, 2300], town: [2.4, 1.6, 1, 1], plain: [1, 1, 0, 0] }; G.gfx = k => GFX[k][Math.max(0, ['retro', 'bassa', 'media', 'alta'].indexOf(G.opt.gfx))];
   G.shake = 0; G.flash = 0; G.hurtFx = 0; G.hitMark = 0;
   const calm = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -298,6 +301,7 @@
   const over = (x, z, h) => Math.max(h, W.ground(x, z) + 700);
   const mix = (...l) => { let r = Math.random(); for (const [t, k] of l) if ((r -= k) < 0) return t; return l[0][0]; };
   const aMig = () => W.snow ? mix(['u_mig29', .5], ['u_f16', .35], ['u_su25', .15]) : W.iraq ? mix(['mig29k', .5], ['su57', .23], ['mig21', .27]) : W.year === 1972 ? mix(['mig21', .65], ['mig19', .2], ['mig17', .15]) : Math.random() < .4 ? 'mig17' : 'mig21', aFox = () => W.snow ? mix(['r_mig29k', .4], ['r_su57', .4], ['r_mig31', .1], ['r_su25', .1]) : W.iraq ? mix(['f16', .35], ['f15', .25], ['f18', .2], ['f35', .1], ['f22', .1]) : Math.random() < .84 ? 'f4' : 'f105';      // whatever each side sends up in this theatre. Not the Su-S70: it carries nothing for another aircraft
+  G.sent = () => [...(W.snow ? ['u_mig29', 'u_f16', 'u_su25', 'r_mig29k', 'r_su57', 'r_mig31', 'r_su25'] : W.iraq ? ['mig29k', 'su57', 'mig21', 'f16', 'f15', 'f18', 'f35', 'f22'] : W.year === 1972 ? ['mig21', 'mig19', 'mig17', 'f4', 'f105'] : ['mig21', 'mig17', 'f4', 'f105']), G.vip(), G.resolveType('tu'), G.RESCUE.us, G.RESCUE.vp].filter((t, i, l) => l.indexOf(t) === i);      // all those the computer may send up here, to get them ready
   const fighter = (side, slot = 0, hold = .3, near) => {
     const us = side === 'us', type = us ? aFox() : aMig(), ai = { role: 'fighter', prefer: Math.random() < (us ? .3 : .7) ? 'bomber' : null, hold };
     const p = near ? spawn(type, side, [near.x + R(-1100, 1100), over(near.x, near.z, near.y + R(-200, 500)), near.z + R(-600, 600)], near.h, 250, ai) : lineUp(type, side, slot, ai); if (type === 'f105') p.wi = 1; return p;

@@ -14,6 +14,7 @@ svg{display:block;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:
 [hidden]{display:none!important}
 canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 #hud{pointer-events:none}
+.red{position:absolute;inset:0;display:none;pointer-events:none;will-change:opacity}
 body.retro #gl{image-rendering:pixelated}
 
 #boot{position:absolute;inset:0;z-index:30;display:grid;place-content:center;justify-items:center;gap:14px;background:#173a72;transition:opacity .5s}
@@ -187,7 +188,7 @@ body.menu #log,body.fin #log{display:none}
 
 /* blackout and redout: over everything in flight, under the sheets */
 /* out of the combat zone: everything in black and white but the warning */
-body.ooz :is(#gl,#hud,#log,#pad,#thr,#eject,#gmap,#sat,#b-sat,#b-chat,#b-pause,#b-gyro,#b-radar,#pip){filter:grayscale(1)}
+body.ooz :is(#gl,#hud,.red,#log,#pad,#thr,#eject,#gmap,#sat,#b-sat,#b-chat,#b-pause,#b-gyro,#b-radar,#pip){filter:grayscale(1)}
 #zone{position:absolute;z-index:14;left:0;right:0;top:max(var(--t) + 62*var(--u),24%);display:grid;justify-items:center;gap:calc(3*var(--u));pointer-events:none;color:#ff0000;font:700 calc(20*var(--u))/1 "B612 Mono",ui-monospace,Menlo,monospace;text-shadow:0 0 2px rgba(8,14,18,.8);white-space:nowrap}#zone b{font-size:calc(30*var(--u))}body:not(.ooz) #zone{display:none}
 #veil{position:absolute;inset:0;z-index:15;pointer-events:none;display:none}
 #m-rank{position:absolute;left:calc(16*var(--u) + var(--l));top:calc(56*var(--u) + var(--t));width:calc(50*var(--u));height:calc(50*var(--u));display:grid;place-content:center;background:var(--deep);z-index:4}#m-rank svg{width:calc(40*var(--u));height:calc(40*var(--u));display:block}

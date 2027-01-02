@@ -125,13 +125,16 @@
   const SEE = { foe: 10000, own: 20000, vip: 20000 };      // how far off an aircraft's distance is written; an AC-130, which is an objective, from twice as far
   /* the words under the chosen aircraft (A, r: how big it looks): LOCK right under the square when the radar has it, then the distance */
   const lockY = r => A.y + Math.max(r, 12 * MS) + 14 * MS;
-  /* the distance and nothing else; a real player, friend or foe, his nickname too. Always under the aircraft, never over it. Nobody is marked out of view. The nearest are written over the others, the chosen one over them all, in bigger figures, one line lower when the radar's LOCK is written there */
+  const prize = (p, e) => G.mode === 'battaglia' && !G.over && p.side === 'vp' && e.type === G.vip() && !G.vipFree();      // the bomber that is the defenders' objective
+  /* the distance and nothing else; a real player, friend or foe, his nickname too. Always under the aircraft, never over it. Nobody is marked out of view. The nearest are written over the others, the chosen one over them all, in bigger figures, one line lower when the radar's LOCK is written there.
+     Under the distance of the enemy bomber that the defenders have to shoot down to win the battle, ATTACK */
   function others(p, cam) {
     const l = []; for (const e of G.planes) { if (!e.alive || e === p) continue; const d = e.pos.distanceTo(p.pos), foe = e.side !== p.side; if (foe ? d > (e.type === 'ac130' ? SEE.vip : SEE.foe) || p.T.heli && !G.senses(p, e) : d > SEE.own || !e.flown && d > 7000) continue; l.push([e, d, foe]); }
     l.sort((a, b) => (a[0] === p.target) - (b[0] === p.target) || b[1] - a[1]);
     for (const [e, d, foe] of l) {
       proj(e.pos, cam, A); if (!seen(A)) continue; const r = U.clamp(e.T.span * 460 / Math.max(A.z, 60), 7, 60), big = e === p.target, a = Math.max(big ? .6 : 0, haze(d, foe ? e.type === 'ac130' ? SEE.vip : SEE.foe : SEE.own)), held = big && p.scope && p.lock === e && !warm(p, e), ring = p.seek.kind === 'ir' && p.seek.state === 3 && p.seek.target === e ? ringR(half(e)) : 0;
-      label((e.human && e.nick ? e.nick + ' ' : '') + km(d), A.x, held ? lockY(r) + 15 * S : big ? A.y + Math.max(r, ring, 13) + 17 * S : A.y + Math.max(r, ring) + 14 * S, foe ? FOE : OWN, big ? 13 : foe ? 11 : 12, a);
+      const y = held ? lockY(r) + 15 * S : big ? A.y + Math.max(r, ring, 13) + 17 * S : A.y + Math.max(r, ring) + 14 * S;
+      label((e.human && e.nick ? e.nick + ' ' : '') + km(d), A.x, y, foe ? FOE : OWN, big ? 13 : foe ? 11 : 12, a); if (foe && prize(p, e)) label(TX('ATTACK', 'ATTACCA'), A.x, y + 15 * S, FOE, 12, a);
     }
   }
   /* the marks on what is held. Chosen on the radar with Select: a square; held by the radar (LOCK, BORE): a rhombus inside that square and LOCK under it, blinking until the lock is complete. Held by a heat seeker: a square with

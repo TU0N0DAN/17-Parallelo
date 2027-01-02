@@ -247,35 +247,94 @@
     for (const p of G.planes) if (p.alive && p !== plane) { const d = Math.hypot(p.pos.x - x, p.pos.y - h, p.pos.z - z); if (d < 42) p.hurt(K.dmg * .6 * (1 - d / 42), null, 'schegge'); }
   };
 
-  /* ---------- wrecks. An aircraft that is shot down breaks in three (nose, tail with one wing, the other wing); each piece falls on its own, can be flown into, and burns for BURN seconds from when it comes to rest.
+  /* ---------- wrecks. An aircraft that is shot down breaks up in a different way every time: chance cuts the fuselage in slices, tears wings, tail planes, fins, engines and rotors off at the root or snaps them halfway. Each piece
+     falls on its own, can be flown into, and burns for BURN seconds from when it comes to rest. How many pieces at most, and how many of them on fire, depends on the graphics (MANY, LIT).
      Whole ones (left by their pilot, or with the engine dead) break when they hit the ground or when the fire reaches the tanks (fuse) ---------- */
-  const BURN = 30, cuts = {};
-  const cut = p => {
-    const M = G.model(p.type, p.livery), id = M.body.uuid; if (cuts[id]) return cuts[id]; const src = [[M.body, 0, 0, 0]]; if (M.wingR) src.push([M.wingR, ...M.pivot], [M.wingL, -M.pivot[0], M.pivot[1], M.pivot[2]]);
-    const T = p.T, B = M.body.boundingBox || (M.body.computeBoundingBox(), M.body.boundingBox), zc = B.min.z + (B.max.z - B.min.z) * .42, xc = T.heli ? 1e9 : Math.min(T.span * .1, 3) + .2, out = [0, 1, 2].map(() => ({ P: [], N: [], C: [], A: [], S: [], K: [] }));
-    for (const [e, x, y, z] of src) {
-      const A = e.attributes, I = e.index, n = I ? I.count : A.position.count, cs = A.color ? A.color.itemSize : 4;
+  const BURN = 30, MANY = [4, 7, 12], LIT = [2, 4, 6], REST = [16, 30, 60], ST = 19, jig = {};      // by graphics: low, medium, high. ST: numbers for each corner (place 3, normal 3, colour 4, aPaint 4, aSkin 4, part it is lost with)
+  const grit = (x, y, z) => { const s = Math.sin(Math.round(x * 50) * 12.9898 + Math.round(y * 50) * 78.233 + Math.round(z * 50) * 37.719) * 43758.5453; return (s - Math.floor(s)) * 2 - 1; };
+  /* a heap of triangles that grows: whole stretches are copied at once, so that breaking up does not hold the picture */
+  const heapOf = (m = 4096) => { let d = new Float32Array(m); const o = { n: 0, get d() { return d; }, add(s, i = 0, l = s.length - i) { if (o.n + l > d.length) { const e = new Float32Array(Math.max(d.length * 2, o.n + l)); e.set(d.subarray(0, o.n)); d = e; } if (l < 60 || !s.subarray) for (let k = 0; k < l; k++) d[o.n + k] = s[i + k]; else d.set(s.subarray(i, i + l), o.n); o.n += l; return o; }, all: () => d.subarray(0, o.n) }; return o; };
+  /* cuts a heap of triangles in two: n.p < d goes to A, the rest to B. amp: how ragged the edge is, step: how finely. What is cut is closed with dark torn metal, pushed inwards */
+  const rip = (v, n, d, A, B, amp, step) => {
+    const seg = [], far = i => n[0] * v[i] + n[1] * v[i + 1] + n[2] * v[i + 2] - d, put = (o, t) => o.add(t), mix = (a, i, b, j, f) => { const o = new Array(ST); for (let k = 0; k < ST; k++) o[k] = a[i + k] + (b[j + k] - a[i + k]) * f; o[18] = a[i + 18]; return o; };
+    const part = (t, deep) => {
+      const D = t.map(c => n[0] * c[0] + n[1] * c[1] + n[2] * c[2] - d); if (D[0] >= amp && D[1] >= amp && D[2] >= amp) { for (const c of t) put(B, c); return; } if (D[0] < -amp && D[1] < -amp && D[2] < -amp) { for (const c of t) put(A, c); return; }
+      if (deep) { let e = 0, m = 0; for (let k = 0; k < 3; k++) { const a = t[k], b = t[(k + 1) % 3], l = Math.sqrt((a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 + (a[2] - b[2]) ** 2); if (l > m) { m = l; e = k; } } if (m > step) { const a = t[e], b = t[(e + 1) % 3], c = t[(e + 2) % 3], h = mix(a, 0, b, 0, .5); part([a, h, c], deep - 1); part([h, b, c], deep - 1); return; } }
+      if (amp) t.forEach((c, k) => { D[k] += amp * grit(c[0], c[1], c[2]); }); const P = [[], []], cut = []; for (let k = 0; k < 3; k++) { const q = (k + 1) % 3, s = D[k] >= 0 ? 1 : 0; P[s].push(t[k]); if (s !== (D[q] >= 0 ? 1 : 0)) { const c = mix(t[k], 0, t[q], 0, D[k] / (D[k] - D[q])); P[0].push(c); P[1].push(c); cut.push(c); } }
+      P.forEach((l, s) => { for (let k = 2; k < l.length; k++) { const o = s ? B : A; put(o, l[0]); put(o, l[k - 1]); put(o, l[k]); } }); if (cut.length === 2) seg.push(cut);
+    };
+    let on = null, from = 0; for (let i = 0; i <= v.length; i += ST * 3) { const end = i === v.length, a = end ? 0 : far(i), b = end ? 0 : far(i + ST), c = end ? 0 : far(i + 2 * ST), o = end ? null : a >= amp && b >= amp && c >= amp ? B : a < -amp && b < -amp && c < -amp ? A : null; if (o !== on) { if (on) on.add(v, from, i - from); on = o; from = i; } if (!o && !end) part([0, 1, 2].map(k => Array.from(v.slice(i + k * ST, i + (k + 1) * ST))), step ? 7 : 0); }
+    if (!amp || seg.length < 3) return; const c = [0, 0, 0]; let w = 0; for (const s of seg) for (const e of s) for (let k = 0; k < 3; k++) c[k] += e[k] / seg.length / 2; for (const s of seg) w = Math.max(w, Math.hypot(s[0][0] - c[0], s[0][1] - c[1], s[0][2] - c[2]));
+    for (const [o, s] of [[A, -1], [B, 1]]) { const m = c.map((e, k) => e + n[k] * s * Math.min(.7, w * .3)); for (const [a, b] of seg) { const g = R(50, 150); for (const e of [a, b, m]) o.add([e[0], e[1], e[2], -n[0] * s, -n[1] * s, -n[2] * s, g, g * .95, g * .9, 20, 0, 0, 9, 9, 0, 0, 0, 0, 0]); } }
+  };
+  /* what an aircraft is made of: the fuselage (trunk, with all that stays on it), the members that can come off (wings, tail planes, fins, rotors, each with the one it stands on) and the engines, pods and tanks that can drop (loose) */
+  const anatomy = p => {
+    const M = G.model(p.type, p.livery), T = p.T, id = M.body.uuid; if (jig[id]) return jig[id]; const H = T.heli, all = [], box = c => { c.lo = [1e9, 1e9, 1e9]; c.hi = [-1e9, -1e9, -1e9]; for (let i = 0; i < c.v.length; i += ST) for (let k = 0; k < 3; k++) { const e = c.v[i + k]; if (e < c.lo[k]) c.lo[k] = e; if (e > c.hi[k]) c.hi[k] = e; } c.c = c.lo.map((e, k) => (e + c.hi[k]) / 2); c.r = Math.hypot(...c.lo.map((e, k) => c.hi[k] - e)) / 2; return c; };
+    const read = (g, x = 0, y = 0, z = 0, turn = 0, kind = '') => {
+      const A = g.attributes, I = g.index, n = I ? I.count : A.position.count, cs = A.color.itemSize, cn = A.color.array instanceof Uint8Array ? 1 : 255, C = Math.cos(turn), S = Math.sin(turn), map = new Map(), up = [], at = [], root = i => { while (up[i] !== i) i = up[i] = up[up[i]]; return i; }, out = {};
+      for (let i = 0; i < n; i++) { const e = I ? I.getX(i) : i, E = A.position.array, q = (Math.round(E[e * 3] * 500) * 65536 + Math.round(E[e * 3 + 1] * 500)) * 65536 + Math.round(E[e * 3 + 2] * 500); let j = map.get(q); if (j === undefined) { map.set(q, j = up.length); up.push(j); } at.push(j); if (i % 3 === 2) { const a = root(at[i - 2]); up[root(at[i - 1])] = a; up[root(j)] = a; } }
       for (let t = 0; t < n; t += 3) {
-        const v = [0, 1, 2].map(k => I ? I.getX(t + k) : t + k), X = v.reduce((s, k) => s + A.position.getX(k), 0) / 3 + x, Z = v.reduce((s, k) => s + A.position.getZ(k), 0) / 3 + z, o = out[X > xc ? 2 : Z < zc ? 0 : 1];
-        for (const k of v) { o.P.push(A.position.getX(k) + x, A.position.getY(k) + y, A.position.getZ(k) + z); o.N.push(A.normal.getX(k), A.normal.getY(k), A.normal.getZ(k)); if (A.color) for (let c = 0; c < cs; c++) o.C.push(A.color.array[k * cs + c]); for (let c = 0; c < 4; c++) { o.A.push(A.aPaint.array[k * 4 + c]); o.S.push(A.aSkin.array[k * 4 + c]); o.K.push(A.aCtl ? A.aCtl.array[k * 4 + c] : 0); } }
+        const r = root(at[t]), c = out[r] || (out[r] = { v: [], k: {}, kind }), w = g.part ? g.part[t / 3] : ''; c.k[w] = (c.k[w] || 0) + 1;
+        for (let k = 0; k < 3; k++) { const e = I ? I.getX(t + k) : t + k, P = A.position.array, N = A.normal.array, a = P[e * 3], b = P[e * 3 + 2], l = N[e * 3], m = N[e * 3 + 2]; c.v.push(a * C + b * S + x, P[e * 3 + 1] + y, b * C - a * S + z, l * C + m * S, N[e * 3 + 1], m * C - l * S); for (let j = 0; j < 4; j++) c.v.push(j < cs ? A.color.array[e * cs + j] * cn : 0); for (let j = 0; j < 4; j++) c.v.push(A.aPaint ? A.aPaint.array[e * 4 + j] : j > 1 ? 9 : 0); for (let j = 0; j < 4; j++) c.v.push(A.aSkin ? A.aSkin.array[e * 4 + j] : 0); c.v.push(A.aCtl ? (A.aCtl.array[e * 4 + 3] + .5) / 10 | 0 : 0); }
       }
-      if (e.attributes.color) { out.cs = cs; out.CA = e.attributes.color; }
-    }
-    if (T.heli) { const o = out[1], P = out[2]; const cutZ = zc + (B.max.z - zc) * .45; for (const k in P) P[k] = []; const Q0 = { P: [], N: [], C: [], A: [], S: [], K: [] }; for (let t = 0; t < o.P.length / 9; t++) { const z = (o.P[t * 9 + 2] + o.P[t * 9 + 5] + o.P[t * 9 + 8]) / 3, d = z > cutZ ? P : Q0; d.P.push(...o.P.slice(t * 9, t * 9 + 9)); d.N.push(...o.N.slice(t * 9, t * 9 + 9)); d.C.push(...o.C.slice(t * 3 * out.cs, (t + 1) * 3 * out.cs)); d.A.push(...o.A.slice(t * 12, t * 12 + 12)); d.S.push(...o.S.slice(t * 12, t * 12 + 12)); } out[1] = Q0; }
-    return cuts[id] = out.map(o => {
-      const c = [0, 0, 0], n = o.P.length / 3; if (!n) return null; for (let k = 0; k < o.P.length; k++) c[k % 3] += o.P[k] / n; let R0 = 0; for (let k = 0; k < o.P.length; k++) { o.P[k] -= c[k % 3]; } for (let k = 0; k < n; k++) R0 = Math.max(R0, Math.hypot(o.P[k * 3], o.P[k * 3 + 1], o.P[k * 3 + 2]));
-      const e = new THREE.BufferGeometry(), CA = out.CA; e.setAttribute('position', new THREE.BufferAttribute(new Float32Array(o.P), 3)); e.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(o.N), 3)); if (CA) e.setAttribute('color', new THREE.BufferAttribute(new CA.array.constructor(o.C), out.cs, CA.normalized)); e.setAttribute('aPaint', new THREE.BufferAttribute(new Float32Array(o.A), 4)); e.setAttribute('aSkin', new THREE.BufferAttribute(new Uint8Array(o.S), 4)); if (o.K.length * 3 === o.P.length * 4) e.setAttribute('aCtl', new THREE.BufferAttribute(new Float32Array(o.K), 4)); e.boundingSphere = new THREE.Sphere(new V3(), R0); return { e, c, r: R0 };
+      for (const k in out) { out[k].v = new Float32Array(out[k].v); all.push(box(out[k])); }
+    };
+    read(M.body); const own = all.length; if (M.wingR) { const a = p.wR ? p.wR.rotation.y : 0; read(M.wingR, ...M.pivot, a, 'wing'); read(M.wingL, -M.pivot[0], M.pivot[1], M.pivot[2], -a, 'wing'); } const blades = all.length; if (M.prop) for (const e of T.props) read(M.prop, ...e); for (let i = blades; i < all.length; i++) all[i].spin = true;
+    const is = (c, k) => (c.k[k] || 0) > c.v.length / ST / 3 * .4, mid = all.filter(c => Math.abs(c.c[0]) < .15), trunk = mid.reduce((a, c) => c.hi[2] - c.lo[2] > a.hi[2] - a.lo[2] ? c : a), tip = Math.max(...all.map(c => c.kind || c.k.wing ? c.hi[0] : 0)), rest = [], limbs = [], body = [trunk], meet = (a, b, e) => [0, 1, 2].every(k => a.lo[k] < b.hi[k] + e && a.hi[k] > b.lo[k] - e);
+    const limb = (k, s, c) => { let u = k !== 'fin' && limbs.find(o => o.k === k && o.s === s); if (!u) limbs.push(u = { k, s, v: new Float32Array(0), ex: [] }); u.v = heapOf(u.v.length + c.v.length).add(u.v).add(c.v).all(); box(u); };
+    if (trunk.k.wing && trunk.hi[0] > tip * .6) { const x = tip * .38, a = heapOf(), b = heapOf(), c = heapOf(), d = heapOf(); rip(trunk.v, [1, 0, 0], x, a, b, 0, 0); rip(a.all(), [1, 0, 0], -x, c, d, 0, 0); trunk.v = d.all(); box(trunk); limb('wing', 1, { v: b.all() }); limb('wing', -1, { v: c.all() }); }      // body and wings in one: cut where the wings begin
+    const hw = trunk.hi[0];
+    all.forEach((c, i) => {
+      if (c === trunk) return; const s = Math.sign(c.c[0]), out = Math.abs(c.c[0]) > .1, w = Math.max(c.hi[0], -c.lo[0]);
+      if (out && (c.kind || is(c, 'wing') && w > tip * .3 && !(M.wingR && i < own))) limb('wing', s, c); else if (is(c, 'tail')) limb('tail', out ? s : 0, c); else if (is(c, 'fin') && c.c[1] > trunk.c[1] + .3) limb('fin', out ? s : 0, c); else rest.push(c);
     });
+    const loose = [];
+    for (const c of rest) { const s = Math.sign(c.c[0]), near = Math.min(Math.abs(c.lo[0]), Math.abs(c.hi[0])), u = limbs.find(o => o.k === 'wing' && o.s === s && near > hw * .6 && c.lo[0] * c.hi[0] > 0 && meet(c, o, .25)) || limbs.find(o => o.k !== 'wing' && c.r < o.r && c.lo[1] > o.lo[1] + .3 * (o.hi[1] - o.lo[1]) && meet(c, o, .05)); c.on = u || near > hw && limbs.filter(o => o.k === 'wing' && o.s === s)[0] || null; c.out = Math.abs(c.c[0]) > hw * .5 || !!(c.k.pod || c.k.tank || c.k.fin); }
+    /* what touches goes together: an engine with its pylon and its propeller */
+    for (const c of rest) { if (c.set) continue; const g = { v: null, on: c.on, out: false }, h = heapOf(), todo = [c]; c.set = g; while (todo.length) { const a = todo.pop(); g.out = g.out || a.out; h.add(a.v); for (const b of rest) if (!b.set && b.on === c.on && (c.on || a.out && b.out) && meet(a, b, a.spin || b.spin ? .6 : .08)) { b.set = g; todo.push(b); } } g.v = h.all(); box(g); if (g.out && g.r > .45 && g.v.length > ST * 90) loose.push(g); else if (g.on) g.on.ex.push(g); else body.push(g); }
+    if (M.rotor) { all.length = 0; read(M.rotor, 0, H.main[0], H.main[1]); const r = heapOf(); for (const c of all) r.add(c.v); limb('rotor', 0, { v: r.all() }); all.length = 0; read(M.tailR, ...H.tail); const t = heapOf(); for (const c of all) t.add(c.v); limb('rotor', 1, { v: t.all() }); }
+    /* a tail plane high on the fin goes with the fin; fins on the tips of the tail plane go with it */
+    for (const u of limbs) {
+      if (u.k === 'tail') u.up = limbs.find(f => f.k === 'fin' && f.s === 0 && u.c[1] > f.lo[1] + .35 * (f.hi[1] - f.lo[1])) || null; else if (u.k === 'fin' && u.s) u.up = limbs.find(f => f.k === 'tail' && f.s === u.s && Math.abs(u.c[0]) > f.hi[0] * f.s - .4 && f.s > 0 || f.k === 'tail' && f.s === u.s && f.s < 0 && -u.c[0] > -f.lo[0] - .4) || null; else if (u.k === 'rotor' && u.s) u.up = limbs.find(f => f.k === 'fin') || null;
+      const j = u.k === 'fin' ? 1 : 0, a = j ? u.lo[1] : u.s < 0 ? -u.hi[0] : u.lo[0], b = j ? u.hi[1] : u.s < 0 ? -u.lo[0] : u.hi[0]; u.a = a; u.b = b; let z = 0, n = 0; for (let i = 0; i < u.v.length; i += ST) if ((j ? u.v[i + 1] : u.v[i] * (u.s || 1)) < a + (b - a) * .2) { z += u.v[i + 2]; n++; } u.z = n ? z / n : u.c[2]; u.up = u.up || null;
+    }
+    const o = { trunk, body, limbs, loose }; if (!T.swing) jig[id] = o; return o;
+  };
+  /* one way of breaking up, never the same twice: what gives way is drawn by lot, up to as many pieces as the graphics allow. The first one is the largest piece of fuselage, the one the camera follows */
+  const ruin = (p, low) => {
+    const Q = anatomy(p), T = p.T, D = p.dmg, far = p.pos.distanceToSquared(G.camPos) > 1.6e7, fine = far ? 0 : G.fine(), big = !!T.big, hard = R(.45, 1.5) * (low ? 1.15 : 1), L = Q.trunk.hi[2] - Q.trunk.lo[2], ev = [], odds = (k, f) => { if (Math.random() < k * hard) ev.push(f); }, cuts = [], most = far ? 3 : MANY[fine] + (big && fine === 2 ? 3 : 0), gone = D.wing > 0 ? 1 : D.wing < 0 ? 2 : 0;
+    const slice = () => { for (let k = 0; k < 6; k++) { const z = Q.trunk.lo[2] + L * R(.14, .88); if (cuts.every(c => Math.abs(c.z - z) > L * .13)) { cuts.push({ z, tx: R(-.3, .3), ty: R(-.45, .45) }); return; } } };
+    for (let i = 0; i < (big ? 4 : 3); i++) odds(.52, slice);
+    for (const u of Q.limbs) { u.off = false; u.cut = []; const w = u.k === 'wing', snap = () => { const f = w ? R(.22, .85) : R(.3, .75); if (u.cut.every(c => Math.abs(c - f) > .2)) u.cut.push(f); }; odds(w ? .42 : u.k === 'rotor' ? .6 : .36, () => { u.off = true; }); odds(w ? .42 : u.k === 'rotor' && u.s ? 0 : .2, snap); if (w && (big || fine === 2)) odds(big ? .35 : .15, snap); }
+    for (const g of Q.loose) { g.off = false; odds(.28, () => { g.off = true; }); }
+    for (let i = ev.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [ev[i], ev[j]] = [ev[j], ev[i]]; } if (!ev.length) ev.push(slice); if (ev.length < 2) ev.push(Math.random() < .5 || !Q.limbs.length ? slice : () => { U.pick(Q.limbs).off = true; }); ev.slice(0, most - 1).forEach(f => f());
+    cuts.sort((a, b) => a.z - b.z); const S = [...cuts, 0].map(() => ({ v: heapOf(65536), hull: 1 })), heap = [...S], amp = fine ? Math.min(.5, Q.trunk.hi[0] * .28) : .01, step = fine ? Math.max(.3, Q.trunk.hi[0] * .45) : 0, add = (o, v) => { o.v.add(v); }, fresh = () => { const o = { v: heapOf(16384) }; heap.push(o); return o; }, slab = z => S[cuts.filter(c => c.z < z).length];
+    for (const g of Q.body) { let v = g.v; cuts.forEach((c, i) => { const n = Math.hypot(c.tx, c.ty, 1), a = S[i].v, b = heapOf(v.length + 2048); rip(v, [c.tx / n, c.ty / n, 1 / n], (c.z + c.ty * Q.trunk.c[1]) / n, a, b, amp, step); v = b.all(); }); add(S[cuts.length], v); }
+    const at = u => { if (!u.own) { const up = u.up ? piece(u.up, 0) : slab(u.z); u.own = [u.off ? fresh() : up]; u.cut.sort((a, b) => a - b).forEach(() => u.own.push(fresh())); } return u.own; }, piece = (u, x) => at(u)[u.cut.filter(c => u.a + (u.b - u.a) * c < x).length]; for (const u of Q.limbs) u.own = null;
+    for (const u of Q.limbs) {
+      let v = u.v; const fin = u.k === 'fin', s = u.s || 1, am = fine ? Math.min(.35, (u.b - u.a) * .05) : .01, own = at(u), st = fine ? Math.max(.25, (u.b - u.a) * .07) : 0; u.cut.forEach((c, i) => { const t = R(-.35, .35), n = Math.hypot(1, t), a = own[i].v, b = heapOf(v.length + 2048), w = u.a + (u.b - u.a) * c; rip(v, fin ? [0, 1 / n, t / n] : [s / n, 0, t / n], (w + t * u.c[2]) / n, a, b, am, st); v = b.all(); }); add(own[u.cut.length], v);
+      for (const g of u.ex) add(piece(u, fin ? g.c[1] : g.c[0] * s), g.v);
+    }
+    for (const g of Q.loose) add(g.off ? fresh() : g.on ? piece(g.on, g.on.k === 'fin' ? g.c[1] : g.c[0] * (g.on.s || 1)) : slab(g.c[2]), g.v);
+    const out = []; for (const o of heap) {
+      /* without what she had already lost in flight */
+      let v = o.v.all(); if (gone || D.fin) { const l = heapOf(v.length); for (let i = 0; i < v.length; i += ST * 3) if (!(v[i + 18] && (v[i + 18] === gone || v[i + 18] === 3 && D.fin))) l.add(v, i, ST * 3); v = l.all(); } const n = v.length / ST; if (n < 12) continue;
+      const c = [0, 0, 0], lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9]; for (let i = 0; i < v.length; i += ST) for (let k = 0; k < 3; k++) { const e = v[i + k]; if (e < lo[k]) lo[k] = e; if (e > hi[k]) hi[k] = e; } for (let k = 0; k < 3; k++) c[k] = (lo[k] + hi[k]) / 2;
+      const F = k => new Float32Array(n * k), P = F(3), N = F(3), C = new Uint8Array(n * 4), A = F(4), K = new Uint8Array(n * 4); let r = 0; for (let i = 0; i < n; i++) { const j = i * ST; for (let k = 0; k < 3; k++) { P[i * 3 + k] = v[j + k] - c[k]; N[i * 3 + k] = v[j + 3 + k]; } for (let k = 0; k < 4; k++) { C[i * 4 + k] = v[j + 6 + k]; A[i * 4 + k] = v[j + 10 + k]; K[i * 4 + k] = Math.round(v[j + 14 + k]); } r = Math.max(r, P[i * 3] ** 2 + P[i * 3 + 1] ** 2 + P[i * 3 + 2] ** 2); } r = Math.sqrt(r); if (r < .3) continue;
+      const e = new THREE.BufferGeometry(); for (const [k, a, z, q] of [['position', P, 3], ['normal', N, 3], ['color', C, 4, true], ['aPaint', A, 4], ['aSkin', K, 4]]) e.setAttribute(k, new THREE.BufferAttribute(a, z, !!q)); e.boundingSphere = new THREE.Sphere(new V3(), r); out.push({ e, c, r, hull: o.hull ? 1 : 0 });
+    }
+    return out.sort((a, b) => b.hull - a.hull || b.r - a.r);
   };
   /* low: it hit the ground. from: the whole wreck that breaks up, if there is one; otherwise the aircraft itself */
   G.shatter = (p, low, from) => {
     const T = p.T, at = from ? from.pos : p.pos, v = from ? from.vel : p.vel, o = from ? from.o.quaternion : p.q; if (low && W.isWater(at.x, at.z) && !W.hitAt(at.x, at.y, at.z, 2)) return; const wreckM = G.matSkin(p.paint, 'burnt');      // the same paint, scorched
-    cut(p).forEach((k, i) => {
-      if (!k || i === 2 && p.dmg.wing > 0) return; const m = new THREE.Mesh(k.e, wreckM), s = T.big ? .35 : 1, far = p.pos.distanceToSquared(G.camPos) > 1.6e7, w = { piece: i + 1, o: m, pos: new V3(...k.c).applyQuaternion(o).add(at), vel: v.clone().multiplyScalar(low ? .22 : .86), w: new V3(R(-1.6, 1.6) * s, R(-1.2, 1.2) * s, R(-2.6, 2.6) * s), t: 0, big: T.big, plane: p, len: Math.max(3, k.r * 1.6), r: Math.max(1.5, k.r * .62), rest: 0, low, done: low };
-      a.set(...k.c).applyQuaternion(o).normalize(); w.vel.addScaledVector(a, low ? R(6, 14) : R(9, 20)); if (low) { w.vel.y = R(9, 17); w.pos.y = Math.max(w.pos.y, W.ground(w.pos.x, w.pos.z) + w.r); } m.quaternion.copy(o); m.position.copy(w.pos); m.frustumCulled = true; m.lost = p.body.lost; m.holes = 1; G.burn(m, G.SENSE.wreck); G.scene.add(m);
-      w.smoke = far && i ? { push() { /* too far to be worth it */ }, end() { /* nothing to end */ } } : fx.trail({ w0: T.big ? 4 : 2, w1: T.big ? 20 : 11, life: 8, col: 0x1d1a18, a: .8, gap: .16 }); if (!i) p.wreck = w; G.wrecks.push(w);
+    const l = ruin(p, low), fine = G.fine(), far = p.pos.distanceToSquared(G.camPos) > 1.6e7, burn = new Set([...l].sort((x, y) => y.r - x.r).slice(0, LIT[fine])); if (l[0]) burn.add(l[0]);
+    l.forEach((k, i) => {
+      const lit = burn.has(k), m = new THREE.Mesh(k.e, wreckM), s = T.big ? .35 : 1, tw = U.clamp(4 / k.r, .7, 2.2), w = { piece: i + 1, own: true, lit, o: m, pos: new V3(...k.c).applyQuaternion(o).add(at), vel: v.clone().multiplyScalar(low ? .22 : R(.74, .9)), w: new V3(R(-1.6, 1.6), R(-1.2, 1.2), R(-2.6, 2.6)).multiplyScalar(s * tw), t: 0, big: T.big && k.r > 5, plane: p, len: Math.max(lit ? 3 : 1, k.r * 1.6), r: Math.max(lit ? 1.5 : .6, k.r * .62), drag: k.hull ? .2 : R(.24, .5), rest: 0, low, done: low };
+      a.set(...k.c).add(c.set(R(-1, 1), R(-1, 1), R(-1, 1)).multiplyScalar(T.len * .06)).applyQuaternion(o).normalize(); w.vel.addScaledVector(a, low ? R(6, 14) : R(7, 20)); if (low) { w.vel.y = R(7, 17); w.pos.y = Math.max(w.pos.y, W.ground(w.pos.x, w.pos.z) + w.r); } m.quaternion.copy(o); m.position.copy(w.pos); m.frustumCulled = true; m.holes = 1; G.burn(m, G.SENSE.wreck); G.scene.add(m);
+      w.smoke = !lit || far && i ? { push() { /* too small, or too far, to be worth it */ }, end() { /* nothing to end */ } } : fx.trail({ w0: w.big ? 4 : 2, w1: w.big ? 20 : 11, life: 8, col: 0x1d1a18, a: .8, gap: .16 }); if (!i) p.wreck = w; G.wrecks.push(w);
     });
-    const l = G.wrecks.filter(w => w.piece && w.done); for (let i = 0; i < l.length - 24; i++) scrap(l[i]);
+    const q = G.wrecks.filter(w => w.piece && w.done); for (let i = 0; i < q.length - REST[fine]; i++) scrap(q[i]);
   };
   /* half a wing (side: 1 right, -1 left) or the fin (0) torn off in flight: it falls away by itself */
   const bits = {}; G.scrapOf = (p, side) => {
@@ -290,14 +349,14 @@
     m.quaternion.copy(p.q); m.position.copy(w.pos); m.holes = .8; G.scene.add(m); w.smoke = fx.trail({ w0: .8, w1: 5, life: 5, col: 0x3a3633, a: .6, gap: .12 }); G.wrecks.push(w);
     for (let i = 0; i < 14; i++) fx.puff(w.pos.x, w.pos.y, w.pos.z, w.vel.x + R(-22, 22), w.vel.y + R(-16, 16), w.vel.z + R(-22, 22), .5, .3, R(.5, 1.6), 0x8b8f8c, 0x4a4d4c, { drag: .6, grav: 9 });
   };
-  const scrap = w => { G.scene.remove(w.o); w.smoke.end(); const i = G.wrecks.indexOf(w); if (i >= 0) G.wrecks.splice(i, 1); w.done = true; w.alive = false; };
+  const scrap = w => { G.scene.remove(w.o); if (w.own) w.o.geometry.dispose(); w.smoke.end(); const i = G.wrecks.indexOf(w); if (i >= 0) G.wrecks.splice(i, 1); w.done = true; w.alive = false; };
   G.stepWrecks = dt => {
     for (let i = G.wrecks.length - 1; i >= 0; i--) {
       const w = G.wrecks[i]; if (!w || w.idle) continue; w.t += dt;
       if (w.rest > 0) { if ((w.rest -= dt) <= 0) { scrap(w); continue; } }
       else {
-        w.vel.y -= (w.cold && w.t < 7 ? 3.5 : w.crit && w.t < 7 ? 5 : 12.5) * dt; w.vel.multiplyScalar(Math.exp(-(w.piece && !w.done ? .22 : .07) * dt)); w.pos.addScaledVector(w.vel, dt); q.set(w.w.x * dt / 2, w.w.y * dt / 2, w.w.z * dt / 2, 1).normalize(); w.o.quaternion.multiply(q); w.o.position.copy(w.pos);
-        const s = w.big ? 2.7 : 1.15, f = w.piece ? .45 : 1; if (!w.cold) { w.smoke.push(w.pos.x, w.pos.y, w.pos.z, dt); a.set(0, 0, w.piece ? 0 : w.len * .22).applyQuaternion(w.o.quaternion).add(w.pos); fx.spot(a.x, a.y, a.z, R(4, 5.4) * s * (w.piece ? .8 : 1), 0xff7a24, R(.4, .62), G.SENSE.fire);   // the fire sits in the tail, the airframe stays readable
+        w.vel.y -= (w.cold && w.t < 7 ? 3.5 : w.crit && w.t < 7 ? 5 : 12.5) * dt; w.vel.multiplyScalar(Math.exp(-(w.piece && !w.done ? w.drag || .22 : .07) * dt)); w.pos.addScaledVector(w.vel, dt); q.set(w.w.x * dt / 2, w.w.y * dt / 2, w.w.z * dt / 2, 1).normalize(); w.o.quaternion.multiply(q); w.o.position.copy(w.pos);
+        const s = w.big ? 2.7 : 1.15, f = w.piece ? .45 : 1; if (!w.cold && w.lit !== false) { w.smoke.push(w.pos.x, w.pos.y, w.pos.z, dt); a.set(0, 0, w.piece ? 0 : w.len * .22).applyQuaternion(w.o.quaternion).add(w.pos); fx.spot(a.x, a.y, a.z, R(4, 5.4) * s * (w.piece ? .8 : 1), 0xff7a24, R(.4, .62), G.SENSE.fire);   // the fire sits in the tail, the airframe stays readable
           if (Math.random() < dt * 60 * f) { const k = R(-.25, .45) * w.len; a.set(R(-.12, .12) * w.len, 0, k).applyQuaternion(w.o.quaternion).add(w.pos); fx.puff(a.x, a.y, a.z, w.vel.x * .8, w.vel.y * .8, w.vel.z * .8, R(1.6, 2.8) * s, .6, R(.3, .55), 0xffd060, 0xe04a16, { glow: 1, drag: 1.2, row: G.SENSE.fire }); }
           if (Math.random() < dt * 16 * f) fx.puff(w.pos.x, w.pos.y, w.pos.z, w.vel.x * .25, w.vel.y * .25, w.vel.z * .25, 2.2 * s, R(6, 9) * s, R(1.6, 2.8), 0x1f1c1a, 0x4b4744, { drag: 1.2 }); }
         const h = W.ground(w.pos.x, w.pos.z), wall = W.hitAt(w.pos.x, w.pos.y, w.pos.z, 2);
@@ -305,9 +364,9 @@
           if (w.fuse && w.t > w.fuse && w.pos.y > h + 40) { w.plane.wreck = null; fx.boom(w.pos.x, w.pos.y, w.pos.z, w.big ? 1.6 : 1, 'mis'); G.shatter(w.plane, false, w); scrap(w); if (!w.plane.wreck) w.plane.wreck = w; continue; }
           if (w.pos.y < h + 1 || wall || w.t > 60) { G.crash(w.pos.x, w.pos.z, w.plane, w.pos.y); G.shatter(w.plane, true, w); scrap(w); continue; }
         } else if (w.pos.y < h + w.r * .35 || wall || w.t > 90) {
-          if (w.t > 90) { scrap(w); continue; } if (W.isWater(w.pos.x, w.pos.z) && !wall) { fx.plunge(w.pos.x, w.pos.z, w.big ? 1.6 : 1); if (w.pos.distanceTo(G.camPos) < 2500) G.audio.splash(w.pos.x, 0, w.pos.z, 1); scrap(w); continue; }
-          if (!w.done) { w.done = true; if (!w.low) { if (w.piece === 1) G.crash(w.pos.x, w.pos.z, w.plane, w.pos.y); else { fx.boom(w.pos.x, Math.max(h, w.pos.y), w.pos.z, w.big ? .6 : .35, 'bomb'); W.blast(w.pos.x, Math.max(h, w.pos.y), w.pos.z, 14, 60, null); } } }
-          if (!wall) w.pos.y = Math.max(w.pos.y, h + w.r * .35); if (wall) { w.vel.x *= -.2; w.vel.z *= -.2; w.pos.y += .5; if (w.vel.y < 0) w.vel.y *= -.2; } else if (w.vel.y < -7 || (w.hop = (w.hop || 0) + 1) < 2) { w.vel.y = Math.abs(w.vel.y) * .22; w.vel.x *= .4; w.vel.z *= .4; w.w.multiplyScalar(.5); } else { w.vel.set(0, 0, 0); w.w.set(0, 0, 0); w.rest = BURN; w.o.position.copy(w.pos); fx.fire(w.pos.x, h + 1, w.pos.z, w.big ? .9 : .55, BURN); w.smoke.end(); w.smoke = { push() { /* it lies still */ }, end() { /* ended already */ } }; }
+          if (w.t > 90) { scrap(w); continue; } if (W.isWater(w.pos.x, w.pos.z) && !wall) { fx.plunge(w.pos.x, w.pos.z, w.big ? 1.6 : w.lit === false ? .5 : 1); if (w.lit !== false && w.pos.distanceTo(G.camPos) < 2500) G.audio.splash(w.pos.x, 0, w.pos.z, 1); scrap(w); continue; }
+          if (!w.done) { w.done = true; if (!w.low) { if (w.piece === 1) G.crash(w.pos.x, w.pos.z, w.plane, w.pos.y); else if (w.lit === false) fx.dust(w.pos.x, Math.max(h, w.pos.y), w.pos.z, 5); else { fx.boom(w.pos.x, Math.max(h, w.pos.y), w.pos.z, w.big ? .6 : .35, 'bomb'); W.blast(w.pos.x, Math.max(h, w.pos.y), w.pos.z, 14, 60, null); } } }
+          if (!wall) w.pos.y = Math.max(w.pos.y, h + w.r * .35); if (wall) { w.vel.x *= -.2; w.vel.z *= -.2; w.pos.y += .5; if (w.vel.y < 0) w.vel.y *= -.2; } else if (w.vel.y < -7 || (w.hop = (w.hop || 0) + 1) < 2) { w.vel.y = Math.abs(w.vel.y) * .22; w.vel.x *= .4; w.vel.z *= .4; w.w.multiplyScalar(.5); } else { w.vel.set(0, 0, 0); w.w.set(0, 0, 0); w.rest = BURN; w.o.position.copy(w.pos); if (w.lit !== false) fx.fire(w.pos.x, h + 1, w.pos.z, w.big ? .9 : .55, BURN); w.smoke.end(); w.smoke = { push() { /* it lies still */ }, end() { /* ended already */ } }; }
         }
       }
       if (w.piece) for (const p of G.planes) if (p.alive && !p.mirror && p !== w.plane && !(p.safe > 0) && !p.gone && Math.abs(p.pos.x - w.pos.x) < 60 && Math.abs(p.pos.z - w.pos.z) < 60 && near(p, w.pos, w.r)) { p.struck = true; p.die(null, 'scontro'); }
@@ -369,5 +428,5 @@
       G.bullet(g.x + Math.cos(g.yaw) * o, g.y, g.z + Math.sin(g.yaw) * o, a.x, a.y, a.z, 3.1, g, zs ? 3.6 : 4, g.side === 'us' && !W.snow ? 0xffa04a : 0x7dff8a); if (g.burst % 3 === 0) { fx.glow(g.x + a.x * .006, g.y + a.y * .006, g.z + a.z * .006, 0, 0, 0, 3, 6, .06, 0xffd080, 1, G.SENSE.flash); hotGun(g); } if (g.burst % 8 === 1) G.audio.aaa(g.x, g.y, g.z, zs);
     }
   };
-  G.resetWeapons = () => { B.n = 0; for (const m of G.missiles) { G.scene.remove(m.obj); } for (const w of G.wrecks) { G.scene.remove(w.o); w.smoke.end(); } SH.length = 0; if (G.clearPilots) G.clearPilots(); G.launches.length = G.missiles.length = G.bombs.length = G.flares.length = G.chaffs.length = G.wrecks.length = 0; G.bombCam = G.tvBomb = null; };
+  G.resetWeapons = () => { B.n = 0; for (const m of G.missiles) { G.scene.remove(m.obj); } for (const w of G.wrecks) { G.scene.remove(w.o); if (w.own) w.o.geometry.dispose(); w.smoke.end(); } SH.length = 0; if (G.clearPilots) G.clearPilots(); G.launches.length = G.missiles.length = G.bombs.length = G.flares.length = G.chaffs.length = G.wrecks.length = 0; G.bombCam = G.tvBomb = null; };
 }

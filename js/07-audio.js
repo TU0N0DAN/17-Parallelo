@@ -10,7 +10,7 @@
     flare: 'flareshot', trafUs: 'traffic-usa', trafMig: 'traffic-mig', bankUs: 'bank-angle-usa', aoaMig: 'aoa-mig', altUs: 'alt-usa', altMig: 'alt-mig', stallUs: 'stall-usa', stallMig: 'stall-mig', gbreath: 'gbreath', breath: 'breath', boom: 'sonic-boom', kinzhal: 'kinzhal',
     samMig: 'sam-mig', brkMig: 'brk-mig', fireMig: 'fire-mig', engMig: 'eng-dmg-mig', hydMig: 'hydro-mig', gearDmgMig: 'gear-dmg-mig', fuelOutMig: 'fuel-out-mig', lowFuelMig: 'lowfuel-mig', fireUs: 'fire-usa', gMig: 'gwarn-mig', brkUs: 'brk-usa', gUs: 'overg-usa' }, REC = {};
   /* the voices that tell a Russian-built aircraft what has gone wrong with her: one at a time, in this order, each said once */
-  let gOver = false; const gWarn = T => T.big ? .8 * (1 + T.pitch * T.vCorner / 9.81) : 10;      // the G warning only above 10 G; the bombers, which cannot pull that much, lower
+  let gOver = false; const gWarn = T => T.big ? .8 * (1 + T.pitch * T.vCorner / 9.81) : 12;      // the G warning only above 12 G; the bombers, which cannot pull that much, lower
   const TROUBLE = ['fireMig', 'engMig', 'hydMig', 'gearDmgMig', 'fuelOutMig', 'lowFuelMig'], told = new Set(); let queue = [];
   /* seconds of silence between one round and the next of the voices that go on in a loop */
   const PAUSE = { flareUs: 3, flareMig: 3, ejectMig: 2, fireUs: .6 }, pad = (b, s) => { if (!s) return b; const q = C.createBuffer(b.numberOfChannels, b.length + Math.round(s * b.sampleRate), b.sampleRate); for (let i = 0; i < b.numberOfChannels; i++) q.getChannelData(i).set(b.getChannelData(i)); return q; };

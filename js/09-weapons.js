@@ -206,7 +206,7 @@
   };
   G.fireRocket = (p, w) => {
     const K = w.W, s = w.n & 1 ? 1 : -1, d = new V3().copy(p.f), o = { k: 'rkt', W: K, owner: p, t: 0, pos: new V3(), vel: new V3(), dir: d, rocket: true }, z = p.T.heli ? .002 : .007; d.x += R(-z, z); d.y += R(-z, z); d.z += R(-z, z); d.normalize();
-    p.at([s * (p.type === 'huey' ? 2.02 : p.type === 'f5' ? 2.85 : 2.42), -.75, -1.6], o.pos); kick(p, d, o); o.trail = fx.trail({ w0: .5, w1: 3.4, life: 1.8, col: 0x151311, a: .8, gap: .04 }); G.bombs.push(o); if (G.net.on) G.net.dropped(o);
+    p.at([s * (p.type === 'huey' ? 2.02 : p.type === 'f5' ? 2.85 : p.type === 'mig19' ? 2.3 : 2.42), -.75, -1.6], o.pos); kick(p, d, o); o.trail = fx.trail({ w0: .5, w1: 3.4, life: 1.8, col: 0x151311, a: .8, gap: .04 }); G.bombs.push(o); if (G.net.on) G.net.dropped(o);
     fx.glow(o.pos.x, o.pos.y, o.pos.z, p.vel.x, p.vel.y, p.vel.z, 3, 7, .12, 0xffc070, 1, G.SENSE.flash); if (p.player || p.pos.distanceTo(G.camPos) < 1200) G.audio.rocket(!p.player, o); if (p.player) G.stats.missiles++;
   };
   /* the gunship's shells: laid on a point of the ground, allowing for the way the aircraft is moving and for their own fall */

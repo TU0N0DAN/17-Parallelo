@@ -8,10 +8,12 @@
   /* the marks that are not there on a whole aircraft. out: engines dead, one bit each; engL: power lost by the others; surge: it comes and goes; hyd: pressure gone, 0 to 1, hydR: how fast it goes; elec, pit: 1 flickers, 2 dark; leak: fuel lost in a second;
      gear: 1 stuck where it is, 2 a leg that will not hold; drag: torn skin; fire: health lost in a second */
   F.marks = () => ({ out: 0, engL: 0, surge: 0, hyd: 0, hydR: 0, elec: 0, leak: 0, gear: 0, pit: 0, drag: 0, fire: 0 });
-  const side = x => x > .3 ? 1 : x < -.3 ? -1 : 0, name = (p, i) => { const s = side(p.T.eng[i][0]); return p.T.eng.length < 2 || !s ? TX('Engine', 'Motore') : p.T.eng.length > 2 ? TX('Engine ', 'Motore ') + (i + 1) : s > 0 ? TX('Right engine', 'Motore destro') : TX('Left engine', 'Motore sinistro'); };
+  /* the engines of an aircraft: on those with propellers (AC-130, Tu-95) T.eng is empty, and they are the propellers */
+  F.engs = T => T.eng.length ? T.eng : T.props || T.eng;
+  const side = x => x > .3 ? 1 : x < -.3 ? -1 : 0, name = (p, i) => { const s = side(F.engs(p.T)[i][0]); return F.engs(p.T).length < 2 || !s ? TX('Engine', 'Motore') : F.engs(p.T).length > 2 ? TX('Engine ', 'Motore ') + (i + 1) : s > 0 ? TX('Right engine', 'Motore destro') : TX('Left engine', 'Motore sinistro'); };
   const fixed = p => !p.T.heli, hurtJam = (p, k, s) => { const D = p.dmg, g = Math.random() < .5 ? -1 : 1; if (k === 'ai' && !D.ai) D.sa = g; if (k === 'ru' && !D.ru) D.sr = g; D[k] = Math.max(D[k], s > 1 ? 1 : .5); };
   const LIST = F.LIST = {
-    engOut: { w: 15, ok: fixed, run(p) { const i = Math.random() * p.T.eng.length | 0; p.dmg.out |= 1 << i; if (p.T.eng.length > 4) p.dmg.out |= 1 << (i ^ 1); return name(p, i) + TX(' out', ' spento'); } },                                     // one engine is gone; with a single one she becomes a glider
+    engOut: { w: 15, ok: fixed, run(p) { const i = Math.random() * F.engs(p.T).length | 0; p.dmg.out |= 1 << i; if (F.engs(p.T).length > 4) p.dmg.out |= 1 << (i ^ 1); return name(p, i) + TX(' out', ' spento'); } },                                     // one engine is gone; with a single one she becomes a glider
     engDmg: { w: 17, ok: () => true, run(p, s) { const D = p.dmg; D.engL = Math.max(D.engL, s > 1 ? R(.45, .65) : R(.2, .35)); if (Math.random() < .5) D.surge = s; return s > 1 ? TX('Engine power failing', 'Motore: poca potenza') : TX('Engine damaged', 'Motore danneggiato'); } },
     wing: { w: 11, ok: p => fixed(p) && !p.dmg.wing, run(p, s) { if (s > 1) { p.shed('ai'); return ''; } hurtJam(p, 'ai', 1); p.dmg.drag += .18; return TX('Wing skin torn', 'Ala squarciata'); } },                                                           // bad: half of it comes off (shed)
     tail: { w: 11, ok: fixed, run(p, s) { if (s > 1 && !p.dmg.fin && p.T.base !== 'b2' && p.T.base !== 's70') { p.shed('ru'); return ''; } hurtJam(p, 'el', s); p.dmg.drag += .08; return TX('Tail damaged', 'Coda danneggiata'); } },
@@ -35,9 +37,9 @@
     /* out of control: nothing to be done but to eject */
     doom: { get() { return this.mayday && !!this.mdRoll; } },
     /* what the engines still give, 0 to 1 */
-    power: { get() { const D = this.dmg, n = this.T.eng.length; if (this.doom) return n > 1 ? .62 : .5; if (!D.out && !D.engL) return 1; let k = 0; for (let i = 0; i < n; i++) if (!(D.out >> i & 1)) k++; return k / n * (1 - D.engL) * (D.surge ? 1 - .55 * D.surge / 2 * U.smooth(.55, .8, U.noise(this.age * 1.3, this.id + 3)) : 1); } }
+    power: { get() { const D = this.dmg, n = F.engs(this.T).length; if (this.doom) return n > 1 ? .62 : .5; if (!D.out && !D.engL) return 1; let k = 0; for (let i = 0; i < n; i++) if (!(D.out >> i & 1)) k++; return k / n * (1 - D.engL) * (D.surge ? 1 - .55 * D.surge / 2 * U.smooth(.55, .8, U.noise(this.age * 1.3, this.id + 3)) : 1); } }
   });
-  F.allOut = p => !p.T.heli && p.dmg.out === (1 << p.T.eng.length) - 1; F.dead = (p, i) => !!(p.dmg.out >> i & 1); F.noAb = p => p.doom || p.dmg.engL > .3 || F.allOut(p);
+  F.allOut = p => !p.T.heli && p.dmg.out > 0 && p.dmg.out === (1 << F.engs(p.T).length) - 1; F.dead = (p, i) => !!(p.dmg.out >> i & 1); F.noAb = p => p.doom || p.dmg.engL > .3 || F.allOut(p);
   F.engine = p => p.doom || p.dmg.out || p.dmg.engL > .4 ? 2 : p.dmg.engL ? 1 : 0;
   /* the glass of the HUD: it flickers, or shows something only now and then */
   F.dark = p => { const k = Math.max(p.dmg.elec, p.dmg.pit); return !k ? false : U.noise(performance.now() / (k > 1 ? 130 : 90), 7.7) < (k > 1 ? .8 : .3); };
@@ -51,14 +53,14 @@
   P.faults = function () {
     const D = this.dmg, c = this.ctrl; if (!this.mayday || this.doom) return; const air = this.ground ? 0 : 1;
     if (D.hyd) { c.pitch *= 1 - .5 * D.hyd; c.roll *= 1 - .5 * D.hyd; c.yaw *= 1 - .6 * D.hyd; if (D.hyd > F.HYD) c.brake = 0; }
-    if (D.out && air && !this.T.heli) { let s = 0; this.T.eng.forEach((e, i) => { if (D.out >> i & 1) s += e[0]; }); const k = U.clamp(s / (this.T.span * .2), -1, 1) * (this.ab ? 1 : this.thr) * this.rpm; c.yaw = U.clamp(c.yaw + .42 * k, -1, 1); c.roll = U.clamp(c.roll + .1 * k, -1, 1); }
+    if (D.out && air && !this.T.heli) { let s = 0; F.engs(this.T).forEach((e, i) => { if (D.out >> i & 1) s += e[0]; }); const k = U.clamp(s / (this.T.span * .2), -1, 1) * (this.ab ? 1 : this.thr) * this.rpm; c.yaw = U.clamp(c.yaw + .42 * k, -1, 1); c.roll = U.clamp(c.roll + .1 * k, -1, 1); }
     if (D.engL && this.T.heli && c.coll > 0) c.coll *= 1 - .9 * D.engL;
   };
   /* what is seen of it from outside: black smoke from the engine that is out, a white trail of fuel from the wing */
   P.marks = function (dt, far) {
     const D = this.dmg, T = this.T, v = this.vel; if (!this.mayday || this.pos.distanceToSquared(G.camPos) > 1.6e8) return; this.mkT = (this.mkT || 0) - dt; if (this.mkT > 0) return; this.mkT = far ? .12 : .045;
-    T.eng.forEach((e, i) => { if (!(D.out >> i & 1)) return; this.at(e, a); fx.puff(a.x, a.y, a.z, v.x * .3, v.y * .3 + 2, v.z * .3, T.big ? 1.4 : .7, T.big ? 6 : 3.3, 1.8, 0x1e1b19, 0x4b4643, { drag: 2 }); if (D.fire && Math.random() < .6) fx.puff(a.x, a.y, a.z, v.x * .7, v.y * .7, v.z * .7, 1.3, .5, .25, 0xffc050, 0xd8441a, { glow: 1, row: G.SENSE.fire }); });
+    F.engs(T).forEach((e, i) => { if (!(D.out >> i & 1)) return; this.at(e, a); fx.puff(a.x, a.y, a.z, v.x * .3, v.y * .3 + 2, v.z * .3, T.big ? 1.4 : .7, T.big ? 6 : 3.3, 1.8, 0x1e1b19, 0x4b4643, { drag: 2 }); if (D.fire && Math.random() < .6) fx.puff(a.x, a.y, a.z, v.x * .7, v.y * .7, v.z * .7, 1.3, .5, .25, 0xffc050, 0xd8441a, { glow: 1, row: G.SENSE.fire }); });
     if (D.leak && this.fuel > 0) { const s = D.sa || (this.id & 1 ? 1 : -1); this.at([s * (T.heli ? .8 : T.span * .2), T.heli ? -.4 : 0, T.len * .12], a); fx.puff(a.x, a.y, a.z, v.x * .15, v.y * .15 - 1, v.z * .15, .5, D.leak > .004 ? 3 : 2, 1.6, 0xf3f6f8, 0xdfe6ea, { drag: 2.4 }); }
-    if (D.surge && this.power < (1 - D.engL) * .8 && Math.random() < .35) { this.at(T.eng[0], a); fx.spot(a.x, a.y, a.z, 4.5, 0xff9a4a, .9, G.SENSE.burner); }
+    if (D.surge && this.power < (1 - D.engL) * .8 && Math.random() < .35) { this.at(F.engs(T)[0], a); fx.spot(a.x, a.y, a.z, 4.5, 0xff9a4a, .9, G.SENSE.burner); }
   };
 }

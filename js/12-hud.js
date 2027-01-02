@@ -6,7 +6,8 @@
      enemies red (FOE), ours blue (OWN), what is to be destroyed on the ground and their bases amber (TGT), the battle's star yellow (STAR), what is ours on the ground pale green (HOME), our men to be picked up violet (MEN). The other names say what a mark of the display is about: whoever is to have a colour of its own again gets it here.
      SCR: what is a screen of its own and not the head-up display (radar, ground radar, map of the coordinates) keeps its colours */
   const WEST = '#7cfc00', EAST = '#fcae1e', col = { ink: WEST, dim: WEST }; let LAWN = WEST, RED = WEST, LOCKC = WEST, CANARY = WEST, AMB = WEST, GRN = WEST;
-  const hue = () => { const p = G.player, tv = !!p && G.viewNow === 'tv', c = tv ? '#fff' : p && !p.west ? EAST : WEST; if (c === LAWN) return; LAWN = RED = LOCKC = CANARY = AMB = GRN = col.ink = col.dim = c; document.body.classList.toggle('tvw', tv); if (!tv) document.body.classList.toggle('east', c === EAST); };      // the television camera on the whole screen: all white
+  const GUNS = { ink: '#c9ffd9', dim: 'rgba(201,255,217,.7)', red: '#ff5b45', amb: '#ffbe3d', grn: '#7dffa0' };      // the gunship's Guns view keeps the colours it was born with, and the dark outline
+  const hue = () => { const p = G.player, tv = !!p && G.viewNow === 'tv', gun = !!p && !!p.T.broad && G.viewNow === 'mirino', c = tv ? '#fff' : gun ? GUNS.ink : p && !p.west ? EAST : WEST; document.body.classList.toggle('broad', !!p && !!p.T.broad); if (c === LAWN) return; LAWN = RED = LOCKC = CANARY = AMB = GRN = col.ink = col.dim = c; if (gun) { RED = LOCKC = GUNS.red; AMB = CANARY = GUNS.amb; GRN = GUNS.grn; col.dim = GUNS.dim; } document.body.classList.toggle('gunv', gun); document.body.classList.toggle('tvw', tv); if (!tv) document.body.classList.toggle('east', c === EAST); };      // the television camera on the whole screen: all white
   const SCR = { red: '#ff5b45', amb: '#ffbe3d', grn: '#7dffa0' };
   const FOE = '#ff0000', MID = '#ff8a00', OWN = '#2257f0', TGT = '#ffbe3d', STAR = '#ffd400', HOME = '#7dffa0', MEN = '#c25bff', edge = c => c === OWN ? 'rgba(226,236,255,.6)' : GL ? 'rgba(4,16,10,.5)' : 'rgba(8,14,18,.62)';
   const thrEl = document.getElementById('thr-r');
@@ -26,7 +27,7 @@
   const fs = sz => GL ? Math.max(8, Math.round(sz * S)) : Math.round(sz * S);
   /* on the glass a long line is broken in two or three, the last where it was asked for, and one word too long gets smaller */
   const fold = (s, x, y, c, sz) => { const l = []; X.font = '700 ' + fs(sz) + 'px ' + FONT; for (const q of s.split(' ')) if (l.length && X.measureText(l[l.length - 1] + ' ' + q).width < GL.m) l[l.length - 1] += ' ' + q; else l.push(q); l.forEach((q, i) => text(q, x, y - (l.length - 1 - i) * fs(sz) * 1.1, c, sz * Math.min(1, GL.m / X.measureText(q).width))); };
-  const text = (s, x, y, c = col.ink, sz = 14, al = 'center') => { if (GL && al === 'center') { X.font = '700 ' + fs(sz) + 'px ' + FONT; if (X.measureText(s).width > GL.m && s.includes(' ')) return fold(s, x, y, c, sz); } X.font = '700 ' + fs(sz) + 'px ' + FONT; X.textAlign = al; if (c !== LAWN || c === '#fff') { X.lineWidth = c === FOE || c === OWN ? 2 : 3.2; X.strokeStyle = edge(c); X.strokeText(s, x, y); } X.fillStyle = c; X.fillText(s, x, y); };
+  const text = (s, x, y, c = col.ink, sz = 14, al = 'center') => { if (GL && al === 'center') { X.font = '700 ' + fs(sz) + 'px ' + FONT; if (X.measureText(s).width > GL.m && s.includes(' ')) return fold(s, x, y, c, sz); } X.font = '700 ' + fs(sz) + 'px ' + FONT; X.textAlign = al; if (c !== LAWN || c === '#fff' || c === GUNS.ink) { X.lineWidth = c === FOE || c === OWN ? 2 : 3.2; X.strokeStyle = edge(c); X.strokeText(s, x, y); } X.fillStyle = c; X.fillText(s, x, y); };
   /* what is written over the world stands where the thing is and stays there, whatever else is written on top of it or under it: nothing gives way and nothing is left out. What covers what is only the order it is drawn in (world, symbols): places and objectives first, then
      aircraft, and the head-up display over everything. a: how much of it is seen (haze) */
   const label = (s, x, y, c, sz = 13, a = 1) => { X.globalAlpha = a; text(s, x, y, c, sz); X.globalAlpha = 1; };
@@ -48,7 +49,7 @@
   const N = { x: 0, y: 0, e: 1, z: 9, l: 142 }, hang = (p, cam) => {
     nose(p, cam); const t = G.inp.back || G.inp.look ? 1 : U.smooth(.01, .2, Math.hypot(G.look.x, G.look.y)); N.e = Math.max(.46, I.k * .55); N.z = Math.max(9, 17 * N.e); N.l = 80 + Math.max(62, 3.7 * N.z / N.e); if (!(B.z > 0)) { N.x = N.y = -1e5; return; } N.x = U.lerp(U.clamp(B.x, w0 * .3, w0 * .7), B.x, t); N.y = U.lerp(U.clamp(B.y, I.t + 74 * I.k, h0 * .52), B.y, t);      // t: the camera has been turned. Otherwise, in a hard turn, they are kept clear of the edges
   };
-  const path = (f, c = col.ink, lw = 1.6) => { X.beginPath(); f(); if (c === HOME) { X.strokeStyle = edge(c); X.lineWidth = lw + 2; X.stroke(); } X.strokeStyle = c; X.lineWidth = lw; X.stroke(); };
+  const path = (f, c = col.ink, lw = 1.6) => { X.beginPath(); f(); if (c === HOME || LAWN === GUNS.ink) { X.strokeStyle = edge(c); X.lineWidth = lw + 2; X.stroke(); } X.strokeStyle = c; X.lineWidth = lw; X.stroke(); };
   /* world point to screen; z>0 when in front */
   /* OUT: what is behind the panel and the floor is left out */
   const covered = (p, cam) => { v.copy(p).sub(cam.position); const d = v.length(); if (!(d > 0)) return true; v.applyQuaternion(iq.copy(G.player.q).invert()); const el = Math.asin(U.clamp(v.y / d, -1, 1)) / D, az = Math.abs(Math.atan2(v.x, -v.z)) / D; return el < (az < 65 ? -13 : az < 100 ? -26 : -40); }, iq = new THREE.Quaternion();
@@ -389,8 +390,8 @@
 
   /* the gunship's guns, in the small picture */
   function gunMarks() {
-    const b = G.pipBox, x = b.x + b.w / 2, y = b.y + b.h / 2, r = 6 * I.k, u = b.x + b.w - 9 * S, v = b.y + 9 * S, n = 7 * S; path(() => { X.moveTo(b.x + 5, y); X.lineTo(x - r, y); X.moveTo(x + r, y); X.lineTo(b.x + b.w - 5, y); X.moveTo(x, b.y + 5); X.lineTo(x, y - r); X.moveTo(x, y + r); X.lineTo(x, b.y + b.h - 5); }, col.ink, 1.2);
-    path(() => { X.moveTo(u - n, v); X.lineTo(u, v); X.lineTo(u, v + n); X.moveTo(u, v); X.lineTo(u - n * 1.4, v + n * 1.4); }, col.ink, 1.8); text('GUN', x, b.y + b.h - 5, col.ink, 10);
+    const b = G.pipBox, x = b.x + b.w / 2, y = b.y + b.h / 2, r = 6 * I.k, u = b.x + b.w - 9 * S, v = b.y + 9 * S, n = 7 * S; path(() => { X.moveTo(b.x + 5, y); X.lineTo(x - r, y); X.moveTo(x + r, y); X.lineTo(b.x + b.w - 5, y); X.moveTo(x, b.y + 5); X.lineTo(x, y - r); X.moveTo(x, y + r); X.lineTo(x, b.y + b.h - 5); }, '#fff', 1.2);
+    path(() => { X.moveTo(u - n, v); X.lineTo(u, v); X.lineTo(u, v + n); X.moveTo(u, v); X.lineTo(u - n * 1.4, v + n * 1.4); }, '#fff', 1.8); text('GUN', x, b.y + b.h - 5, '#fff', 10);
   }
 
   /* the television picture: cross-hairs, and a frame that closes when the bomb has what it needs */

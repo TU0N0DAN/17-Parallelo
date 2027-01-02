@@ -166,7 +166,7 @@ body.sat :is(#r-tabs,#b-sub,#b-tdc,#r-step,#b-tgt,#b-lock,#b-bore,#b-rng,#b-rada
 #spawn button{position:absolute;left:calc(var(--l) + 5*var(--u));width:calc(60*var(--u));border-radius:calc(10*var(--u));font-weight:700;line-height:1}#sp-air{top:50%;height:calc(60*var(--u));margin-top:calc(-30*var(--u));background:#7cfc00;color:#10201a;font-size:calc(23*var(--u))}#spawn #sp-back{bottom:calc(var(--b) + 5*var(--u));width:auto;padding:0 calc(12*var(--u));height:calc(34*var(--u));background:rgba(62,70,74,.9);color:#eef2ee;font-size:calc(15*var(--u))}
 body.sat #log{top:auto;bottom:calc(var(--b) + 86*var(--u))}
 #pip{position:absolute;z-index:3;display:none;border:2px solid #7cfc00}
-body.east .rd{color:#fcae1e}body.tvw .rd{color:#fff}body.east #pip{border-color:#fcae1e}
+body.east .rd{color:#fcae1e}body.tvw .rd{color:#fff}body.gunv .rd{color:#ff5b45}body.broad #pip{border-color:#c9ffd9}body.east #pip{border-color:#fcae1e}
 #pip.las,body.east #pip.las,body.tvw #pip,body.tvw.east #pip{border-color:#fff}
 body.fly.haspip:not(.down) #pip{display:block}
 #after{position:absolute;z-index:5;left:0;right:0;bottom:calc(18*var(--u) + var(--b));display:none;justify-content:center;gap:calc(10*var(--u))}

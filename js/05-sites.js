@@ -7,6 +7,29 @@
   const GC = 320, key = (x, z) => Math.floor(x / GC) * 8192 + Math.floor(z / GC);
   const grid = new Map(), anims = []; let stamp = 0;
   W.tankers = []; W.convoys = { us: [], vp: [] }; W.objectives = []; W.guns = []; W.smokes = []; W.beams = [];
+  let oilM = null;
+  const oilMat = () => oilM || (oilM = new THREE.ShaderMaterial({
+    uniforms: G.baseU({}), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -16,
+    vertexShader: `varying vec2 vP;varying float vS;varying vec3 vW;void main(){vP=position.xz;vS=position.y;vec4 w=modelMatrix*vec4(position.x,0.,position.z,1.);vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`,
+    fragmentShader: `${G.GLSL_LIT} ${G.GLSL_SENSE} ${G.GLSL_HAZE} uniform vec3 uZen;varying vec2 vP;varying float vS;varying vec3 vW;
+    float h(vec2 p){return fract(sin(dot(p,vec2(41.3,289.1)))*43758.5453);}
+    float no(vec2 p){vec2 i=floor(p),f=fract(p);f*=f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1.,0.)),f.x),mix(h(i+vec2(0.,1.)),h(i+1.),f.x),f.y);}
+    float fb(vec2 p){return no(p)*.55+no(p*2.3+7.)*.3+no(p*5.1+19.)*.15;}
+    void main(){
+      vec2 s=vec2(vS,vS*1.7),p=vP+(vec2(fb(vP*2.1+s),fb(vP*2.1+s+31.))-.5)*.5;
+      float f=.86-length(p)+(fb(p*3.2+s)-.5)*.75;
+      f*=1.-smoothstep(.82,1.,max(abs(vP.x),abs(vP.y)));
+      if(f<=0.)discard;
+      float thick=smoothstep(.14,.5,f+(fb(p*7.+s)-.5)*.35),a=smoothstep(0.,.07,f)*mix(.62,.94,thick);
+      if(uHot>0.){gl_FragColor=vec4(vec3(seen(${G.senseV('oil')},vW)),a);return;}
+      vec3 v=normalize(vW-cameraPosition),up=vec3(0.,1.,0.),r=reflect(v,up),l=lit(up,vW);
+      vec3 film=.5+.5*cos(6.2832*(f*5.+fb(p*5.+s)*1.6)+vec3(0.,2.1,4.2));
+      vec3 c=mix(mix(vec3(.13,.11,.1),film*.42,.4),vec3(.035,.022,.014),thick)*l;
+      float fr=pow(1.-max(-v.y,0.),4.);
+      c=mix(c,mix(uFogCol,uZen,clamp(r.y*1.4,0.,1.)),(.05+.35*fr)*(1.-.4*thick));
+      c+=uSunCol*pow(max(dot(r,uSun),0.),40.)*.35;
+      gl_FragColor=vec4(mix(c,fogC(vW),fogF(vW)),a);}`
+  }));
   /* s: x,y(bottom),z, hx,hy(full height),hz, ang, hp, kind, side, parts */
   W.add = s => {
     s.ang = s.ang || 0; s.cs = Math.cos(s.ang); s.sn = Math.sin(s.ang); s.alive = true; s.max = s.hp; s.stamp = 0; G.structs.push(s);
@@ -443,7 +466,7 @@
       const q = U.rng(gen.seed * 211 + 5), r = (a, b) => a + q() * (b - a), SH = {}, deep = (x, z, m) => { for (let a = 0; a < 8; a++) for (const d of [m * .5, m]) if (W.height(x + Math.cos(a * .785) * d, z + Math.sin(a * .785) * d) > -4) return false; return W.height(x, z) < -6; };
       const put0 = [], sea = (z0, z1, m, apart = 0, own = 5000) => { let b = null, bs = 1e9; for (let i = 0; i < 260; i++) { const z = r(z0, z1), x = W.coast(z) + r(2100, 3400), P = W.PORT; if (x > 14700 || !deep(x, z, m) || Math.hypot(x - gen.fleet.x, z - gen.fleet.z) < 6000 || Math.hypot(x - gen.lha.x, z - gen.lha.z) < own || own < 5000 && Math.hypot(x - W.BASE.vp.x, z - W.BASE.vp.z) < W.FAR || put0.some(c => Math.hypot(x - c.x, z - c.z) < apart) || P && Math.hypot(x - P.x, z - P.z) < 3600) continue; const s = Math.abs(x - 12600) + q() * 900; if (s < bs) { bs = s; b = { x, z }; } if (i > 120 && b) break; } if (b) put0.push(b); return b; };
       const hull = (k, V) => SH[V + k] || (SH[V + k] = (() => {      // k: metres against a ship of 200 by 32; the big one is not only longer but has more on her
-        const g = new GB(), big = k > 1.2, tank = V === 'tanker', box = V === 'boxes', H = box ? 0x1f4a6b : V === 'cargo' ? 0x26292c : big ? 0x23272b : 0x2c3a46, D = box ? 0x5d4a40 : V === 'cargo' ? 0x54604f : big ? 0x7a3a2c : 0x6e4a3c, W0 = 0xe6e4da, P = 0xa9a59a, L = 100 * k, B = 16 * k, y = 8 * k;
+        const g = new GB(), big = k > 2, tank = V === 'tanker', box = V === 'boxes', H = box ? 0x1f4a6b : V === 'cargo' ? 0x26292c : big ? 0x23272b : 0x2c3a46, D = box ? 0x5d4a40 : V === 'cargo' ? 0x54604f : big ? 0x7a3a2c : 0x6e4a3c, W0 = 0xe6e4da, P = 0xa9a59a, L = 100 * k, B = 16 * k, y = 8 * k;
         g.loft([[-L, -3 * k, 3 * k, 22 * k, 3], [-L * .93, -3.6 * k, B * 1.1, 23 * k, 3], [-L * .8, -4 * k, B * 1.9, 24 * k, 4], [L * .84, -4 * k, B * 2, 24 * k, 4], [L * .96, -3 * k, B * 1.7, 22 * k, 3], [L, -2 * k, B * 1.3, 19 * k, 3]], 12, H);
         g.box(0, .7, 0, B * 2.03, 1.6, L * 1.66, 0x8a2c22);      // the red of her bottom at the water line
         g.box(0, y, -L * .03, B * 1.86, .9 * k, L * 1.68, D); g.box(0, y + 1.1 * k, -L * .86, B * 1.1, 2.6 * k, L * .16, D, .7, .6);
@@ -465,13 +488,21 @@
         g.beam([0, y + 21 * k, z], [0, y + 30 * k, z], .6 * k, 0xc8c8c0); g.box(0, y + 27 * k, z, 6 * k, .5 * k, .7 * k, 0xc8c8c0); g.box(0, y + 12 * k, z + 15 * k, 8 * k, 24 * k, 8 * k, box ? 0xd8d4c4 : V === 'cargo' ? 0xa8402c : big ? 0xc23b2a : 0x2f5f8a, .8, .8); g.box(0, y + 22.5 * k, z + 15 * k, 7 * k, 3 * k, 7 * k, 0x1c1e20, .9, .9); g.box(0, y + 3 * k, z + 15 * k, B * 1.2, 6 * k, 12 * k, 0xd6d3c6);
         for (const e of [-1, 1]) g.box(e * B * .7, y + 9 * k, z + 13 * k, 2.6 * k, 2.2 * k, 7 * k, 0xe2762a, .8, .8); return g.geo();      // lifeboats
       })());
+      /* the oil a sunken tanker leaves on the sea: a dark slick, thick by the wreck and thinning to a coloured film at the edge, which spreads down the wind for a minute and a half and stays there. Its shape
+         comes from where she lay, so every phone draws the same; sunk before we came (quiet) it is already at its widest */
+      const slick = (x, z, L, quiet) => {
+        const a = U.hash(Math.round(x), Math.round(z)) * U.TAU, full = L * 3.4, m = new THREE.Mesh(new THREE.PlaneGeometry(2, 2, 12, 12).rotateX(-Math.PI / 2).translate(0, U.hash(Math.round(x), Math.round(z)) * 40, 0), oilMat());
+        const grow = t => { const r = full * (.22 + .78 * (1 - (1 - Math.min(1, t / 90)) ** 2)); m.scale.set(r, 1, r * .62); m.position.set(x + Math.cos(a) * r * .3, .6, z - Math.sin(a) * r * .3); };
+        m.rotation.y = a; m.renderOrder = -1; grow(quiet === true ? 90 : 0); scene.add(m);
+        if (quiet !== true) { let t = 0; anims.push(dt => { t += dt; grow(t); return t < 90; }); }
+      };
       const ship = (side, V, x, z, ang, k, hp, guns) => {
         const m = new THREE.Mesh(hull(k, V), W.matFlat), L = 100 * k, B = 16 * k, y = 8 * k, c = Math.cos(ang), n = Math.sin(ang), at = (u, v) => [x + u * c + v * n, z - u * n + v * c]; m.sense = G.SENSE.ship; m.position.set(x, 0, z); m.rotation.y = ang; scene.add(m);
         const s = W.add({ x, y: -10, z, hx: B, hy: 12 + y, hz: L, ang, hp, kind: 'ship', side, mesh: m }), [tx, tz] = at(0, L * .75), top = W.add({ x: tx, y: y - 2, z: tz, hx: B * .8, hy: 24 * k, hz: 17 * k, ang, hp, kind: 'ship', side, of: s }), G4 = guns.map(v => gun('aaa', side, ...at(0, L * v), y + (V === 'cargo' ? 2.8 : 1.3) * k));
         s.lamps = [[-B, y + 20 * k, L * .65, 0xff5a48], [B, y + 20 * k, L * .65, 0x57ff9a], [0, y + 31 * k, L * .68, 0xffffff], [0, y + 15 * k, -L * .8, 0xffffff], [-B * .4, y + 8 * k, L * .58, 0xffe2a8], [B * .4, y + 8 * k, L * .58, 0xffe2a8]]; W.tankers.push(s);
         s.onKill = (o, by, quiet) => {
           top.alive = false; for (const g of G4) { if (g.s.alive) W.kill(g.s, null, true); for (const p of g.s.parts) { p.s.set(0, 0, 0); p.I.set(p.i, T.m.compose(p.p, p.q, p.s)); } }
-          const e = x > 12000 ? 1 : -1, pose = t => { m.rotation.z = e * .24 * t; m.rotation.x = .1 * t; m.position.y = -(20 * k + 9) * t; }; if (quiet === true) { pose(1); return; } G.burn(m, G.SENSE.wreck);
+          const e = x > 12000 ? 1 : -1, pose = t => { m.rotation.z = e * .24 * t; m.rotation.x = .1 * t; m.position.y = -(20 * k + 9) * t; }; if (V === 'tanker') slick(x, z, L, quiet); if (quiet === true) { pose(1); return; } G.burn(m, G.SENSE.wreck);
           for (let i = 0; i < 5; i++) { const [u, v] = at(U.rand(-B, B) * .6, L * (-.7 + i * .32)); G.fx.boom(u, y + 6, v, 2.6 * Math.sqrt(k), 'fuel'); G.fx.fire(u, 4, v, 2.4, 110); } const oil = (V === 'tanker' ? [-.55, .1] : []).map(v => { const [u, w] = at(U.rand(-12, 12), L * v), f = { s, x: u, y: 1, z: w, burn: 1 }; W.smokes.push(f); return f; });
           let t = 0, bang = 2.5; anims.push(dt => { t += dt; pose(Math.min(1, t / 55) ** 1.3); if (t < 26 && (bang -= dt) < 0) { bang = U.rand(3, 8); const [u, v] = at(U.rand(-B, B) * .7, L * U.rand(-.7, .6)); G.fx.boom(u, 9, v, U.rand(1, 1.9), 'fuel'); } if (t < 150) return true; for (const f of oil) { const i = W.smokes.indexOf(f); if (i >= 0) W.smokes.splice(i, 1); } return false; });
         }; return s;
@@ -479,13 +510,13 @@
       /* one convoy: where each ship lies from the middle of it, and what she is */
       const fleet = (side, at, key, kind, h, l, up = 25) => { if (!at) return; const c = Math.cos(h), n = Math.sin(h), o = W.objective(key, side, kind, at.x, at.z, l.map(([V, u, v, k, hp, guns]) => ship(side, V, at.x + u * c + v * n, at.z - u * n + v * c, h + r(-.05, .05), k, hp, guns)), .99, 9), lead = () => o.parts.find(s => s.alive) || o.parts[0]; o.y = up; for (const e of ['x', 'z']) Object.defineProperty(o, e, { get: () => lead()[e] });      // the mark lies on the first ship still afloat
         W.convoys[side].push(o); };
-      const three = (V, k, hp) => [[V, 0, 0, k, hp, [-.48]], [V, -250, 330, k, hp, [-.48]], [V, 230, -350, k, hp, [-.48]]], mixed = [['cargo', 0, 0, .9, 130, [-.395]], ['tanker', -250, 330, 1, 150, [-.48]], ['cargo', 230, -350, .9, 130, [-.395]]];
-      const cargo3 = three('cargo', .9, 130).map(s => (s[5] = [-.395], s)), cont = [['boxes', 0, 0, 1.5, 300, [-.74]]], big1 = [['tanker', 0, 0, 1.7, 330, [-.56, .36]]], K = 2600;
+      const three = (V, k, hp) => [[V, 0, 0, k, hp, [-.48]], [V, -250, 330, k, hp, [-.48]], [V, 230, -350, k, hp, [-.48]]], mixed = [['cargo', 0, 0, 1.25, 260, [-.395]], ['tanker', -250, 330, 1.4, 300, [-.48]], ['cargo', 230, -350, 1.25, 260, [-.395]]];
+      const cargo3 = three('cargo', 1.25, 260).map(s => (s[5] = [-.395], s)), cont = [['boxes', 0, 0, 1.95, 600, [-.74]]], big1 = [['tanker', 0, 0, 2.3, 660, [-.56, .36]]], K = 2600;
       const a = sea(-10500, 3500, 620), b = sea(-23500, -12500, 420), lie = (z0, z1, m, own) => sea(z0, z1, m, K, own) || sea(z0 - 5000, z1 + 5000, m, K * .7, own) || sea(...(own ? [3000, 33500] : [-24000, 9000]), 420, 1300, own);      // there is always room for each of them, closer together if it must be
       const q1 = [lie(-6000, 8500, 620), lie(-21000, -7000, 420), lie(-22500, -3000, 620)], q2 = [lie(3000, 16000, 620, 3200), lie(7000, 21000, 620, 3200), lie(14000, 27000, 420, 3200), lie(18000, 31000, 420, 3200), lie(6000, 32500, 620, 3200)];
       const US = W.snow ? ['Russian ', ' russo', ' russa'] : ['US ', ' americano', ' americana'];
-      fleet('vp', q1[0], TX('Cargo Convoy', 'Convoglio di navi da carico'), 'mercantile', r(-.35, .35), cargo3); fleet('vp', a, TX('Tanker Convoy', 'Convoglio di petroliere'), 'petroliera', r(-.35, .35), three('tanker', 1, 150)); fleet('vp', q1[1], TX('Container Ship', 'Portacontainer'), 'mercantile', r(-.5, .5), cont, 35); fleet('vp', b, TX('Supertanker', 'Superpetroliera'), 'petroliera', r(-.5, .5), big1, 35); fleet('vp', q1[2], TX('Supply Convoy', 'Convoglio di rifornimenti'), 'mercantile', r(-.35, .35), mixed);
-      fleet('us', q2[0], TX(US[0] + 'Cargo Convoy', 'Convoglio di navi da carico' + US[1]), 'mercantile', r(-.35, .35), cargo3); fleet('us', q2[1], TX(US[0] + 'Tanker Convoy', 'Convoglio di petroliere' + US[1]), 'petroliera', r(-.35, .35), three('tanker', 1, 150)); fleet('us', q2[2], TX(US[0] + 'Container Ship', 'Portacontainer' + US[2]), 'mercantile', r(-.5, .5), cont, 35); fleet('us', q2[3], TX(US[0] + 'Supertanker', 'Superpetroliera' + US[2]), 'petroliera', r(-.5, .5), big1, 35); fleet('us', q2[4], TX(US[0] + 'Supply Convoy', 'Convoglio di rifornimenti' + US[1]), 'mercantile', r(-.35, .35), mixed);
+      fleet('vp', q1[0], TX('Cargo Convoy', 'Convoglio di navi da carico'), 'mercantile', r(-.35, .35), cargo3); fleet('vp', a, TX('Tanker Convoy', 'Convoglio di petroliere'), 'petroliera', r(-.35, .35), three('tanker', 1.4, 300)); fleet('vp', q1[1], TX('Container Ship', 'Portacontainer'), 'mercantile', r(-.5, .5), cont, 35); fleet('vp', b, TX('Supertanker', 'Superpetroliera'), 'petroliera', r(-.5, .5), big1, 35); fleet('vp', q1[2], TX('Supply Convoy', 'Convoglio di rifornimenti'), 'mercantile', r(-.35, .35), mixed);
+      fleet('us', q2[0], TX(US[0] + 'Cargo Convoy', 'Convoglio di navi da carico' + US[1]), 'mercantile', r(-.35, .35), cargo3); fleet('us', q2[1], TX(US[0] + 'Tanker Convoy', 'Convoglio di petroliere' + US[1]), 'petroliera', r(-.35, .35), three('tanker', 1.4, 300)); fleet('us', q2[2], TX(US[0] + 'Container Ship', 'Portacontainer' + US[2]), 'mercantile', r(-.5, .5), cont, 35); fleet('us', q2[3], TX(US[0] + 'Supertanker', 'Superpetroliera' + US[2]), 'petroliera', r(-.5, .5), big1, 35); fleet('us', q2[4], TX(US[0] + 'Supply Convoy', 'Convoglio di rifornimenti' + US[1]), 'mercantile', r(-.35, .35), mixed);
     }
 
     /* ---- villages: a few tiled roofs around a well ---- */

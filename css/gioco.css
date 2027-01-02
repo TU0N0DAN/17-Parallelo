@@ -2,8 +2,10 @@
    Everything sits inside #stage, which is always wide; --k is the scale of the controls (1 on the largest iPhones).
    --l --r --t --b say how far the controls keep from each side: notch, home bar, rounded corners, a bar of the app. */
 :root{color-scheme:dark;--head:"Saira Stencil One","Arial Black",Impact,sans-serif;--text:"Saira Semi Condensed","Arial Narrow",Arial,sans-serif}
-.us{--field:#173a72;--deep:#0f2950;--ink:#fff;--soft:#c5d3ea;--acc:#dc3526;--on:#fff;--star:rgba(255,255,255,.07);--hud:#c9ffd9}
-.vp{--field:#b3241c;--deep:#861711;--ink:#fff3cf;--soft:#ffd9bd;--acc:#ffcf33;--on:#5c0f0a;--star:rgba(255,207,51,.17);--hud:#fff0b8}
+/* .neve, the theatre of Ukraine: Russia (us) is the red one and on the right, Ukraine (vp) the blue one and on the left. --hud, the keys in flight, does not change */
+.us:not(.neve),.vp.neve{--field:#173a72;--deep:#0f2950;--ink:#fff;--soft:#c5d3ea;--acc:#dc3526;--on:#fff;--star:rgba(255,255,255,.07)}
+.vp:not(.neve),.us.neve{--field:#b3241c;--deep:#861711;--ink:#fff3cf;--soft:#ffd9bd;--acc:#ffcf33;--on:#5c0f0a;--star:rgba(255,207,51,.17)}
+.us{--hud:#c9ffd9}.vp{--hud:#fff0b8}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
 html,body{height:100%;margin:0;overflow:hidden;background:#000;color:#fff;font:500 16px/1.4 var(--text);touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;overscroll-behavior:none}
 #stage{--k:1;--m:1;--u:calc(1px*var(--k));--l:0px;--r:0px;--t:0px;--b:0px;position:fixed;left:0;top:0;transform-origin:0 0;overflow:hidden;background:#000;font-size:calc(16*var(--u))}
@@ -35,7 +37,7 @@ body:not(.menu) #menu{display:none}
 #m-side{display:grid;grid-template-columns:1fr 1fr;align-items:end;flex:none;height:calc(46*var(--u));padding-right:var(--r)}
 #m-side button{height:100%;display:flex;align-items:center;justify-content:center;gap:calc(10*var(--u));font:400 calc(20*var(--u))/1 var(--head)}
 #m-side svg{width:calc(42*var(--u));stroke-width:1}
-#s-us{background:#173a72;color:#fff}#s-vp{background:#b3241c;color:#fff3cf}
+#s-us,.neve #s-vp{background:#173a72;color:#fff}#s-vp,.neve #s-us{background:#b3241c;color:#fff3cf}.neve #s-us{order:1}
 .us #m-side #s-vp,.vp #m-side #s-us{height:84%;font-size:calc(17*var(--u))}
 #panel .body{position:relative;flex:1;background:var(--field);color:var(--ink);padding:calc(8*var(--u)) calc(16*var(--u) + var(--r)) calc(14*var(--u) + var(--b)) calc(16*var(--u));overflow:hidden auto;touch-action:pan-x pan-y;display:grid;align-content:space-between;gap:calc(7*var(--u))}
 .star{position:absolute;right:-46px;top:-34px;width:calc(230*var(--u));fill:var(--star);stroke:none;transform:rotate(12deg);pointer-events:none}
@@ -59,7 +61,7 @@ body:not(.menu) #menu{display:none}
 /* online: the list of servers; inside one, what belongs to the server is not for the guest to change */
 #net-l{display:grid;gap:calc(4*var(--u));min-height:calc(56*var(--u));align-content:start}#net-l button{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 calc(12*var(--u));text-align:left;min-height:calc(52*var(--u));padding:calc(7*var(--u)) calc(12*var(--u));background:var(--deep)}
 #net-l b,#net-l span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#net-l b{font-size:calc(18*var(--u))}#net-l span{grid-row:2}#net-l i{grid-area:1/2/3/3;align-self:center;font-style:normal}#net-l button:disabled{opacity:.55}
-#net-n{background:var(--deep);color:var(--ink);border:0;padding:0 calc(12*var(--u));font:inherit;font-size:max(16px,calc(17*var(--u)));user-select:text;-webkit-user-select:text}#sh-b .fine{font-size:calc(13.5*var(--u));opacity:.85}#sh-b a{color:inherit;font-weight:700}
+#p-nick{background:var(--deep);color:var(--ink);border:0;padding:0 calc(12*var(--u));font:inherit;font-size:max(16px,calc(17*var(--u)));user-select:text;-webkit-user-select:text}#sh-b .fine{font-size:calc(13.5*var(--u));opacity:.85}#sh-b a{color:inherit;font-weight:700}
 body.net :is(#m-mode,#m-year,#m-level,#m-war,#m-map){opacity:.45;pointer-events:none}
 #m-go:active,.acts .main:active{transform:translateY(2px)}
 

@@ -30,7 +30,7 @@
 
   G.AI = class AI {
     constructor(p, o = {}) {
-      p.ai = this; this.p = p; this.role = o.role || (p.T.big ? 'bomber' : 'fighter'); this.skill = o.skill === undefined ? .5 : o.skill; this.t = R(1); this.tt = 0; this.mcd = R(4, 9); this.gun = 0; this.rest = 0; this.ext = 0; this.jink = new V3(); this.jt = 0; this.obj = o.obj || null; this.alt = o.alt || 2600; this.home = o.home; this.phase = 'in'; this.off = R(-1, 1); this.prefer = o.prefer || null; this.away = !p.ground; this.hold = o.hold || 0; this.lane = o.lane || 0; this.up = 0;
+      p.ai = this; this.p = p; this.role = o.role || (p.T.big ? 'bomber' : 'fighter'); this.skill = o.skill === undefined ? .5 : o.skill; this.t = R(1); this.tt = 0; this.mcd = R(4, 9); this.gun = 0; this.rest = 0; this.ext = 0; this.jink = new V3(); this.jt = 0; this.obj = o.obj || null; this.alt = o.alt || 2600; this.home = o.home; this.phase = 'in'; this.off = R(-1, 1); this.prefer = o.prefer || null; this.away = !p.ground; this.hold = o.hold || 0; this.lane = o.lane || 0; this.up = 0; this.ward = o.ward || null;
       p.spreadK = 1 + (1 - this.skill) * 1.6; p.lockK = 1.7 - this.skill * .7;
     }
     update(dt) {
@@ -53,10 +53,20 @@
       }
       this.up += dt; p.thr = 1; p.ab = !!T.ab && p.speed < T.vMil * .9; G.level2d(p, B.out, Math.max(B.y + 900, G.ahead(p, 8) + 350), .2); if (p.agl > (T.big ? 260 : 190) || this.up > 14) this.away = true;
     }
+    /* the bomber this fighter escorts (G.guard in 11-game gives it), as long as it flies */
+    get charge() { const w = this.ward; if (w && (!w.alive || w.gone || w.mayday || w.ground)) this.ward = null; return this.ward; }
+    /* beside it and a little above, one on each side; whoever has fallen behind, or has run past it, turns hard to come back */
+    escort(w, gh) {
+      const p = this.p, T = p.T, s = this.post || 1, h = Math.atan2(w.vel.x, -w.vel.z), sh = Math.sin(h), ch = Math.cos(h); a.set(w.pos.x + ch * s * 380 - sh * 120, Math.max(w.pos.y + 110, gh + 350), w.pos.z + sh * s * 380 + ch * 120); b.copy(a).sub(p.pos); const d = b.length(), al = b.x * sh - b.z * ch, side = b.x * ch + b.z * sh;
+      let want; if (d > 2200) { want = Math.max(T.vCorner, w.speed + (d - 2200) * .06); d3.copy(b).addScaledVector(w.vel, Math.min(25, d / Math.max(120, p.speed))).normalize(); d3.y = U.clamp(d3.y, -.35, .35); if (G.steer(p, d3.normalize()) > .6) want = T.vCorner; } else { want = Math.max(T.vStall * 1.7, w.speed + U.clamp(al * .06, -45, 130)); G.level2d(p, h + U.clamp(side * .0011, -.6, .6), a.y, .8); }
+      p.ab = p.speed < want - 20; if (p.speed > want + 6) { p.thr = .3; p.ctrl.brake = p.speed > want + 35 ? 1 : 0; }
+    }
     pick() {
-      const p = this.p; let best = null, bs = 1e9;
+      const p = this.p, w = this.charge, far = w ? w.pos.distanceTo(p.pos) : 0; let best = null, bs = 1e9;
       for (const e of G.planes) {
         if (!e.alive || e.mayday || e.side !== p.foe || e.ground) continue; let s = e.pos.distanceTo(p.pos); let n = 0; for (const f of G.planes) if (f !== p && f.alive && f.ai && f.ai.tgt === e) n++;
+        if (w) { const dw = e.pos.distanceTo(w.pos); if (e.T.heli || (dw > 6500 && s > 2500) || (dw > 4000 && far > 5500) || ((e.player || e.human) && n >= G.level.gang && dw > 3500)) continue; s += (n ? 4000 : 0) + dw * .5; }      // an escort stays with its bomber: it only takes on who comes near it
+        else
         if ((e.player || e.human) && n >= G.level.gang) s += 22000; s += n * 2600; if (e.T.big) s += this.prefer === 'bomber' ? -7000 : 1200; if (e.T.heli) s += 3500; if (e === this.tgt) s -= 1500; if (s < bs) { bs = s; best = e; }
       }
       this.tgt = best; p.target = best;
@@ -70,6 +80,7 @@
       if (W.out(p.pos.x, p.pos.z, 500) && W.leaving(p)) { const [ix, iz] = W.inward(p.pos.x, p.pos.z); d3.set(ix - p.pos.x, 0, iz - p.pos.z).normalize(); G.steer(p, d3); return; }
       /* break into an incoming missile */
       if (p.threat && p.threat < 1300 + this.skill * 700) { const m = G.missiles.find(q => q.target === p); if (m) { a.copy(m.pos).sub(p.pos).normalize(); d3.crossVectors(a, Y).multiplyScalar(this.off > 0 ? 1 : -1).addScaledVector(Y, -.25).addScaledVector(a, .25).normalize(); G.steer(p, d3, 1.4); p.ab = p.speed < T.vCorner; return; } }
+      if (!t && this.charge) { this.escort(this.ward, gh); return; }
       if (!t) { const h = this.home; d3.set(h.x + Math.cos(this.t * .08 + this.off * 9) * 3200 - p.pos.x, 0, h.z + Math.sin(this.t * .08 + this.off * 9) * 3200 - p.pos.z); G.level2d(p, Math.atan2(d3.x, -d3.z), Math.max(1700, gh + 500), .8); p.thr = .75; return; }
       a.copy(t.pos).sub(p.pos); const d = a.length(); a.divideScalar(d); const behind = t.f.dot(a), off = Math.acos(U.clamp(a.dot(p.f), -1, 1)), close = p.vel.dot(a) - t.vel.dot(a);
       /* someone on my tail: turn hard, now and then reverse */

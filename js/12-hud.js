@@ -456,12 +456,12 @@
     const l = [], g = p.dmg, h = p.T.heli; const ef = G.FAIL.engine(p); if (ef > 1) l.push(['ENGINE', FOE]); else if (ef) l.push(['ENGINE', MID]); else if (!p.eng || p.rpm < (h ? .9 : .5)) l.push([p.eng ? TX('RUNNING ', 'IN MOTO ') + Math.round(p.rpm * 100) + '%' : 'ENGINE OFF', LAWN]); else { if (!h && p.hp < p.T.hp * .3) l.push(['ENGINE', MID]); if (p.brk > .3 && !touch) l.push([p.ground ? TX('BRAKES', 'FRENI') : TX('AIRBRAKE', 'AEROFRENI'), LAWN]); }      // on the phone the BRK key says it
     for (const [k, t] of h ? [['el', TX('PITCH', 'BECC.')], ['ai', TX('ROLL', 'ROLLIO')], ['ru', TX('TAIL', 'CODA')]] : [['el', 'ELEV.'], ['ai', TX('AILER.', 'ALETT.')], ['ru', TX('RUDDER', 'TIMONE')]]) if (g[k]) l.push([t, g[k] > .6 ? FOE : MID]);
     if (p.mayday) { if (g.fire) l.push([TX('FIRE', 'FUOCO'), FOE]); if (g.hyd) l.push([TX('HYD', 'IDRAUL.'), g.hyd > .6 ? FOE : MID]); if (g.elec) l.push([TX('ELEC', 'ELETTR.'), g.elec > 1 ? FOE : MID]); if (g.leak) l.push([TX('FUEL LEAK', 'PERDITA'), g.leak > .004 ? FOE : MID]); if (g.gear) l.push([TX('GEAR', 'CARRELLO'), g.gear === 1 && p.gearK < .4 ? FOE : MID]); } return l;
-  }, up = q => (q > 0 ? '+' : '') + q, climb = p => up(p.T.heli ? p.vel.y.toFixed(1) : Math.round(p.vel.y));
+  }, up = q => +q ? (q > 0 ? '+' : '') + q : String(q).replace('-', ''), climb = p => up(p.T.heli ? p.vel.y.toFixed(1) : Math.round(p.vel.y)), climbC = (p, c = LAWN) => { const v = +climb(p); return v > 0 ? WEST : v < 0 ? FOE : c; };      // climb rate: green going up, red going down, the colour of the display at zero. GND is always red
   /* ---------- the figures at the edges of the screen, in the views that look elsewhere than ahead (round the aircraft, bombsight, gun, laser, television) ---------- */
   function tapes(p) {
     const x = side(), l = cx - x, alt = p.agl, y = rowY(), r = altX(), t = I.box(thrEl), tx = t.x + 2, bad = ills(p); text(String(Math.round(p.speed * 3.6)), tx, t.y - 22 * S, col.ink, 20, 'left'); text(p.T.heli || p.mach < .9 ? 'km/h' : 'km/h  M ' + p.mach.toFixed(2), tx, t.y - 6 * S, col.dim, 13, 'left');
     bad.forEach(([q, c], i) => text(q, l, y + (i ? 38 + (i - 1) * 16 : -24) * S, c, 13, 'left'));
-    text(String(Math.round(Math.max(0, p.pos.y))), r, y, col.ink, 20, 'right'); text('m', r, y + 16 * S, col.dim, 13, 'right'); if (alt < G.GND) text('GND ' + Math.round(alt), r, y + 36 * S, col.dim, 13, 'right'); if (p.T.heli && !p.ground) text(climb(p) + ' m/s', r, y + 55 * S, col.dim, 13, 'right'); else if (Math.abs(p.gload) > 2.4) text(p.gload.toFixed(1) + ' g', r, y + 55 * S, col.ink, 13, 'right');
+    text(String(Math.round(Math.max(0, p.pos.y))), r, y, col.ink, 20, 'right'); text('m', r, y + 16 * S, col.dim, 13, 'right'); if (alt < G.GND) text('GND ' + Math.round(alt), r, y + 36 * S, FOE, 13, 'right'); if (p.T.heli && !p.ground) text(climb(p) + ' m/s', r, y + 55 * S, climbC(p, col.dim), 13, 'right'); else if (Math.abs(p.gload) > 2.4) text(p.gload.toFixed(1) + ' g', r, y + 55 * S, col.ink, 13, 'right');
   }
   /* ---------- the pieces of the two displays. u: pixels for one unit; z: the size of the figures ---------- */
   const lines = (x, y, u, l, lw) => path(() => { for (let i = 0; i < l.length; i += 4) { X.moveTo(x + l[i] * u, y + l[i + 1] * u); X.lineTo(x + l[i + 2] * u, y + l[i + 3] * u); } }, LAWN, lw);
@@ -497,29 +497,29 @@
   const NOUP = [0, 0, 0];
   function glassData(p, cam) {      // up: on a windscreen cut short below (MiG-21 M) the boxes, the figures under them and the roll scale stand that much higher, so that they stay on the glass
     const [u1, u2, u3] = GL.up || NOUP; nose(p, cam); GL.bx = B.x; GL.by = B.y;
-    const T = p.T, u = GL.u, x = GL.bx, y = GL.by, z = Math.max(6.4, 39 * u), lw = Math.max(1, 5.2 * u), all = full(p), alt = Math.max(0, p.pos.y), kmh = p.speed * 3.6, yt = y + (430 - u1) * u, at = (t, a, b, al) => write(t, x + a * u, y + b * u, z, al);
+    const T = p.T, u = GL.u, x = GL.bx, y = GL.by, z = Math.max(6.4, 39 * u), lw = Math.max(1, 5.2 * u), all = full(p), alt = Math.max(0, p.pos.y), kmh = p.speed * 3.6, yt = y + (430 - u1) * u, at = (t, a, b, al, c) => write(t, x + a * u, y + b * u, z, al, c);
     if (all && !p.ground) { LADDER.on = (a, b) => Math.abs(a - x) < 420 * u && b > y - 262 * u && b < y + (590 - u2) * u; if (!flat(p)) ladder(p, cam, u, z, lw, LADDER); marker(p, cam, 23 * u, 56 * u, 40 * u, lw); }
     if (all) { scale(x - 373 * u, yt, u, -1, kmh / 10, n => String(n), z, lw); scale(x + 348 * u, yt, u, 1, alt / 100, n => (n / 10).toFixed(1).padStart(4, '0'), z, lw); }
-    tag(x - 545 * u, x - 441 * u, x - 413 * u, yt, 27 * u, String(Math.round(kmh)), z, lw); tag(x + 568 * u, x + 421 * u, x + 393 * u, yt, 27 * u, String(Math.round(alt)).replace(/(\d)(?=\d{3}$)/, '$1,'), z, lw); at('C', -356, 407 - u1, 'left'); at(p.gload.toFixed(1), -343, 231 - u1); if (T.heli) at(climb(p), 393, 231 - u1, 'left');
+    tag(x - 545 * u, x - 441 * u, x - 413 * u, yt, 27 * u, String(Math.round(kmh)), z, lw); tag(x + 568 * u, x + 421 * u, x + 393 * u, yt, 27 * u, String(Math.round(alt)).replace(/(\d)(?=\d{3}$)/, '$1,'), z, lw); at('C', -356, 407 - u1, 'left'); at(p.gload.toFixed(1), -343, 231 - u1); if (T.heli) at(climb(p), 393, 231 - u1, 'left', climbC(p));
     if (all) {
       if (!T.heli) at(p.mach.toFixed(2), -330, 690 - u2);
       const h = (U.wrap(p.heading) / D + 360) % 360, g = 13.85 * u, yh = y + (632 - u2) * u; path(() => { for (let a = Math.ceil((h - 10.6) / 5) * 5; a <= h + 10.6; a += 5) { const q = x + (a - h) * g; X.moveTo(q, yh + (a % 10 ? 12 : 0) * u); X.lineTo(q, yh + 25 * u); } }, LAWN, lw);
       X.save(); X.beginPath(); X.rect(x - 160 * u, yh + 20 * u, 108 * u, 56 * u); X.rect(x + 52 * u, yh + 20 * u, 108 * u, 56 * u); X.clip(); for (let a = Math.ceil((h - 13) / 10) * 10; a <= h + 13; a += 10) write(String((a / 10 + 36) % 36).padStart(2, '0'), x + (a - h) * g, yh + 48 * u, z); X.restore();
       path(() => X.rect(x - 48 * u, yh + 21 * u, 96 * u, 54 * u), LAWN, lw); at(String(Math.round(h) % 360).padStart(3, '0'), 0, 680 - u2);
     }
-    if (p.agl < G.GND && (all || T.heli)) { at('R', 268, 662 - u2); path(() => X.rect(x + 297 * u, y + (635 - u2) * u, 180 * u, 54 * u), LAWN, lw); at(String(Math.max(0, Math.round(p.agl))), 387, 662 - u2); }      // height over what is under the aircraft
+    if (p.agl < G.GND && (all || T.heli)) { at('R', 268, 662 - u2, 'center', FOE); path(() => X.rect(x + 297 * u, y + (635 - u2) * u, 180 * u, 54 * u), FOE, lw); at(String(Math.max(0, Math.round(p.agl))), 387, 662 - u2, 'center', FOE); }      // height over what is under the aircraft
     if (!flat(p)) { const yc = y + (480 - u3) * u, R = 322 * u, b = U.clamp(-p.bank, -45 * D, 45 * D), q = (a, r) => [x + Math.sin(a) * r, yc + Math.cos(a) * r]; path(() => { for (const a of [-45, -30, -20, -10, 0, 10, 20, 30, 45]) { X.moveTo(...q(a * D, R)); X.lineTo(...q(a * D, R + (a % 30 ? a % 45 ? 15 : 22 : 27) * u)); } }, LAWN, lw); path(() => { X.moveTo(...q(b, R + 30 * u)); X.lineTo(...q(b - .055, R + 62 * u)); X.lineTo(...q(b + .055, R + 62 * u)); X.closePath(); }, LAWN, lw); }
     ills(p).forEach(([t, c], i) => write(t, x - 545 * u, y + (-212 + i * 46) * u, z, 'left', c));
   }
   /* ---------- in the view from behind, as on the F/A-18 ---------- */
   const RUNGS = { a: 16, b: 46, c: 61, h: 17, i: 52, foot: 12, foot0: 19, out: true, hid: true, k: .5 };
   function airData(p, cam) {
-    hang(p, cam); const T = p.T, { x, y, e, z, l: X0 } = N, lw = 1.3, all = full(p), at = (t, a, b, al) => write(t, x + a * e, y + b * e, z, al), fly = all && !p.ground;
+    hang(p, cam); const T = p.T, { x, y, e, z, l: X0 } = N, lw = 1.3, all = full(p), at = (t, a, b, al, c) => write(t, x + a * e, y + b * e, z, al, c), fly = all && !p.ground;
     if (fly) { const y0 = I.t + 30 * S, y1 = h0 - I.b - 58 * I.k, lim = Math.tan(27 * D) * foc(cam); RUNGS.on = (a, b) => a > I.l + 80 * I.k && a < w0 - I.r - 120 * I.k && b > y0 && b < y1 && Math.hypot(a - B.x, b - B.y) < lim; nose(p, cam); if (B.z > 0 && !flat(p)) ladder(p, cam, e, z, lw, RUNGS); marker(p, cam, 6.5 * e, 19 * e, 14 * e, lw); }
     path(() => { X.rect(x - X0 * e, y + 61 * e, (X0 - 78) * e, 22 * e); X.rect(x + 72 * e, y + 61 * e, 66 * e, 22 * e); }, LAWN, lw); at(String(Math.round(p.speed * 3.6)), -(X0 + 78) / 2, 72); at(String(Math.round(Math.max(0, p.pos.y))), 105, 72);
-    if ((all || T.heli) && !p.ground) at(climb(p), 136, 50, 'right');
+    if ((all || T.heli) && !p.ground) at(climb(p), 136, 50, 'right', climbC(p));
     const g = ['G', p.gload.toFixed(1)], L = !fly ? p.ground ? [] : [g] : T.heli ? [g] : [['α', (Math.atan2(-p.vel.dot(p.u), p.vel.dot(p.f)) / D).toFixed(1)], ['M', p.mach.toFixed(2)], g]; let q = 104; for (const [n, t] of L) { at(n, 1 - X0, q, 'left'); at(t, -79, q, 'right'); q += 26; }
-    q = 104; if (p.agl < G.GND) { at('GND ' + Math.max(0, Math.round(p.agl)), 138, q, 'right'); q += 26; } for (const [t, c] of ills(p)) { write(t, x + 138 * e, y + q * e, z, 'right', c); q += 26; }
+    q = 104; if (p.agl < G.GND) { at('GND ' + Math.max(0, Math.round(p.agl)), 138, q, 'right', FOE); q += 26; } for (const [t, c] of ills(p)) { write(t, x + 138 * e, y + q * e, z, 'right', c); q += 26; }
     if (!all) return; const h = (U.wrap(p.heading) / D + 360) % 360, s = 5.1 * e; X.save(); X.beginPath(); X.rect(x - 76 * e, y - 60 * e, 152 * e, 36 * e); X.clip();
     path(() => { for (let a = Math.ceil((h - 16) / 5) * 5; a <= h + 16; a += 5) { const v = x + (a - h) * s; X.moveTo(v, y - (a % 10 ? 30.5 : 34) * e); X.lineTo(v, y - 27 * e); } }, LAWN, lw); for (let a = Math.ceil((h - 20) / 10) * 10; a <= h + 20; a += 10) write(String((a + 360) % 360), x + (a - h) * s, y - 45 * e, z); X.restore();
     lines(x, y, e, [-4.5, -16, 0, -24, 0, -24, 4.5, -16], lw);

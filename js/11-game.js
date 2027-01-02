@@ -321,7 +321,19 @@
   };
   /* one B-52 (over Iraq one AC-130) in the air at a time, whoever flies it. The computer's never takes off from the ground (the player's AC-130 can): it is already flying over the American base, heading for the objective */
   const over52 = () => { const B = W.BASE.us, g = WAR.goal || W.city; return { x: B.x, z: B.z, y: 2600, h: Math.atan2(g.x - B.x, B.z - g.z), up: 0, near: Math.hypot(g.x - B.x, g.z - B.z) < 9000 }; };
-  const up52 = () => G.planes.some(p => p.type === G.vip() && p.alive && !p.gone), first52 = () => { if (up52()) return false; const at = over52(), p = bomber('us', at, 0, true); if (p && at.near) p.ai.round = true; return !!p; };      // too close for a run: it goes out first and comes back
+  const up52 = () => G.planes.some(p => p.type === G.vip() && p.alive && !p.gone), first52 = () => { if (up52()) return false; const at = over52(), p = bomber('us', at, 0, true); if (p && at.near) p.ai.round = true; if (p) G.guard(p); return !!p; };      // too close for a run: it goes out first and comes back
+  /* the escort of the battle's bomber, whoever flies it: two fighters of its side (ward in 10-ai). With a bomber just launched (b) those missing are already flying beside it; afterwards, when one is lost, the nearest free one takes its place */
+  const GUARD = 2, fast = (t, v) => G.TYPES[t].vAB > v.T.vMil * 1.2;
+  G.guard = b => {
+    const v = b || G.planes.find(p => p.type === G.vip() && p.side === 'us' && p.alive && !p.gone && !p.mayday && !p.ground && p.agl > 150); if (!v) return;
+    const own = p => p.side === 'us' && p.alive && !p.gone && !p.mayday && !p.mirror && !p.player && p.ai && p.ai.role === 'fighter', l = G.planes.filter(p => own(p) && p.ai.charge === v), d = p => p.pos.distanceToSquared(v.pos), free = G.planes.filter(p => own(p) && !p.ai.ward && p.ai.away && fast(p.type, v) && (!b || d(p) < 8e7)).sort((p, q) => d(p) - d(q));
+    while (l.length < GUARD) {
+      let p = free.shift(); const s = l.some(q => q.ai.post === 1) ? -1 : 1; if (!p) { if (!b) return; let t = aFox(); for (let i = 0; i < 20 && !fast(t, v); i++) t = aFox(); const sh = Math.sin(v.heading), ch = Math.cos(v.heading), x = v.pos.x + ch * s * 380 - sh * 120, z = v.pos.z + sh * s * 380 + ch * 120; p = spawn(t, 'us', [x, over(x, z, v.pos.y + 110), z], v.heading, v.speed, { role: 'fighter' }); if (t === 'f105') p.wi = 1; }
+      p.ai.ward = v; p.ai.post = s; p.ai.tgt = p.target = null; p.ai.tt = 0; l.push(p);
+    }
+    /* those of the battle before are left without a bomber: out of everybody's sight the ones too many go home */
+    if (b) { const near = p => Math.min(...G.planes.filter(q => (q.player || q.human) && q.alive).map(q => q.pos.distanceTo(p.pos)), 1e9); const all = G.planes.filter(own); let n = all.length - 4; for (const p of all.filter(q => !l.includes(q) && q.ai.away && near(q) > 12000)) if (n-- > 0) p.gone = true; }
+  };
   /* the server has moved to this phone (13b-net): one of the computer's aircraft gets a pilot here, and the war its judge */
   G.adopt = p => {
     const s = p.side, T = p.T, vip = p.type === G.vip(), foe = s === 'us' ? 'vp' : 'us', big = p.ai && p.ai.role === 'bomber', o = { skill: lerpSkill(), home: HOME[s], lane: U.clamp(p.pos.x - W.BASE[s].x, -13, 13) }; p.trigger = p.dropping = p.human = false; p.ammo = T.gun ? T.gun.n : 0; p.lock = null; p.resetSeek(); if (p.mayday && !p.mdRoll) p.mdRoll = 1;
@@ -370,7 +382,8 @@
     if (G.net.client) { /* a guest: the war is already there, on the host's phone, and its orders come with it (13b-net) */ }
     else if (o.mode === 'battaglia' || o.mode === 'aria' || o.mode === 'mare') {
       const foe = o.side === 'us' ? 'vp' : 'us', air = o.start === 'volo';
-      for (let i = 0; i < 2; i++) fighter(o.side, i + 1, 2.2 - i * 1.6, air && AIR[o.side]); for (let i = 0; i < 3; i++) fighter(foe, i, 3 - i * 1.3, air && AIR[foe]); if (air && !(inSea() && o.side === 'vp')) bomber('vp', AIR.vp); if (inWar()) { first52(); orders(6.5); } else if (inSea()) orders(6.5);
+      const less = s => inWar() && s === 'us' ? 1 : 0;      // two more are on their way with the bomber (G.guard)
+      for (let i = 0; i < 2 - less(o.side); i++) fighter(o.side, i + 1, 2.2 - i * 1.6, air && AIR[o.side]); for (let i = 0; i < 3 - less(foe); i++) fighter(foe, i, 3 - i * 1.3, air && AIR[foe]); if (air && !(inSea() && o.side === 'vp')) bomber('vp', AIR.vp); if (inWar()) { first52(); orders(6.5); } else if (inSea()) orders(6.5);
     } else if (o.lesson !== undefined) G.tut.begin(o.lesson);      // a mission of the tutorial (11b-tutorial): free flight with something to do
     else if (o.mode === 'libero') { drones(); G.say(TX('Free flight: unlimited ammo, nobody shoots', 'Volo libero: munizioni infinite, nessuno spara'), 'radio', 5); }
     else G.say(TX('Dogfight: ever larger waves', 'Duello: ondate sempre più numerose'), 'radio', 5);
@@ -512,8 +525,8 @@
     if (G.over || G.net.client) return; if (G.tut.on) G.tut.step(dt); if (G.mode !== 'duello') G.directRescue(dt);
     if (inWar() || inRace()) {
       for (const s of ['us', 'vp']) {
-        const S = G.sp[s], mine = s === G.side, n = (mine ? 2 : 2 + (G.levelKey === 'recluta' ? 0 : 1)) + (inAir() ? 1 : 0), k = slack(s); S.f -= dt / k; S.b -= dt / k;
-        if (s === 'us' && inWar()) { if (up52()) S.h = 6; else if ((S.h -= dt) <= 0) { S.h = 6; if (first52() && G.side === s) G.say(TX('A new ', 'Un nuovo ') + G.vipName() + TX(' is airborne over ', ' è in volo sopra ') + W.BASE.us.name, 'info', 3); } } G.force[s] = Math.min(100, G.force[s] + dt * .11);
+        const S = G.sp[s], mine = s === G.side, n = (mine ? 2 : 2 + (G.levelKey === 'recluta' ? 0 : 1)) + (inAir() || inWar() && s === 'us' ? 1 : 0), k = slack(s); S.f -= dt / k; S.b -= dt / k;
+        if (s === 'us' && inWar()) { if ((S.g = (S.g || 0) - dt) <= 0) { S.g = 1.5; G.guard(); } if (up52()) S.h = 6; else if ((S.h -= dt) <= 0) { S.h = 6; if (first52() && G.side === s) G.say(TX('A new ', 'Un nuovo ') + G.vipName() + TX(' is airborne over ', ' è in volo sopra ') + W.BASE.us.name, 'info', 3); } } G.force[s] = Math.min(100, G.force[s] + dt * .11);
         if (S.f <= 0) { S.f = 2; if (count(s, false) < n && !blocked(s)) { fighter(s, queue(s) + (Math.random() * 2 | 0)); S.f = R(6, 13); } }
         if (S.b <= 0) { S.b = 3; if (count(s, true) < (s === 'us' && !inSea() ? 3 : 1) && !blocked(s) && !(inSea() && manned(s))) { bomber(s, null, queue(s)); S.b = R(45, 70); } }
       }

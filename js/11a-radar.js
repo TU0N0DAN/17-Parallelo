@@ -13,7 +13,7 @@
   G.rmodes = p => !p.T.scope ? [] : p.T.gscope ? ['gnd', 'rws'] : !G.sparrow(p) ? ['rws'] : FULL[p.type] ? ['rws', 'tws', 'bore', 'irst'] : ['rws', 'bore'];
   G.rmodeOf = p => p.gscope ? 'gnd' : p.rmode;
   /* which setting is under the finger: the cursor (TDC), always there; the offset, RWS only: the two arrows outside the scope; the range, where the set has more than one and distance counts. The MiG-21 has none: neither the round key nor the green stick (Vincenzo, 2/1/2027) */
-  G.rsubs = p => { if (!p.T.scope && !p.T.gscope || p.T.base === 'mig21') return []; const m = G.rmodeOf(p); return ['tdc', ...(m === 'rws' ? ['ofs'] : []), ...(m !== 'irst' && G.ranges(p) ? ['rng'] : [])]; }; G.rsub = 'tdc';
+  G.rsubs = p => { if (!p.T.scope && !p.T.gscope || p.T.base === 'mig21') return []; const m = G.rmodeOf(p); return ['tdc', ...(m !== 'irst' && G.ranges(p) ? ['rng'] : []), ...(m === 'rws' ? ['ofs'] : [])]; }; G.rsub = 'tdc';
   G.subNow = p => { const l = G.rsubs(p); return l.includes(G.rsub) ? G.rsub : l[0] || ''; };
 
   /* ---------- where the antenna looks, and where a thing goes on the scope: across -1 to 1, upwards 0 to 1. With IRST upwards is not distance but height over the horizon, because distance is what it does not measure ---------- */

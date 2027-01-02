@@ -25,6 +25,11 @@ for f, a, b in (('sam-mig', .03, 2.5), ('brk-mig', .09, 4.9), ('eng-dmg-mig', .0
     x, sr = rd(f + '.wav'); wr(f + '.wav', fade(x[int(a * sr):int(b * sr)], 40, 300), sr, .9)
 # boom sonico nuovo (2/1/2027): la registrazione di Vincenzo intera, al posto di quella del 31/12/2026
 if H('sonic-new'): x, sr = rd('sonic-new.wav'); wr('sonic-boom.wav', fade(x, 8, 800), sr, .98)
+# BRK USA e OVERG USA (2/1/2027): registrazioni stereo a 24 bit, portate a mono; di BRK via il silenzio in testa e in coda
+for f, a, b in (('brk-usa', .2, 1.3), ('overg-usa', 0, 1.02)):
+    if not H(f): continue
+    w = wave.open(os.path.join(I, f + '.wav')); sr, c = w.getframerate(), w.getnchannels(); d = np.frombuffer(w.readframes(w.getnframes()), np.uint8).reshape(-1, 3).astype(np.int32)
+    x = (((d[:, 0] | d[:, 1] << 8 | d[:, 2] << 16) << 8) >> 8).reshape(-1, c).mean(1) / 8388608; wr(f + '.wav', fade(x[int(a * sr):int(b * sr)], 40, 200), sr, .9)
 # TWS: suonano in loop; il giro si chiude dove l'onda somiglia di piu' all'inizio, con una dissolvenza di 20 ms
 for f, a, b in (('tws-lock', 2.4, 3.3), ('tws-launch', 1.1, 1.62)):
     if not H(f): continue

@@ -269,9 +269,9 @@
     const f16 = live && p.T.base === 'f16' && !!REC.twsLock.b, tws = f16 && p.lock && p.lockT >= G.ACQ, gone = f16 && G.missiles.some(m => m.owner === p && m.W.active && m.held && !m.out && !m.fooled); if (gone && saying('twsLock')) rec('twsLock', 0); say('twsLock', tws && !gone && !saying('twsShot'), .4); say('twsShot', gone, .4);
     to(S.tone.gain, rad && st === 3 && !f16 ? .17 : 0, .015);
     /* MISSILE WARNING: the beep of an incoming missile, from 3 nm, faster as it closes */
-    const m = live ? p.threat : 0; wb -= dt; if (m > 0 && m <= 3 * 1852 && wb <= 0) { wb = U.clamp(m / 4200, .09, .5); blip(1480, wb * .5, .085); }
+    const m = live ? p.threat : 0, cm = live && !!p.T.flares; wb -= dt; if (m > 0 && m <= 3 * 1852 && wb <= 0) { wb = U.clamp(m / 4200, .09, .5); blip(1480, wb * .5, .085); }
     /* with it, the voice that calls for flares: one for the USAF, one for VPAF and Iraq; three seconds of silence between rounds */
-    flT = m > 0 && m <= 3 * 1852 ? .5 : live ? flT - dt : 0; say('flareUs', flT > 0 && p.west, .7); say('flareMig', flT > 0 && !p.west, .7);
+    flT = m > 0 && m <= 3 * 1852 ? .5 : live ? flT - dt : 0; say('flareUs', flT > 0 && cm && p.west, .7); say('flareMig', flT > 0 && cm && !p.west, .7);
     /* GEAR WARNING, VPAF and Iraq: from the speed limit with the wheels out, over and over until they are pulled up (or she is on the ground, or well below the limit again) */
     if (!paused) { const out = live && !heli && !p.ground && !p.west && p.gearDn; if (!out || p.speed < T.vGear * .9) gearUp = false; else if (p.speed >= T.vGear * .985) gearUp = true; } say('gearMig', gearUp && live, .75);
     /* PULL UP: over and over for as long as the warning is up (kept half a second, so that it does not start again at every flicker); one voice for the USAF, another for VPAF and Iraq */

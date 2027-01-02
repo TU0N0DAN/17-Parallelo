@@ -274,7 +274,7 @@
     skinned() { this.t = []; this.v = []; return this; }
     /* col: 0xrrggbb, or a part name handed to paint(part,x,y,z,nx,ny,nz) which returns [hex, gloss] or hex */
     tri(a, b, c, col, ref) {
-      if (this.cab && (col === 'frame' && !this.cab.keep || col === 'glass' && this.cab.bare)) return;      // rebuilt by the cockpit (fit, 04-models)
+      if (this.cab && (col === 'frame' || col === 'glass' && this.cab.bare)) return;      // rebuilt by the cockpit (fit, 04-models)
       let ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
       let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
       const l = Math.hypot(nx, ny, nz); if (l < 1e-9) return;

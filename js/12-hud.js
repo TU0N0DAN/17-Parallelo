@@ -136,17 +136,19 @@
      LOCK over it, blinking; once the missile is on its way to it the two diagonals of the square make an X, the square keeps blinking and the word goes */
   const half = e => Math.max(12 * MS, e.T ? U.clamp(e.T.span * 460 / Math.max(A.z, 60), 7, 60) : 0), rhomb = r => { X.moveTo(A.x, A.y - r); X.lineTo(A.x + r, A.y); X.lineTo(A.x, A.y + r); X.lineTo(A.x - r, A.y); X.closePath(); };
   const ringR = r => r * Math.SQRT2 + 3 * MS;      // the ring of a heat seeker that holds its target: just clear of the corners of the square
-  const lockW = (x, y) => { X.font = '400 ' + Math.round(14 * MS) + 'px "Helvetica Neue", -apple-system, "Segoe UI Light", sans-serif'; X.textAlign = 'center'; const e = X.measureText('LOCK').width / 2 + 3; X.clearRect(x - e, y - 12 * MS, 2 * e, 14 * MS); X.fillStyle = LAWN; X.fillText('LOCK', x, y); };      // the lines of the sight and the flight data make room for the word
+  /* on the aircraft built in the East the marks of a LOCK are red, whatever the colour of the rest */
+  const lockC = () => LAWN === EAST ? FOE : LAWN;
+  const lockW = (x, y) => { X.font = '400 ' + Math.round(14 * MS) + 'px "Helvetica Neue", -apple-system, "Segoe UI Light", sans-serif'; X.textAlign = 'center'; const e = X.measureText('LOCK').width / 2 + 3; X.clearRect(x - e, y - 12 * MS, 2 * e, 14 * MS); X.fillStyle = lockC(); X.fillText('LOCK', x, y); };      // the lines of the sight and the flight data make room for the word
   /* held by a heat seeker, on the rail or on its way: its marks stand in place of the radar's */
   const warm = (p, e) => p.seek.kind === 'ir' && p.seek.state === 3 && p.seek.target === e || G.missiles.some(m => m.owner === p && m.W.kind === 'ir' && m.target === e && !m.fooled && !m.out);
   function marksOf(p, cam) {
     const s = p.seek, mine = G.missiles.filter(m => m.owner === p && m.W.kind === 'ir' && m.target && m.target.alive && !m.fooled && !m.out), hot = s.kind === 'ir' && s.state === 3 && s.target && !p.ground ? s.target : null, on = performance.now() % 500 < 250;
     for (const t of new Set([hot, ...mine.map(m => m.target)])) {
-      if (!t) continue; proj(t.pos, cam, A); if (!(A.z > 0)) continue; const r = half(t), shot = mine.some(m => m.target === t); if (!shot || on) path(() => X.rect(A.x - r, A.y - r, 2 * r, 2 * r), LAWN, 1.6); if (shot) path(() => { X.moveTo(A.x - r, A.y - r); X.lineTo(A.x + r, A.y + r); X.moveTo(A.x + r, A.y - r); X.lineTo(A.x - r, A.y + r); }, LAWN, 1.6);
+      if (!t) continue; proj(t.pos, cam, A); if (!(A.z > 0)) continue; const r = half(t), shot = mine.some(m => m.target === t); if (!shot || on) path(() => X.rect(A.x - r, A.y - r, 2 * r, 2 * r), lockC(), 1.6); if (shot) path(() => { X.moveTo(A.x - r, A.y - r); X.lineTo(A.x + r, A.y + r); X.moveTo(A.x + r, A.y - r); X.lineTo(A.x - r, A.y + r); }, lockC(), 1.6);
       else if (on) lockW(A.x, A.y - ringR(r) - 5 * MS);      // over the square and its ring: the distance is written under it
     }
     if (p.ground || !p.scope) return; const L = p.lock && p.lock.alive ? p.lock : null, t = L || (G.tgtLock && p.target && p.target.alive && G.contacts.has(p.target) ? p.target : null); if (!t || warm(p, t)) return;
-    proj(t.pos, cam, A); if (!(A.z > 0)) return; const r = half(t); path(() => X.rect(A.x - r, A.y - r, 2 * r, 2 * r), LAWN, 1.8); if (L && (p.lockT >= G.ACQ || performance.now() % 240 < 130)) { path(() => rhomb(r), LAWN, 1.8); lockW(A.x, lockY(r)); }      // LOCK under the target, the distance under LOCK
+    proj(t.pos, cam, A); if (!(A.z > 0)) return; const r = half(t), c = L ? lockC() : LAWN; path(() => X.rect(A.x - r, A.y - r, 2 * r, 2 * r), c, 1.8); if (L && (p.lockT >= G.ACQ || performance.now() % 240 < 130)) { path(() => rhomb(r), c, 1.8); lockW(A.x, lockY(r)); }      // LOCK under the target, the distance under LOCK
   }
   const boreRing = (p, cam) => { proj(w.copy(cam.position).addScaledVector(G.gaze, 1000), cam, A); if (A.z > 0) { const r = Math.tan(G.BORE) * foc(cam); X.setLineDash([5 * S, 4 * S]); path(() => { X.moveTo(A.x + r, A.y); X.arc(A.x, A.y, r, 0, 7); }, p.lock ? GRN : col.dim, 1.5); X.setLineDash([]); } };      // where the radar is looking; in the cockpit it goes wherever the eyes go, off the combiner too
   /* batteries on the ground that are shooting at you */
@@ -283,7 +285,7 @@
   /* the ring of the heat seeker: dashed, trembling at random, more once it is taking a target. RG: how far it has moved away from the nose, for how long it has been holding something, and (k) how far it has closed round the target, to a radius (r) just outside the square on it */
   const RG = { x: 0, y: 0, n: 0, t: 0, k: 0, r: 0 }, hotRing = (x, y, s, f) => {
     const big = Math.tan(G.IRC) * f, R0 = big + (RG.r - big) * RG.k, n = Math.round(U.clamp(R0 * .7, 16, 46)), arc = .07 * 46 / n, am = Math.min(s.state >= 2 ? 7 : s.state === 1 ? 4 : 0, R0 * .1);
-    path(() => { for (let i = 0; i < n; i++) { const a = i / n * U.TAU, r = R0 + (am ? U.rand(-am, am) : 0); if (am && Math.random() < .2) continue; X.moveTo(x + Math.cos(a) * r, y + Math.sin(a) * r); X.lineTo(x + Math.cos(a + arc) * (r + (am ? U.rand(-am, am) : 0)), y + Math.sin(a + arc) * r); } }, s.state === 3 && s.target ? LAWN : s.state === 2 ? CANARY : col.ink, s.state ? 1.8 : 1.3);
+    path(() => { for (let i = 0; i < n; i++) { const a = i / n * U.TAU, r = R0 + (am ? U.rand(-am, am) : 0); if (am && Math.random() < .2) continue; X.moveTo(x + Math.cos(a) * r, y + Math.sin(a) * r); X.lineTo(x + Math.cos(a + arc) * (r + (am ? U.rand(-am, am) : 0)), y + Math.sin(a + arc) * r); } }, s.state === 3 && s.target ? lockC() : s.state === 2 ? CANARY : col.ink, s.state ? 1.8 : 1.3);
   };
   /* the heat seeker: its ring stands round the nose while it looks for a target; once it holds one it goes with it, wherever that flies (a fifth of a second to get there, and to come back). In the cockpit what it can take reaches further than the ring drawn on the glass (G.ircNow) */
   const heat = (p, cam, bx, by) => {

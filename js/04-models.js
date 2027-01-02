@@ -118,6 +118,7 @@
   /* west: built in the West, whoever flies it. Instruments in nm, green sets, the voices of its cockpit; the others count in km and have theirs */
   for (const k in G.TYPES) { const T = G.TYPES[k]; T.west = T.side === 'us'; T.base = k; }
   /* Ukraine: the same aircraft under other flags, each an entry of its own because some fly on both sides. base: the entry it takes shape, cockpit and pylons from (G.alias) */
+  for (const t of Object.values(G.TYPES)) if (t.heli) t.nv = true;      // IRNV, FLIR and HEAT on every helicopter, before the copies below are made
   const KIN = { r_su57: ['su57', 'us'], r_s70: ['s70', 'us'], r_mig29k: ['mig29k', 'us', { navy: 1 }], r_mig31: ['mig31', 'us'], r_su25: ['su25', 'us'], r_tu22: ['tu22', 'us'], r_tu95: ['tu95', 'us'], r_mi24: ['mi24', 'us'], r_ka52: ['ka52', 'us'], r_mi28: ['mi28', 'us'], r_mi4: ['mi4', 'us'], u_f16: ['f16', 'vp'], u_mig29: ['mig29k', 'vp', { name: 'MiG-29' }], u_mig31: ['mig31', 'vp', { wpn: [['scalp', 2], ['r73', 4]], loads: { bombe: { name: '2 SCALP / Storm Shadow, 4 R-73', wpn: [['scalp', 2], ['r73', 4]] }, aria: { name: '4 R-73, 4 R-77', wpn: [['r73', 4], ['r77', 4]] } } }], u_su25: ['su25', 'vp'], u_mi24: ['mi24', 'vp'], u_uh60: ['uh60', 'vp'], u_mi4: ['mi4', 'vp'] };
   for (const k in KIN) { const [b, side, o] = KIN[k]; G.TYPES[k] = Object.assign({}, G.TYPES[b], { side, base: b, nat: k[0] === 'r' ? 'ru' : 'ua' }, o); }
   G.alias = t => { for (const k in KIN) if (t[KIN[k][0]] !== undefined) t[k] = t[KIN[k][0]]; return t; };

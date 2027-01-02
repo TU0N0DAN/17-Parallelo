@@ -598,7 +598,7 @@
     const snap = sight ? .9997 : .9962; let near = null; if (G.opt.aim) { if (p.gt && p.gt.alive) { const m = G.markOf(p.gt).pos; a.copy(m).sub(o); const d = a.length(); if (d < 2600 && a.dot(eye) > d * snap) near = m; } if (p.target && p.target.alive) { a.copy(p.target.pos).sub(o); const d = a.length(); if (d < 1700 && a.dot(eye) > d * (sight ? .999 : .9962)) { near = G.lead(p, p.target, b); led = true; } } } if (near) hit.copy(near);
     /* the mount can only swing so far */
     const A = T.gun.arc || [1.2, .3, .9]; loc.copy(hit).sub(p.pos).normalize().applyQuaternion(qi.copy(p.q).conjugate()); const a0 = Math.atan2(loc.x, -loc.z), e0 = Math.asin(U.clamp(loc.y, -1, 1)), az = U.clamp(a0, -A[0], A[0]), el = U.clamp(e0, -A[2], A[1]), dist = hit.distanceTo(p.pos); loc.set(Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el)).applyQuaternion(p.q); (p.aimDir = p.aimDir || new V3()).copy(loc); G.aimPt.copy(p.pos).addScaledVector(loc, Math.min(dist, 2500));
-    p.gunFree = az === a0 && el === e0; if (sight && p.gunFree) { G.aimPt.copy(hit); if (!led) { p.at(T.gun.off, a); b.copy(hit).sub(a); const t = b.length() / T.gun.v; p.aimDir.copy(b).divideScalar(t).sub(p.vel).normalize(); } }      // the rounds go to the cross: from the muzzle, and the helicopter's own speed is taken off
+    p.gunFree = az === a0 && el === e0; G.gunA = [a0, e0]; if (sight && p.gunFree) { G.aimPt.copy(hit); if (!led) { p.at(T.gun.off, a); b.copy(hit).sub(a); const t = b.length() / T.gun.v; p.aimDir.copy(b).divideScalar(t).sub(p.vel).normalize(); } }      // the rounds go to the cross: from the muzzle, and the helicopter's own speed is taken off
     const w = p.weapon; if (w && w.W.kind === 'rocket') G.rktAim(p, p.f, G.rktPt);      // always along the axis of the machine
   };
   /* spoken steps of the take-off */
@@ -632,6 +632,8 @@
   const land = (o, d, out) => { let t = 9000; for (let l = 60; l < 9000; l += 20 + l * .02) if (o.y + d.y * l < W.ground(o.x + d.x * l, o.z + d.z * l)) { t = l; break; } out.copy(o).addScaledVector(d, t); out.y = W.ground(out.x, out.z); return out; };
   /* a helicopter's: in front of the gun, or between the two at the doors, and it looks where the finger sends it, all round, as the eyes do in the other views (G.look, from the heading): nothing stops it, and the gun follows as far as its mount goes (arc, heliHands; gunFree: it gets there) */
   const ge = [0, 0, 0]; G.HGFOV = 40; G.turretDir = (p, d) => { const h = p.att.h + G.look.x, e = U.clamp(G.look.y - .1, -1.5, 1.5); return d.set(Math.sin(h) * Math.cos(e), Math.sin(e), -Math.cos(h) * Math.cos(e)); }; G.turretOn = p => G.view === 'mirino' && !!p.T.heli && !!p.T.gun && p.alive && !p.ground;
+  /* a helicopter's gun camera trembles while its gun fires */
+  G.gunShake = (c, p) => { if (calm || !p.firing) return; const s = .006; c.rotateX(R(-s, s)); c.rotateY(R(-s, s)); c.rotateZ(R(-s, s)); };
   G.gunEye = (p, out) => { const g = p.T.gun; if (!p.T.heli) return p.at([-3.4, -1.4, .5], out); ge[0] = g.two ? 0 : g.off[0]; ge[1] = g.off[1] - .35; ge[2] = g.off[2] - .9; return p.at(ge, out); };
   /* the guns' field, seen from the aircraft: a rectangle out of the left side, its middle GDN below the wing, 45 degrees to each side and 40 up and down. A direction outside is brought back to the edge */
   const GDN = 30 * U.D2R, GAZ = Math.PI / 4, GEL = 40 * U.D2R, gx = new V3(); G.gunXY = (p, d, out) => { gx.copy(d).applyQuaternion(qi.copy(p.q).conjugate()); out.x = Math.atan2(-gx.z, -gx.x) / GAZ; out.y = (Math.asin(U.clamp(gx.y, -1, 1)) + GDN) / GEL; return out; };
@@ -758,6 +760,7 @@
       camSnap = false;
     }
     if (G.shake > .02 && !calm && G.viewNow !== 'laser' && G.viewNow !== 'tv') { const s = G.shake * .014 * (G.viewNow === 'passby' ? lens / 62 : 1); c.rotateX(R(-s, s)); c.rotateY(R(-s, s)); c.rotateZ(R(-s, s)); }
+    if (dt && G.viewNow === 'mirino' && T.heli) G.gunShake(c, p);
     /* a wide, low page (the phone turned, the app's bar on top) shows the same width of world as a taller one, only less sky and ground:
        so nothing on the screen changes size when the app turns */
     lens = snap || G.viewNow === 'passby' || G.viewNow === 'mirino' || G.viewNow === 'laser' || G.viewNow === 'tv' ? fov : U.damp(lens, fov, 4, dt); c.fov = 2 * Math.atan(Math.tan(lens * U.D2R / 2) / Math.max(1, c.aspect / 1.9) / Math.max(.75, G.viewNow === 'cabina' ? zm > 1 ? U.lerp(zm, 1, G.lean) : Math.min(1, zm / .6) : zm)) / U.D2R;      // in the cockpit, looking ahead, it is not the lens that closes: the head goes up to the glass (eyeZ, 12a-cockpit)

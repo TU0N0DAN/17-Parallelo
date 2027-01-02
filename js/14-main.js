@@ -121,10 +121,17 @@
     { const v = G.viewNow; G.roundness(cam.position.y, G.state === 'menu' || v === 'laser' || v === 'tv' || v === 'mirino'); } cam.updateMatrixWorld(); G.meteo.show(G.state !== 'menu', cam.position); W.haze(cam.position); W.updateTrees(cam.position); G.panes(); fx.flush(); if (inside) G.cockpit.rear(gl, scene, G.player, dt); G.grain(cam, HH * G.pr); gl.clear(true, true, false); gl.render(scene, cam); G.env.uHot.value = 0; if (inside) G.cockpit.render(gl, cam, G.player, c => axis(c, WW / 2, HH * G.midY)); if (G.nvOn || G.state !== 'menu' && G.viewNow === 'tv' && G.player && G.player.alive) tube(); if (inside) G.cockpit.glass(gl, cam, G.player);
     if (G.state !== 'menu') { const e = G.env.uCurve, d = G.env.uDip, c0 = e.value, d0 = d.value; e.value = d.value = 0; drawPip(); e.value = c0; d.value = d0; } else pipShow(''); G.meteo.hide(); G.hud.draw(cam, dt, ui.touch); G.hud.veil(); G.hud.zone(); if (G.mapUp && G.player && G.player.alive && G.state !== 'menu') G.hud.gmap(ui.gmap, dt); if (G.satUp && G.player && G.player.alive && G.state !== 'menu') G.hud.sat(ui.sat); if (G.player && G.state !== 'menu') ui.drawPick();
   };
+  /* if the phone cannot keep up (two slow spells in a row) the picture goes down to three quarters, never less, or the aircraft looks out of focus. If that does not make it faster the slowness is not in the pixels (an iPhone saving power
+     draws 30 pictures a second whatever they cost): the full picture comes back, and the next try waits longer each time. When it runs smoothly again the picture climbs back by itself */
+  const FLOOR = .75; let bad = 0, was = 0, hold = 0, wait = 60; G.pace = real => {
+    if (real < .25) { acc += real; frames++; } tq += real; hold -= real; if (tq <= 2.5) return; const ms = acc / Math.max(1, frames) * 1000, n = frames; tq = acc = frames = 0; if (!n) return;
+    if (was) { const gain = ms < was * .9; was = 0; if (!gain) { q = 1; hold = wait; wait = Math.min(960, wait * 2); bad = 0; G.resize(true); return; } }
+    bad = ms > 27 ? bad + 1 : 0; slow = ms < 17.5 ? slow + 1 : 0;
+    if (bad > 1 && q > FLOOR && hold <= 0) { bad = 0; was = ms; q = FLOOR; G.resize(true); } else if (slow > 3 && q < 1) { slow = 0; q = Math.min(1, q * 1.16); G.resize(true); }
+  };
   const tick = now => {
     if (G.stop) return; requestAnimationFrame(tick); const real = (now - last) / 1000; last = now; if (!(real > 0)) return; if ((tc += real) > .4) { tc = 0; if (S.changed()) G.resize(); } G.frame(Math.min(.05, real));
-    /* ease the resolution down if the phone cannot keep up, back up when it can */
-    if (real < .25) { acc += real; frames++; } tq += real; if (tq > 2.5) { const ms = acc / Math.max(1, frames) * 1000; if (ms > 27 && q > .55) { q *= .84; G.resize(true); } else if (ms < 17.5 && q < 1 && ++slow > 3) { slow = 0; q = Math.min(1, q * 1.12); G.resize(true); } tq = acc = frames = 0; }
+    G.pace(real);
   };
 
   /* ---------- start ---------- */

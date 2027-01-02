@@ -19,7 +19,7 @@
     2024: { snow: 1, op: TX('Kyiv, winter 3', 'Kiev, inverno 3'), light: 'notte', tu: 'u_su25', az: 40, el: 42, sun: [.2, .25, .36], sky: [.15, .19, .3], gnd: [.1, .12, .19], cloud: 0x3a4d6c, hor: 0x32486a, fogSun: 0x64809f, zen: 0x080e24, fog: 6.8e-5, night: 1, sea: 0x34597a, riv: 0x35526a }
   };
   /* what the fixed places are called in the three theatres; the map underneath is the same */
-  const THEATRE = [{ city: 'Gia Lâm', us: 'Nakhon Phanom', vp: 'Vinh', gl: 'Gia Lâm', foe: 'VPAF' }, { city: 'Baghdad', us: 'Al Jaber', vp: 'Tallil', gl: 'Al Rasheed', foe: 'IRAQ' }, { city: TX('Kyiv', 'Kiev'), us: 'Belgorod', vp: 'Uman', gl: 'Boryspil', port: 'Odessa', foe: 'UKRAINE' }];
+  const THEATRE = [{ city: 'Gia Lâm', us: 'Nakhon Phanom', vp: 'Vinh', gl: TX('Gia Lâm Base', 'Base Gia Lâm'), foe: 'VPAF' }, { city: 'Baghdad', us: 'Al Jaber', vp: 'Tallil', gl: 'Al Rasheed', foe: 'IRAQ' }, { city: TX('Kyiv', 'Kiev'), us: 'Belgorod', vp: 'Uman', gl: 'Boryspil', port: 'Odessa', foe: 'UKRAINE' }];
   /* which theatre a year belongs to: 0 Vietnam, 1 Iraq, 2 Ukraine. W.iraq and W.snow say the same of the one being flown; W.modern: jets of today on both sides */
   G.theatreOf = y => G.YEARS[y].snow ? 2 : G.YEARS[y].iraq ? 1 : 0; W.th = 0; W.snow = W.modern = false;
   W.iraq = false; W.theatre = y => { const q = W.th = G.theatreOf(y), n = W.names = THEATRE[q]; W.iraq = q === 1; W.snow = q === 2; W.modern = q > 0; CITY.name = n.city; for (const k of BK) BASE[k].name = n[k]; return q; };
@@ -47,7 +47,7 @@
   const BASE = W.BASE = {
     us: { x: -8000, z: 25000, y: 26, name: 'Nakhon Phanom', out: 0, side: 'us' },
     vp: { x: 6200, z: 1500, y: 14, name: 'Vinh', out: Math.PI, side: 'vp' },
-    gl: { x: 3200, z: CITY.z + 5200, y: 12, name: 'Gia Lâm', out: Math.PI, side: 'vp' }       // south of the city: only the player starts here
+    gl: { x: 3200, z: CITY.z + 5200, y: 12, name: TX('Gia Lâm Base', 'Base Gia Lâm'), out: Math.PI, side: 'vp' }       // south of the city: only the player starts here
   };                                                   // out: heading aircraft take off on
   const BK = ['us', 'vp', 'gl']; for (const k of BK) { const b = BASE[k], e = k === 'us' ? 1 : -1; b.pads = [-330, -210, 210, 330, -90, 90, -450, 450].map(z => [b.x + e * 115, b.z + z]); b.pad = b.pads[1]; }     // helicopter pads between runway and taxiway
   W.YARD = { x: CITY.x + 2600, z: CITY.z - 2500 };
@@ -165,6 +165,11 @@
     const a = HT[o], b = HT[o + 1], c = HT[o + NW], d = HT[o + NW + 1];
     if ((i + j) & 1) return u + v < 1 ? a + u * (b - a) + v * (c - a) : d + (1 - u) * (c - d) + (1 - v) * (b - d);
     return v > u ? a + v * (c - a) + u * (d - c) : a + u * (b - a) + v * (d - b);
+  };
+  /* the same for any point, past the grid too: the land rolled from the seed that outer draws there, with its lakes */
+  W.wild = (x, z) => {
+    const x0 = AX[0], x1 = AX[NX], z0 = AZ[0], z1 = AZ[NZ]; if (x >= x0 && x <= x1 && z >= z0 && z <= z1) return W.height(x, z); let h = land(x, z, 4000);
+    if (!W.iraq) { const l = U.fbm(x / 6500 + gen.o[2], z / 6500 + gen.o[5], 2); if (l < .36) h = U.lerp(h, -20, U.smooth(.36, .28, l) * U.smooth(0, 5000, Math.max(x0 - x, x - x1, z0 - z, z - z1))); } return h;
   };
   /* the carrier's flight deck counts as ground while she floats. cat: where the catapult takes hold of an aircraft */
   W.WIRES = [96, 76, 56, 36]; const DECK = 12.6; W.deck = (x, z) => { const s = W.carrier; if (!s || !s.alive) return 0; const dx = x - s.x, dz = z - s.z; return dz > -163 && dz < 159 && ((dx > -23 && dx < 23) || (dx > -35 && dx < 31 && dz > -50 && dz < 70)) ? DECK : 0; };
@@ -285,8 +290,7 @@
       const LX = lines(AX, NX), LZ = lines(AZ, NZ), seen = new Map();
       const far = (x, z) => {
         if (x >= x0 && x <= x1 && z >= z0 && z <= z1) return W.height(x, z);
-        const k = x + '_' + z; let h = seen.get(k); if (h !== undefined) return h; h = land(x, z, 4000);
-        if (!W.iraq) { const l = U.fbm(x / 6500 + gen.o[2], z / 6500 + gen.o[5], 2); if (l < .36) h = U.lerp(h, -20, U.smooth(.36, .28, l) * U.smooth(0, 5000, Math.max(x0 - x, x - x1, z0 - z, z - z1))); }
+        const k = x + '_' + z; let h = seen.get(k); if (h !== undefined) return h; h = W.wild(x, z);
         seen.set(k, h); return h;
       };
       const blocks = new Map(), pt = (x, z) => [x, far(x, z), z];

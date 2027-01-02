@@ -2,7 +2,7 @@
 {
   const U = G.U, W = G.W, fx = G.fx, V3 = THREE.Vector3, Q = THREE.Quaternion, R = U.rand, g0 = 9.81;
   const a1 = new V3(), a2 = new V3(), a3 = new V3(), dq = new Q(), Y = new V3(0, 1, 0);
-  const CM = 1, isBomb = W => W.kind === 'bomb' || (W.kind === 'agm' && !!(W.tv || W.laser || W.gps) && !W.hyper && !W.cruise);
+  const CM = .6, isBomb = W => W.kind === 'bomb' || (W.kind === 'agm' && !!(W.tv || W.laser || W.gps) && !W.hyper && !W.cruise);
   const CONE = .088;                                     // 5 degrees between the nose and the axis she rolls round (see fly)
 
   /* stores hung under the wings: positions in firing order, last one drawn goes first */
@@ -143,7 +143,7 @@
     constructor(type, o = {}) {
       const T = this.T = G.TYPES[type]; this.type = type; this.side = T.side; this.west = T.west; this.foe = T.side === 'us' ? 'vp' : 'us'; this.id = ++ids;
       this.pos = new V3(); this.prev = new V3(); this.vel = new V3(); this.q = new Q(); this.dir = new V3(0, 0, -1); this.w = new V3(); this.f = new V3(0, 0, -1); this.u = new V3(0, 1, 0); this.r = new V3(1, 0, 0);
-      this.speed = T.vMil * .8; this.thr = .85; this.ab = false; this.abk = 1; this.eng = true; this.rpm = 1; this.brk = 0; this.flap = 0; this.flapK = 0; this.cmCd = 0; this.fall = 0; this.gload = 1; this.ctrl = { pitch: 0, roll: 0, yaw: 0, brake: 0, over: 0, ox: 0, oy: 0 };
+      this.hv = 0; this.speed = T.vMil * .8; this.thr = .85; this.ab = false; this.abk = 1; this.eng = true; this.rpm = 1; this.brk = 0; this.flap = 0; this.flapK = 0; this.cmCd = 0; this.fall = 0; this.gload = 1; this.ctrl = { pitch: 0, roll: 0, yaw: 0, brake: 0, over: 0, ox: 0, oy: 0 };
       this.alive = true; this.ground = false; this.gearK = 0; this.safe = o.safe || 0; this.age = 0; this.trigger = this.gunKey = this.jett = false; this.firing = false; this.turretOn = false; this.gAcc = 0; this.tAcc = 0;
       this.seek = { kind: null, state: 0, target: null, t: 0, why: '' }; this.target = null; this.threat = 0; this.dropping = false; this.dAcc = 0; this.flCd = 0; this.lastHit = null; this.smokeCd = 0; this.sweep = 0; this.stalling = false; this.fuel = 1; this.bay = 0; this.nose = 0; this.nr = 0; this.off = 1; this.tko = 0; this.rmode = 'rws'; this.gate = { x: 0, y: 0 }; this.radar = !!(T.scope || T.gscope); this.glock = this.gpick = null; this.glockT = this.glockOut = 0; this.rr = 25; this.lock = null; this.lockT = 0; this.lockOut = 0; this.bore = false; this.gt = null; this.aimDir = null; this.crew = 0; this.gearDn = true; this.gust = 0; this.spin = Math.random() * 6; this.ctrl.coll = 0;
       this.name = o.name || T.name; this.player = !!o.player; this.cannon = false; this.naval = false; this.arrest = null; this.fit = o.fit; this.cam = G.camFor(T, o.cam); this.paint = G.paintOf(T, this.cam); this.load();
@@ -181,7 +181,9 @@
     get heading() { return Math.atan2(this.f.x, -this.f.z); }
     get agl() { return this.pos.y - W.ground(this.pos.x, this.pos.z); }
     /* flaps: flap is where the key puts them (0, 1 or 2: nothing, 20%, 40%), flapK how far they have got. More lift: she turns tighter, rolls a little quicker and flies slower before she stalls; more drag: about 5% less speed at 20%, 10% at 40% */
-    pitchMax() { const vr = this.speed / this.T.vCorner; return this.T.pitch * (1 + .6 * this.flapK) * (vr < 1 ? Math.max(.1, vr) ** 1.1 : 1 / vr ** .85) * (this.hp < this.T.hp * .3 ? .8 : 1) * (this.dmg.wing ? .62 : 1); }
+    /* the weight of her bombs, from 0 (none) to 1: what is still on board against what she weighs herself. Heavy she turns, rolls and gathers speed less, and stalls sooner; each bomb that goes makes her a little lighter, all of them gone she is herself again */
+    heft() { if (!this.T.tons) return 0; let n = 0; for (const w of this.wpn) if (w.n > 0) n += w.n * (G.BOMBKG[w.k] || 0); return n ? Math.min(1, Math.sqrt(n / (this.T.tons * 450))) : 0; }
+    pitchMax() { const vr = this.speed / this.T.vCorner; return this.T.pitch * (1 + .6 * this.flapK) * (vr < 1 ? Math.max(.1, vr) ** 1.1 : 1 / vr ** .85) * (this.hp < this.T.hp * .3 ? .8 : 1) * (this.dmg.wing ? .62 : 1) * (1 - .25 * this.hv); }
     get weapon() { return this.wi < 0 || this.cannon ? undefined : this.wpn[this.wi]; }
     /* the player's one trigger fires what is selected: cannon true, or nothing else on board, means the gun */
     get gunSel() { return !!this.T.gun && this.wi >= 0 && (this.cannon || !this.wpn.length); }
@@ -282,10 +284,10 @@
 
 
     fly(dt) {
-      const T = this.T, c = this.ctrl, w = this.w, v = this.speed, vr = v / T.vCorner;
+      const T = this.T, c = this.ctrl, w = this.w, v = this.speed, vr = v / T.vCorner, hv = this.hv = this.heft();
       /* just off the runway (off from 0 to 1): stick, thrust and flight path pass little by little from the wheels to the air, sooner if she is already well up */
       if (this.off < 1) this.off = Math.min(1, Math.max(this.off + dt / (T.big ? 8 : 6), (this.agl - T.gear) / 60)); const fr = U.smooth(0, 1, this.off), pm = this.pitchMax() * U.lerp(.3, 1, fr);
-      const k = 1 - Math.exp(-T.resp * dt), tp = this.top ? 0 : U.clamp(c.pitch, -1, 1) * (c.pitch >= 0 ? 1 : .6) * pm, tr = U.clamp(c.roll, -1, 1) * T.roll * (1 + .25 * this.flapK) * U.lerp(.3, 1, fr) * U.clamp(.25 + vr * .85, 0, 1.12) * this.whirl, ty = U.clamp(c.yaw, -1, 1) * T.yaw * U.clamp(vr, .2, 1);
+      const k = 1 - Math.exp(-T.resp * (1 - .35 * hv) * dt), tp = this.top ? 0 : U.clamp(c.pitch, -1, 1) * (c.pitch >= 0 ? 1 : .6) * pm, tr = U.clamp(c.roll, -1, 1) * T.roll * (1 + .25 * this.flapK) * U.lerp(.3, 1, fr) * U.clamp(.25 + vr * .85, 0, 1.12) * (1 - .3 * hv) * this.whirl, ty = U.clamp(c.yaw, -1, 1) * T.yaw * U.clamp(vr, .2, 1);
       /* the player's rudder: the nose drifts to one side of the way she is really going (slip, 10 degrees at most, as fast as T.yaw), while the way itself turns by a third of that. Let go and the nose comes back, keeping only the little that was turned */
       /* with the gun selected she rolls round the way she is going, a few degrees under the nose, and not round the nose: the nose draws a circle, and the rounds already in the air, and with them the gun funnel, curl away to the side as in the F-16's sight */
       let yr = ty, sl = 0; if (this.player) { const s0 = this.slip || 0, M = .175; sl = this.slip = s0 + (U.clamp(c.yaw, -1, 1) * M - s0) * (1 - Math.exp(-T.yaw * U.clamp(vr, .2, 1) / M * dt)); yr = ty / 3 + (dt > 0 ? (sl - s0) / dt : 0); if (this.gunSel && !this.doom) yr -= w.z * CONE; }
@@ -293,16 +295,16 @@
       this.q.multiply(dq.set(w.x * dt / 2, w.y * dt / 2, w.z * dt / 2, 1).normalize());
       this.basis(); const f = this.f, u = this.u;
       /* trimmed 1 g of lift against gravity: a banked aircraft turns by itself and lets its nose sink */
-      const L = U.clamp((v / T.vStall / (this.dmg.wing ? 1.3 : 1) * (1 + .35 * this.flapK)) ** 2, 0, 1); a1.copy(u).multiplyScalar(L).sub(Y); a1.addScaledVector(f, -a1.dot(f)); a2.crossVectors(f, a1); const ga = a2.length();
+      const L = U.clamp((v / T.vStall / (1 + .12 * hv) / (this.dmg.wing ? 1.3 : 1) * (1 + .35 * this.flapK)) ** 2, 0, 1); a1.copy(u).multiplyScalar(L).sub(Y); a1.addScaledVector(f, -a1.dot(f)); a2.crossVectors(f, a1); const ga = a2.length();
       if (ga > 1e-5) this.q.premultiply(dq.setFromAxisAngle(a2.multiplyScalar(1 / ga), ga * g0 * G.GK / Math.max(v, 40) * dt));
       /* at the ceiling (peak): the nose falls towards the ground, from any attitude */
       if (this.top && this.climb > -.3) { a2.crossVectors(f, Y).negate(); const s = a2.length(); if (s > .05) a2.divideScalar(s); else a2.copy(this.r).negate(); this.q.premultiply(dq.setFromAxisAngle(a2, (T.big ? .28 : .5) * dt)); this.basis(); }
       this.stalling = L < .93 || !!this.top;
       /* speed */
-      const alt = this.pos.y, hurt = this.hp < T.hp * .3 ? .82 : 1, th = (this.ab ? U.lerp(T.aMil, T.aAB, this.abk) : T.aMil * this.thr) * this.rpm * U.clamp(1.12 - alt / 17000, T.thin || .35, 1.05) * hurt * this.power * U.lerp(T.gk || (T.big ? .95 : .37), 1, fr), dens = U.clamp(1.05 - alt / 21000, .45, 1.05);
+      const alt = this.pos.y, hurt = this.hp < T.hp * .3 ? .82 : 1, th = (this.ab ? U.lerp(T.aMil, T.aAB, this.abk) : T.aMil * this.thr) * this.rpm * U.clamp(1.12 - alt / 17000, T.thin || .35, 1.05) * hurt * this.power * (1 - .15 * hv) * U.lerp(T.gk || (T.big ? .95 : .37), 1, fr), dens = U.clamp(1.05 - alt / 21000, .45, 1.05);
       /* thin air: past the speed of plain thrust the drag falls away with height, just enough for the top speed to be the real one */
       const kd = T.aMil / (T.vMil * T.vMil), lim = U.lerp(T.vLow, T.vTop, U.smooth(0, 10000, alt)), ease = this.player || T.ab ? U.lerp(1, T.aAB * U.clamp(1.12 - alt / 17000, T.thin || .35, 1.05) / (kd * dens * lim * lim * (T.recon ? 1.09 : 1)), T.ab ? U.smooth(T.vMil, T.vMil * 1.15, v) : U.smooth(T.vMil * .85, T.vMil * .97, v)) : 1;
-      const drag = kd * ease * v * v * dens * (1 + this.gearK * .5 + .58 * this.flapK + (this.dmg.wing ? .55 : 0) + (this.dmg.fin ? .12 : 0) + (this.dmg.drag || 0)) + T.ki * w.x * w.x + this.gearK * (v > 150 ? (v - 150) * .035 : 0) + this.brk * (1.5 + 10 * (v / 250) ** 2) + this.bay * .9 * (v / 230) ** 2;
+      const drag = kd * ease * v * v * dens * (1 + .25 * hv + this.gearK * .5 + .58 * this.flapK + (this.dmg.wing ? .55 : 0) + (this.dmg.fin ? .12 : 0) + (this.dmg.drag || 0)) + T.ki * w.x * w.x + this.gearK * (v > 150 ? (v - 150) * .035 : 0) + this.brk * (1.5 + 10 * (v / 250) ** 2) + this.bay * .9 * (v / 230) ** 2;
       this.speed = Math.max(25, v + (th - drag - g0 * U.lerp(this.dir.y, f.y, fr) * .9) * dt); if (this.speed > lim) this.speed = Math.max(lim, this.speed - (8 + (this.speed - lim) * .5) * dt);
       if (this.player && this.gearK > .03 && this.speed > T.vGear) this.speed = Math.max(T.vGear, Math.min(this.speed, v - 14 * dt));      // wheels in the wind: no faster than this until they are up
       /* flight path follows the nose with a little slip */
@@ -363,17 +365,17 @@
     }
 
     /* how much of her weight the wings carry, for the angle between the nose and the way she goes */
-    carry(al) { const vs = this.speed / this.T.vStall * (1 + .35 * this.flapK); return U.clamp(vs * vs * (.34 + .66 * al / (this.T.nose || .2)), 0, 1.25); }
+    carry(al) { const vs = this.speed / this.T.vStall / (1 + .12 * this.hv) * (1 + .35 * this.flapK); return U.clamp(vs * vs * (.34 + .66 * al / (this.T.nose || .2)), 0, 1.25); }
 
     /* on the wheels: engine against brakes and friction (little on the paving, a lot on grass and sand), nose-wheel steering, then the nose comes up, the wings
        take the weight a little at a time, and the wheels leave the ground only when they carry all of it */
     roll(dt) {
-      const T = this.T, c = this.ctrl, h = W.ground(this.pos.x, this.pos.z), v = this.speed; this.fall = 0; this.stalling = false; this.gload = this.gHi = this.gLo = 1; if (this.skid) { this.scrape(dt); return; } this.gearK = 1; this.gearDn = true; this.tn = this.way = 0; this.w.set(0, 0, 0);
+      const T = this.T, c = this.ctrl, h = W.ground(this.pos.x, this.pos.z), v = this.speed; this.hv = this.heft(); this.fall = 0; this.stalling = false; this.gload = this.gHi = this.gLo = 1; if (this.skid) { this.scrape(dt); return; } this.gearK = 1; this.gearDn = true; this.tn = this.way = 0; this.w.set(0, 0, 0);
       if (T.heli) { this.pos.y = h + T.gear; this.vel.set(0, 0, 0); this.speed = 0; const A = this.att; A.p = A.r = A.y = 0; this.q.setFromAxisAngle(Y, -A.h); this.basis(); if (c.coll > .03 && this.rpm > .9) { this.ground = false; this.flown = true; this.vel.y = 1.2; this.pos.y += .06; if (this.safe > 100) this.safe = 5; } return; }
       if (this.player && T.navy && (this.arrest || W.deck(this.pos.x, this.pos.z))) { this.deck(dt); return; }
       const nm = T.nose || .2, vs = v / T.vStall, auth = U.smooth(.6, .95, vs), want = c.pitch > .05 ? Math.min(1, c.pitch) * (T.rot || .14) * auth * U.clamp((nm - this.nose) / (nm * .3), .12, 1) : -.11;
       this.nr += (want - this.nr) * (1 - Math.exp(-3 * dt)); this.nose = U.clamp(this.nose + this.nr * dt, 0, nm); if ((!this.nose && this.nr < 0) || this.nose === nm) this.nr = 0; const L = this.carry(this.nose), paved = !!(W.skin(this.pos.x, this.pos.z) || W.deck(this.pos.x, this.pos.z));
-      const th = (this.ab ? U.lerp(T.aMil, T.aAB, this.abk) : T.aMil * this.thr) * this.rpm * this.power * (T.gk || (T.big ? .95 : .37)), dr = (paved ? .08 : 1.6) * (1 - Math.min(1, L)) + 4.5e-5 * v * v + (this.thr < .06 && v > 0 ? paved ? 1 : 2.6 : 0) + this.brk * 5.5 * (1 - Math.min(1, L) * .8);
+      const th = (this.ab ? U.lerp(T.aMil, T.aAB, this.abk) : T.aMil * this.thr) * this.rpm * this.power * (1 - .15 * this.hv) * (T.gk || (T.big ? .95 : .37)), dr = (paved ? .08 : 1.6) * (1 - Math.min(1, L)) + 4.5e-5 * v * v + (this.thr < .06 && v > 0 ? paved ? 1 : 2.6 : 0) + this.brk * 5.5 * (1 - Math.min(1, L) * .8);
       this.speed = Math.max(0, v + (th - dr) * dt); if (this.speed < .25 && th < dr) this.speed = 0; this.lift = L;
       const steer = U.clamp(c.roll + c.yaw, -1, 1) * U.clamp(v / 10, 0, 1) * U.lerp(.6, .045, U.clamp(v / 75, 0, 1)), hd = this.heading + steer * dt; this.q.setFromAxisAngle(Y, -hd).multiply(dq.setFromAxisAngle(a1.set(1, 0, 0), this.nose)); this.basis();
       this.dir.set(Math.sin(hd), 0, -Math.cos(hd)); this.vel.copy(this.dir).multiplyScalar(this.speed); this.pos.addScaledVector(this.vel, dt); this.pos.y = W.ground(this.pos.x, this.pos.z) + T.gear; this.lean = U.damp(this.lean || 0, steer * v * .012, 4, dt);
@@ -530,7 +532,7 @@
     }
     /* a cloud of chaff: six times in ten (G.BREAK, 09-weapons) every radar that holds this aircraft lets go of it, and for as long as the cloud lasts (G.CHAFF) none can take it again; radar missiles on their way go for the cloud. No use against heat seekers */
     chaff() { if (this.chaffs <= 0 || this.ground) return false; this.chaffs--; G.dropChaff(this, G.cloudUp(this) ? this.cloud.works : undefined); if (G.net.on) G.net.chaffed(this); return true; }
-    /* the CM key, and the computer's pilots: a pair of flares and a chaff, always together in the same instant. Chaff thrown while the last cloud is still up keeps its luck: no new roll of the dice. The player can press again only after a second and a half (CM) */
+    /* the CM key, and the computer's pilots: a pair of flares and a chaff, always together in the same instant. Chaff thrown while the last cloud is still up keeps its luck: no new roll of the dice. The player can press again only after CM seconds */
     cm() { if (this.flCd > 0 || this.cmCd > 0) return false; const f = this.flare(), c = this.chaff(); if (this.player && (f || c)) this.cmCd = CM; if (c && !f) { this.flCd = .45; if (this.player) G.audio.flare(); } return f || c; }
 
     /* what the missile heads can see */

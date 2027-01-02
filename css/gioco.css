@@ -108,8 +108,8 @@ body:not(.oldcyc) #pad #b-tgt,body:not(.oldrng) #pad #b-rng{display:none}
 #pad #b-lock{right:calc(11*var(--u));top:var(--rk);width:calc(38*var(--u));height:calc(38*var(--u));border:1.5px solid rgba(8,12,14,.7);background:rgba(206,30,20,.86);color:#fff}#pad #b-lock b{font:700 calc(12.5*var(--u))/1 var(--text)}
 #pad #b-lock:is(.on,.held){background:#ff3a26;border-color:#fff}
 #pad .pl.on{background:var(--hud);color:#10201a;text-shadow:none}
-/* figures over the keys: what the trigger will fire. They are of the head-up display: its colour (LAWN in 12-hud; body.east: aircraft built in the East), no shadow */
-.rd{color:#7cfc00;font:700 calc(14*var(--u))/1 var(--text);letter-spacing:.03em;white-space:nowrap;pointer-events:none}
+/* figures over the keys: what the trigger will fire. They are of the head-up display: always the red of the trigger's own sight, on every aircraft and in every view, no shadow */
+.rd{color:#ff2a1a;font:700 calc(14*var(--u))/1 var(--text);letter-spacing:.03em;white-space:nowrap;pointer-events:none}
 #n-wpn{right:calc(118*var(--u));width:calc(70*var(--u));display:flex;justify-content:center;bottom:calc(77*var(--u))}
 /* the trigger is not a key: a red crosshair with a dot, and all its square is pressed */
 #pad #b-fire{right:calc(118*var(--u));bottom:calc(2*var(--u));width:calc(70*var(--u));height:calc(70*var(--u));border:0;border-radius:50%;background:none;color:#ff2a1a;text-shadow:none}
@@ -166,7 +166,7 @@ body.sat :is(#r-tabs,#b-sub,#b-tdc,#r-step,#b-tgt,#b-lock,#b-bore,#b-rng,#b-rada
 #spawn button{position:absolute;left:calc(var(--l) + 5*var(--u));width:calc(60*var(--u));border-radius:calc(10*var(--u));font-weight:700;line-height:1}#sp-air{top:50%;height:calc(60*var(--u));margin-top:calc(-30*var(--u));background:#7cfc00;color:#10201a;font-size:calc(23*var(--u))}#spawn #sp-back{bottom:calc(var(--b) + 5*var(--u));width:auto;padding:0 calc(12*var(--u));height:calc(34*var(--u));background:rgba(62,70,74,.9);color:#eef2ee;font-size:calc(15*var(--u))}
 body.sat #log{top:auto;bottom:calc(var(--b) + 86*var(--u))}
 #pip{position:absolute;z-index:3;display:none;border:2px solid #7cfc00}
-body.east .rd{color:#fcae1e}body.tvw .rd{color:#fff}body.gunv .rd{color:#ff5b45}body.broad #pip{border-color:#c9ffd9}body.east #pip{border-color:#fcae1e}
+body.broad #pip{border-color:#c9ffd9}body.east #pip{border-color:#fcae1e}
 #pip.las,body.east #pip.las,body.tvw #pip,body.tvw.east #pip{border-color:#fff}
 body.fly.haspip:not(.down) #pip{display:block}
 #after{position:absolute;z-index:5;left:0;right:0;bottom:calc(18*var(--u) + var(--b));display:none;justify-content:center;gap:calc(10*var(--u))}
@@ -190,7 +190,7 @@ body.menu #log,body.fin #log{display:none}
 body.ooz :is(#gl,#hud,#log,#pad,#thr,#eject,#gmap,#sat,#b-sat,#b-chat,#b-pause,#b-gyro,#b-radar,#pip){filter:grayscale(1)}
 #zone{position:absolute;z-index:14;left:0;right:0;top:max(var(--t) + 62*var(--u),24%);display:grid;justify-items:center;gap:calc(3*var(--u));pointer-events:none;color:#ff0000;font:700 calc(20*var(--u))/1 "B612 Mono",ui-monospace,Menlo,monospace;text-shadow:0 0 2px rgba(8,14,18,.8);white-space:nowrap}#zone b{font-size:calc(30*var(--u))}body:not(.ooz) #zone{display:none}
 #veil{position:absolute;inset:0;z-index:15;pointer-events:none;display:none}
-#m-rank{position:absolute;left:calc(17*var(--u) + var(--l));top:calc(53*var(--u) + var(--t));font-size:calc(15*var(--u));font-weight:700;line-height:1.2;text-shadow:0 1px 2px rgba(10,24,48,.7);text-align:left;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px;z-index:4;padding:calc(4*var(--u)) calc(8*var(--u)) calc(6*var(--u)) 0}
+#m-rank{position:absolute;left:calc(16*var(--u) + var(--l));top:calc(56*var(--u) + var(--t));width:calc(50*var(--u));height:calc(50*var(--u));display:grid;place-content:center;background:var(--deep);z-index:4}#m-rank svg{width:calc(40*var(--u));height:calc(40*var(--u));display:block}
 .xp{position:relative;height:calc(16*var(--u));margin:calc(8*var(--u)) 0 calc(14*var(--u));background:var(--deep);border-radius:calc(8*var(--u));overflow:hidden}.xp i,.xp u{position:absolute;left:0;top:0;bottom:0;width:0}.xp u{background:var(--acc)}.xp i{background:#fff;opacity:.55;z-index:1}
 .hangar{display:grid;gap:calc(6*var(--u))}.hangar .seg button,.hangar .pick button{min-height:calc(36*var(--u));padding-top:calc(4*var(--u));padding-bottom:calc(4*var(--u));font-size:calc(14*var(--u))}.hangar .pick button{font-size:0;min-height:calc(32*var(--u))}.hangar .pick b{font-size:calc(18*var(--u));white-space:nowrap}.hangar{margin-top:calc(-4*var(--u))}
 body.down #b-pause{display:none}

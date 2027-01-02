@@ -334,8 +334,13 @@
   /* ---------- a helicopter's gun camera on the whole screen: the cross is where the rounds go, under it the distance, or NO SHOT when the mount cannot turn that far ---------- */
   function chin(p, cam) {
     const x = cx, y = cy, a = 32 * S, e = Math.min(w0 * .15, side() - 74 * S), h = Math.min(h0 * .2, e), on = p.gunFree !== false, d = G.aimPt.distanceTo(p.pos), c = G.hitMark > 0 ? RED : on ? col.ink : AMB; path(() => { X.moveTo(x - e, y); X.lineTo(x - a, y); X.moveTo(x + a, y); X.lineTo(x + e, y); X.moveTo(x, y - h); X.lineTo(x, y - a); X.moveTo(x, y + a); X.lineTo(x, y + h); }, c, 1.5); X.fillStyle = c; X.fillRect(x - 1.5, y - 1.5, 3, 3);
-    if (G.hitMark > 0) path(() => { for (const [i, j] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) { X.moveTo(x + i * 5, y + j * 5); X.lineTo(x + i * 10, y + j * 10); } }, c, 2.2); if (!on) text(TX('NO SHOT', 'FUORI TIRO'), x, y + h + 18 * S, RED, 16); else if (d < 8000) text(km(d), x, y + h + 18 * S, col.ink, 14); ordnance(p, cam);
+    if (G.hitMark > 0) path(() => { for (const [i, j] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) { X.moveTo(x + i * 5, y + j * 5); X.lineTo(x + i * 10, y + j * 10); } }, c, 2.2); if (!on) text(TX('NO SHOT', 'FUORI TIRO'), x, y + h + 18 * S, RED, 16); else if (d < 8000) text(km(d), x, y + h + 18 * S, col.ink, 14); ordnance(p, cam); reach(p, x - e, y + h);
   }
+  /* how far its gun can turn, beside the cross: the rectangle is the mount's field seen from the seat, in proportion (to the sides, up, down), the small cross is the nose held level, the dot is where the camera looks, on the rim when that is further than the gun goes */
+  const reach = (p, X0, v) => {
+    const L = p.T.gun.arc || [1.2, .3, .9], g = G.gunA; if (!g) return; const k = 36 * S / 1.9, HX = L[0] * k, HY = (L[1] + L[2]) / 2 * k, u = X0 - HX - 10 * S, top = v - HY, y0 = top + L[1] * k, c = p.gunFree === false ? AMB : col.ink;
+    path(() => { X.rect(u - HX, top, 2 * HX, 2 * HY); }, c, 1.6); path(() => { X.moveTo(u - 4 * S, y0); X.lineTo(u + 4 * S, y0); X.moveTo(u, y0 - 4 * S); X.lineTo(u, y0 + 4 * S); }, col.dim, 1.2); X.beginPath(); X.arc(u + U.clamp(g[0], -L[0], L[0]) * k, y0 - U.clamp(g[1], -L[2], L[1]) * k, 3 * S, 0, 7); X.fillStyle = c; X.fill();
+  };
   /* ---------- the laser turret on the whole screen: the cross, what it is laid on, and a dial with the aircraft seen from above: the dot is where the turret looks, the rim is its 75 degrees ---------- */
   function pod(p, cam) {
     const P = G.pod, q = P.dir, an = Math.acos(U.clamp(-q.dot(p.u), -1, 1)) / (75 * D), lim = an > .985, z = p.lz, t = z || (p.gt && p.gt.alive ? G.markOf(p.gt) : null), m = G.missiles.find(q => q.owner === p && q.W.laser), s = p.seek, go = z && !m && s.kind === 'agm' && p.weapon && p.weapon.W.laser && s.state === 3, c = '#fff', x = cx, y = cy, a = 22 * S, e = Math.min(w0 * .085, 86 * S), h = Math.min(h0 * .16, e);

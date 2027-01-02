@@ -84,15 +84,15 @@
   };
   const drop = (m, i = G.missiles.indexOf(m)) => { G.scene.remove(m.obj); m.trail.end(); if (i >= 0) G.missiles.splice(i, 1); };
 
-  /* ---------- chat: its key under Pause, beside the map's. What ends with ! goes to everybody, the rest only to one's own side (everybody's phone gets it, the other side's does not show it).
+  /* ---------- chat: its key under Pause, beside the map's. What ends with a full stop goes to everybody, the rest only to one's own side (everybody's phone gets it, the other side's does not show it).
      Each message goes away after CHAT ms, so that nothing stays on the picture; the line where one writes closes by itself after as long without a letter, and keeps what was written ---------- */
   const CHAT = 10000, box = document.createElement('div'), form = document.createElement('form'), key4 = document.createElement('button'), pen = document.createElement('input'); let shutC = 0;
-  box.id = 'chat'; box.setAttribute('role', 'log'); form.id = 'chat-f'; form.hidden = true; form.autocomplete = 'off'; form.append(pen); Object.assign(pen, { id: 'chat-t', type: 'text', maxLength: 120, autocomplete: 'off', enterKeyHint: 'send', placeholder: TX('To your team. End with ! for everyone', 'Alla squadra. Con ! alla fine, a tutti') }); pen.setAttribute('aria-label', 'Chat');
+  box.id = 'chat'; box.setAttribute('role', 'log'); form.id = 'chat-f'; form.hidden = true; form.autocomplete = 'off'; form.append(pen); Object.assign(pen, { id: 'chat-t', type: 'text', maxLength: 120, autocomplete: 'off', enterKeyHint: 'send', placeholder: TX('To your team. End with . for everyone', 'Alla squadra. Con . alla fine, a tutti') }); pen.setAttribute('aria-label', 'Chat');
   key4.type = 'button'; key4.id = 'b-chat'; key4.setAttribute('aria-label', 'Chat'); key4.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11h-9l-4 4v-4H4zM8 9h8M8 12h5"/></svg>'; $('b-sat').after(key4, box, form);
   const heard = (side, name, t, all) => { if (!t || !all && side !== G.side) return; const p = document.createElement('p'), b = document.createElement('b'); b.className = side === G.side ? 'own' : 'foe'; b.textContent = name; p.append(b, (all ? TX(' (all) ', ' (tutti) ') : ' ') + t); box.append(p); while (box.children.length > 4) box.firstChild.remove(); setTimeout(() => p.remove(), CHAT); };
   const later = () => { clearTimeout(shutC); shutC = setTimeout(() => N.chat(false), CHAT); };
   N.chat = on => { on = !!on && N.on; clearTimeout(shutC); if (form.hidden === !on) return; form.hidden = !on; key4.setAttribute('aria-pressed', on); if (on) { if (!ui.touch) ui.release(); pen.focus(); later(); } else { pen.blur(); scrollTo(0, 0); } };
-  form.addEventListener('submit', e => { e.preventDefault(); const t = pen.value.trim().slice(0, 120); if (t && N.on) { const all = /[!！]$/.test(t); heard(G.side, nick(), t, all); emit(['t', G.side, nick(), t, all ? 1 : 0]); } pen.value = ''; N.chat(false); });
+  form.addEventListener('submit', e => { e.preventDefault(); const t = pen.value.trim().slice(0, 120); if (t && N.on) { const all = /[.。]$/.test(t); heard(G.side, nick(), t, all); emit(['t', G.side, nick(), t, all ? 1 : 0]); } pen.value = ''; N.chat(false); });
   pen.addEventListener('input', later); for (const k of ['keydown', 'keyup']) pen.addEventListener(k, e => { e.stopPropagation(); if (e.key === 'Escape') N.chat(false); }); key4.onclick = () => { G.audio.click(); N.chat(form.hidden); };
 
   /* ---------- what arrives. i: who says so ---------- */

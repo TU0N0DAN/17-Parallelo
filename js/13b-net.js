@@ -40,7 +40,7 @@
   N.ended = (m, how) => { if (m.mid && !m.ghost) emit(['z', m.mid, r1(m.pos.x), r1(m.pos.y), r1(m.pos.z), how || 'b']); };
   N.dropped = o => { if (o.owner && !o.owner.mirror) emit(['b', o.k, nid(o.owner), r1(o.pos.x), r1(o.pos.y), r1(o.pos.z), r1(o.vel.x), r1(o.vel.y), r1(o.vel.z), o.rocket ? [r4(o.dir.x), r4(o.dir.y), r4(o.dir.z), o.line ? 1 : 0] : 0]); };
   N.man = P => { if (P.remote) return; P.pid = base + ++seq; emit(manE(P)); }; const manE = P => ['p', P.pid, P.side, r1(P.pos.x), r1(P.pos.y), r1(P.pos.z), r1(P.vel.x), r1(P.vel.y), r1(P.vel.z), P.player ? 1 : 0, P.ph];
-  N.boarded = (P, h) => { if (P.pid) emit(['r', P.pid, nid(h)]); }; N.saved = P => { if (P.pid) emit(['s', P.pid]); }; N.released = P => { if (P.pid) emit(['l', P.pid]); };
+  N.boarded = (P, h) => { if (P.pid) emit(['r', P.pid, nid(h)]); }; N.saved = P => { if (P.pid) emit(['s', P.pid]); }; N.released = P => { if (P.pid) emit(['l', P.pid]); }; N.splat = P => emit(['g', P.pid, r1(P.pos.x), r1(P.pos.z)]);
   N.finished = win => { if (N.host) emit(['o', win, G.war.pack()]); }; /* a war is over: the players are dealt again between the two sides, half and half */
   const deal = () => { const l = [0, ...[...crew.values()].filter(c => c.live).map(c => c.i)]; for (let i = l.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [l[i], l[j]] = [l[j], l[i]]; } const f = Math.random() < .5 ? 1 : 0; return l.length < 2 ? 0 : l.map((i, k) => [i, (k + f) % 2 ? 'vp' : 'us']); }, team = l => { const e = Array.isArray(l) && l.find(q => q[0] === N.me); if (e) setTimeout(() => { if (N.on) ui.team(e[1] === 'us' ? 'us' : 'vp'); }, 0); };
   N.renewed = (rebuild, over) => { if (!N.host) return; const l = over ? deal() : 0; emit(['n', G.war.pack(rebuild), l]); team(l); };
@@ -119,6 +119,7 @@
     p: (e, i) => { const P = G.addPilot(e[2] === 'us' ? 'us' : 'vp', new V3(num(e[3]), num(e[4]), num(e[5])), new V3(num(e[6], 900), num(e[7], 900) + (e[10] === 'seat' ? 30 : 0), num(e[8], 900))); if (P) { P.pid = e[1]; if (e[9]) P.taken = { p: { alive: true }, st: 'go' }; } emitOn(e, i); },
     r: (e, i) => { const l = G.pilots, n = l.findIndex(P => P.pid === e[1]); if (n >= 0) { const P = l[n], h = ids.get(e[2]); if (P.player) { P.ph = 'bordo'; P.h = h || null; P.o.visible = false; G.onSaved(P, 'soccorso'); } else { if (P.mine) G.say(TX('Your pilot has been recovered', 'Il tuo pilota è stato recuperato'), 'info'); G.dropPilot(n); } } emitOn(e, i); },
     s: (e, i) => { const P = G.pilots.find(o => o.pid === e[1]); if (P && P.player && P.ph === 'bordo') G.arrive(P); emitOn(e, i); },
+    g: (e, i) => { const P = G.pilots.find(o => o.pid === e[1]); if (P && P.remote) { P.pos.x = num(e[2]); P.pos.z = num(e[3]); G.splat(P); } emitOn(e, i); },
     y: (e, i) => { G.shotDown(e[1]); emitOn(e, i); },
     l: (e, i) => { const P = G.pilots.find(o => o.pid === e[1]); if (P && P.remote) P.taken = null; emitOn(e, i); },
     o: e => { if (N.client) { G.war.unpack(e[2]); raw = true; try { G.finish(e[1] === 'us' ? 'us' : 'vp'); } finally { raw = false; } } },

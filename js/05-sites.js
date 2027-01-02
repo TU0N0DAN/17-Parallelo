@@ -6,7 +6,7 @@
   /* ---------- structures: oriented boxes in a coarse grid ---------- */
   const GC = 320, key = (x, z) => Math.floor(x / GC) * 8192 + Math.floor(z / GC);
   const grid = new Map(), anims = []; let stamp = 0;
-  W.objectives = []; W.guns = []; W.smokes = []; W.beams = [];
+  W.tankers = []; W.objectives = []; W.guns = []; W.smokes = []; W.beams = [];
   /* s: x,y(bottom),z, hx,hy(full height),hz, ang, hp, kind, side, parts */
   W.add = s => {
     s.ang = s.ang || 0; s.cs = Math.cos(s.ang); s.sn = Math.sin(s.ang); s.alive = true; s.max = s.hp; s.stamp = 0; G.structs.push(s);
@@ -396,8 +396,8 @@
     W.aimGun = g => {
       const k = g.k, P = g.s.parts, q = qy.setFromAxisAngle(Y, -g.yaw); P[1].q.copy(q); P[1].I.set(P[1].i, T.m.compose(P[1].p, P[1].q, P[1].s)); P[2].q.copy(q).multiply(T.q.setFromAxisAngle(X1, g.el)); P[2].I.set(P[2].i, T.m.compose(P[2].p, P[2].q, P[2].s)); if (P[3]) { P[3].q.copy(P[2].q); P[3].I.set(P[3].i, T.m.compose(P[3].p, P[3].q, g.reload > 0 ? O0 : P[3].s)); }
     };
-    const gun = (kind, side, x, z) => {
-      const y = gy(x, z), A = AA[kind], k = kind === 'aaa' || kind === 'sam' || kind === 'gbr' ? 1.5 : 1.7, yaw = rnd() * 6, tint = side === 'us' ? 0xe9e6cf : 0xffffff, q0 = new Q().setFromAxisAngle(Y, -yaw), P = []; const bit = (I0, h) => { const p = { I: I0, p: new V3(x, y + h * k, z), q: q0.clone(), s: new V3(k, k, k) }; p.i = I0.add(T.m.compose(p.p, p.q, p.s), tint); P.push(p); };
+    const gun = (kind, side, x, z, y = gy(x, z)) => {
+      const A = AA[kind], k = kind === 'aaa' || kind === 'sam' || kind === 'gbr' ? 1.5 : 1.7, yaw = rnd() * 6, tint = side === 'us' ? 0xe9e6cf : 0xffffff, q0 = new Q().setFromAxisAngle(Y, -yaw), P = []; const bit = (I0, h) => { const p = { I: I0, p: new V3(x, y + h * k, z), q: q0.clone(), s: new V3(k, k, k) }; p.i = I0.add(T.m.compose(p.p, p.q, p.s), tint); P.push(p); };
       bit(A.base, 0); bit(A.tur, A.t); bit(A.bar, A.v); if (A.mis) bit(A.mis, A.v);
       const g = { kind, side, x, y: y + A.v * k, z, k, yaw, el: .5, dir: rnd() < .5 ? -1 : 1, look: rnd(), on: false, t: null, cd: rnd() * 5, burst: 0, reload: 0, name: kind === 'sam' || kind === 'ir' ? 'SAM' : kind === 'gbr' ? 'GBR' : 'AAA', hold: 0, radar: null }; if (kind === 'sam') g.fired = () => { g.reload = 15; };
       g.s = W.add({ x, y: y - 4, z, hx: A.h, hy: 17, hz: A.h, hp: A.hp, kind, side, low: .35, parts: P }); g.s.gun = g; W.guns.push(g); W.aimGun(g); return g;
@@ -437,6 +437,39 @@
       dig('zsu', side, x - 210, z + 130); dig('aaa', side, x + 270, z - 170); if (G.levelKey === 'asso') dig('ir', side, x + 120, z + 190);
     };
     convoy('vp', gen.trail, TX('Trail Convoy', 'Colonna sul sentiero')); convoy('us', gen.column, TX('American Convoy', 'Colonna americana'));
+    /* ---- oil tankers of the defenders, at anchor off the coast: a convoy of three, and further north one big ship by herself. Two objectives of the war like the others. A gun in a tub of sandbags forward; hit hard enough they burn and go down, and
+       the oil goes on burning on the water for a while. Their places come from dice of their own ---- */
+    {
+      const q = U.rng(gen.seed * 211 + 5), r = (a, b) => a + q() * (b - a), SH = {}, deep = (x, z, m) => { for (let a = 0; a < 8; a++) for (const d of [m * .5, m]) if (W.height(x + Math.cos(a * .785) * d, z + Math.sin(a * .785) * d) > -4) return false; return W.height(x, z) < -6; };
+      const sea = (z0, z1, m) => { let b = null, bs = 1e9; for (let i = 0; i < 260; i++) { const z = r(z0, z1), x = W.coast(z) + r(2100, 3400), P = W.PORT; if (x > 14700 || !deep(x, z, m) || Math.hypot(x - gen.fleet.x, z - gen.fleet.z) < 6000 || Math.hypot(x - gen.lha.x, z - gen.lha.z) < 5000 || P && Math.hypot(x - P.x, z - P.z) < 3600) continue; const s = Math.abs(x - 12600) + q() * 900; if (s < bs) { bs = s; b = { x, z }; } if (i > 120 && b) break; } return b; };
+      const hull = k => SH[k] || (SH[k] = (() => {      // k: metres against a ship of 200 by 32; the big one is not only longer but has more on her
+        const g = new GB(), big = k > 1.2, H = big ? 0x23272b : 0x2c3a46, D = big ? 0x7a3a2c : 0x6e4a3c, W0 = 0xe6e4da, P = 0xa9a59a, L = 100 * k, B = 16 * k, y = 8 * k;
+        g.loft([[-L, -3 * k, 3 * k, 22 * k, 3], [-L * .93, -3.6 * k, B * 1.1, 23 * k, 3], [-L * .8, -4 * k, B * 1.9, 24 * k, 4], [L * .84, -4 * k, B * 2, 24 * k, 4], [L * .96, -3 * k, B * 1.7, 22 * k, 3], [L, -2 * k, B * 1.3, 19 * k, 3]], 12, H);
+        g.box(0, .7, 0, B * 2.03, 1.6, L * 1.66, 0x8a2c22);      // the red of her bottom at the water line
+        g.box(0, y, -L * .03, B * 1.86, .9 * k, L * 1.68, D); g.box(0, y + 1.1 * k, -L * .86, B * 1.1, 2.6 * k, L * .16, D, .7, .6);
+        for (const e of [-1, 1]) { g.box(e * B * .93, y + 1.1 * k, -L * .02, .25, 1.1, L * 1.66, P); for (let i = 0; i < 7; i++) g.box(e * B * .48, y + .8 * k, L * (-.66 + i * .17), B * .5, .8 * k, L * .1, i % 2 ? 0x84503f : 0x8c5a48); }
+        for (const e of [-1.5, -.5, .5, 1.5]) g.beam([e * 1.3 * k, y + 1.9 * k, -L * .76], [e * 1.3 * k, y + 1.9 * k, L * .5], .7 * k, e > 0 ? P : 0xc9c4b4); for (let i = 0; i < 12; i++) g.box(0, y + 1 * k, L * (-.72 + i * .108), 6.6 * k, 1.5 * k, .5, 0x5b5f60);      // the pipes down the middle and what they lie on
+        for (const z of [-.18, -.12]) g.beam([-B * .88, y + 2.4 * k, L * z], [B * .88, y + 2.4 * k, L * z], .8 * k, P); for (const e of [-1, 1]) { g.beam([e * B * .5, y, -L * .05], [e * B * .5, y + 13 * k, -L * .05], .9 * k, 0xd9a53a); g.beam([e * B * .5, y + 12.5 * k, -L * .05], [e * B * .2, y + 15 * k, -L * .27], .6 * k, 0xd9a53a); }      // manifold and derricks
+        g.beam([0, y, -L * .8], [0, y + 15 * k, -L * .8], .7 * k, W0); g.box(0, y + 13 * k, -L * .8, 4 * k, .5, .8, W0);
+        const z = L * .68; g.box(0, y + 7 * k, z, B * 1.5, 14 * k, 17 * k, W0); g.box(0, y + 16 * k, z - 1 * k, B * 1.2, 4.4 * k, 13 * k, 0xf1efe6); g.box(0, y + 19.6 * k, z - 3 * k, B * 2, 3.2 * k, 7 * k, W0); g.box(0, y + 19.8 * k, z - 6.6 * k, B * 1.9, 1.5 * k, .3, 0x1b2226); for (let i = 0; i < 4; i++) g.box(0, y + (3 + i * 3.2) * k, z - 8.6 * k, B * 1.3, 1 * k, .25, 0x2b3439);
+        g.beam([0, y + 21 * k, z], [0, y + 30 * k, z], .6 * k, 0xc8c8c0); g.box(0, y + 27 * k, z, 6 * k, .5 * k, .7 * k, 0xc8c8c0); g.box(0, y + 12 * k, z + 15 * k, 8 * k, 24 * k, 8 * k, big ? 0xc23b2a : 0x2f5f8a, .8, .8); g.box(0, y + 22.5 * k, z + 15 * k, 7 * k, 3 * k, 7 * k, 0x1c1e20, .9, .9); g.box(0, y + 3 * k, z + 15 * k, B * 1.2, 6 * k, 12 * k, 0xd6d3c6);
+        for (const e of [-1, 1]) g.box(e * B * .7, y + 9 * k, z + 13 * k, 2.6 * k, 2.2 * k, 7 * k, 0xe2762a, .8, .8); return g.geo();      // lifeboats
+      })());
+      const ship = (x, z, ang, k, hp, guns) => {
+        const m = new THREE.Mesh(hull(k), W.matFlat), L = 100 * k, B = 16 * k, y = 8 * k, c = Math.cos(ang), n = Math.sin(ang), at = (u, v) => [x + u * c + v * n, z - u * n + v * c]; m.sense = G.SENSE.ship; m.position.set(x, 0, z); m.rotation.y = ang; scene.add(m);
+        const s = W.add({ x, y: -10, z, hx: B, hy: 12 + y, hz: L, ang, hp, kind: 'ship', side: 'vp', mesh: m }), [tx, tz] = at(0, L * .75), top = W.add({ x: tx, y: y - 2, z: tz, hx: B * .8, hy: 24 * k, hz: 17 * k, ang, hp, kind: 'ship', side: 'vp', of: s }), G4 = guns.map(v => gun('aaa', 'vp', ...at(0, L * v), y + 1.3 * k));
+        s.lamps = [[-B, y + 20 * k, L * .65, 0xff5a48], [B, y + 20 * k, L * .65, 0x57ff9a], [0, y + 31 * k, L * .68, 0xffffff], [0, y + 15 * k, -L * .8, 0xffffff], [-B * .4, y + 8 * k, L * .58, 0xffe2a8], [B * .4, y + 8 * k, L * .58, 0xffe2a8]]; W.tankers.push(s);
+        s.onKill = (o, by, quiet) => {
+          top.alive = false; for (const g of G4) { if (g.s.alive) W.kill(g.s, null, true); for (const p of g.s.parts) { p.s.set(0, 0, 0); p.I.set(p.i, T.m.compose(p.p, p.q, p.s)); } }
+          const e = x > 12000 ? 1 : -1, pose = t => { m.rotation.z = e * .24 * t; m.rotation.x = .1 * t; m.position.y = -(20 * k + 9) * t; }; if (quiet === true) { pose(1); return; } G.burn(m, G.SENSE.wreck);
+          for (let i = 0; i < 5; i++) { const [u, v] = at(U.rand(-B, B) * .6, L * (-.7 + i * .32)); G.fx.boom(u, y + 6, v, 2.6 * Math.sqrt(k), 'fuel'); G.fx.fire(u, 4, v, 2.4, 110); } const oil = [-.55, .1].map(v => { const [u, w] = at(U.rand(-12, 12), L * v), f = { s, x: u, y: 1, z: w, burn: 1 }; W.smokes.push(f); return f; });
+          let t = 0, bang = 2.5; anims.push(dt => { t += dt; pose(Math.min(1, t / 55) ** 1.3); if (t < 26 && (bang -= dt) < 0) { bang = U.rand(3, 8); const [u, v] = at(U.rand(-B, B) * .7, L * U.rand(-.7, .6)); G.fx.boom(u, 9, v, U.rand(1, 1.9), 'fuel'); } if (t < 150) return true; for (const f of oil) { const i = W.smokes.indexOf(f); if (i >= 0) W.smokes.splice(i, 1); } return false; });
+        }; return s;
+      };
+      const a = sea(-10500, 3500, 620), b = sea(-23500, -12500, 420);
+      if (a) { const h = r(-.35, .35), c = Math.cos(h), n = Math.sin(h); W.objective(TX('Tanker Convoy', 'Convoglio di petroliere'), 'vp', 'petroliera', a.x, a.z, [[0, 0], [-250, 330], [230, -350]].map(([u, v]) => ship(a.x + u * c + v * n, a.z - u * n + v * c, h + r(-.05, .05), 1, 150, [-.48])), .99, 9).y = 25; }
+      if (b) W.objective(TX('Supertanker', 'Superpetroliera'), 'vp', 'petroliera', b.x, b.z, [ship(b.x, b.z, r(-.5, .5), 1.7, 330, [-.56, .36])], .99, 9).y = 35;
+    }
 
     /* ---- villages: a few tiled roofs around a well ---- */
     for (const v of gen.villages) for (let i = 0; i < v.n; i++) {
@@ -482,6 +515,7 @@
     if (G.env.uNight.value > .2) for (const k of ['us', 'vp', 'gl']) { const b = W.BASE[k], d = Math.hypot(G.camPos.x - b.x, G.camPos.z - b.z); if (d < 8500) { const s = 2 + d / 900; for (const q of LT[k]) G.fx.spot(q[0], q[1], q[2], s, q[3], .85, G.SENSE.nav); } }
     if (G.env.uNight.value > .2 && W.carrier && W.carrier.alive) { const c = W.carrier, d = Math.hypot(G.camPos.x - c.x, G.camPos.z - c.z); if (d < 7000) for (let i = -5; i <= 5; i++) for (const e of [-1, 1]) G.fx.spot(c.x - 5 + e * 14, 13.4, c.z + i * 30, 1 + d / 900, i === -5 ? 0xff5a48 : i === 5 ? 0x57ff9a : 0xffe2a8, .85, G.SENSE.nav); }
     if (G.env.uNight.value > .2) { const c = W.lha; if (c && c.alive && Math.hypot(G.camPos.x - c.x, G.camPos.z - c.z) < 7000) { const s = 1 + Math.hypot(G.camPos.x - c.x, G.camPos.z - c.z) / 900; for (const q of W.LSPOTS) for (const [i, j] of [[-9, 0], [9, 0], [0, -9], [0, 9]]) G.fx.spot(c.x - 5 + i, 15.6, c.z + q + j, s, 0x7fb8ff, .85, G.SENSE.nav); } for (const L of W.gen.lz) { const d = Math.hypot(G.camPos.x - L.x, G.camPos.z - L.z); if (d < 6000) for (const p of L.pads) for (const e of [-1, 1]) for (const f of [-1, 1]) G.fx.spot(p[0] + e * 13, L.y + 1.4, p[1] + f * 13, 1.4 + d / 900, 0x7fb8ff, .85, G.SENSE.nav); } }
+    if (G.env.uNight.value > .2) for (const t of W.tankers) { const d = Math.hypot(G.camPos.x - t.x, G.camPos.z - t.z); if (t.alive && d < 8000) for (const [x, y, z, c] of t.lamps) G.fx.spot(t.x + x * t.cs + z * t.sn, y, t.z - x * t.sn + z * t.cs, 1.2 + d / 900, c, .85, G.SENSE.nav); }
     for (const g of W.guns) { if (g.reload > 0) g.reload -= dt; if (g.s.alive && Math.abs(g.x - G.camPos.x) < 6000 && Math.abs(g.z - G.camPos.z) < 6000) W.aimGun(g); }
     for (const b of W.beams) { const t = G.env.uTime.value * .16 + b.i * 2.1; b.m.visible = b.q.s.alive && G.env.uNight.value > .6; b.m.rotation.set(Math.sin(t * 1.3) * .5, 0, Math.cos(t) * .55); if (b.m.visible) { const p = b.m.position; G.fx.lamp(p.x, p.y + 6, p.z, G.SENSE.BY_SEARCHLIGHT[1], G.SENSE.BY_SEARCHLIGHT[0]); if (G.seeing) G.fx.spot(p.x, p.y + 4, p.z, 7, 0xffffff, 0, G.SENSE.lamp); } }
     for (let i = anims.length - 1; i >= 0; i--) if (!anims[i](dt)) anims.splice(i, 1);
@@ -489,5 +523,5 @@
   };
   W.resetSites = () => {
     if (W.sites) { W.scene.remove(W.sites); W.sites.traverse(o => { if (o.isInstancedMesh) o.dispose(); if (o.geometry && !o.geometry.shared) o.geometry.dispose(); }); }
-    W.carrier = W.lha = null; anims.length = 0; grid.clear(); W.objectives.length = W.guns.length = W.smokes.length = W.beams.length = G.structs.length = 0; };
+    W.carrier = W.lha = null; W.tankers = []; anims.length = 0; grid.clear(); W.objectives.length = W.guns.length = W.smokes.length = W.beams.length = G.structs.length = 0; };
 }

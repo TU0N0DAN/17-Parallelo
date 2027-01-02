@@ -32,13 +32,30 @@
   };
 
   /* the player moves on to another aircraft: his man stays where he is, for a helicopter to find */
-  G.releaseMe = () => { const P = G.me; if (!P) return; G.me = null; P.player = false; P.mine = true; P.wait = 0; if (G.net.on) G.net.released(P); if (P.saved) { if (P.h && P.h.crew) P.h.crew--; const i = list.indexOf(P); if (i >= 0) drop(i); } };
+  G.releaseMe = () => { const P = G.me; if (!P) return; G.me = null; P.player = false; if (P.ph === 'splat') { const i = list.indexOf(P); if (i >= 0) drop(i); return; } P.mine = true; P.wait = 0; if (G.net.on) G.net.released(P); if (P.saved) { if (P.h && P.h.crew) P.h.crew--; const i = list.indexOf(P); if (i >= 0) drop(i); } };
 
   /* ---------- falling, hanging, waiting. The canopy opens by itself about five hundred metres above the ground, or at once if the man is lower ---------- */
   const OPEN = 500;
   const land = P => {
     P.ph = 'terra'; P.pos.y = W.ground(P.pos.x, P.pos.z) + .92; P.vel.set(0, 0, 0); P.t = 0; P.body.geometry = man(P.side, false); P.o.quaternion.identity(); P.o.rotation.y = R(0, 6); P.chute.visible = true; P.chute.position.set(3.4, -.5, 2.6); P.chute.scale.set(3.6, .5, 3.6); P.chute.rotation.set(.12, 0, .1); P.water = W.isWater(P.pos.x, P.pos.z);
     if (P.player) { G.say(P.water ? TX('In the water: wait for rescue', 'In acqua: attendi i soccorsi') : TX('On the ground: wait for the helicopter', 'A terra: attendi l’elicottero'), 'good', 4); G.sendRescue(P.side, P); }
+  };
+  /* whoever reaches the ground before the parachute has done its work is no pilot any more, only a stain laid on the land: nobody to rescue, and for the player a death like any other, not an ejection that went well.
+     The phone he belongs to decides (others are told, event g in 13b-net) */
+  const HARD = 24, stains = []; let gMat;
+  const gore = (x, z, dx, dz) => {
+    const g = new GB(), wet = W.isWater(x, z), y = (u, v) => wet ? .5 : W.ground(u, v) + .07, n = 30, rim = [], C = [x, y(x, z) + .03, z], UPW = [x, -1e5, z], RED = [0x5c0c09, 0x6f100c, 0x4a0907, 0x7d1510], put = (r, a) => { const k = 1 + .55 * Math.max(0, Math.cos(a - Math.atan2(dz, dx))), u = x + Math.cos(a) * r * k, v = z + Math.sin(a) * r * k; return [u, y(u, v), v]; };      // drawn out the way he was going
+    for (let i = 0; i < n; i++) { const a = i / n * U.TAU; rim.push([put(.75 + R(0, .25), a), put(i % 3 ? R(1.2, 1.7) : R(2.1, 3.9), a + R(-.06, .06))]); }
+    for (let i = 0; i < n; i++) { const [a0, a1] = rim[i], [b0, b1] = rim[(i + 1) % n], c = RED[i % 4]; g.tri(C, a0, b0, 0x3d0706, UPW); g.tri(a0, a1, b1, c, UPW); g.tri(a0, b1, b0, c, UPW); }
+    for (let i = 0; i < 34; i++) { const a = R(0, U.TAU), r = R(2.2, 7) , s = R(.07, .34), c = put(r, a), q = [0, 1, 2, 3, 4].map(k => { const b = k / 5 * U.TAU + a, m = s * (k ? 1 : 1.9), u = c[0] + Math.cos(b) * m, v = c[2] + Math.sin(b) * m; return [u, y(u, v), v]; }); for (let k = 1; k < 4; k++) g.tri(q[0], q[k], q[k + 1], RED[i % 4], UPW); }
+    if (!wet) { for (let i = 0; i < 16; i++) { const a = R(0, U.TAU), p = put(R(.1, i < 9 ? 1 : 3.4), a), s = R(.1, .3); g.box(p[0], p[1] + s * .2, p[2], s * 1.5, s * .7, s, [0x8c1c15, 0x6a0f0b, 0xa5332a, 0xd8cbb4, 0x54583d][i % 5], R(.5, .9), R(.5, .9)); } const h = put(R(1.6, 2.6), R(0, U.TAU)); g.box(h[0], h[1] + .13, h[2], .27, .28, .29, 0xe9e5d8, .8, .8); g.box(h[0], h[1] + .1, h[2] - .14, .2, .12, .05, 0x15191c); }
+    const m = new THREE.Mesh(g.geo(), gMat || (gMat = G.mat({ double: true, offset: -2 }))); m.sense = G.SENSE.person; m.frustumCulled = false; m.renderOrder = 1.6; G.scene.add(m); stains.push(m); if (stains.length > 14) wipe(0);
+    for (let i = 0; i < 16; i++) fx.puff(x + R(-.4, .4), C[1] + .3, z + R(-.4, .4), dx * .12 + R(-6, 6), R(2, 9), dz * .12 + R(-6, 6), R(.15, .4), R(.5, 1.5), R(.35, .8), 0x7d120d, 0x4a0907, { grav: 20, drag: .5 }); if (wet) fx.splash(x, z, .35);
+  };
+  const wipe = i => { const m = stains[i]; G.scene.remove(m); m.geometry.dispose(); stains.splice(i, 1); };
+  const splat = G.splat = P => {
+    gore(P.pos.x, P.pos.z, P.vel.x, P.vel.z); if (P.pos.distanceToSquared(G.camPos) < 1e6) G.audio.splat(); P.ph = 'splat'; P.pos.y = W.ground(P.pos.x, P.pos.z) + .3; P.vel.set(0, 0, 0); P.o.position.copy(P.pos); P.o.visible = false; if (!P.remote && P.pid && G.net.on) G.net.splat(P);
+    if (P.player) { G.stats.ejects--; G.mark('ejects', -1); G.mark('deaths'); G.deadWhy = TX('Failed to eject', 'Lancio fallito'); G.shake = Math.max(G.shake, .6); if (navigator.vibrate) try { navigator.vibrate(90); } catch (e) { /* not allowed here */ } } else { const i = list.indexOf(P); if (i >= 0) drop(i); }
   };
   G.stepPilots = dt => {
     for (let i = list.length - 1; i >= 0; i--) {
@@ -53,11 +70,11 @@
       } else if (P.ph === 'terra') {
         P.wait += dt; P.sm -= dt; if (P.sm < 0 && P.pos.distanceToSquared(G.camPos) < 6e7) { P.sm = .16; const c = P.side === 'us' ? 0xf07a2a : 0x46c06a; const near = G.camPos.distanceToSquared(P.pos) < 6400; fx.puff(P.pos.x + 13, P.pos.y - .5, P.pos.z - 9, R(1.5, 3), R(3, 6), R(-1.4, 0), .5, near ? R(2, 3.4) : R(6, 10), near ? R(2, 3) : R(3.4, 5), c, c, { drag: .25 }); } P.body.rotation.z = Math.sin(P.t * 5) * .05;
         if (P.wait > (P.player ? 1e9 : P.mine ? 600 : 400)) { drop(i); continue; } P.o.position.copy(P.pos); continue;
-      } else if (P.ph === 'casa') continue; else if (P.ph === 'bordo') { if (!P.h || !P.h.alive) { if (P.h && !P.h.alive) { P.h = null; P.ph = 'fall'; P.early = true; P.saved = false; P.o.visible = true; P.chute.visible = false; P.vel.set(0, 2, 0); P.t = 0; if (P.player) G.say(TX('Helicopter shot down!', 'Elicottero abbattuto!'), 'danger'); } continue; } P.pos.copy(P.h.pos); continue; }
-      P.pos.addScaledVector(P.vel, dt); P.o.position.copy(P.pos); if (P.pos.y < W.ground(P.pos.x, P.pos.z) + .92) land(P);
+      } else if (P.ph === 'casa' || P.ph === 'splat') continue; else if (P.ph === 'bordo') { if (!P.h || !P.h.alive) { if (P.h && !P.h.alive) { P.h = null; P.ph = 'fall'; P.early = true; P.saved = false; P.o.visible = true; P.chute.visible = false; P.vel.set(0, 2, 0); P.t = 0; if (P.player) G.say(TX('Helicopter shot down!', 'Elicottero abbattuto!'), 'danger'); } continue; } P.pos.copy(P.h.pos); continue; }
+      P.pos.addScaledVector(P.vel, dt); P.o.position.copy(P.pos); if (P.pos.y < W.ground(P.pos.x, P.pos.z) + .92) { if (!P.remote && (P.ph !== 'chute' || P.vel.y < -HARD)) splat(P); else land(P); }
     }
   };
-  const drop = i => { G.scene.remove(list[i].o); list.splice(i, 1); }; G.clearPilots = () => { while (list.length) drop(0); G.me = null; };
+  const drop = i => { G.scene.remove(list[i].o); list.splice(i, 1); }; G.clearPilots = () => { while (list.length) drop(0); while (stains.length) wipe(0); G.me = null; };
   const board = (P, h) => { P.ph = 'bordo'; P.h = h; P.o.visible = false; h.crew++; if (G.net.on) G.net.boarded(P, h); };
   /* the player himself, put down by the helicopter: he stands beside it, and it is time for another aircraft */
   const arrive = P => { const h = P.h, x = h ? h.pos.x + 7 : P.pos.x, z = h ? h.pos.z + 3 : P.pos.z; P.saved = true; P.ph = 'casa'; P.h = null; P.pos.set(x, W.ground(x, z) + .92, z); P.vel.set(0, 0, 0); P.o.visible = true; P.o.position.copy(P.pos); P.o.quaternion.identity(); P.chute.visible = P.seat.visible = false; P.body.geometry = man(P.side, false); if (G.onHome) G.onHome(P); }; G.arrive = arrive;

@@ -60,7 +60,6 @@
     b52: { side: 'us', name: 'B-52', nick: 'Stratofortress', role: TX('Strategic bomber', 'Bombardiere strategico'), since: 1955, big: true, len: 47.7, span: 56.4, cg: 23, gear: 4.6, hp: 420, vStall: 76, vCorner: 190, vMil: 262, vAB: 262, aMil: 3.4, aAB: 3.4, ki: 95, pitch: .19, roll: .62, yaw: .1, resp: 2, wpn: [['mk82', 84], ['nuke', 1]], bay: { z0: 17.4, z1: 26.4, w: 3, h: 4.2, y: .1, e: 3 }, rot: .05, nose: .04, flares: 40, turret: { rng: 1150, dps: 34, off: [0, 1, 24] }, cam: [74, 17], eye: [0, 2.6, -19.5], eng: [[17.8, -.9, -1.2], [15.9, -.9, -1.2], [-17.8, -.9, -1.2], [-15.9, -.9, -1.2], [10.6, -.7, -6], [8.7, -.7, -6], [-10.6, -.7, -6], [-8.7, -.7, -6]], tone: .45, smoke: 1 },
     mig21: { side: 'vp', name: 'MiG-21', nick: 'Fishbed', role: TX('Fighter', 'Caccia'), since: 1959, len: 14.5, span: 7.15, cg: 7.6, gear: 2, hp: 85, vStall: 74, vCorner: 205, vMil: 295, vAB: 420, aMil: 8.8, aAB: 16.5, ki: 118, pitch: .63, roll: 3, yaw: .24, resp: 5.6, gun: { name: 'GSh-23', short: 'GSh-23', n: 500, rps: 57, per: 1, dmg: 7.5, v: 760, spread: .0068, col: 0x7dff8a, snd: 'gsh', off: [0, -.9, -5] }, wpn: [['k13', 4]], kits: { 0: { name: 'MiG-21 M', pit: 'mig21m', paint: 4 }, 3: { name: 'MiG-21 PFL', wpn: [['k13', 2]], pit: 'mig21', paint: 3 } }, flares: 12, cam: [22, 5.2], eye: [0, 1.12, -3.9], eng: [[0, 0, 4.6]], ab: 1.05, tone: 1 },
     mig17: { side: 'vp', name: 'MiG-17', nick: 'Fresco', role: TX('Dogfighter', 'Caccia da duello'), since: 1952, len: 11.4, span: 9.6, cg: 5.9, gear: 1.95, hp: 82, vStall: 62, vCorner: 172, vMil: 284, vAB: 318, aMil: 7.4, aAB: 11.4, ki: 92, pitch: .76, roll: 2.6, yaw: .26, resp: 6, gun: { name: TX('N-37 and NR-23', 'N-37 e NR-23'), short: 'N-37 + NR-23', n: 400, rps: 34, per: 1, dmg: 11.5, v: 730, spread: .0075, col: 0x7dff8a, snd: 'gsh', off: [0, -.75, -4.6] }, wpn: [], flares: 10, cam: [19, 4.8], eye: [0, 1.1, -2.6], eng: [[0, -.02, 5.1]], ab: .95, tone: .9 },
-    tu16: { side: 'vp', name: 'Tu-16', nick: 'Badger', role: TX('Tupolev bomber', 'Bombardiere Tupolev'), since: 1954, big: true, len: 34.8, span: 33, cg: 17.4, gear: 3.4, hp: 450, vStall: 72, vCorner: 190, vMil: 276, vAB: 276, aMil: 4, aAB: 4, ki: 92, pitch: .23, roll: .85, yaw: .11, resp: 2.4, wpn: [['fab250', 130], ['nuke', 1]], bay: { z0: 9.6, z1: 17.6, w: 2.5, h: 2.6, y: .05, e: 2 }, rot: .055, nose: .13, flares: 26, turret: { rng: 1200, dps: 30, off: [0, .7, 17] }, cam: [54, 13], eye: [0, 1.5, -13.5], eng: [[2, -.2, 5.6], [-2, -.2, 5.6]], tone: .55, smoke: 1 },
     tu95: { side: 'vp', name: 'Tu-95', nick: 'Bear', role: TX('Tupolev bomber', 'Bombardiere Tupolev'), since: 1956, big: true, len: 46.2, span: 50.1, cg: 21, gear: 4.4, hp: 560, vStall: 70, vCorner: 180, vMil: 252, vAB: 252, aMil: 3.6, aAB: 3.6, ki: 92, pitch: .19, roll: .65, yaw: .1, resp: 2, wpn: [['fab250', 130], ['nuke', 1]], bay: { z0: 14.6, z1: 23.6, w: 2.9, h: 3, y: .02, e: 2 }, rot: .05, nose: .12, flares: 34, turret: { rng: 1200, dps: 34, off: [0, .8, 24] }, cam: [70, 16], eye: [0, 1.9, -17], eng: [], props: [[6.4, .1, -9.6], [-6.4, .1, -9.6], [12.6, -.1, -5.2], [-12.6, -.1, -5.2]], tone: .3 },
     tu22: { side: 'vp', name: 'Tu-22', nick: 'Blinder', role: TX('Tupolev bomber', 'Bombardiere Tupolev'), since: 1962, big: true, len: 41.6, span: 23.6, cg: 23, gear: 3.6, hp: 400, vStall: 84, vCorner: 215, vMil: 290, vAB: 390, aMil: 5, aAB: 9.5, ki: 110, pitch: .25, roll: 1, yaw: .11, resp: 2.6, nv: true, wpn: [['fab500', 130], ['lodestar', 10], ['nuke', 1]], bay: { z0: 17.4, z1: 25.4, w: 2.16, h: 2.4, y: .05, e: 2 }, rot: .06, nose: .16, gk: .44, flares: 28, turret: { rng: 1200, dps: 30, off: [0, .3, 18.5] }, cam: [60, 14], eye: [0, 1.4, -15.5], eng: [[1.05, 2.15, 18.6], [-1.05, 2.15, 18.6]], ab: 1.15, tone: .6 },
     /* ---- the reconnaissance aircraft: speed, height and the LGM */
@@ -91,9 +90,9 @@
   };
   /* who carries a search radar: of the Americans the F-4 alone. vGear: the most the undercarriage stands, m/s, on a round number of km/h */
   /* top: the highest speed in level flight, km/h, as Wikipedia gives it; low: the same near the ground, where it is known. Reached high up, less in the thick air below */
-  const TOP = { f4: [2370], f105: [2240], f111: [2656, 1472], a4: [1083], f5: [1740], b52: [1050], mig21: [2175, 1300], mig17: [1145, 1100], tu16: [1050], tu95: [925], tu22: [1510], sr71: [4785, 1350], ac130: [480], f16: [2178, 1480], f15: [2665, 1480], f18: [1915, 1400], f35: [1930, 1300], f22: [2414, 1500], f117: [993], b2: [1010], a10: [706], su25: [975], mig29k: [2200, 1400], mig31: [3000, 1500], su57: [2135, 1400], s70: [1000] };      // SR-71: Mach 4,5
+  const TOP = { f4: [2370], f105: [2240], f111: [2656, 1472], a4: [1083], f5: [1740], b52: [1050], mig21: [2175, 1300], mig17: [1145, 1100], tu95: [925], tu22: [1510], sr71: [4785, 1350], ac130: [480], f16: [2178, 1480], f15: [2665, 1480], f18: [1915, 1400], f35: [1930, 1300], f22: [2414, 1500], f117: [993], b2: [1010], a10: [706], su25: [975], mig29k: [2200, 1400], mig31: [3000, 1500], su57: [2135, 1400], s70: [1000] };      // SR-71: Mach 4,5
   /* ceil: service ceiling, m, as Wikipedia gives it. STRATO: where the stratosphere begins over the tropics; from up there an SR-71 lights up what is on the ground */
-  const CEIL = { f4: 18000, f105: 14800, f111: 20000, a4: 12880, f5: 15800, b52: 15000, mig21: 17500, mig17: 16600, tu16: 12800, tu95: 13716, tu22: 13300, sr71: 26000, ac130: 12000, f16: 18000, f15: 20000, f18: 15000, f35: 15000, f22: 20000, f117: 14000, b2: 15200, a10: 13700, su25: 7000, mig29k: 17500, mig31: 20600, su57: 18800, s70: 18000, huey: 3800, ah1: 3500, mi24: 5750, mi4: 5500 }; G.STRATO = 17000;
+  const CEIL = { f4: 18000, f105: 14800, f111: 20000, a4: 12880, f5: 15800, b52: 15000, mig21: 17500, mig17: 16600, tu95: 13716, tu22: 13300, sr71: 26000, ac130: 12000, f16: 18000, f15: 20000, f18: 15000, f35: 15000, f22: 20000, f117: 14000, b2: 15200, a10: 13700, su25: 7000, mig29k: 17500, mig31: 20600, su57: 18800, s70: 18000, huey: 3800, ah1: 3500, mi24: 5750, mi4: 5500 }; G.STRATO = 17000;
   for (const k in TOP) { const T = G.TYPES[k], [t, l] = TOP[k]; T.top = t; T.vTop = t / 3.6; T.vLow = Math.min(T.vTop, l ? l / 3.6 : T.ab ? T.vMil * Math.sqrt(T.aAB / T.aMil) : T.vTop); }
   for (const k in G.TYPES) { const T = G.TYPES[k]; T.scope = !T.heli && (/^(f(4|15|16|18|22|35)|sr71)$/.test(k) || T.side === 'vp' && k !== 'su25'); T.stealth = /^(b2|f117|f22|f35|su57|s70)$/.test(k); T.gscope = k === 'sr71' || k === 'f111' || k === 'b2'; T.laser = k === 'f117' || k === 'b2' || k === 'sr71' || k === 'tu22' || k === 'a10' || k === 'su25' || k === 's70'; T.ceil = CEIL[k]; T.vGear = Math.round(T.vStall * .648) * 10 / 3.6; }
   /* west: built in the West, whoever flies it. Instruments in nm, green sets, the voices of its cockpit; the others count in km and have theirs */
@@ -102,7 +101,7 @@
   const KIN = { r_su57: ['su57', 'us'], r_s70: ['s70', 'us'], r_mig29k: ['mig29k', 'us', { navy: 1 }], r_mig31: ['mig31', 'us'], r_su25: ['su25', 'us'], r_tu22: ['tu22', 'us'], r_tu95: ['tu95', 'us'], r_mi24: ['mi24', 'us'], r_mi4: ['mi4', 'us'], u_f16: ['f16', 'vp'], u_mig29: ['mig29k', 'vp', { name: 'MiG-29' }], u_su25: ['su25', 'vp'], u_mi24: ['mi24', 'vp'], u_mi4: ['mi4', 'vp'] };
   for (const k in KIN) { const [b, side, o] = KIN[k]; G.TYPES[k] = Object.assign({}, G.TYPES[b], { side, base: b, nat: k[0] === 'r' ? 'ru' : 'ua' }, o); }
   G.alias = t => { for (const k in KIN) if (t[KIN[k][0]] !== undefined) t[k] = t[KIN[k][0]]; return t; };
-  G.FLEET = { us: ['f4', 'f5', 'a4', 'f105', 'f111', 'b52', 'sr71', 'huey', 'ah1'], vp: ['mig21', 'mig17', 'mi24', 'tu'] };
+  G.FLEET = { us: ['f4', 'f5', 'a4', 'f105', 'f111', 'b52', 'sr71', 'huey', 'ah1'], vp: ['mig21', 'mig17', 'mi24', 'tu95', 'tu'] };      // the Tu-95 in every year of Vietnam; 'tu' is the year's own (YEARS in 03-world)
   G.GULF = { us: ['f16', 'f15', 'f18', 'f22', 'f35', 'f117', 'b2', 'a10', 'ac130', 'b52', 'sr71', 'huey', 'ah1'], vp: ['mig29k', 'su57', 's70', 'su25', 'mig21', 'mi24', 'tu'] }; G.SNOW = { us: ['r_su57', 'r_mig31', 'r_s70', 'r_mig29k', 'r_su25', 'r_tu22', 'r_tu95', 'r_mi24'], vp: ['u_f16', 'u_mig29', 'u_su25', 'u_mi24'] }; G.fleetOf = (side, th = G.W.th) => [G.FLEET, G.GULF, G.SNOW][th][side];
   /* the aircraft the Americans cannot afford to lose: five B-52s over Vietnam, three AC-130s over Iraq, three Tu-22s of the Russians over Ukraine */
   G.vip = () => ['b52', 'ac130', 'r_tu22'][G.W.th]; G.vipName = () => G.TYPES[G.vip()].name;
@@ -224,10 +223,10 @@
   /* the liveries copied from the real ones, the same in every theatre, each only on the aircraft that wore it (or its close relatives): number (up to 15, 13b-net), name, pattern, ground colour and those of the three layers, belly (0: like the rest), aircraft */
   const REAL = {}; for (const [i, en, it, tex, c, belly, on] of [
     [5, 'Southeast Asia', 'Sud-est asiatico', 'wave', [0xb59466, 0x5d7146, 0x37492f, 0], 0xc6c7c0, 'a4 f5 b52 ac130'],
-    [6, 'Grey over white', 'Grigia e bianca', 'wave', [0x9fa5a6, 0xa6acac, 0x989e9f, 0], 0xf2f2ec, 'f4 a4 tu16 tu95 tu22'],
+    [6, 'Grey over white', 'Grigia e bianca', 'wave', [0x9fa5a6, 0xa6acac, 0x989e9f, 0], 0xf2f2ec, 'f4 a4 tu95 tu22'],
     [7, 'Aggressor blue', 'Aggressor blu', 'wave', [0x8fb3c9, 0x5c86a6, 0x33546f, 0], 0xb9c6cc, 'f16 f15 f18 f5 a4'],
     [8, 'Arctic splinter', 'Splinter artica', 'splinter', [0xe4e8e9, 0x8d979d, 0x2c3135, 0], 0xb3bbbf, 'f16 f18 f35 su57'],
-    [9, 'Desert', 'Deserto', 'wave', [0xceb387, 0x9c7a50, 0x6e6444, 0], 0xb4bfc3, 'f16 f15 f18 f5 a4 a10 ah1 huey mig17 mig29k su25 mi24 mi4 tu16 tu22'],
+    [9, 'Desert', 'Deserto', 'wave', [0xceb387, 0x9c7a50, 0x6e6444, 0], 0xb4bfc3, 'f16 f15 f18 f5 a4 a10 ah1 huey mig17 mig29k su25 mi24 mi4 tu22'],
     [10, 'Have Glass', 'Have Glass', 'wave', [0x53585c, 0x565b5f, 0x4f5458, 0], 0x60666a, 'f16 f15 f22 f35 f111 ac130 b52 s70'],
     [11, 'European One', 'European One', 'wave', [0x46533c, 0x35443a, 0x3b3f41, 0], 0, 'f4 f16 f105 a10 b52 ac130 f111 huey ah1'],
     [12, 'Pixel grey', 'Pixel grigia', 'digital', [0xc4cacd, 0x98a1a6, 0x6c757b, 0x474f56], 0xb9c1c5, 'mig29k su25 su57 f16 mi24'],
@@ -601,22 +600,6 @@
         for (const [x, z, k] of [[.85, 1.9, .5], [1.6, 6.9, .72]]) { m.beam([.8, -1.2, z], [x, -1.9, z], .1, 'steel'); m.loft([[z - k / 2, -2.2 + k / 2, .2, .06, 2, x], [z - k / 4, -2.2 + k / 2, .22, k, 2, x], [z + k / 4, -2.2 + k / 2, .22, k, 2, x], [z + k / 2, -2.2 + k / 2, .2, .06, 2, x]], 7, 'dark'); } });
       g.beam([0, 1.9, 4.7], [0, 2.95, 4.7], .2, 'steel'); g.surf([[0, 1.3, 14.8, 1.8, .24], [0, 2.9, 16, .95, .12]], 'fin', { t: [1, 0, 0] }); sides(g, 'vp', .5, .75, 11.7, .34); sides(g, 'vp', 1.07, -.75, 3.2, .4);
     },
-    tu16(g) {
-      g.paint = metal(0xbcc2c5);
-      g.loft([[0, -.15, .4, .4], [.7, -.12, 1.3, 1.3], [1.7, -.05, 1.8, 1.85]], 12, 'glass');
-      g.loft([[1.7, -.05, 1.8, 1.85], [3.6, .02, 2.35, 2.45], [6.5, .05, 2.5, 2.6], [9.6, .05, 2.5, 2.6], [17.6, .05, 2.5, 2.6], [23, .1, 2.4, 2.5], [29, .35, 1.8, 1.9], [33.4, .6, 1.2, 1.3]], 12, 'body', { bay: [9.6, 17.6] });
-      g.loft([[33.4, .6, 1.2, 1.3], [34.8, .6, .7, .7]], 10, 'glass'); for (const x of [-.15, .15]) g.beam([x, .4, 34.6], [x, .4, 36], .09, 'dark');
-      g.loft([[2.9, .85, 1, .3], [3.6, 1.1, 1.5, .7], [4.8, 1.28, 1.6, .62], [6, 1.3, 1, .22]], 8, 'glass');
-      g.mirror(m => {
-        m.loft([[9.6, -.1, 1.3, 1.75, 2.6, 1.85], [10.4, -.1, 1.5, 1.85, 2.4, 1.92], [15, -.1, 1.7, 1.9, 2.2, 2.05], [20.5, -.15, 1.5, 1.6, 2, 2.05]], 10, 'body', { front: 'dark' });
-        m.loft([[20.5, -.15, 1.4, 1.5, 2, 2.05], [22.8, -.2, 1.05, 1.05, 2, 2.02]], 10, 'noz', { back: 'dark' });
-        m.surf([[1.4, -.05, 10.6, 10, .95], [6.4, -.15, 15.2, 6.9, .6], [16.5, -.5, 22.9, 3.1, .26]], 'wing', { sub: 3 });
-        m.loft([[15.6, -.35, .3, .3, 2, 5.4], [17.6, -.4, 1, 1.1, 2, 5.4], [23, -.35, .95, 1.05, 2, 5.4], [26.2, -.25, .12, .12, 2, 5.4]], 8, 'body');
-        m.surf([[.4, 1.75, 28.2, 4.6, .36], [5.9, 1.9, 32.8, 1.8, .14]], 'tail', { sub: 2 });
-      });
-      g.surf([[0, 1, 24.6, 9, .5], [0, 2.4, 28, 5.6, .4], [0, 6.7, 32.6, 2.6, .18]], 'fin', { t: [1, 0, 0], sub: 2 });
-      for (const e of [-1, 1]) { mark(g, 'vp', e * 11.4, .02, 21.2, .82); mark(g, 'vp', e * 11.4, -.6, 21.2, .82, [0, -1, 0]); } sides(g, 'vp', 1.26, .25, 25, .62);
-    },
     tu95(g) {
       g.paint = metal(0xc6ccce);
       g.loft([[0, -.35, .5, .5], [.9, -.28, 1.6, 1.6], [2, -.18, 2.15, 2.2]], 12, 'glass');
@@ -675,7 +658,7 @@
     f18: { seats: [[4.75]], ws: 4.1, lids: [[4.1, 6, 'aft', .7]] }, f35: { seats: [[4.15]], lids: [[2.5, 5.3, 'fwd', .7]], bows: [3.5], tint: GOLD }, f22: { seats: [[4.95]], lids: [[3, 6.4, 'aft', .6]], tint: GOLD }, mig29k: { seats: [[5]], ws: 4, lids: [[4, 6, 'aft', .7]] },
     mig31: { seats: [[5.55], [7.45]], ws: 4.55, lids: [[4.55, 6.55, 'aft', .7], [6.72, 8.55, 'aft', .7]] },
     su57: { seats: [[5.2]], ws: 4.4, lids: [[4.4, 6.5, 'slide', 1.5]], tint: GOLD }, sr71: { seats: [[6.75], [8.35]], ws: 5.75, lids: [[5.75, 7.45, 'aft', .7], [7.5, 9.1, 'aft', .7]], suit: 1 },
-    b52: { seats: [[4.05, .5], [4.05, -.5]], bows: [3.6], posts: 3 }, ac130: { seats: [[3.25, .62], [3.25, -.62]], bows: [2.9], posts: 4 }, tu16: { take: [2], seats: [[4.35, .4], [4.35, -.4]], bows: [3.6], aft: 4.85, posts: 3 }, tu95: { take: [2], seats: [[5, .48], [5, -.48]], bows: [4.2], aft: 5.65, posts: 3 }, tu22: { seats: [[7.6]], bows: [6.6], aft: 8.2, posts: 2 },
+    b52: { seats: [[4.05, .5], [4.05, -.5]], bows: [3.6], posts: 3 }, ac130: { seats: [[3.25, .62], [3.25, -.62]], bows: [2.9], posts: 4 }, tu95: { take: [2], seats: [[5, .48], [5, -.48]], bows: [4.2], aft: 5.65, posts: 3 }, tu22: { seats: [[7.6]], bows: [6.6], aft: 8.2, posts: 2 },
     huey: { seats: [[1.62, .52], [1.62, -.52]], keep: 1, heli: 1 }, ah1: { seats: [[3.42], [2.12]], bows: [1.5, 2.7, 3.15, 4], posts: 2, heli: 1 }, mi24: { take: [0, 1], seats: [[3.5, 0, 1], [1.95, 0, 0]], bows: [1.5, 2.4, 3.1, 4.06], posts: 2, heli: 1 }, mi4: { seats: [[2.15, .42], [2.15, -.42]], bows: [1.3, 2.24], posts: 3, heli: 1 },
     f117: { seats: [[4.4]], tint: GOLD, flat: [[0, .5, 2.7], [.66, .46, 3.8], [0, 1.42, 4.7], [.8, .72, 5.6]], lids: [[2.7, 5.6, 'aft', .55]] },
     b2: { seats: [[3.72, .42], [3.72, -.42]], tint: GOLD, panes: [[[.06, 1.36, 3.02], [.78, 1.3, 3.06], [.74, 1.72, 4.1], [.06, 1.82, 4.05]], [[.86, 1.28, 3.12], [1.42, 1.06, 3.7], [1.46, 1.42, 4.6], [.84, 1.7, 4.2]]] }
@@ -767,7 +750,7 @@
   G.paneMat = paneMat; G.hoodOf = T => (CAB[T.base] || {}).lids;
   /* the glass of an aircraft standing on the flight line, over the merged mesh of its body (parked) */
   G.glaze = (o, type, nv) => { const g = G.model(type, nv).parkedGlass(); if (g) { const e = new THREE.Mesh(g, paneMat()); e.renderOrder = 4; o.add(e); } return o; };
-  const cache = {}, HINGED = new Set(['a4', 'mig17', 'a10', 'su25', 'b52', 'tu16', 'tu95', 'ac130', 'f117']);      // a tail plane with elevators; on the others the whole tail plane turns
+  const cache = {}, HINGED = new Set(['a4', 'mig17', 'a10', 'su25', 'b52', 'tu95', 'ac130', 'f117']);      // a tail plane with elevators; on the others the whole tail plane turns
   /* nv: the same aircraft in the Navy's white */
   G.model = (type, nv) => {
     const key = nv && type === 'f4' ? 'f4n' : G.W.iraq && G.TYPES[type].side === 'vp' ? type + 'q' : type, shape = G.TYPES[type].base; if (cache[key]) return cache[key];
@@ -816,7 +799,6 @@
     mig17: [[.72, -.1, 2.1, .7, 1, 'y', .85], [-.72, -.1, 2.1, .7, 1, 'y', -.85]], huey: [], ah1: [], mi4: [], mi24: [],
     mig21: [[.5, -.62, -2.7, .5, 1.1, 'x', .75], [-.5, -.62, -2.7, .5, 1.1, 'x', .75], [0, -.68, 1.2, .8, 1, 'x', .7]],
     sr71: [], f117: [], f16: [[.78, -.02, 4.4, .5, .8, 'x', .8], [-.78, -.02, 4.4, .5, .8, 'x', .8]], f15: [[0, .92, -1.8, 1, 2.2, 'x', -.7]], f18: [[0, .72, 1.6, .9, 1.3, 'x', -.9]], f35: [], f22: [], a10: [], su25: [], b2: [[21, .3, 8.6, 3.4, 1.4, 'x', -.7], [-21, .3, 8.6, 3.4, 1.4, 'x', -.7]], mig29k: [[0, .5, 3.4, .9, 1.4, 'x', -.8]], mig31: [[.62, -.66, -2.2, .7, 1.5, 'x', .8], [-.62, -.66, -2.2, .7, 1.5, 'x', .8]], su57: [], s70: [],
-    tu16: [[8.6, .35, 2.6, 4, 1.2, 'x', -.75], [-8.6, .35, 2.6, 4, 1.2, 'x', -.75]],
     tu95: [[10, .5, 4.2, 4.6, 1.3, 'x', -.75], [-10, .5, 4.2, 4.6, 1.3, 'x', -.75]],
     tu22: [[7, -.1, 7.4, 3, 1.2, 'x', -.75], [-7, -.1, 7.4, 3, 1.2, 'x', -.75]]
   };

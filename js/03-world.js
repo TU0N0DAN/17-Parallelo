@@ -6,12 +6,12 @@
 
   /* ---------- the three years of the war you can fly in ---------- */
   G.YEARS = {
-    1967: { op: 'Rolling Thunder', light: 'giorno', tu: 'tu16', az: 135, el: 47, sun: [.74, .7, .58], sky: [.46, .53, .62], gnd: [.3, .29, .24], cloud: 0xeef4f4, hor: 0xc3dfe2, fogSun: 0xf7efcf, zen: 0x2a74bd, fog: 5.6e-5, night: 0, sea: 0x2f7f95, riv: 0x9d6946 },
+    1967: { op: 'Rolling Thunder', light: 'giorno', tu: 'tu95', az: 135, el: 47, sun: [.74, .7, .58], sky: [.46, .53, .62], gnd: [.3, .29, .24], cloud: 0xeef4f4, hor: 0xc3dfe2, fogSun: 0xf7efcf, zen: 0x2a74bd, fog: 5.6e-5, night: 0, sea: 0x2f7f95, riv: 0x9d6946 },
     1968: { op: 'Niagara', light: 'tramonto', tu: 'tu95', az: -112, el: 13, sun: [1.02, .62, .34], sky: [.44, .37, .5], gnd: [.3, .22, .24], cloud: 0xe6a592, hor: 0xeaa27c, fogSun: 0xffd08a, zen: 0x3c4a86, fog: 6.2e-5, night: .25, sea: 0x7a6f8c, riv: 0xa85a3e },
     1972: { op: 'Linebacker II', light: 'notte', tu: 'tu22', az: 40, el: 42, sun: [.24, .3, .44], sky: [.17, .22, .36], gnd: [.09, .1, .17], cloud: 0x33476b, hor: 0x2b4568, fogSun: 0x5a7899, zen: 0x070d24, fog: 6.4e-5, night: 1, sea: 0x3d6f93, riv: 0x7a6a6c },
     /* the other theatre: Iraq, desert from end to end */
     1991: { iraq: 1, op: 'Desert Storm', light: 'notte', tu: 'tu22', az: 40, el: 42, sun: [.27, .31, .43], sky: [.19, .22, .34], gnd: [.12, .11, .15], cloud: 0x33435f, hor: 0x33425c, fogSun: 0x66799a, zen: 0x070c20, fog: 6.4e-5, night: 1, sea: 0x3d6f93, riv: 0x6f7a80 },
-    1998: { iraq: 1, op: 'Desert Fox', light: 'tramonto', tu: 'tu16', az: -112, el: 13, sun: [1.02, .64, .36], sky: [.45, .38, .46], gnd: [.32, .24, .2], cloud: 0xe8ac8a, hor: 0xe9ad7c, fogSun: 0xffd591, zen: 0x45507f, fog: 6.4e-5, night: .25, sea: 0x71708c, riv: 0x8d7d66 },
+    1998: { iraq: 1, op: 'Desert Fox', light: 'tramonto', tu: 'tu22', az: -112, el: 13, sun: [1.02, .64, .36], sky: [.45, .38, .46], gnd: [.32, .24, .2], cloud: 0xe8ac8a, hor: 0xe9ad7c, fogSun: 0xffd591, zen: 0x45507f, fog: 6.4e-5, night: .25, sea: 0x71708c, riv: 0x8d7d66 },
     2003: { iraq: 1, op: 'Iraqi Freedom', light: 'giorno', tu: 'tu22', az: 145, el: 54, sun: [.76, .7, .57], sky: [.46, .5, .54], gnd: [.36, .31, .23], cloud: 0xf5efe2, hor: 0xe0d2b2, fogSun: 0xfbeec6, zen: 0x3f7fbd, fog: 6.2e-5, night: 0, sea: 0x2f8a92, riv: 0x5f7d72 },
     /* the third theatre: Ukraine in the middle of winter, snow from end to end, the lakes frozen over, ice along the rivers and the sea open */
     2022: { snow: 1, op: TX('Kyiv, winter 1', 'Kiev, inverno 1'), light: 'giorno', tu: 'u_su25', az: 150, el: 28, sun: [.66, .62, .55], sky: [.45, .5, .58], gnd: [.36, .39, .44], cloud: 0xe9eff4, hor: 0xd3dfe8, fogSun: 0xf6ecd8, zen: 0x5c8fc0, fog: 6.6e-5, night: 0, sea: 0x2b5266, riv: 0x2d4853 },

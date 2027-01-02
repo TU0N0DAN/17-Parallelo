@@ -21,7 +21,7 @@
   H.size = (W0, H0, d) => { w0 = W0; h0 = H0; dpr = Math.min(2, d); C.width = W0 * dpr; C.height = H0 * dpr; };
   H.makeMap = () => { /* the painted map went with the old round radar */ };
   /* the instruments in the top right corner: radar scope above, for those who have one, all-round warning set below */
-  const box = H.box = full => { const k = I.k, W = 112 * k, h = full || !G.player || G.player.T.scope || G.player.T.gscope ? 86 * k : -8 * k, q = 30 * k; return { W, h, q, x: w0 - I.r - W, x1: w0 - I.r, y: I.t, all: h + 8 * k + 2 * q, gyro: G.gyro.live ? 42 * k : 0 }; };      // gyro: room for the gyroscope's square, left of the all-round set
+  const box = H.box = full => { const k = I.k, W = 112 * k, h = full || !G.player || G.player.T.scope || G.player.T.gscope ? 86 * k : -8 * k, q = 30 * k; return { W, h, q, x: w0 - I.r - W, x1: w0 - I.r, y: I.t, all: h + 8 * k + 2 * q }; };
 
   const fs = sz => GL ? Math.max(8, Math.round(sz * S)) : Math.round(sz * S);
   /* on the glass a long line is broken in two or three, the last where it was asked for, and one word too long gets smaller */
@@ -240,7 +240,7 @@
   function adrift(P, cam) {
     if (P.ph === 'casa') return;                         // back at a base
     const y = h0 - I.b - 62 * S, h = Math.max(0, Math.round(P.pos.y - W.ground(P.pos.x, P.pos.z) - 1)); let t = '', c = col.ink;
-    if (P.ph === 'seat') t = TX('Seat ejected', 'Seggiolino espulso'); else if (P.ph === 'fall') t = TX('Free fall, ', 'Caduta libera, ') + h + ' m'; else if (P.ph === 'chute') t = TX('Parachute, ', 'Paracadute, ') + h + ' m'; else if (P.ph === 'bordo') { t = TX('Aboard the helicopter', 'A bordo dell’elicottero'); c = GRN; }
+    if (P.ph === 'seat') t = TX('Seat ejected', 'Seggiolino espulso'); else if (P.ph === 'fall') t = TX('Free fall, ', 'Caduta libera, ') + h + ' m'; else if (P.ph === 'chute') t = TX('Parachute, ', 'Paracadute, ') + h + ' m'; else if (P.ph === 'bordo') { t = TX('Aboard the helicopter', 'A bordo dell’elicottero'); c = GRN; } else if (P.ph === 'splat') { t = TX('Failed to eject', 'Lancio fallito'); c = FOE; }
     else { const H1 = G.planes.filter(q => q.alive && q.side === P.side && q.T.heli && q.ai && q.ai.P === P)[0]; if (H1) { const d = H1.pos.distanceTo(P.pos); t = TX('Helicopter inbound: ', 'Elicottero in arrivo: ') + km(d); c = GRN; proj(w.copy(H1.pos), cam, A); if (seen(A) && A.y > roof(A.x)) path(() => { X.moveTo(A.x - 6, A.y - 22); X.lineTo(A.x, A.y - 15); X.lineTo(A.x + 6, A.y - 22); }, GRN, 2); } else t = TX('Waiting for rescue', 'In attesa dei soccorsi'); }
     text(t, cx, y, c, 16);
   }
@@ -371,7 +371,7 @@
      time to go, what its sensors say, and its path from the side with the missile on it; for a few seconds after the end, how close it came */
   function kinz(p) {
     const Z = G.KINZ, w = Z.held(p), m = Z.up(p), e = !m && Z.last && performance.now() - Z.last.t < 7000 ? Z.last : null; if (!w && !m && !e) return;
-    const q = box(), k = I.k, wd = 138 * k, ht = (m ? 126 : 86) * k, x = q.x1 - 2 * q.q - 8 * k - wd - q.gyro, y = G.pipKind ? G.pipBox.y + G.pipBox.h + 8 * k : q.y + Math.max(q.h, 84 * k) + 8 * k, c = LAWN, T = (s, u, v, sz = 11, al = 'left', mx = wd - 12 * k) => { X.font = '700 ' + sz * k + 'px ' + FONT; X.textAlign = al; X.fillStyle = c; X.fillText(s, u, v, mx); }, l = x + 6 * k, r = x + wd - 6 * k;
+    const q = box(), k = I.k, wd = 138 * k, ht = (m ? 126 : 86) * k, x = q.x1 - 2 * q.q - 8 * k - wd, y = G.pipKind ? G.pipBox.y + G.pipBox.h + 8 * k : q.y + Math.max(q.h, 84 * k) + 8 * k, c = LAWN, T = (s, u, v, sz = 11, al = 'left', mx = wd - 12 * k) => { X.font = '700 ' + sz * k + 'px ' + FONT; X.textAlign = al; X.fillStyle = c; X.fillText(s, u, v, mx); }, l = x + 6 * k, r = x + wd - 6 * k;
     X.fillStyle = p.west ? 'rgba(4,20,11,.66)' : 'rgba(28,14,3,.66)'; X.fillRect(x, y, wd, ht); X.lineWidth = 1.4; X.strokeStyle = c; X.strokeRect(x, y, wd, ht); let v = y + 14 * k; const row = (s, t, sz = 11) => { if (t) { T(t, r, v, sz, 'right', wd * .5); T(s, l, v, sz, 'left', wd * .5 - 8 * k); } else T(s, l, v, sz); v += 14 * k; };
     if (m) {
       row(m.tag || 'KINZHAL', m.hand && m.ph !== 4 ? TX('BY HAND', 'A MANO') : Z.PHASE[m.ph], 12); row('M ' + (m.mach || 0).toFixed(1), (m.pos.y / 1000).toFixed(1) + ' km'); const d = m.togo === undefined ? m.d0 : m.togo; row(m.what || TX('TARGET', 'BERSAGLIO')); row(TX('TO GO', 'MANCANO'), km(d) + (m.ph === 4 ? '' : '  ' + Math.ceil(d / Math.max(m.t < Z.BURN ? 900 : 500, m.speed)) + ' s')); row(TX('FUEL', 'CARBURANTE'), Math.ceil(Z.fuel(m) * 100) + '%'); row(m.st.slice(-2).join('  '), '', 9.5);
@@ -535,13 +535,19 @@
   const RL = .16;      // the allowed-error circle of the LOCK, against the height of the scope
   let vp = false; const PH = a => `rgba(${vp ? '252,174,30' : '124,252,0'},${a})`, loc = new V3(), qi = new THREE.Quaternion();
   /* drawn on the glass and, larger, on the instrument panel; z is the size of its lettering */
-  /* what a storm sends back to the radar: a small picture of the scope, worked out eight times a second and drawn over it. behind: from which range on, in each direction, there is too much storm in front to see anything else */
-  const EW = 72, EH = 54, behind = new Float32Array(EW).fill(1); let eC = null, eX, eI, eT = -1, eOn = false;
+  /* what a storm sends back to the radar: not its picture from above (that is the satellite map's) but rain, sand and snow as a radar hears them (G.meteo.echo). Grains that come and go, brighter where it is thick, weaker the more
+     of it lies in front, and behind it scattered false returns. Each grain is painted when the line goes over it and fades until the next pass, like the contacts; while the line stands still (LOCK, BORE) they are renewed at the same pace.
+     eK: what is really there, a few directions worked out at each frame; eV, eW: what has been painted and when */
+  const EW = 104, EH = 78, eK = new Float32Array(EW * EH), eV = new Float32Array(EW * EH), eW = new Float32Array(EW * EH).fill(-9); let eC = null, eX, eI, eT = -9, eCol = 0, eB = 0, eP = null, eOn = false;
   const echo = (p, N) => {
-    const now = performance.now(); if (now - eT < 120 && eT >= 0) return eOn; eT = now; if (!eC) { eC = document.createElement('canvas'); eC.width = EW; eC.height = EH; eX = eC.getContext('2d'); eI = eX.createImageData(EW, EH); } eOn = false; const dr = N.rng / EH, D = eI.data;
-    for (let i = 0; i < EW; i++) { const a = p.heading + ((i + .5) / EW * 2 - 1) * N.half, sn = Math.sin(a), cs = Math.cos(a); let T = 1; behind[i] = 1;
-      for (let j = 0; j < EH; j++) { const r = (j + .5) * dr, k = G.meteo.thick(p.pos.x + sn * r, p.pos.z - cs * r), f = ((EH - 1 - j) * EW + i) * 4 + 3; D[f] = k > .05 ? 235 * U.smooth(.06, .95, k) * (.4 + .6 * T) * (.68 + .32 * Math.random()) : 0; if (k > .05) { eOn = true; T *= Math.exp(-k * dr / 4200); if (T < .5 && behind[i] === 1) behind[i] = (j + 1) / EH; } } }
-    if (eOn) { eX.globalCompositeOperation = 'source-over'; eX.putImageData(eI, 0, 0); eX.globalCompositeOperation = 'source-in'; eX.fillStyle = PH(1); eX.fillRect(0, 0, EW, EH); } return eOn;
+    const now = G.env.uTime.value, dt = now - eT; if (dt === 0) return eOn; eT = now; if (!eC) { eC = document.createElement('canvas'); eC.width = EW; eC.height = EH; eX = eC.getContext('2d'); eI = eX.createImageData(EW, EH); } const dr = N.rng / EH, D = eI.data, all = dt < 0 || dt > .5 || eP !== p; eP = p; if (all) { eW.fill(-9); eB = beamAt; }
+    for (let n = all ? EW : 8; n--;) { const i = eCol = (eCol + 1) % EW, a = p.heading + ((i + .5) / EW * 2 - 1) * N.half, sn = Math.sin(a), cs = Math.cos(a); let T = 1, met = false;
+      for (let j = 0; j < EH; j++) { const r = (j + .5) * dr, k = G.meteo.echo(p.pos.x + sn * r, p.pos.z - cs * r); eK[j * EW + i] = k > .04 ? k * (.3 + .7 * T) : met && T < .72 ? -.1 * (1 - T) : 0; if (k > .04) { met = true; T *= Math.exp(-k * dr / 3800); } } }      // under zero: nothing there, but behind the storm something false may be heard
+    const c = Math.cos(p.bank), s = -Math.sin(p.bank), q = box(), pad = q.W * .12, H1 = (q.h - pad) / (q.W - pad), den = Math.abs(c) + H1 * Math.abs(s), still = p.bore || p.lock && p.rmode !== 'tws', was = eB, pace = dt / 1.2, A4 = vp ? [252, 174, 30] : [124, 252, 0]; eB = beamAt; eOn = false; let last = 0;
+    for (let j = 0; j < EH; j++) { const h = H1 * (1 - 2 * (j + .5) / EH) * s; for (let i = 0; i < EW; i++) { const n = j * EW + i, f = ((EH - 1 - j) * EW + i) * 4; let hit = all; if (!hit) if (still) hit = Math.random() < pace; else { const u = (((i + .5) / EW * 2 - 1) * c + h) / den; hit = (was - u) * (beamAt - u) <= 0; }
+      if (hit) { const k = eK[n], g = Math.sqrt(-Math.log(1 - Math.random() * .98)); last = last * .35 + g * .65; eV[n] = k > 0 ? U.smooth(.1, .95, k * (.35 + .8 * last)) : Math.random() < -k ? .25 + Math.random() * .45 : 0; eW[n] = now; }
+      const age = now - eW[n], v = eV[n] * (age > 3.2 ? 0 : 1 - .24 * age); if (v > .03) { eOn = true; D[f] = A4[0]; D[f + 1] = A4[1]; D[f + 2] = A4[2]; D[f + 3] = 205 * v; } else D[f + 3] = 0; } }
+    if (eOn) eX.putImageData(eI, 0, 0); return eOn;
   };
   const scopeOn = H.scopeOn = (X, p, x, y, wd, ht, z) => {
     vp = !p.west; const N = G.radarOf(p), on = p.rpow && !p.dmg.elec && p.rpm > .3, mode = p.airR ? 'rws' : p.rmode, ir = p.irst, tws = mode === 'tws', now = G.env.uTime.value, px = wd * .06, X0 = x + px, Y1 = y + ht - px, w = wd - 2 * px, h = ht - 2 * px, at = az => X0 + w * (az + 1) / 2, up = r => Y1 - h * r, ln = z * .1, tx = (s, u, v, al = 'left', c = PH(.85)) => { X.font = '700 ' + z + 'px ' + FONT; X.textAlign = al; X.fillStyle = c; X.fillText(s, u, v); };
@@ -552,9 +558,8 @@
     { const dy = U.clamp(p.climb, -.6, .6) * h * .55, tilt = -p.bank; X.save(); X.beginPath(); X.rect(x, y, wd, ht); X.clip(); X.translate(X0 + w / 2, y + ht / 2 + dy); X.rotate(2 * tilt); X.beginPath(); for (const i of [-1, 1]) { X.moveTo(i * w * .14, 0); X.lineTo(i * w * .4, 0); } X.lineWidth = Math.max(.7, ln * .7); X.strokeStyle = PH(.34); X.stroke(); X.restore(); }      // artificial horizon: turns twice as far as the aircraft rolls; the sweep and the contacts lean as far as it does
     if (!ir && G.inClutter(p) && !p.ground) { for (let i = 0; i < 70; i++) { X.fillStyle = PH(.12 + Math.random() * .4); X.fillRect(X0 + Math.random() * w, Y1 - h * Math.random() ** 2.2, z * .25, ln); } }      // nothing but the ground coming back
     { const n = Math.round(110 * G.meteo.inside(p.pos)); for (let i = 0; i < n; i++) { X.fillStyle = PH(.12 + Math.random() * .5); X.fillRect(X0 + Math.random() * w, Y1 - h * Math.random(), z * (.15 + Math.random() * .5), ln); } }      // a storm: static
-    /* a storm ahead: it comes back with its own shape (G.meteo.thick, the same clouds as on the satellite map), strong where they are thick, weaker the more of it lies in front; behind it only static. From above its clouds less */
-    if (!ir && !p.ground) { const k = p.pos.y < G.meteo.high() ? 1 : .35; if (echo(p, N)) { X.save(); X.beginPath(); X.rect(X0, y + px, w, h); X.clip(); X.imageSmoothingEnabled = true; X.globalAlpha = .35 + .65 * k; X.drawImage(eC, X0, Y1 - h, w, h); X.restore(); }
-      for (let i = 0; i < EW; i += 2) { const r0 = behind[i]; if (r0 >= 1) continue; const az = (i + 1) / EW * 2 - 1; for (let j = 0, n = (Math.random() + 7 * (1 - r0)) * k; j < n; j++) { X.fillStyle = PH(.15 + Math.random() * .5); X.fillRect(at(az + (Math.random() - .5) * 4 / EW) - z * .15, up(r0 + (1 - r0) * Math.random()), z * (.15 + Math.random() * .35), ln); } } }
+    /* a storm ahead (echo): from above its clouds less */
+    if (!ir && !p.ground && echo(p, N)) { X.save(); X.beginPath(); X.rect(X0, y + px, w, h); X.clip(); X.imageSmoothingEnabled = true; X.globalAlpha *= p.pos.y < G.meteo.high() ? 1 : .45; X.drawImage(eC, X0, Y1 - h, w, h); X.restore(); }
     if (!ir) { const c = Math.abs(Math.cos(p.bank)), s = Math.abs(Math.sin(p.bank)), half = (w * c + h * s) / 2, L = Math.hypot(w, h), g = beamAt * half; X.save(); X.beginPath(); { const g = G.gated(p) && !p.lock ? G.gateAt(p) : null; X.rect(g ? at(g.az0) - ln : X0, y + px, g ? at(g.az1) - at(g.az0) + 2 * ln : w, h); } X.clip(); X.translate(X0 + w / 2, y + ht / 2); X.rotate(-p.bank); const dir = tws ? G.tw.dir : p.lock || p.bore ? 0 : sw < 1 ? 1 : -1; if (tws) { X.setLineDash([z * .25, z * .25]); X.beginPath(); for (const i of [-1, 1]) { const u = U.clamp((G.tw.mid + i * G.tw.sec) / N.half, -1, 1) * half; X.moveTo(u, -L / 2); X.lineTo(u, L / 2); } X.lineWidth = Math.max(.7, ln * .7); X.strokeStyle = PH(.4); X.stroke(); X.setLineDash([]); } for (let i = 0; i < 7; i++) { const u = g - dir * i * w * .014; if (Math.abs(u) > half + ln) continue; X.fillStyle = PH(i ? .22 - i * .03 : .7); X.fillRect(u - ln * .5, -L / 2, i ? w * .014 : ln, L); } X.restore(); }
     const L = p.lock; if (ir) for (const [e, m] of marks) {      // a warm spot, bigger the stronger it comes in; one held has its brackets
       const u = at(m.az), v = up(m.r), r = z * U.clamp(.16 + .12 * (G.irTracks.get(e) || 1), .2, .5), g = X.createRadialGradient(u, v, 0, u, v, r * 1.7); g.addColorStop(0, '#fff'); g.addColorStop(.35, PH(.95)); g.addColorStop(1, PH(0)); X.fillStyle = g; X.beginPath(); X.arc(u, v, r * 1.7, 0, 7); X.fill();
@@ -669,8 +674,8 @@
     tri(at, col.ink); tri(at + U.clamp(q.t * 1.5, -14, 50) * near * D, col.ink); if (q.t < .1 && q.t > -.9 && Math.abs(q.off) < 70) text(TX('RELEASE', 'SGANCIA'), x, y + r * 1.24 + 20 * S, RED, 19);
   }
   function around(p) { if (p.dmg.elec > 1) return; const q = box(), r = q.q, x = q.x1 - r, y = q.y + q.h + 8 * I.k + r; warnOn(X, p, x, y, r); }
-  /* with the gyroscope on, a small red square left of the all-round set: the dot is the stick the phone is holding (right with a roll to the right, down when pulling), never out of it */
-  function gyroDot() { const q = box(), k = I.k, a = 34 * k, x = q.x1 - 2 * q.q - 8 * k - a, y = q.y + q.h + 8 * k + q.q - a / 2, m = a / 2 - 4 * k; X.strokeStyle = X.fillStyle = FOE; X.lineWidth = Math.max(1, 1.4 * k); X.strokeRect(x, y, a, a); X.beginPath(); X.arc(x + a / 2 + U.clamp(G.gyro.x, -1, 1) * m, y + a / 2 + U.clamp(G.gyro.y, -1, 1) * m, 2.6 * k, 0, 7); X.fill(); }
+  /* with the gyroscope on, a very small red square right after the gyroscope's own button (#b-gyro in the css: 88 from the middle, 36 wide, 28 high): the dot is the stick the phone is holding (right with a roll to the right, down when pulling), never out of it */
+  function gyroDot() { const k = I.k, a = 17 * k, x = w0 / 2 + 130 * k, y = I.t + 14 * k - a / 2, m = a / 2 - 2.6 * k; X.strokeStyle = X.fillStyle = FOE; X.lineWidth = Math.max(1, 1.2 * k); X.strokeRect(x, y, a, a); X.beginPath(); X.arc(x + a / 2 + U.clamp(G.gyro.x, -1, 1) * m, y + a / 2 + U.clamp(G.gyro.y, -1, 1) * m, 1.9 * k, 0, 7); X.fill(); }
   /* ---------- things that want attention ---------- */
   /* about to hit the ground: the words on the glass and the alarm (07-audio) go by this */
   G.pullUp = p => !p.ground && !G.saving && !p.T.heli && p.vel.y < -12 && p.agl / -p.vel.y < 3.6 && p.gearK < .4 && p.tko <= 0;

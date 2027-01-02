@@ -37,7 +37,7 @@
   const pipShow = kind => {
     if (pk !== kind) { pk = kind; G.pipKind = kind; body.classList.toggle('haspip', !!kind); $('pip').classList.toggle('tv', kind === 'tv'); } if (!kind) return;
     $('pip').classList.toggle('las', kind === 'tv');      // the laser camera and the television one are white
-    const q = G.hud.box(), k = S.k, w = q.W, h = 86 * k, x = q.x1 - 2 * q.q - 8 * k - w - q.gyro, y = Math.max(q.y + q.h + 8 * k, S.e + 44 * k), s = $('pip').style;      // to the left of the all-round set, as big as the radar, clear of the EJECT handle
+    const q = G.hud.box(), k = S.k, w = q.W, h = 86 * k, x = q.x1 - 2 * q.q - 8 * k - w, y = Math.max(q.y + q.h + 8 * k, S.e + 44 * k), s = $('pip').style;      // to the left of the all-round set, as big as the radar, clear of the EJECT handle
     if (pbox.w !== w || pbox.y !== y || pbox.x !== x || pbox.h !== h) { Object.assign(pbox, { x, y, w, h }); s.left = x + 'px'; s.top = y + 'px'; s.width = w + 'px'; s.height = h + 'px'; }
   };
   const sightCam = (c, p) => { p.at([0, -p.T.len * .08, -p.T.len * .2], c.position); const s = G.sight.pos, d = c.position.distanceTo(s); mv.copy(p.vel).setY(0).normalize(); c.up.copy(mv); c.lookAt(s); c.up.set(0, 1, 0); c.fov = U.clamp(2 * Math.atan(620 / d) / U.D2R, 14, 60); };

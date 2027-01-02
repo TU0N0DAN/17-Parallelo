@@ -1,5 +1,5 @@
 # Dalle registrazioni di Vincenzo ricava i file di audio/: AIRBORNE (decollo dalla portaerei), PULL UP per l'USAF e per VPAF/Iraq, FLARE, EJECT, GEAR WARNING, LOCK, TWS, RWR MISSILE MIG, voce dell'R-77, WARNING F-16 e STINGER, taglio dei silenzi e volume.
-# fischio-loop.wav (bombe) e' il file originale, copiato com'e'. Uso: python3 strumenti/allarmi.py CARTELLA (con airborne.wav, pullup-new.wav, pullup-mig.wav, flare-mig.wav, flare-usa.wav, eject-mig.wav, gear-mig.wav, lock-f16.wav, lock-mig.wav, rwr-missile-mig.wav, launch-voice-mig.wav, warning-f16.wav, stinger.wav, sam-mig.wav, brk-mig.wav, eng-dmg-mig.wav, gear-dmg-mig.wav, hydro-mig.wav, fire-mig.wav, fuel-out-mig.wav, lowfuel-mig.wav, tws-lock.wav, tws-launch.wav a 22050 Hz mono)
+# fischio-loop.wav (bombe) e' il file originale, copiato com'e'. Uso: python3 strumenti/allarmi.py CARTELLA (con airborne.wav, pullup-new.wav, pullup-mig.wav, flare-mig.wav, flare-usa.wav, eject-mig.wav, gear-mig.wav, lock-f16.wav, lock-mig.wav, rwr-missile-mig.wav, launch-voice-mig.wav, warning-f16.wav, stinger.wav, sam-mig.wav, brk-mig.wav, eng-dmg-mig.wav, gear-dmg-mig.wav, hydro-mig.wav, fire-mig.wav, fuel-out-mig.wav, lowfuel-mig.wav, fire-usa.wav, gwarn-mig.wav, sonic-new.wav, tws-lock.wav, tws-launch.wav a 22050 Hz mono)
 import numpy as np, os, sys, wave
 H = lambda f: os.path.exists(os.path.join(I, f + '.wav'))      # si lavorano solo i file presenti nella cartella
 A = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'audio'); I = sys.argv[1]
@@ -20,9 +20,11 @@ for f, g, a, b in (('lock-f16', 'lock-f16', .09, 1.25), ('lock-mig', 'lock-mig',
     if not H(f): continue
     x, sr = rd(f + '.wav'); wr(g + '.wav', fade(x[int(a * sr):int(b * sr)], 40, 300), sr, .9)
 # voci dei guai sugli aerei russi (1/1/2027), dagli m4a di Vincenzo: via il decimo di secondo muto in testa e in coda, cosi' partono subito
-for f, a, b in (('sam-mig', .03, 2.5), ('brk-mig', .09, 4.9), ('eng-dmg-mig', .09, 2.98), ('gear-dmg-mig', .09, 2.69), ('hydro-mig', .09, 3.59), ('fire-mig', .09, 2.84), ('fuel-out-mig', .09, 3.71), ('lowfuel-mig', .09, 3.86)):
+for f, a, b in (('sam-mig', .03, 2.5), ('brk-mig', .09, 4.9), ('eng-dmg-mig', .09, 2.98), ('gear-dmg-mig', .09, 2.69), ('hydro-mig', .09, 3.59), ('fire-mig', .09, 2.84), ('fuel-out-mig', .09, 3.71), ('lowfuel-mig', .09, 3.86), ('fire-usa', .27, 2.74), ('gwarn-mig', .045, 3.08)):
     if not H(f): continue
     x, sr = rd(f + '.wav'); wr(f + '.wav', fade(x[int(a * sr):int(b * sr)], 40, 300), sr, .9)
+# boom sonico nuovo (2/1/2027): la registrazione di Vincenzo intera, al posto di quella del 31/12/2026
+if H('sonic-new'): x, sr = rd('sonic-new.wav'); wr('sonic-boom.wav', fade(x, 8, 800), sr, .98)
 # TWS: suonano in loop; il giro si chiude dove l'onda somiglia di piu' all'inizio, con una dissolvenza di 20 ms
 for f, a, b in (('tws-lock', 2.4, 3.3), ('tws-launch', 1.1, 1.62)):
     if not H(f): continue

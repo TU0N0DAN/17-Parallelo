@@ -12,7 +12,7 @@
     { const q = U.rng(W.gen.seed * 91 + 7), h = H(); tops = M.cells.map(c => { const l = [], put = (d, a, s, y) => { const w = q() * 6.28; l.push({ x: Math.cos(a) * d, y: h * y, z: Math.sin(a) * d, w, s, t: s * (.42 + q() * .16) }); };
       for (let k = 0; k < 46; k++) put(c.R * (.86 + q() * .16), k / 46 * 6.283 + q() * .1, 700 + q() * 600, .86 + q() * .16); for (let k = 0; k < 96; k++) put(c.R * .92 * Math.sqrt((k + .5) / 96), k * 2.39996, 900 + q() * 800, .93 + q() * .17); return l; }); } shoot();
   };
-  /* ---------- the storm from above: one picture of each, the same for the satellite map (M.photo) and for the echo on the radar (M.thick). Clouds wound into a spiral, torn at the edge. Over each whirlwind, and only there, a smaller spiral of its own
+  /* ---------- the storm from above: one picture of each, for the satellite map only (M.photo; the radar hears it another way, M.echo). Clouds wound into a spiral, torn at the edge. Over each whirlwind, and only there, a smaller spiral of its own
      with an eye in the middle (EYE), which goes where the whirlwind goes. Painted a few rows at a time while the game goes on; world axes, x to the right and z down, so that it turns anticlockwise as it should north of the equator ---------- */
   const PN = 384, PW = 1.3, SPIN = -.014, WHIRL = .46, EYE = [.04, .075], smooth = U.smooth;      // points a side, half side in radii, radians a second; how far the spiral round a whirlwind reaches and where its eye ends, in radii of the storm
   const shoot = () => { shots = M.cells.map((c, i) => ({ c, d: new Float32Array(PN * PN), h: new Float32Array(PN * PN), row: 0, img: null, cv: null, shade: null, o: U.hash(W.gen.seed, i + 77) * 300 })); if (M.twisters.length) shots.push({ vort: true, d: new Float32Array(PN * PN), h: new Float32Array(PN * PN), row: 0, img: null, cv: null, o: U.hash(W.gen.seed, 99) * 300 }); };
@@ -45,8 +45,13 @@
     X.globalCompositeOperation = 'destination-out'; for (const [x, y] of own) { const r = EYE[1] / PW * n2, g = X.createRadialGradient(x, y, EYE[0] / PW * n2 * .8, x, y, r); g.addColorStop(0, '#000'); g.addColorStop(1, 'rgba(0,0,0,0)'); X.fillStyle = g; X.fillRect(x - r, y - r, 2 * r, 2 * r); }
     const Y = q.shade.getContext('2d'); Y.globalCompositeOperation = 'source-over'; Y.clearRect(0, 0, PN, PN); Y.drawImage(q.out, 0, 0); Y.globalCompositeOperation = 'source-in'; Y.fillStyle = '#060c12'; Y.fillRect(0, 0, PN, PN); return { cv: q.out, shade: q.shade, half: PW * c.R, n: PN };
   };
-  /* how thick the clouds are over a place, 0 to 1 */
-  M.thick = (x, z) => { let k = 0; for (const q of shots) { if (q.vort) continue; const c = q.c, dx = (x - c.x) / c.R, dz = (z - c.z) / c.R, r = Math.hypot(dx, dz); if (r > PW) continue; if (!q.cv) { k = Math.max(k, 1 - smooth(.75, 1.05, r)); continue; } const t = -SPIN * (G.time || 0), ct = Math.cos(t), st = Math.sin(t), i = ((dx * ct - dz * st) / PW + 1) * PN / 2 | 0, j = ((dx * st + dz * ct) / PW + 1) * PN / 2 | 0; if (i >= 0 && j >= 0 && i < PN && j < PN) k = Math.max(k, Math.min(1, q.d[j * PN + i])); } for (const w of M.twisters) { const r = Math.hypot(x - w.x, z - w.z) / w.c.R; if (r < WHIRL) k = Math.max(k, 1 - smooth(.14, WHIRL * .85, r)) * smooth(EYE[0], EYE[1], r); } return k; };
+  /* what a radar hears of the storm over a place, 0 to 1: rain, snow or sand in the air, not the clouds of the picture. A ragged patch as wide as the storm, thin at the border, with thick knots inside that slowly change, and the strongest echo
+     of all where a whirlwind carries earth and wreckage about */
+  M.echo = (x, z) => {
+    let k = 0; const t = (G.time || 0) * .012;
+    M.cells.forEach((c, i) => { const dx = x - c.x, dz = z - c.z, r = Math.hypot(dx, dz) / c.R; if (r > 1.25) return; const o = i * 37 + W.gen.seed % 97, a = U.fbm(dx / 2100 + o, dz / 2100 + t, 3), b = U.fbm(dx / 950 - t * 1.6, dz / 950 + o, 3); k = Math.max(k, (1 - smooth(.62, 1.02, r + (a - .5) * 1.1)) * (.3 + .2 * (1 - Math.min(1, r)) + .75 * smooth(.42, .68, b))); });
+    for (const w of M.twisters) { const r = Math.hypot(x - w.x, z - w.z); if (r < 900) k = Math.max(k, 1.1 * (1 - smooth(250, 900, r))); } return Math.min(1, k);
+  };
   const place = () => {
     deal(); const t = G.time || 0;
     for (const c of M.cells) { c.x = c.x0 + c.ax * Math.sin(c.w * t + c.ph); c.z = c.z0 + c.az * Math.cos(c.w * .7 * t + c.ph); }
@@ -114,8 +119,9 @@
     /* what the whirlwind tears off the ground */
     for (const q of M.twisters) {
       if (Math.hypot(q.x - G.camPos.x, q.z - G.camPos.z) > 11000 || (q.puff -= dt) > 0) continue; q.puff = .09;
-      const a = R(6.28), r = R(50, 190), x = q.x + Math.cos(a) * r, z = q.z + Math.sin(a) * r, wet = W.isWater(x, z);
-      fx.puff(x, W.ground(x, z) + R(4, 30), z, -Math.sin(a) * R(50, 90), R(10, 45), Math.cos(a) * R(50, 90), R(14, 26), R(40, 80), R(1.6, 3), wet ? 0xc6d4da : W.iraq ? 0xb8945c : 0x57493a, wet ? 0xe4edf0 : W.iraq ? 0xd2b582 : 0x77736b, { drag: .7 });
+      const wet = W.isWater(q.x, q.z); for (let i = 0; i < 2; i++) { const a = R(6.28), r = R(45, 190), x = q.x + Math.cos(a) * r, z = q.z + Math.sin(a) * r;      // low and not too big, or it hides the wreckage
+      fx.puff(x, W.ground(x, z) + R(0, 14), z, -Math.sin(a) * R(50, 90), R(3, 22), Math.cos(a) * R(50, 90), R(5, 10), R(16, 34), R(1.2, 2.4), wet ? 0xc6d4da : W.iraq ? 0xb8945c : 0x57493a, wet ? 0xe4edf0 : W.iraq ? 0xd2b582 : 0x77736b, { drag: .7 }); }
+      if (!wet) { const e = R(6.28), u = q.x + Math.cos(e) * R(20, 120), v = q.z + Math.sin(e) * R(20, 120), g = W.ground(u, v); for (let i = 0; i < 3; i++) fx.puff(u + R(-20, 20), g + 2, v + R(-20, 20), -Math.sin(e) * R(30, 70), R(25, 70), Math.cos(e) * R(30, 70), R(1.5, 3.5), R(3, 6), R(1, 2), W.iraq ? 0x8a6a3c : 0x3a2f24, W.iraq ? 0xa8854f : 0x4f4438, { grav: 22, drag: .3 }); }      // clods of earth
     }
   };
 
@@ -143,11 +149,37 @@
     if (roofed === dealt) return; roofed = dealt; const m4 = new THREE.Matrix4(), q = new THREE.Quaternion();
     tops.forEach((l, i) => { const I = roofs[i]; I.mesh.count = 0; for (const o of l) { q.setFromAxisAngle(UP, o.w); I.add(m4.compose(new V3(o.x, o.y, o.z), q, new V3(o.s, o.t, o.s))); } });
   };
+  /* ---------- the wreckage a whirlwind carries: trunks torn up with their roots, planks, sheets of roofing, beams, drums, crates, boulders. Each piece goes round on its own way, thrown up and falling back, tumbling; some only scrape along
+     the ground. Where everything is comes from the clock: nothing to keep, the same for everybody ---------- */
+  const PC = 210, junk = []; let junkOf = null;
+  const scrapKinds = () => {
+    const mk = f => { const g = new G.GB(); f(g); return g.geo(); }, wood = 0x6b4d31, bark = 0x4a3a2a, leaf = W.iraq ? 0x6f7a3c : 0x3f5f2c;
+    return [
+      [mk(g => { g.beam([0, 0, 6.5], [0, 0, -5], .95, bark, .6); for (let i = 0; i < 5; i++) { const a = i * 1.257; g.beam([0, 0, 6.2], [Math.cos(a) * 1.7, Math.sin(a) * 1.7, 7.9], .34, 0x5b4128); } for (let i = 0; i < 6; i++) { const a = i * 1.05 + .4, z = -2.4 - (i % 3) * 1.3; g.beam([0, 0, z], [Math.cos(a) * 2.6, Math.sin(a) * 2.6, z - 1.9], .28, bark); g.box(Math.cos(a) * 2.7, Math.sin(a) * 2.7, z - 2.1, 2.1, 1.7, 1.9, leaf, .6, .7); } }), .16, 1.15],
+      [mk(g => { g.box(0, -.06, 0, .55, .13, 5.4, wood); g.box(.1, .09, .9, .5, .12, 3.9, 0x86643f); }), .25, 1.1],
+      [mk(g => { for (let i = 0; i < 7; i++) { const x = (i - 3) * .72, y = .035 * (i - 3) ** 2, e = .035 * (i - 2) ** 2; g.quad([x, y, -3], [x, y, 3], [x + .36, y + .2, 3], [x + .36, y + .2, -3], 0x9aa0a0); g.quad([x + .36, y + .2, -3], [x + .36, y + .2, 3], [x + .72, e, 3], [x + .72, e, -3], i % 3 ? 0x7f8585 : 0x8c5a3a); } }), .25, 1.35],
+      [mk(g => { g.beam([-2.6, 0, 0], [2.6, .3, 0], .42, wood); g.beam([-2.6, 0, 0], [.2, 2.3, 0], .36, wood); g.beam([2.6, .3, 0], [.2, 2.3, 0], .36, 0x5d4229); g.beam([0, .15, 0], [.2, 2.3, 0], .28, wood); }), .09, 1.3],
+      [mk(g => { g.beam([0, 0, -1], [0, 0, 1], 1.25, W.iraq ? 0x2f5f78 : 0x7c3a26); g.beam([0, 0, -.38], [0, 0, -.28], 1.36, 0x3d3a36); g.beam([0, 0, .3], [0, 0, .4], 1.36, 0x3d3a36); }), .08, 1],
+      [mk(g => { g.box(0, -.8, 0, 1.7, 1.6, 1.7, 0x8f6f45); for (const s of [-1, 1]) g.beam([s * .88, -.8, -.8], [s * .88, .8, .8], .2, 0x5f4529); }), .08, .9],
+      [mk(g => { g.box(0, -.7, 0, 1.9, 1.3, 1.5, W.iraq ? 0xa98a5c : 0x6e6a62, .7, .6); g.box(.3, -1, .2, 1.3, 1.1, 1.9, W.iraq ? 0x94764c : 0x5c5850, .8, .8); }), .09, 1]
+    ];
+  };
+  const wreckage = cam => {
+    if (junkOf !== dealt) { for (const k of junk) { G.scene.remove(k.I.mesh); k.I.mesh.geometry.dispose(); } junk.length = 0; junkOf = dealt; if (!M.twisters.length) return; const m = wreckage.m || (wreckage.m = G.mat({ double: true })); let at = 0;
+      for (const [geo, share, size] of scrapKinds()) { const n = Math.round(PC * share); junk.push({ I: new G.Inst(geo, m, n * 2, G.scene, G.SENSE.building), n, at, size }); at += n; } }
+    if (!junk.length) return; const near = M.twisters.map(q => ({ q, d: Math.hypot(q.x - cam.x, q.z - cam.z) })).filter(e => e.d < 9000).sort((a, b) => a.d - b.d).slice(0, 2), t = env.uTime.value, part = [.35, .65, 1][G.fine()];
+    for (const k of junk) { let n = 0; for (const { q } of near) for (let i = 0; i < k.n * part; i++) {
+      const id = k.at + i, a = U.hash(id, 1), b = U.hash(id, 2), c = U.hash(id, 3), low = c < .5, span = low ? 7 + 6 * b : 6 + 8 * b, s = (t / span + a * 9) % 1, up = low ? Math.max(0, Math.sin(s * 25 + a * 6)) * 5 : Math.sin(Math.PI * Math.min(1, s * 1.08)) ** 1.3 * (45 + 300 * b * b),
+        r = (low ? 42 + 130 * a * a : 40 + 70 * a + up * .22) * (low ? 1 + .25 * Math.sin(t * .7 + id) : 1), an = a * 43 + (Math.floor(t / span + a * 9) * 2.4) + t * (low ? 62 : 88) / r, x = q.x + Math.cos(an) * r, z = q.z + Math.sin(an) * r; if (W.isWater(x, z) && b < .8) continue;
+      jp.set(x, (up < 60 ? W.ground(x, z) : W.ground(q.x, q.z)) + up + k.size * 1.2, z); jq.setFromEuler(je.set(low ? Math.sin(t * 2 + id) * .5 : t * (1.3 + 2.4 * b) + id, -an + a * 3, low ? Math.sin(t * 3.1 + id) * .6 : t * (1 + 2 * c) + id * 2)); js.setScalar(k.size * (.8 + .9 * U.hash(id, 4)) * 2); if (n < k.I.cap) { k.I.mesh.setMatrixAt(n, jm.compose(jp, jq, js)); n++; }
+    } k.I.mesh.count = n; k.I.mesh.visible = n > 0; k.I.mesh.instanceMatrix.needsUpdate = true; }
+  };
+  const jp = new V3(), jq = new THREE.Quaternion(), js = new V3(), je = new THREE.Euler(), jm = new THREE.Matrix4();
   const UP = new V3(0, 1, 0), saved = [new THREE.Color(), new THREE.Color()];
   /* before the world is drawn; on: false in the menu */
   M.show = (on, cam) => {
     const S = [env.uStorm0.value, env.uStorm1.value];
-    if (!on) { env.uMurk.value = 0; for (const s of S) s.w = 0; for (const q of M.twisters) if (q.mesh) q.mesh.visible = false; for (const I of roofs) I.mesh.visible = false; return; }
+    if (!on) { env.uMurk.value = 0; for (const s of S) s.w = 0; for (const q of M.twisters) if (q.mesh) q.mesh.visible = false; for (const I of roofs) I.mesh.visible = false; for (const k of junk) k.I.mesh.visible = false; return; }
     place(); const col = env.uStormCol.value, f = env.uFogCol.value, lum = U.clamp((f.r * .3 + f.g * .59 + f.b * .11) * 1.25, .2, 1.05);
     col.setRGB(...(W.snow ? [.8, .84, .9] : W.iraq ? [.78, .6, .38] : [.31, .36, .42])).multiplyScalar(lum); col.r += flash * .5; col.g += flash * .55; col.b += flash * .7; const up = M.aloft(cam); env.uStormH.value = H() * (1 + 1.6 * up); roof();      // up: in the clouds on top, the storm closes in all round and their sides melt into it
     roofCol.value.copy(col).multiplyScalar(1.12); veil.value = up; M.cells.forEach((c, i) => { const e = roofs[i].mesh; e.visible = up < .97; e.matrix.setPosition(c.x, 0, c.z); e.matrixWorldNeedsUpdate = true; });
@@ -156,6 +188,7 @@
     for (const q of M.twisters) {
       if (!q.mesh) q.mesh = funnel(); const u = q.mesh.material.uniforms; u.uPos.value.set(q.x, W.ground(q.x, q.z) - 4, q.z); u.uH.value = q.h; u.uSeed.value = q.seed; u.uCol.value.setRGB(...(W.iraq ? [.62, .46, .27] : [.2, .23, .26])); q.mesh.visible = Math.hypot(q.x - cam.x, q.z - cam.z) < 30000;
     }
+    wreckage(cam);
     /* under it the sun goes out, and lightning lights everything up for an instant */
     const k = M.inside(cam), sun = env.uSunCol.value, sky = env.uSky.value; saved[0].copy(sun); saved[1].copy(sky); M.lit = true;
     sun.multiplyScalar(1 - (W.modern ? .35 : .65) * k); sky.multiplyScalar(1 - (W.modern ? .1 : .3) * k); sky.r += flash * .5; sky.g += flash * .55; sky.b += flash * .7;

@@ -32,7 +32,7 @@
     }
     const q = E.requestPermission ? E : M && M.requestPermission ? M : null; if (q) { let r = ''; try { r = await q.requestPermission(); } catch (e) { return 'assente'; } if (r !== 'granted') return 'negato'; }
     if (!on) { on = true; heard = 0; addEventListener('deviceorientation', tilt); } for (let i = 0; i < 12 && !heard; i++) await wait(100);
-    if (!heard) { Y.off(); return 'assente'; } Y.live = true; Y.centre(); document.body.classList.add('tilt'); return '';
+    if (!heard) { Y.off(); return 'assente'; } Y.live = true; Y.centre(); document.body.classList.add('tilt'); if (G.ui && G.ui.stickUp) G.ui.stickUp(); return '';
   };
   /* sensors that fall silent must not leave the stick deflected */
   setInterval(() => { if (Y.live && performance.now() - heard > 1500) Y.x = Y.y = 0; }, 500);

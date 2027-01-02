@@ -53,8 +53,8 @@
     for (const w of M.twisters) { const r = Math.hypot(x - w.x, z - w.z); if (r < 900) k = Math.max(k, 1.1 * (1 - smooth(250, 900, r))); } return Math.min(1, k);
   };
   const place = () => {
-    deal(); const t = G.time || 0;
-    for (const c of M.cells) { c.x = c.x0 + c.ax * Math.sin(c.w * t + c.ph); c.z = c.z0 + c.az * Math.cos(c.w * .7 * t + c.ph); }
+    deal(); const t = G.time || 0, far = G.tut && G.tut.on ? 3e5 : 0;      // in the tutorial the weather is fine: the storms are far away
+    for (const c of M.cells) { c.x = far + c.x0 + c.ax * Math.sin(c.w * t + c.ph); c.z = c.z0 + c.az * Math.cos(c.w * .7 * t + c.ph); }
     for (const q of M.twisters) { const a = q.a + q.w * t, d = q.c.R * q.d; q.x = q.c.x + Math.cos(a) * d + 250 * Math.sin(t * .11 + q.seed); q.z = q.c.z + Math.sin(a) * d + 250 * Math.cos(t * .09 + q.seed); }
   };
   /* how deep a point is in the clouds on top of a storm, 0 to 1: in there it is the same storm as underneath */

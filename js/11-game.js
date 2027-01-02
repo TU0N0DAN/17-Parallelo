@@ -29,8 +29,8 @@
      Helicopters have none of this: only what the crew can see ---------- */
   G.RADAR = { us: { rng: 46300, half: 55 * U.D2R, unit: 1852, u: 'nm', far: 25, div: 5 }, vp: { rng: 20000, half: 55 * U.D2R, unit: 1000, u: 'km', far: 20, div: 4 } };
   G.TAG = 18520; G.ACQ = 1.4; G.LOW = 150; G.contacts = new Set(); G.foil = []; G.gaze = null;
-  G.STEALTH = 1000; G.low = p => p.ground || p.pos.y < G.LOW;      // metres above the sea, not above the ground below
-  G.inClutter = p => p.ground || p.pos.y < (p.T && p.T.stealth ? G.STEALTH : G.LOW);      // no radar sees it: a stealth aircraft up to 1000 m, any other up to G.LOW. G.low: too low for its own radar to work
+  G.STEALTH = 1500; G.low = p => p.ground || p.pos.y < G.LOW;      // metres above the sea, not above the ground below
+  G.inClutter = p => p.ground || p.pos.y < (p.T && p.T.stealth ? G.STEALTH : G.LOW);      // no radar sees it: a stealth aircraft up to 1500 m, any other up to G.LOW. G.low: too low for its own radar to work
   /* IRMAX: 5 nm, as far as a heat seeker's motor carries it. ASE: how far off the nose a target may be for a Sparrow to be steered well, the circle on the scope */
   /* IRC: the ring of the heat seeker, the same in every view: small enough to stay clear of the aircraft seen from behind and to fit the glass in the cockpit. offRing: how far from its centre the player sees a target */
   G.IRC = 6 * U.D2R; G.ircNow = () => G.viewNow === 'cabina' ? 10 * U.D2R : G.IRC; const rg = new V3(), rh = new V3(); G.offRing = (p, e) => { const c = G.viewNow === 'insegui' || G.viewNow === 'cabina' ? G.camPos : p.pos; rg.copy(p.pos).addScaledVector(p.f, 1400).sub(c); rh.copy(e.pos).sub(c); return rg.angleTo(rh); };
@@ -363,7 +363,7 @@
   G.start = o => {
     G.warShow = 0;
     const T = G.TYPES[G.resolveType(o.type, o.year)]; if (o.mode === 'duello' && (T.big || T.heli)) o.mode = 'battaglia';
-    G.clear(); G.cfg = o; G.side = o.side; G.mode = o.mode; G.level = G.LEVELS[o.level]; G.levelKey = o.level; W.reset(o.year);
+    G.tut.stop(); G.clear(); G.cfg = o; G.side = o.side; G.mode = o.mode; G.level = G.LEVELS[o.level]; G.levelKey = o.level; W.reset(o.year);
     G.force = { us: 100, vp: 100 }; G.time = 0; G.over = null; G.wave = 0; G.waveT = 2; G.stats = tally();
     G.sp = clocks(); G.raze = RAZE(o.side); G.groundFire = o.mode === 'battaglia' || o.mode === 'mare'; G.state = 'play'; if (G.net.begin) G.net.begin(); if (!G.tour) G.newTour(); G.tour.online = !!G.net.on; WAR.start(o);
     G.spawnPlayer(o.type, o.start);
@@ -371,7 +371,8 @@
     else if (o.mode === 'battaglia' || o.mode === 'aria' || o.mode === 'mare') {
       const foe = o.side === 'us' ? 'vp' : 'us', air = o.start === 'volo';
       for (let i = 0; i < 2; i++) fighter(o.side, i + 1, 2.2 - i * 1.6, air && AIR[o.side]); for (let i = 0; i < 3; i++) fighter(foe, i, 3 - i * 1.3, air && AIR[foe]); if (air && !(inSea() && o.side === 'vp')) bomber('vp', AIR.vp); if (inWar()) { first52(); orders(6.5); } else if (inSea()) orders(6.5);
-    } else if (o.mode === 'libero') { drones(); G.say(TX('Free flight: unlimited ammo, nobody shoots', 'Volo libero: munizioni infinite, nessuno spara'), 'radio', 5); }
+    } else if (o.lesson !== undefined) G.tut.begin(o.lesson);      // a mission of the tutorial (11b-tutorial): free flight with something to do
+    else if (o.mode === 'libero') { drones(); G.say(TX('Free flight: unlimited ammo, nobody shoots', 'Volo libero: munizioni infinite, nessuno spara'), 'radio', 5); }
     else G.say(TX('Dogfight: ever larger waves', 'Duello: ondate sempre più numerose'), 'radio', 5);
     if (G.net.on) G.net.begun();
   };
@@ -396,7 +397,7 @@
   /* in Ukraine the capital waits for the other city: Odessa first, then Kyiv (W.nextCity, 05-sites) */
   G.locked = o => !!o && inWar() && (o.kind === 'città' ? !G.open('us') || o !== W.nextCity() || !!G.over && !WAR.done : isBase(o) && (!G.open('vp') || !!G.over && !WAR.done));
   /* the objective worth a yellow mark at any distance: the battle's one, and whichever of the two last ones can be destroyed. In free flight the city */
-  G.prime = o => inWar() ? o === WAR.goal || (o.kind === 'città' || isBase(o)) && !G.locked(o) : inSea() ? o === G.seaGoal(G.side) : o.kind === 'città' && !inAir();
+  G.prime = o => G.tut.on ? o === G.tut.goal : inWar() ? o === WAR.goal || (o.kind === 'città' || isBase(o)) && !G.locked(o) : inSea() ? o === G.seaGoal(G.side) : o.kind === 'città' && !inAir();
   G.baseLeft = () => { const l = baseParts(); return l.length ? l.reduce((s, o) => s + o.left, 0) / l.length : 0; };
   let warnedAt = -9; G.warLocked = o => { const t = performance.now() / 1000; if (G.over || t - warnedAt < 8) return; warnedAt = t; G.say((o.kind === 'città' ? o.name : TX(W.BASE.us.name + ' Air Base', 'La base di ' + W.BASE.us.name)) + TX(': can only be destroyed after ', ': si può distruggere solo dopo ') + (o.kind === 'città' && o !== W.nextCity() ? W.nextCity().name : WAR.n + TX(' battles won', ' battaglie vinte')), 'warn', 3); };
   /* the lot: indices in W.objectives, which come out the same on every phone. Not the column beside the American base: it would be gone before anybody could come */
@@ -508,7 +509,7 @@
   const direct = dt => {
     G.time += dt;
     for (let i = G.planes.length - 1; i >= 0; i--) { const p = G.planes[i]; if (!p.alive || p.gone) { if (p.gone && p.alive) p.dispose(); G.planes.splice(i, 1); } }
-    if (G.over || G.net.client) return; if (G.mode !== 'duello') G.directRescue(dt);
+    if (G.over || G.net.client) return; if (G.tut.on) G.tut.step(dt); if (G.mode !== 'duello') G.directRescue(dt);
     if (inWar() || inRace()) {
       for (const s of ['us', 'vp']) {
         const S = G.sp[s], mine = s === G.side, n = (mine ? 2 : 2 + (G.levelKey === 'recluta' ? 0 : 1)) + (inAir() ? 1 : 0), k = slack(s); S.f -= dt / k; S.b -= dt / k;
@@ -518,7 +519,7 @@
       }
     } else if (G.mode === 'duello' && G.player && G.player.alive && G.player.flown && G.player.agl > 200) {
       if (!G.planes.some(p => p.alive && p.side !== G.side)) { G.waveT -= dt; if (G.waveT <= 0) { G.wave++; G.waveT = 5; const n = Math.min(4, 1 + (G.wave / 2 | 0)), p = G.player, us = G.side === 'us'; if (G.wave > 1) { p.load(); G.stats.score += 150 * (G.wave - 1); G.say(TX('Wave cleared: rearmed and repaired', 'Ondata superata: riarmato e riparato'), 'good'); } for (let i = 0; i < n; i++) { const an = p.heading + R(-.5, .5), D = 5200 + i * 500, x = U.clamp(p.pos.x + Math.sin(an) * D, 3000 - W.BX, W.BX - 3000), z = U.clamp(p.pos.z - Math.cos(an) * D, W.MID - W.BZ + 3000, W.MID + W.BZ - 3000); const t = W.modern ? (us ? aMig() : aFox()) : us ? (i % 2 ? aMig() : 'mig21') : (i % 3 === 2 ? 'f105' : 'f4'), e = spawn(t, us ? 'vp' : 'us', [x, over(x, z, 1900) + R(0, 700), z], an + Math.PI, 260, { role: 'fighter' }); if (t === 'f105') e.wi = 1; } G.say(TX('Wave ', 'Ondata ') + G.wave + ': ' + n + (n > 1 ? TX(' enemies', ' nemici') : TX(' enemy', ' nemico')), 'radio'); } }
-    } else if (G.mode === 'libero' && G.player && G.player.alive) { const p = G.player; for (const w of p.wpn) if (w.n <= 0) { w.t = (w.t || 0) + dt; if (w.t > 2.5) { w.n = w.max; w.t = 0; } } if (p.ammo <= 0 && p.T.gun) p.ammo = p.T.gun.n; if (p.flares <= 0) p.flares = p.T.flares; if (p.chaffs <= 0) p.chaffs = p.T.flares; if (!G.planes.some(e => e.alive && e.side !== G.side)) { G.waveT -= dt; if (G.waveT <= 0) { G.waveT = 8; drones(); } } }
+    } else if (G.mode === 'libero' && G.player && G.player.alive) { const p = G.player; for (const w of p.wpn) if (w.n <= 0) { w.t = (w.t || 0) + dt; if (w.t > 2.5) { w.n = w.max; w.t = 0; } } if (p.ammo <= 0 && p.T.gun) p.ammo = p.T.gun.n; if (p.flares <= 0) p.flares = p.T.flares; if (p.chaffs <= 0) p.chaffs = p.T.flares; if (!G.tut.on && !G.planes.some(e => e.alive && e.side !== G.side)) { G.waveT -= dt; if (G.waveT <= 0) { G.waveT = 8; drones(); } } }
   };
   /* a battle (or the war, WAR.done) is decided: say so, count to five and go on, while whoever is flying goes on flying. After an atomic bomb there is a moment to look at it first */
   const finish = G.finish = win => { if (G.over || (G.net.client && G.net.wait())) return; G.over = win; if (G.net.on) G.net.finished(win); G.overT = fx.nukes.some(n => n.t < 12) ? 10 : 5.4; G.overN = 0; if (win === G.side) { G.stats.score += WAR.done ? 1500 : 500; G.audio.win(); } else if (win !== 'fine') G.audio.lose(); if ((inWar() || inRace()) && win === G.side) mark(WAR.done ? 'last' : 'battles'); if (G.onEnd) G.onEnd(); };

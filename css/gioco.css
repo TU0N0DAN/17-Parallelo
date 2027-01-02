@@ -185,6 +185,9 @@ body.menu #log,body.fin #log{display:none}
 #fin h2{grid-row:1/3;font:400 calc(27*var(--u))/1 var(--head)}#fin p{font-size:calc(14*var(--u));font-weight:700;line-height:1.25;min-height:1.25em}#fin.good h2{color:#8dffab}#fin.bad h2{color:#ff8a78}#fin-c{color:#ffd166}
 #log #story{order:1;max-width:calc(430*var(--u));background:rgba(8,16,20,.72);padding:calc(3*var(--u)) calc(11*var(--u)) calc(4*var(--u));font-size:calc(13*var(--u));line-height:1.3;color:#eef4ee;text-align:center;text-wrap:pretty}
 #story b{display:block;color:#ffd166}
+/* the tutorial: the keys a step talks about; in the menu what the mission decides by itself */
+.hint{outline:calc(3*var(--u)) solid #ffd166;outline-offset:calc(1*var(--u));animation:hint 1s ease-in-out infinite alternate}@keyframes hint{to{outline-color:rgba(255,209,102,.25)}}
+body.school :is(#m-side,#m-year,#m-level,#m-war,#m-start,#m-fit){opacity:.45;pointer-events:none}
 
 /* blackout and redout: over everything in flight, under the sheets */
 /* out of the combat zone: everything in black and white but the warning */
